@@ -849,6 +849,20 @@ a.odv-fn-backref:not(.odv-fn-marker):focus-visible {
   padding-right: 8pt;
 }
 
+/* ODF / ECMA-376 left tab stops: advance following text to style:tab-stop/@office:value. */
+.odv-tab-left-lead {
+  display: inline-block;
+  box-sizing: border-box;
+  vertical-align: baseline;
+}
+
+.odv-inline-tab.odv-tab-left-anchor {
+  display: inline-block;
+  width: 0;
+  overflow: hidden;
+  vertical-align: baseline;
+}
+
 .odv-tab-leader-text {
   flex: 0 1 auto;
   min-width: 0;

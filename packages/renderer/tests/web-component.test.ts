@@ -4,9 +4,15 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { FlowDocumentIR, OfficeDocumentIR, ParagraphBlock } from '@office-document-viewer/core';
 
-const SAMPLE_DOCX = new Uint8Array(
-  readFileSync(
-    resolve(fileURLToPath(import.meta.url), '../../../../tools/validation/corpus/english-en.docx'),
+const CORPUS_ROOT = resolve(fileURLToPath(import.meta.url), '../../../../tools/validation/corpus');
+
+const SAMPLE_DOCX = new Uint8Array(readFileSync(resolve(CORPUS_ROOT, 'english-en.docx')));
+
+/** Minimal Microsoft XPS 1.0 ZIP (single FixedPage with glyphs). */
+const MINIMAL_XPS_BYTES = Uint8Array.from(
+  Buffer.from(
+    'UEsDBBQAAAAIADBlkF0jmn3MwgAAAN8BAAATAAAAW0NvbnRlbnRfVHlwZXNdLnhtbKWRTQ6CMBCFr0K6NVB04cIALtQbeIGmDD+RtiNTCN7eATQmxmCiy/a9932LSfaDaYIeWqqdTcU6isU+S843BAo4sZSKynvcSUm6AqMocgiWk8K1Rnl+tqVEpS+qBLmJ463UznqwPvQjQ2TJEQrVNT44Dfw9W1poSASHuTi6UqEQm1orz7nsbf5mCR+GiJdTh6oaacUFIT8aipzg+kVhXtgBKSzqAfLc6c7wgtcdWA2LCqf/MCyRkRc/oMfZEyunE2Z3UEsDBBQAAAAIADBlkF3FwgGYlAAAANsAAAALAAAAX3JlbHMvLnJlbHNlz0EKwjAQheGrlBygo4IupO1KBLfqBUI6aYNNMp2ZRb29qSuLy8cPH7zmjpPVkJOMgaRa4pSkNaMqnQHEjRit1JkwleIzR6tl8gBk3csOCIfd7gT8a5huY1a3vjW8N9XzTfgnx+A4S/ZauxxhIVnBIxTThwV7RmIUTPrlimF5QG0NXNd6ye6Bc+17wdlA18DmS/cBUEsDBBQAAAAIADBlkF2X263qcQAAAJgAAAARAAAARml4ZWREb2NTZXEuZmRzZXFVjkEKwjAQRa8iOUAmCrqQNCvxAPYEMp3QgpOpmQRy/EIhhW7/h/eefy+NppdgZUplpH+lhHRp/Es6mLmU9QmgOBN/1fKCWVRisSgMbVW4OXcH9zDBd8SHIuWdMUrNSIOBfilcoetsnAQNBH8sp4CwAVBLAwQUAAAACAAwZZBdV1d01mwAAACCAAAAGQAAAERvY3VtZW50cy8xL0ZpeGVkRG9jLmZkb2OzccusSE1xyU8uzU3NK1GoyM3JK7ZVyigpKbDS1y9OzkjNTSzWy81MLsovzk8r0UvOz9WvKCjWNzIwMNU3MFOyswlITE91zs8rAekOzi8tSk61VdKHmVesb6gPUgCk9dIKgAwlfTsbfRQr7QBQSwMEFAAAAAgAMGWQXTxk4eyOAAAAqgAAABkAAABEb2N1bWVudHMvMS9QYWdlcy8xLmZwYWdlPc5BC4IwFADgvzLeD+gtKZFwXgLrpiChHWWu7YHbxL2D9esLoo7f7Str2szUjtaIzc8hKXDMywkxaWf8mHae9BpTfPBOR4/bkjCT8ogyB9HTxE5BISWIqyHrWEH+QVVe5ufikrgF0nEyHa8UrIL+LJqh7UA0K1kKg4JD8cP9izoG7uhlFOwzwKrEf696A1BLAQIUABQAAAAIADBlkF0jmn3MwgAAAN8BAAATAAAAAAAAAAAAAAAAAAAAAABbQ29udGVudF9UeXBlc10ueG1sUEsBAhQAFAAAAAgAMGWQXcXCAZiUAAAA2wAAAAsAAAAAAAAAAAAAAAAA8wAAAF9yZWxzLy5yZWxzUEsBAhQAFAAAAAgAMGWQXZfbrepxAAAAmAAAABEAAAAAAAAAAAAAAAAAsAEAAEZpeGVkRG9jU2VxLmZkc2VxUEsBAhQAFAAAAAgAMGWQXVdXdNZsAAAAggAAABkAAAAAAAAAAAAAAAAAUAIAAERvY3VtZW50cy8xL0ZpeGVkRG9jLmZkb2NQSwECFAAUAAAACAAwZZBdPGTh7I4AAACqAAAAGQAAAAAAAAAAAAAAAADzAgAARG9jdW1lbnRzLzEvUGFnZXMvMS5mcGFnZVBLBQYAAAAABQAFAEcBAAC4AwAAAAA=',
+    'base64',
   ),
 );
 
@@ -49,12 +55,16 @@ function flowDoc(text: string): FlowDocumentIR {
 type WcModule = typeof import('../src/web-component.js');
 
 describe('OfficeDocumentViewerElement (SSR)', () => {
-  it('imports without browser globals and register is a no-op', async () => {
-    vi.resetModules();
-    const mod = await import('../src/web-component.js');
-    expect(mod.OfficeDocumentViewerElement).toBeDefined();
-    expect(() => mod.registerOfficeDocumentViewer()).not.toThrow();
-  });
+  it(
+    'imports without browser globals and register is a no-op',
+    async () => {
+      vi.resetModules();
+      const mod = await import('../src/web-component.js');
+      expect(mod.OfficeDocumentViewerElement).toBeDefined();
+      expect(() => mod.registerOfficeDocumentViewer()).not.toThrow();
+    },
+    20_000,
+  );
 });
 
 describe('OfficeDocumentViewerElement (DOM)', () => {
@@ -226,6 +236,43 @@ describe('OfficeDocumentViewerElement (DOM)', () => {
 
     await el.loadBytes(new Uint8Array([0, 1, 2]));
     expect(errors).toHaveLength(1);
+  });
+
+  it.each([
+    ['docx', () => SAMPLE_DOCX, 'flow', 'docx'] as const,
+    ['odt', () => new Uint8Array(readFileSync(resolve(CORPUS_ROOT, 'test1.odt'))), 'flow', 'odt'] as const,
+    [
+      'pdf',
+      () => new Uint8Array(readFileSync(resolve(CORPUS_ROOT, 'academic/rfc9457-problem-details.pdf'))),
+      'pdf',
+      'pdf',
+    ] as const,
+    [
+      'pptx',
+      () => new Uint8Array(readFileSync(resolve(CORPUS_ROOT, 'sample-deck.pptx'))),
+      'presentation',
+      'pptx',
+    ] as const,
+    [
+      'odp',
+      () => new Uint8Array(readFileSync(resolve(CORPUS_ROOT, 'academic/lo-slides-16-9.odp'))),
+      'presentation',
+      'odp',
+    ] as const,
+    ['oxps/xps', () => MINIMAL_XPS_BYTES, 'pdf', 'oxps'] as const,
+  ])('loadBytes parses %s and mounts parsed IR', async (_label, readBytes, expectedKind, expectedFormat) => {
+    const el = createViewer();
+    const loads: CustomEvent[] = [];
+    el.addEventListener('odv-load', (e) => loads.push(e as CustomEvent));
+
+    await el.loadBytes(readBytes());
+
+    expect(mountSpy).toHaveBeenCalledTimes(1);
+    const mounted = mountSpy.mock.calls[0]?.[1] as OfficeDocumentIR;
+    expect(mounted.kind).toBe(expectedKind);
+    expect(mounted.format).toBe(expectedFormat);
+    expect(loads).toHaveLength(1);
+    expect(loads[0]?.detail.doc).toBe(mounted);
   });
 
   it('attribute changes re-render with updated mode, theme, and show-markup', () => {

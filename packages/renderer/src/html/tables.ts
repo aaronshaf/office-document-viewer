@@ -131,6 +131,11 @@ function renderTable(table: Extract<BlockNode, { kind: 'table' }>, ctx: RenderCo
     tableStyle['width'] = `${table.widthPct}%`;
   } else if (table.widthPt !== undefined) {
     tableStyle['width'] = pt(table.widthPt);
+    // ECMA-376 §17.4.63: an absolute `w:tblW` (`w:type="dxa"`) is the table's preferred width and
+    // must overflow the text column rather than clamp to 100% (wml.tbl.absoluteWidthOverflow).
+    // Inline `max-width` beats `.odv-columns .odv-table[data-fixed-width] { max-width: 100% }`;
+    // reflow still wins with `max-width: 100% !important`.
+    tableStyle['max-width'] = 'none';
   }
   if (table.alignment === 'center') {
     tableStyle['margin-left'] = 'auto';
@@ -138,7 +143,8 @@ function renderTable(table: Extract<BlockNode, { kind: 'table' }>, ctx: RenderCo
   } else if (table.alignment === 'right') {
     tableStyle['margin-left'] = 'auto';
     tableStyle['margin-right'] = '0';
-  } else if (table.indentPt !== undefined && table.indentPt > 0) {
+  } else if (table.indentPt !== undefined && table.indentPt !== 0) {
+    // ECMA-376 §17.4.51: `w:tblInd` is a signed leading-edge indent; negative values hang into the margin.
     tableStyle['margin-left'] = pt(table.indentPt);
   }
   const borderCss = bordersToCss(table.borders);
@@ -201,6 +207,8 @@ function renderTable(table: Extract<BlockNode, { kind: 'table' }>, ctx: RenderCo
         }
         // ECMA-376 §17.4.29: w:noWrap is ignored in fixed-layout tables and only keeps short
         // autofit labels on one line without forcing text wider than its column to overflow.
+        // §17.4.9 / §17.4.29: the wrap test uses the content box inside w:tcMar, not the grid
+        // edge; CSS nowrap on a padded 13-col grid (zenodo-17538602) grows columns past tblGrid.
         if (cell.noWrap === true && table.layout !== 'fixed') {
           const maxCellLineLen = cell.blocks.reduce((maxLen, blk) => {
             if (blk.kind !== 'paragraph') return maxLen;
@@ -211,8 +219,10 @@ function renderTable(table: Extract<BlockNode, { kind: 'table' }>, ctx: RenderCo
             }
             return Math.max(maxLen, len);
           }, 0);
-          const colW = cell.widthPt ?? (table.columnWidthsPt[cellIdx] ?? 0);
-          const fitsColumn = colW <= 0 || maxCellLineLen * 5.2 <= colW * 1.15;
+          // Use the cell's grid width, not the cell ordinal (gridBefore / merged cells shift indices).
+          const colW = cell.widthPt ?? 0;
+          const innerW = Math.max(0, colW - (cell.paddingPt?.left ?? 0) - (cell.paddingPt?.right ?? 0));
+          const fitsColumn = colW <= 0 || maxCellLineLen * 5.2 <= innerW * 1.15;
           if (fitsColumn) {
             cellStyle['white-space'] = 'nowrap';
           }

@@ -24,12 +24,12 @@ async function waitForStatusTable(page: Page): Promise<void> {
 }
 
 test.describe('Status dashboard — URL state and parity table', () => {
-  test('loads one unified list of 164 documents sorted by SSIM ascending with 3-decimal scores and glossary tooltips', async ({ page }) => {
+  test('loads one unified list of 564 documents sorted by SSIM ascending with 3-decimal scores and glossary tooltips', async ({ page }) => {
     await page.goto('/status');
     await waitForStatusTable(page);
 
     const rows = page.locator('#panel-visual table').first().locator('tbody tr');
-    await expect(rows).toHaveCount(164);
+    await expect(rows).toHaveCount(564);
 
     const scoreTexts = await rows.evaluateAll((trs) =>
       trs.map((tr) => tr.querySelectorAll('td')[3]?.textContent?.trim() ?? ''),
@@ -40,7 +40,7 @@ test.describe('Status dashboard — URL state and parity table', () => {
       expect(raw, `SSIM score "${raw}" must use 3 decimal places`).toMatch(/^\d\.\d{3}$/);
       parsedScores.push(Number.parseFloat(raw));
     }
-    expect(parsedScores.length).toBeGreaterThanOrEqual(160);
+    expect(parsedScores.length).toBeGreaterThanOrEqual(555);
     for (let i = 1; i < parsedScores.length; i += 1) {
       expect(parsedScores[i]!).toBeGreaterThanOrEqual(parsedScores[i - 1]!);
     }
@@ -90,16 +90,16 @@ test.describe('Status dashboard — URL state and parity table', () => {
     await expect(page.getByTestId('external-dissertations-section')).toHaveCount(0);
     await expect(page.getByTestId('external-corpus-stat')).toHaveCount(0);
     await expect(panel.getByRole('group', { name: 'Visual parity summary' }).locator('> div')).toHaveCount(3);
-    await expect(page.getByRole('tab', { name: /Visual Parity/ })).toContainText('164');
+    await expect(page.getByRole('tab', { name: /Visual Parity/ })).toContainText('564');
 
     // Format filter bar shows counts across the whole unified list.
     const filters = panel.getByRole('group', { name: 'Filter by format' });
-    await expect(filters.getByRole('button', { name: /^All\s*164$/ })).toBeVisible();
-    await expect(filters.getByRole('button', { name: /^DOCX\s*49$/ })).toBeVisible();
-    await expect(filters.getByRole('button', { name: /^ODT\s*16$/ })).toBeVisible();
-    await expect(filters.getByRole('button', { name: /^PDF\s*75$/ })).toBeVisible();
-    await expect(filters.getByRole('button', { name: /^PPTX\s*15$/ })).toBeVisible();
-    await expect(filters.getByRole('button', { name: /^ODP\s*9$/ })).toBeVisible();
+    await expect(filters.getByRole('button', { name: /^All\s*564$/ })).toBeVisible();
+    await expect(filters.getByRole('button', { name: /^DOCX\s*109$/ })).toBeVisible();
+    await expect(filters.getByRole('button', { name: /^ODT\s*104$/ })).toBeVisible();
+    await expect(filters.getByRole('button', { name: /^PDF\s*142$/ })).toBeVisible();
+    await expect(filters.getByRole('button', { name: /^PPTX\s*105$/ })).toBeVisible();
+    await expect(filters.getByRole('button', { name: /^ODP\s*104$/ })).toBeVisible();
   });
 
   test('only demo documents are links; measured-only rows are plain text; flagship rows show inline deep-page samples', async ({
@@ -111,7 +111,7 @@ test.describe('Status dashboard — URL state and parity table', () => {
     const rows = page.locator('#panel-visual table').first().locator('tbody tr');
     const linkedRows = rows.filter({ has: page.getByRole('link') });
     await expect(linkedRows).toHaveCount(32);
-    await expect(rows.filter({ hasNot: page.getByRole('link') })).toHaveCount(132);
+    await expect(rows.filter({ hasNot: page.getByRole('link') })).toHaveCount(532);
 
     const hart = rows.filter({ hasText: 'Jurisprudence Thesis (77 Footnotes)' });
     await expect(hart.getByText('p1 · p15 · p30')).toBeVisible();
@@ -125,13 +125,13 @@ test.describe('Status dashboard — URL state and parity table', () => {
     await expect.poll(async () => (await urlParams(page)).get('format')).toBe('docx');
 
     const rows = page.locator('#panel-visual table').first().locator('tbody tr');
-    await expect(rows).toHaveCount(49);
+    await expect(rows).toHaveCount(109);
     await expect(rows.first()).toContainText('DOCX');
 
     await page.reload();
     await waitForStatusTable(page);
     expect((await urlParams(page)).get('format')).toBe('docx');
-    await expect(page.locator('#panel-visual table').first().locator('tbody tr')).toHaveCount(49);
+    await expect(page.locator('#panel-visual table').first().locator('tbody tr')).toHaveCount(109);
   });
 
   test('SSIM column toggles dir and Document sets sort=title', async ({ page }) => {

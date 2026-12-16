@@ -583,6 +583,125 @@ function renderHangingTabLeaderInlines(
   return assembleHangingTabLeaderBody(nodes, ctx, hangingPt);
 }
 
+function isExplicitLeftTabStop(stop: TabStop | undefined): boolean {
+  if (stop === undefined) {
+    return false;
+  }
+  const align = stop.alignment;
+  if (align === 'right' || align === 'center' || align === 'decimal') {
+    return false;
+  }
+  if (isTabLeaderKind(stop.leader)) {
+    return false;
+  }
+  return Number.isFinite(stop.positionPt) && stop.positionPt > 0;
+}
+
+function paragraphUsesExplicitLeftTabPositions(paragraph: ParagraphBlock): boolean {
+  if (paragraphHasTabLeader(paragraph) || paragraphUsesHangingTabSlot(paragraph)) {
+    return false;
+  }
+  const stops = paragraph.style.tabStops;
+  if (stops === undefined || stops.length === 0) {
+    return false;
+  }
+  const tabs = collectTabsInNodes(paragraph.children);
+  for (let i = 0; i < tabs.length; i += 1) {
+    if (isExplicitLeftTabStop(stops[i])) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function splitNodesAtLineBreaks(nodes: readonly InlineNode[]): InlineNode[][] {
+  const lines: InlineNode[][] = [[]];
+  for (const node of nodes) {
+    if (node.kind === 'break' && node.breakType === 'line') {
+      lines.push([]);
+      continue;
+    }
+    lines[lines.length - 1]!.push(node);
+  }
+  return lines;
+}
+
+function renderExplicitLeftTabLineNodes(
+  nodes: readonly InlineNode[],
+  ctx: RenderContext,
+  tabIndexRef: { value: number },
+): string {
+  const stops = ctx.paragraphTabStops;
+  const parts: string[] = [];
+  let pending: InlineNode[] = [];
+  let lastAnchorPt = 0;
+
+  const flushPendingPlain = (): void => {
+    if (pending.length > 0) {
+      parts.push(renderInlineNodes(pending, ctx));
+      pending = [];
+    }
+  };
+
+  const flushPendingAsLeftLead = (minWidthPt: number): void => {
+    const html = pending.length > 0 ? renderInlineNodes(pending, ctx) : '';
+    pending = [];
+    parts.push(
+      `<span class="odv-tab-left-lead"${styleAttr({ 'min-width': pt(roundPt(minWidthPt)) })}>${html}</span>`,
+    );
+  };
+
+  const walk = (children: readonly InlineNode[]): void => {
+    for (const node of children) {
+      if (node.kind === 'tab') {
+        const tabIdx = tabIndexRef.value;
+        tabIndexRef.value += 1;
+        const stop = stops?.[tabIdx];
+        if (isExplicitLeftTabStop(stop)) {
+          const targetPt = roundPt(stop!.positionPt);
+          const minW = Math.max(0, targetPt - lastAnchorPt);
+          flushPendingAsLeftLead(minW);
+          lastAnchorPt = targetPt;
+          const wh = node.webHidden === true ? ' odv-web-hidden' : '';
+          parts.push(`<span class="odv-inline-tab odv-tab-left-anchor${wh}" aria-hidden="true"></span>`);
+          continue;
+        }
+        flushPendingPlain();
+        parts.push(renderInlineNode(node, ctx));
+        continue;
+      }
+      if (node.kind === 'hyperlink') {
+        flushPendingPlain();
+        parts.push(renderInlineNode(node, ctx));
+        continue;
+      }
+      if (node.kind === 'break' && node.breakType === 'line') {
+        flushPendingPlain();
+        parts.push(renderInlineNode(node, ctx));
+        continue;
+      }
+      pending.push(node);
+    }
+  };
+
+  walk(nodes);
+  flushPendingPlain();
+  return parts.join('');
+}
+
+function renderExplicitLeftTabInlines(
+  nodes: readonly InlineNode[],
+  ctx: RenderContext,
+): string {
+  const lines = splitNodesAtLineBreaks(nodes);
+  return lines
+    .map((line, lineIdx) => {
+      const lineHtml = renderExplicitLeftTabLineNodes(line, ctx, { value: 0 });
+      return lineIdx > 0 ? `<br />${lineHtml}` : lineHtml;
+    })
+    .join('');
+}
+
 function renderParagraphInlines(
   paragraph: ParagraphBlock,
   ctx: RenderContext,
@@ -618,6 +737,9 @@ function renderParagraphInlines(
         return `<span class="odv-tab-spacer-lead">${leadHtml}</span>${spacerHtml}<span class="odv-tab-leader-text">${tailHtml}</span>`;
       }
     }
+  }
+  if (paragraphUsesExplicitLeftTabPositions(paragraph)) {
+    return renderExplicitLeftTabInlines(nodes, ctx);
   }
   return renderInlineNodes(nodes, ctx);
 }

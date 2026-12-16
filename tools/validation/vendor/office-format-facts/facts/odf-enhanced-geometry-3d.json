@@ -378,6 +378,57 @@
         }
       ],
       "confidence": "inferred"
+    },
+    {
+      "id": "odf.geom3d.equationLogDimensions",
+      "kind": "behavior",
+      "subject": ["draw:equation", "@draw:formula", "logwidth", "logheight"],
+      "value": {
+        "meaning": "logwidth and logheight represent the shape's logical width and logical height (never base-10 logarithm log10)",
+        "odf13_14_units": "in ODF 1.3 and 1.4, logwidth and logheight evaluate to the shape frame's width and height in 1/100 mm",
+        "odf12_units": "in ODF 1.2, logwidth and logheight evaluated in svg:viewBox units rather than 1/100 mm"
+      },
+      "viewer_relevance": "treating logwidth or logheight as log10(width) or log10(height) collapses draw:equation outputs and corrupts stroke-scaled preset shapes",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.3",
+          "ref": "Part 3 §19.171 draw:formula"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §19.171 draw:formula"
+        },
+        {
+          "spec": "observation",
+          "ref": "office-document-viewer Wave 29 ODF draw:equation logwidth/logheight evaluation"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.geom3d.viewBoxNonUniformAndZeroFallback",
+      "kind": "behavior",
+      "subject": ["draw:custom-shape", "draw:enhanced-geometry", "@svg:viewBox"],
+      "value": {
+        "aspect_mapping": "draw:custom-shape maps svg:viewBox non-uniformly onto the frame rectangle (matching preserveAspectRatio='none'), stretching X and Y independently into svg:width and svg:height",
+        "degenerate_fallback": "when svg:viewBox is omitted or degenerate with zero dimensions (such as '0 0 0 0' written by Google Slides on ooxml-rect, OASIS OFFICE-3824), viewers fall back to the 21600 coordinate space (0 0 21600 21600) stretched to the frame"
+      },
+      "viewer_relevance": "preserving aspect ratio uniformly or dividing by zero on svg:viewBox='0 0 0 0' mis-scales or hides Google Slides custom shapes",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.3",
+          "ref": "Part 3 §19.576 svg:viewBox, §19.145 draw:enhanced-path"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §19.576 svg:viewBox"
+        },
+        {
+          "spec": "observation",
+          "ref": "Google Slides ODP ooxml-rect svg:viewBox='0 0 0 0' fallback (OASIS OFFICE-3824)"
+        }
+      ],
+      "confidence": "spec-stated"
     }
   ]
 }

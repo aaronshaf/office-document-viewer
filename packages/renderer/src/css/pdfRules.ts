@@ -83,7 +83,10 @@ export const PDF_RULES = `
  */
 .odv-pdf-text-layer .odv-pdf-sem-block,
 .odv-pdf-text-layer .odv-pdf-sem-list,
-.odv-pdf-text-layer .odv-pdf-sem-item {
+.odv-pdf-text-layer .odv-pdf-sem-item,
+.odv-pdf-text-layer .odv-pdf-sem-table,
+.odv-pdf-text-layer .odv-pdf-sem-row,
+.odv-pdf-text-layer .odv-pdf-sem-cell {
   position: absolute;
   display: block;
   box-sizing: border-box;
@@ -113,12 +116,19 @@ export const PDF_RULES = `
 .odv-pdf-text-layer .odv-pdf-sem-block::after,
 .odv-pdf-text-layer .odv-pdf-sem-item::before,
 .odv-pdf-text-layer .odv-pdf-sem-item::after,
-.odv-pdf-text-layer .odv-pdf-sem-item::marker {
+.odv-pdf-text-layer .odv-pdf-sem-item::marker,
+.odv-pdf-text-layer .odv-pdf-sem-table::before,
+.odv-pdf-text-layer .odv-pdf-sem-table::after,
+.odv-pdf-text-layer .odv-pdf-sem-row::before,
+.odv-pdf-text-layer .odv-pdf-sem-row::after,
+.odv-pdf-text-layer .odv-pdf-sem-cell::before,
+.odv-pdf-text-layer .odv-pdf-sem-cell::after {
   content: none;
 }
 
 .odv-pdf-text-layer .odv-pdf-sem-block .odv-pdf-span,
-.odv-pdf-text-layer .odv-pdf-sem-item .odv-pdf-span {
+.odv-pdf-text-layer .odv-pdf-sem-item .odv-pdf-span,
+.odv-pdf-text-layer .odv-pdf-sem-cell .odv-pdf-span {
   pointer-events: auto;
 }
 
@@ -287,6 +297,19 @@ export const PDF_RULES = `
 /* Inferred figure landmark (Pages mode): zero painted ink and no pointer capture, so the
    rendered page pixels stay identical to the unannotated layout. */
 .odv-pdf-inferred-figure {
+  position: absolute;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Inferred display-math landmark (Pages mode): same zero-ink contract as the figure landmark. The raw equation
+   glyphs underneath stay painted and selectable; they are only hidden from assistive tech. */
+.odv-pdf-inferred-math {
   position: absolute;
   margin: 0;
   padding: 0;

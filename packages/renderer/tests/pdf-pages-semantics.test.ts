@@ -476,3 +476,509 @@ describe('resolveSentinelTopAnchor', () => {
     expect(resolveSentinelTopAnchor(layer, stray)).toBeNull();
   });
 });
+
+// ---------------------------------------------------------------------------
+// Phase 2: ARIA table grids + positioned role="math" landmarks
+// ---------------------------------------------------------------------------
+
+/** Minimal valid one-page PDF (Helvetica + Helvetica-Bold) around a raw content stream. */
+function buildPdf(content: string): Uint8Array {
+  const objs = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Contents 4 0 R /Resources << /Font << /F1 5 0 R /F2 6 0 R >> >> >>',
+    `<< /Length ${content.length} >>\nstream\n${content}\nendstream`,
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>',
+  ];
+  let out = '%PDF-1.4\n';
+  const offsets: number[] = [];
+  objs.forEach((o, i) => {
+    offsets.push(out.length);
+    out += `${i + 1} 0 obj\n${o}\nendobj\n`;
+  });
+  const xref = out.length;
+  out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n`;
+  out += offsets.map((o) => `${String(o).padStart(10, '0')} 00000 n \n`).join('');
+  out += `trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`;
+  return new Uint8Array(Buffer.from(out, 'latin1'));
+}
+
+function pdfText(s: string, x: number, y: number, font: 'F1' | 'F2' = 'F1', size = 11): string {
+  return `BT /${font} ${size} Tf ${x} ${y} Td (${s}) Tj ET\n`;
+}
+
+function parseSynthetic(content: string): PdfDocumentIR {
+  return parsePdf(buildPdf(content)) as PdfDocumentIR;
+}
+
+function rulingGridContent(): string {
+  const xs = [100, 220, 340, 460];
+  const ys = [600, 570, 540, 510];
+  let g = '0.8 w\n';
+  for (const y of ys) g += `${xs[0]} ${y} m ${xs[3]} ${y} l S\n`;
+  for (const x of xs) g += `${x} ${ys[0]} m ${x} ${ys[3]} l S\n`;
+  const rows = [
+    ['Name', 'Type', 'Value'],
+    ['alpha', 'int', '10'],
+    ['beta', 'text', '20'],
+  ];
+  rows.forEach((r, ri) =>
+    r.forEach((c, ci) => {
+      g += pdfText(c, xs[ci]! + 8, ys[ri]! - 20, ri === 0 ? 'F2' : 'F1');
+    }),
+  );
+  return g + pdfText('Intro paragraph line before the table, plain prose here.', 100, 700);
+}
+
+function mathContent(): string {
+  return (
+    pdfText('Some intro prose line that is plain text and long enough.', 72, 700, 'F1', 12) +
+    pdfText('x', 200, 500, 'F1', 12) +
+    pdfText('2', 207, 506, 'F1', 8) +
+    pdfText('+', 220, 500, 'F1', 12) +
+    pdfText('y', 235, 500, 'F1', 12) +
+    pdfText('2', 242, 506, 'F1', 8) +
+    pdfText('=', 258, 500, 'F1', 12) +
+    pdfText('z', 275, 500, 'F1', 12) +
+    pdfText('2', 282, 506, 'F1', 8) +
+    pdfText('Closing prose line after the equation, also plain text.', 72, 450, 'F1', 12)
+  );
+}
+
+const TABLE_ROLES = new Set(['table', 'row', 'columnheader', 'rowheader', 'cell']);
+
+function tablesOf(root: El): El[] {
+  const out: El[] = [];
+  walk(root, (e) => {
+    if (hasClass(e, 'odv-pdf-sem-table')) out.push(e);
+  });
+  return out;
+}
+
+function onGrid(valuePt: number): boolean {
+  const grid = (valuePt * 256) / 3;
+  return Math.abs(grid - Math.round(grid)) < 1e-6;
+}
+
+function semTableCell(
+  bbox: readonly [number, number, number, number],
+  spanIndices: readonly number[],
+  rowIndex: number,
+  colIndex: number,
+  extra: { isHeader?: boolean; scope?: 'col' | 'row'; colSpan?: number; rowSpan?: number } = {},
+) {
+  return {
+    bbox: { x0: bbox[0], y0: bbox[1], x1: bbox[2], y1: bbox[3] },
+    spanIndices,
+    isHeader: extra.isHeader === true,
+    ...(extra.scope !== undefined ? { scope: extra.scope } : {}),
+    rowIndex,
+    colIndex,
+    ...(extra.colSpan !== undefined ? { colSpan: extra.colSpan } : {}),
+    ...(extra.rowSpan !== undefined ? { rowSpan: extra.rowSpan } : {}),
+  };
+}
+
+describe('PDF Pages mode semantics Phase 2: tables on real PDFs (arxiv-2411-12035-dns-parsing.pdf)', () => {
+  const doc = loadPdf('arxiv-2411-12035-dns-parsing.pdf');
+  const root = parseHtml(renderHtml(doc));
+  const tables = tablesOf(root);
+
+  it('only ever emits kind "table" past the gate: >= 2 rows x 2 cols, valid non-overlapping cells, real spans', () => {
+    const blocks = doc.pages.flatMap((p) => (p.pageSemantics ?? []).filter((b) => b.kind === 'table'));
+    expect(blocks.length).toBeGreaterThan(0);
+    for (const b of blocks) {
+      expect(b.rowCount ?? 0).toBeGreaterThanOrEqual(2);
+      expect(b.colCount ?? 0).toBeGreaterThanOrEqual(2);
+      expect(['struct-tree', 'inferred']).toContain(b.source);
+      const cells = (b.rows ?? []).flatMap((r) => r.cells);
+      expect(cells.length).toBeGreaterThanOrEqual(4);
+      for (let i = 0; i < cells.length; i++) {
+        expect(cells[i]!.bbox.x1).toBeGreaterThan(cells[i]!.bbox.x0);
+        expect(cells[i]!.bbox.y1).toBeGreaterThan(cells[i]!.bbox.y0);
+        for (let j = i + 1; j < cells.length; j++) {
+          const a = cells[i]!.bbox;
+          const c = cells[j]!.bbox;
+          const w = Math.min(a.x1, c.x1) - Math.max(a.x0, c.x0);
+          const h = Math.min(a.y1, c.y1) - Math.max(a.y0, c.y0);
+          expect(w > 0.75 && h > 0.75).toBe(false);
+        }
+      }
+      const owners = new Map<number, number>();
+      for (const cell of cells) for (const idx of cell.spanIndices) owners.set(idx, (owners.get(idx) ?? 0) + 1);
+      for (const n of owners.values()) expect(n).toBe(1);
+    }
+  });
+
+  it('renders div[role=table] > div[role=row] > div[role=cell|columnheader|rowheader] with counts and indices', () => {
+    expect(tables.length).toBeGreaterThan(0);
+    let headers = 0;
+    for (const t of tables) {
+      expect(t.tag).toBe('div');
+      expect(attr(t, 'role')).toBe('table');
+      expect(Number(attr(t, 'aria-rowcount'))).toBeGreaterThanOrEqual(2);
+      expect(Number(attr(t, 'aria-colcount'))).toBeGreaterThanOrEqual(2);
+      expect(['struct-tree', 'inferred']).toContain(attr(t, 'data-a11y-source'));
+      expect(t.children.length).toBeGreaterThanOrEqual(2);
+      for (const row of t.children) {
+        expect(hasClass(row, 'odv-pdf-sem-row')).toBe(true);
+        expect(attr(row, 'role')).toBe('row');
+        expect(Number(attr(row, 'aria-rowindex'))).toBeGreaterThanOrEqual(1);
+        expect(row.children.length).toBeGreaterThan(0);
+        for (const cell of row.children) {
+          expect(hasClass(cell, 'odv-pdf-sem-cell')).toBe(true);
+          expect(['cell', 'columnheader', 'rowheader']).toContain(attr(cell, 'role'));
+          if (attr(cell, 'role') !== 'cell') headers += 1;
+          expect(Number(attr(cell, 'aria-colindex'))).toBeGreaterThanOrEqual(1);
+          expect(Number(attr(cell, 'aria-colindex'))).toBeLessThanOrEqual(Number(attr(t, 'aria-colcount')));
+        }
+      }
+    }
+    expect(headers).toBeGreaterThan(0);
+  });
+
+  it('never uses display: table / contents and never emits zero-size table boxes', () => {
+    const css = getBaseStylesheet();
+    expect(css).not.toMatch(/\.odv-pdf-sem-(table|row|cell)[^{]*\{[^}]*display:\s*(table|contents|table-)/);
+    walk(root, (e) => {
+      if (hasClass(e, 'odv-pdf-sem-table') || hasClass(e, 'odv-pdf-sem-row') || hasClass(e, 'odv-pdf-sem-cell')) {
+        expect(cssPt(e, 'width')).toBeGreaterThan(0);
+        expect(cssPt(e, 'height')).toBeGreaterThan(0);
+        expect(attr(e, 'style') ?? '').not.toMatch(/display\s*:/);
+      }
+    });
+  });
+
+  it('keeps every span exactly once and at the identical absolute position as the unwrapped layout', () => {
+    const total = doc.pages.reduce((n, p) => n + p.textSpans.length, 0);
+    expect(spansOf(root).length).toBe(total);
+    const keyOf = (e: El): string =>
+      `${attr(e, 'data-pdf-page')}|${attr(e, 'data-pdf-x')}|${attr(e, 'data-pdf-y')}|${attr(e, 'data-pdf-fs')}|${attr(e, 'data-pdf-w')}`;
+    const plain = new Map<string, { left: number; top: number }>();
+    walk(parseHtml(renderHtml(stripSemantics(doc))), (e) => {
+      if (e.tag === 'span' && hasClass(e, 'odv-pdf-span')) plain.set(keyOf(e), absolutePos(e));
+    });
+    let inCells = 0;
+    for (const t of tables) {
+      for (const s of spansOf(t)) {
+        inCells += 1;
+        expect(s.parent !== null && hasClass(s.parent, 'odv-pdf-sem-cell')).toBe(true);
+        const expected = plain.get(keyOf(s));
+        expect(expected).toBeDefined();
+        const actual = absolutePos(s);
+        expect(Math.abs(actual.left - expected!.left)).toBeLessThan(1e-9);
+        expect(Math.abs(actual.top - expected!.top)).toBeLessThan(1e-9);
+        expect(cssPt(s, 'left')).toBeGreaterThanOrEqual(-1e-9);
+        expect(cssPt(s, 'top')).toBeGreaterThanOrEqual(-1e-9);
+      }
+    }
+    expect(inCells).toBeGreaterThan(10);
+  });
+
+  it('snaps table, row and cell origins to the 1/64 px grid with non-negative nested offsets', () => {
+    for (const t of tables) {
+      expect(onGrid(cssPt(t, 'left'))).toBe(true);
+      expect(onGrid(cssPt(t, 'top'))).toBe(true);
+      for (const row of t.children) {
+        expect(cssPt(row, 'left')).toBeGreaterThanOrEqual(-1e-9);
+        expect(cssPt(row, 'top')).toBeGreaterThanOrEqual(-1e-9);
+        expect(onGrid(cssPt(row, 'left'))).toBe(true);
+        expect(onGrid(cssPt(row, 'top'))).toBe(true);
+        for (const cell of row.children) {
+          expect(cssPt(cell, 'left')).toBeGreaterThanOrEqual(-1e-9);
+          expect(cssPt(cell, 'top')).toBeGreaterThanOrEqual(-1e-9);
+          expect(onGrid(cssPt(cell, 'left'))).toBe(true);
+          expect(onGrid(cssPt(cell, 'top'))).toBe(true);
+        }
+      }
+    }
+  });
+
+  it('keeps the end-of-content sentinel a direct child of the text layer, outside every table', () => {
+    let sentinels = 0;
+    walk(root, (e) => {
+      if (hasClass(e, 'odv-pdf-end-of-content')) {
+        sentinels += 1;
+        expect(e.parent !== null && hasClass(e.parent, 'odv-pdf-text-layer')).toBe(true);
+        for (let p: El | null = e; p !== null; p = p.parent) expect(hasClass(p, 'odv-pdf-sem-table')).toBe(false);
+      }
+    });
+    expect(sentinels).toBeGreaterThan(0);
+  });
+
+  it('marks no table role outside the supported set (no stray ARIA)', () => {
+    walk(root, (e) => {
+      if (hasClass(e, 'odv-pdf-sem-table') || hasClass(e, 'odv-pdf-sem-row') || hasClass(e, 'odv-pdf-sem-cell')) {
+        expect(TABLE_ROLES.has(attr(e, 'role') ?? '')).toBe(true);
+      }
+    });
+  });
+});
+
+describe('PDF Pages mode semantics Phase 2: high-precision table gate (parsePdf)', () => {
+  it('does not wrap ordinary two-column prose in a table', () => {
+    const lines: string[] = [];
+    for (let i = 0; i < 12; i++) {
+      const y = 700 - i * 14;
+      lines.push(pdfText(`Left column prose sentence number ${i} runs along the page`, 72, y, 'F1', 10));
+      lines.push(pdfText(`Right column prose sentence number ${i} runs along the page`, 320, y, 'F1', 10));
+    }
+    const doc = parseSynthetic(lines.join(''));
+    const blocks = doc.pages[0]!.pageSemantics ?? [];
+    expect(blocks.some((b) => b.kind === 'table')).toBe(false);
+    const html = renderHtml(doc);
+    expect(html).not.toContain('role="table"');
+    expect(spansOf(parseHtml(html)).length).toBe(doc.pages[0]!.textSpans.length);
+  });
+
+  it('wraps a ruled 3 x 3 grid with a header row as a table with exact cell mapping', () => {
+    const doc = parseSynthetic(rulingGridContent());
+    const tableBlocks = (doc.pages[0]!.pageSemantics ?? []).filter((b) => b.kind === 'table');
+    expect(tableBlocks.length).toBe(1);
+    const block = tableBlocks[0]!;
+    expect(block.rowCount).toBe(3);
+    expect(block.colCount).toBe(3);
+    expect(block.rows![0]!.isHeaderRow).toBe(true);
+    expect(block.rows![0]!.cells.every((c) => c.isHeader)).toBe(true);
+    expect(block.rows!.flatMap((r) => r.cells).map((c) => c.spanIndices.length)).toEqual(Array(9).fill(1));
+
+    const root = parseHtml(renderHtml(doc));
+    const [table] = tablesOf(root);
+    expect(table).toBeDefined();
+    expect(attr(table!, 'aria-rowcount')).toBe('3');
+    expect(attr(table!, 'aria-colcount')).toBe('3');
+    const roles = table!.children.map((r) => r.children.map((c) => attr(c, 'role')));
+    expect(roles[0]).toEqual(['columnheader', 'columnheader', 'columnheader']);
+    expect(roles[1]).toEqual(['cell', 'cell', 'cell']);
+    expect(table!.children.map((r) => attr(r, 'aria-rowindex'))).toEqual(['1', '2', '3']);
+    expect(table!.children[2]!.children.map((c) => attr(c, 'aria-colindex'))).toEqual(['1', '2', '3']);
+    // The intro paragraph stays a plain paragraph wrapper outside the table.
+    expect(spansOf(root).length).toBe(doc.pages[0]!.textSpans.length);
+    expect(spansOf(table!).length).toBe(9);
+  });
+});
+
+describe('PDF Pages mode semantics Phase 2: table rendering (synthetic IR)', () => {
+  const spans = [
+    span('Region', 100, 120, { fontSizePt: 10, widthPt: 60 }), //0 header spanning 2 rows (rowSpan 2)
+    span('Q1', 220, 120, { widthPt: 30 }), //1
+    span('Q2', 330, 120, { widthPt: 30 }), //2
+    span('1', 220, 150, { widthPt: 10 }), //3
+    span('2', 330, 150, { widthPt: 10 }), //4
+    span('North', 100, 180, { widthPt: 40 }), //5
+    span('3', 220, 180, { widthPt: 10 }), //6
+    span('4', 330, 180, { widthPt: 10 }), //7
+    span('Stray caption', 100, 230, { widthPt: 80 }), //8 outside every cell
+  ];
+  const cellBox = (c: number, r: number, h = 30): readonly [number, number, number, number] => [
+    100 + c * 115,
+    100 + r * 30,
+    100 + (c + 1) * 115,
+    100 + r * 30 + h,
+  ];
+  const table: PdfPageSemanticBlock = {
+    kind: 'table',
+    bbox: { x0: 100, y0: 100, x1: 445, y1: 190 },
+    spanIndices: [0, 1, 2, 3, 4, 5, 6, 7],
+    rowCount: 3,
+    colCount: 3,
+    caption: 'Sales by region',
+    source: 'struct-tree',
+    rows: [
+      {
+        bbox: { x0: 100, y0: 100, x1: 445, y1: 160 },
+        isHeaderRow: true,
+        cells: [
+          semTableCell(cellBox(0, 0, 60), [0], 0, 0, { isHeader: true, scope: 'row', rowSpan: 2 }),
+          semTableCell(cellBox(1, 0), [1], 0, 1, { isHeader: true, scope: 'col' }),
+          semTableCell(cellBox(2, 0), [2], 0, 2, { isHeader: true, scope: 'col' }),
+        ],
+      },
+      {
+        bbox: { x0: 215, y0: 130, x1: 445, y1: 160 },
+        isHeaderRow: false,
+        cells: [semTableCell(cellBox(1, 1), [3], 1, 1), semTableCell(cellBox(2, 1), [4], 1, 2)],
+      },
+      {
+        bbox: { x0: 100, y0: 160, x1: 445, y1: 190 },
+        isHeaderRow: false,
+        cells: [
+          semTableCell(cellBox(0, 2), [5], 2, 0, { isHeader: true, scope: 'row' }),
+          semTableCell(cellBox(1, 2), [6], 2, 1),
+          semTableCell(cellBox(2, 2), [7], 2, 2),
+        ],
+      },
+    ],
+  };
+
+  it('maps header scopes, colspan / rowspan, row & column indices and the caption label', () => {
+    const doc = syntheticDoc(spans, [table], undefined, true);
+    const root = parseHtml(renderHtml(doc));
+    const [t] = tablesOf(root);
+    expect(t).toBeDefined();
+    expect(attr(t!, 'role')).toBe('table');
+    expect(attr(t!, 'aria-label')).toBe('Sales by region');
+    expect(attr(t!, 'data-a11y-source')).toBe('struct-tree');
+    expect(attr(t!, 'aria-rowcount')).toBe('3');
+    expect(attr(t!, 'aria-colcount')).toBe('3');
+    const rows = t!.children;
+    expect(rows.map((r) => attr(r, 'aria-rowindex'))).toEqual(['1', '2', '3']);
+    expect(rows[0]!.children.map((c) => attr(c, 'role'))).toEqual(['rowheader', 'columnheader', 'columnheader']);
+    expect(attr(rows[0]!.children[0]!, 'aria-rowspan')).toBe('2');
+    expect(attr(rows[0]!.children[0]!, 'aria-colspan')).toBeUndefined();
+    // Row 2 starts at column 2 because of the rowspan above it.
+    expect(rows[1]!.children.map((c) => attr(c, 'aria-colindex'))).toEqual(['2', '3']);
+    expect(rows[2]!.children.map((c) => attr(c, 'role'))).toEqual(['rowheader', 'cell', 'cell']);
+  });
+
+  it('emits each mapped span once; spans outside every cell stay direct text-layer children', () => {
+    const root = parseHtml(renderHtml(syntheticDoc(spans, [table], undefined, true)));
+    expect(spansOf(root).length).toBe(spans.length);
+    const [t] = tablesOf(root);
+    expect(spansOf(t!).length).toBe(8);
+    const stray = spansOf(root).find((s) => attr(s, 'data-pdf-y') === '230');
+    expect(stray).toBeDefined();
+    expect(stray!.parent !== null && hasClass(stray!.parent, 'odv-pdf-text-layer')).toBe(true);
+    // Every span keeps its page coordinates through table > row > cell.
+    for (const s of spansOf(t!)) {
+      const x = Number(attr(s, 'data-pdf-x'));
+      expect(Math.abs(absolutePos(s).left - x)).toBeLessThan(1e-9);
+    }
+  });
+
+  it('claims table spans before paragraphs so a paragraph pass cannot swallow cells', () => {
+    const paragraph: PdfPageSemanticBlock = {
+      kind: 'paragraph',
+      bbox: { x0: 100, y0: 100, x1: 445, y1: 190 },
+      spanIndices: [0, 1, 2, 3, 4, 5, 6, 7],
+      source: 'inferred',
+    };
+    const root = parseHtml(renderHtml(syntheticDoc(spans, [paragraph, table], undefined, true)));
+    expect(tablesOf(root).length).toBe(1);
+    expect(spansOf(tablesOf(root)[0]!).length).toBe(8);
+    expect(wrappersOf(root).filter((w) => w.tag === 'p').length).toBe(0);
+    expect(spansOf(root).length).toBe(spans.length);
+  });
+
+  it('drops a span whose geometry disagrees with its cell instead of mis-wrapping it', () => {
+    const farOff = [...spans];
+    farOff[4] = span('2', 330, 600, { widthPt: 10 });
+    const root = parseHtml(renderHtml(syntheticDoc(farOff, [table], undefined, true)));
+    const [t] = tablesOf(root);
+    expect(spansOf(t!).length).toBe(7);
+    expect(spansOf(root).length).toBe(farOff.length);
+  });
+
+  it('rejects a table that has fewer than two populated cells and leaves its spans unwrapped', () => {
+    const sparse: PdfPageSemanticBlock = {
+      ...table,
+      rows: [table.rows![0]!],
+      spanIndices: [0],
+    };
+    const only = [spans[0]!];
+    const html = renderHtml(syntheticDoc(only, [sparse], undefined, true));
+    expect(html).not.toContain('role="table"');
+    expect(spansOf(parseHtml(html)).length).toBe(1);
+  });
+
+  it('ships CSS that resets table / row / cell boxes and restores pointer events on spans only', () => {
+    const css = getBaseStylesheet();
+    for (const cls of ['.odv-pdf-sem-table', '.odv-pdf-sem-row', '.odv-pdf-sem-cell']) {
+      expect(css).toContain(cls);
+    }
+    const group = /\.odv-pdf-text-layer \.odv-pdf-sem-block,[\s\S]*?\{([\s\S]*?)\}/.exec(css);
+    expect(group?.[0]).toContain('.odv-pdf-sem-table');
+    expect(group?.[0]).toContain('.odv-pdf-sem-row');
+    expect(group?.[0]).toContain('.odv-pdf-sem-cell');
+    for (const decl of ['position: absolute', 'display: block', 'margin: 0', 'padding: 0', 'border: 0', 'pointer-events: none']) {
+      expect(group?.[1]).toContain(decl);
+    }
+    expect(css).toMatch(/\.odv-pdf-sem-cell \.odv-pdf-span[\s\S]*?pointer-events: auto/);
+  });
+});
+
+describe('PDF Pages mode semantics Phase 2: role="math" landmarks', () => {
+  it('infers a display equation from scattered glyph fragments with provenance', () => {
+    const doc = parseSynthetic(mathContent());
+    const math = doc.pages[0]!.inferredMath ?? [];
+    expect(math.length).toBe(1);
+    const m = math[0]!;
+    expect(m.ariaLabel).toBe('x squared plus y squared equals z squared');
+    expect(m.mathml).toContain('<math');
+    expect(m.spanIndices.length).toBe(8);
+    expect(m.bbox.x1).toBeGreaterThan(m.bbox.x0);
+    expect(m.bbox.y1).toBeGreaterThan(m.bbox.y0);
+    for (const idx of m.spanIndices) expect(doc.pages[0]!.textSpans[idx]).toBeDefined();
+  });
+
+  it('renders a zero-ink positioned role="math" div and hides only the raw glyphs from AT', () => {
+    const doc = parseSynthetic(mathContent());
+    const html = renderHtml(doc);
+    const root = parseHtml(html);
+    const landmarks: El[] = [];
+    walk(root, (e) => {
+      if (hasClass(e, 'odv-pdf-inferred-math')) landmarks.push(e);
+    });
+    expect(landmarks.length).toBe(1);
+    const lm = landmarks[0]!;
+    expect(lm.tag).toBe('div');
+    expect(attr(lm, 'role')).toBe('math');
+    expect(attr(lm, 'aria-label')).toBe('x squared plus y squared equals z squared');
+    expect(attr(lm, 'data-a11y-source')).toBe('inferred');
+    expect(cssPt(lm, 'width')).toBeGreaterThan(0);
+    expect(cssPt(lm, 'height')).toBeGreaterThan(0);
+    expect(cssPt(lm, 'left')).toBeCloseTo(doc.pages[0]!.inferredMath![0]!.bbox.x0, 3);
+    expect(lm.children.length).toBe(0);
+
+    const raw = spansOf(root).filter((s) => attr(s, 'data-pdf-math-raw') === 'true');
+    expect(raw.length).toBe(8);
+    for (const s of raw) expect(attr(s, 'aria-hidden')).toBe('true');
+    // Prose spans stay exposed; every span is still rendered exactly once.
+    const exposed = spansOf(root).filter((s) => attr(s, 'aria-hidden') !== 'true');
+    expect(exposed.length).toBe(doc.pages[0]!.textSpans.length - 8);
+    expect(spansOf(root).length).toBe(doc.pages[0]!.textSpans.length);
+  });
+
+  it('leaves painted geometry untouched: equation spans keep their unwrapped positions', () => {
+    const doc = parseSynthetic(mathContent());
+    const withMath = spansOf(parseHtml(renderHtml(doc))).map((s) => `${attr(s, 'style')}|${attr(s, 'data-pdf-x')}`);
+    const stripped = {
+      ...doc,
+      pages: doc.pages.map((p) => {
+        const { inferredMath: _m, ...rest } = p;
+        return rest as typeof p;
+      }),
+    };
+    const plain = spansOf(parseHtml(renderHtml(stripped))).map((s) => `${attr(s, 'style')}|${attr(s, 'data-pdf-x')}`);
+    expect(withMath).toEqual(plain);
+  });
+
+  it('skips math without a label, a usable box or any visible span', () => {
+    const spans = [span('x', 100, 200), span('2', 110, 196, { fontSizePt: 7 })];
+    const base = syntheticDoc(spans, undefined);
+    const withMath = (
+      inferredMath: NonNullable<PdfDocumentIR['pages'][number]['inferredMath']>,
+    ): string => {
+      const page = { ...base.pages[0]!, inferredMath };
+      return renderHtml({ ...base, pages: [page] });
+    };
+    const box = { x0: 100, y0: 190, x1: 130, y1: 205 };
+    expect(withMath([{ id: 'm', bbox: box, spanIndices: [0, 1], ariaLabel: '   ', confidence: 0.9 }])).not.toContain('role="math"');
+    expect(
+      withMath([{ id: 'm', bbox: { x0: 5, y0: 5, x1: 5, y1: 9 }, spanIndices: [0, 1], ariaLabel: 'x', confidence: 0.9 }]),
+    ).not.toContain('role="math"');
+    expect(withMath([{ id: 'm', bbox: box, spanIndices: [99], ariaLabel: 'x', confidence: 0.9 }])).not.toContain('role="math"');
+    const ok = withMath([{ id: 'm', bbox: box, spanIndices: [0, 1], ariaLabel: 'x squared', confidence: 0.9 }]);
+    expect(ok).toContain('role="math"');
+    expect(ok).toContain('aria-label="x squared"');
+  });
+
+  it('ships zero-ink CSS for the math landmark', () => {
+    const css = getBaseStylesheet();
+    const rule = /\.odv-pdf-inferred-math\s*\{([\s\S]*?)\}/.exec(css)?.[1] ?? '';
+    for (const decl of ['position: absolute', 'pointer-events: none', 'user-select: none', 'background: transparent']) {
+      expect(rule).toContain(decl);
+    }
+  });
+});

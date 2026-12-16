@@ -62,6 +62,7 @@ import {
   parseOdfModifiers,
   resolveOdfViewBox,
   type OdfTextInsets,
+  type OdfViewBox,
 } from './enhancedGeometry.js';
 
 /** Default canvas when the page layout declares no size: 16:9 at 10in x 5.625in. */
@@ -1262,14 +1263,20 @@ function parseSlide(
           const geomType = dr(geom, 'type');
           const preset = presetShapePath(geomType);
           const rawViewBox = sv(geom, 'viewBox');
-          const viewBox = resolveOdfViewBox(rawViewBox);
           const modifiers = parseOdfModifiers(dr(geom, 'modifiers'));
           const equationDefs = childElements(geom, ODF_NS.draw, 'equation')
             .map((eq) => ({ name: dr(eq, 'name') ?? '', formula: dr(eq, 'formula') ?? '0' }))
             .filter((eq) => eq.name !== '');
+          const viewBox: OdfViewBox = resolveOdfViewBox(rawViewBox);
+          // ODF 1.3 §19.171 (draw:formula): `logwidth`/`logheight` are the width and height of the
+          // path coordinate space, not `log10` of it. Google Slides exports `svg:viewBox="0 0 0 0"`,
+          // which resolves to the 21600 default space; `?f = logwidth` must then be 21600, not
+          // log10(21600) ≈ 4.33, or the full-bleed `ooxml-rect` path collapses to a sliver.
           const solved = evalOdfEquations(equationDefs, modifiers, viewBox, {
             hasstroke: gProps?.stroke === 'none' ? 0 : 1,
             hasfill: gProps?.fill === 'none' ? 0 : 1,
+            logwidth: viewBox.width,
+            logheight: viewBox.height,
           });
           const converted =
             rawPath !== undefined && rawPath.trim() !== ''

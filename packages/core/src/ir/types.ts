@@ -703,8 +703,14 @@ export interface FlowDocumentIR extends BaseDocumentIR {
   readonly comments?: Readonly<Record<string, CommentEntry>>;
   /** Word compatibility mode integer (`w:compatSetting[@w:name='compatibilityMode']`). */
   readonly compatibilityMode?: number;
-  /** Relevant document layout compatibility flags from word/settings.xml (w:compat). */
-  readonly compat?: { readonly noLeading?: boolean; readonly suppressTopSpacing?: boolean; readonly suppressTopSpacingWP?: boolean };
+  /** Relevant document layout compatibility flags from word/settings.xml (w:compat) or ODF settings.xml. */
+  readonly compat?: {
+    readonly noLeading?: boolean;
+    readonly suppressTopSpacing?: boolean;
+    readonly suppressTopSpacingWP?: boolean;
+    /** LibreOffice Writer ODF settings.xml `AddParaTableSpacingAtStart` (default true; false collapses Page-1 `fo:margin-top`). */
+    readonly addParaTableSpacingAtStart?: boolean;
+  };
   /** Document view zoom percentage clamped to `[10, 500]` (`w:zoom/@w:percent`). */
   readonly zoomPercent?: number;
 }
@@ -1157,13 +1163,43 @@ export interface PdfPageSemanticListItem {
   readonly spanIndices: readonly number[];
 }
 
+/** One cell of a {@link PdfPageSemanticBlock} of kind `'table'`. */
+export interface PdfPageSemanticTableCell {
+  /** Top-down page-point bounding box of the cell (non-overlapping with every other cell of the table). */
+  readonly bbox: PdfRect;
+  /** Indices into `PdfPage.textSpans` that sit in this cell (may be empty for blank cells). */
+  readonly spanIndices: readonly number[];
+  /** `true` for `<th>`-like cells (`columnheader` / `rowheader`). */
+  readonly isHeader: boolean;
+  /** Header scope; `'row'` makes the cell a `rowheader`, otherwise a header is a `columnheader`. */
+  readonly scope?: 'col' | 'row';
+  /** 0-based grid row of the cell's top edge (accounts for `rowSpan` cells from earlier rows). */
+  readonly rowIndex: number;
+  /** 0-based grid column of the cell's left edge (accounts for `rowSpan` cells from earlier rows). */
+  readonly colIndex: number;
+  readonly colSpan?: number;
+  readonly rowSpan?: number;
+}
+
+/** One row of a {@link PdfPageSemanticBlock} of kind `'table'`. */
+export interface PdfPageSemanticTableRow {
+  /** Union of the row's cell boxes. */
+  readonly bbox: PdfRect;
+  readonly isHeaderRow: boolean;
+  readonly cells: readonly PdfPageSemanticTableCell[];
+}
+
 /**
  * Semantic structure for Pages mode (fixed layout): which `PdfPage.textSpans` form a heading, paragraph, list,
- * blockquote or footnote. The renderer wraps the real `.odv-pdf-span` elements in absolutely positioned semantic
- * elements at `bbox` so painted pixels stay identical while assistive tech gets real document structure.
+ * blockquote, footnote or table. The renderer wraps the real `.odv-pdf-span` elements in absolutely positioned
+ * semantic elements at `bbox` so painted pixels stay identical while assistive tech gets real document structure.
+ *
+ * `kind: 'table'` is only emitted past a high-precision gate (author-tagged, or ruled / high-confidence inferred
+ * grids of at least 2 × 2 cells with valid, non-overlapping cell boxes) so ordinary multi-column prose is never
+ * mistaken for a table.
  */
 export interface PdfPageSemanticBlock {
-  readonly kind: 'heading' | 'paragraph' | 'list' | 'blockquote' | 'footnote';
+  readonly kind: 'heading' | 'paragraph' | 'list' | 'blockquote' | 'footnote' | 'table';
   /** Heading level (`kind === 'heading'`). */
   readonly level?: 1 | 2 | 3 | 4 | 5 | 6;
   /** `true` for `<ol>` (`kind === 'list'`). */
@@ -1176,8 +1212,34 @@ export interface PdfPageSemanticBlock {
   readonly spanIndices: readonly number[];
   /** List items (`kind === 'list'` only). */
   readonly items?: readonly PdfPageSemanticListItem[];
+  /** Table rows (`kind === 'table'` only). `spanIndices` is the union of every cell's spans. */
+  readonly rows?: readonly PdfPageSemanticTableRow[];
+  /** Total grid rows (`aria-rowcount`) of a `'table'`. */
+  readonly rowCount?: number;
+  /** Total grid columns (`aria-colcount`) of a `'table'`. */
+  readonly colCount?: number;
+  /** Optional visible caption text of a `'table'` (used as its accessible name). */
+  readonly caption?: string;
   /** `'struct-tree'` when author-tagged, otherwise `'inferred'`. */
   readonly source: 'struct-tree' | 'inferred';
+}
+
+/**
+ * A display (block) math expression inferred from scattered glyph fragments on a PDF page. In Pages mode the
+ * renderer emits a zero-ink `role="math"` landmark at `bbox` and hides the raw fragments in `spanIndices` from
+ * assistive tech (they stay painted and selectable).
+ */
+export interface PdfInferredMath {
+  readonly id: string;
+  /** Top-down page-point bounding box. */
+  readonly bbox: PdfRect;
+  /** Indices into `PdfPage.textSpans` that make up the raw equation glyphs. */
+  readonly spanIndices: readonly number[];
+  /** Spoken form, e.g. "x squared plus y squared equals z squared". */
+  readonly ariaLabel: string;
+  /** Presentation MathML for the expression. */
+  readonly mathml?: string;
+  readonly confidence: number;
 }
 
 export interface PdfPage {
@@ -1205,8 +1267,10 @@ export interface PdfPage {
   readonly spanOrder?: readonly number[];
   /** Indices into `textSpans` for running headers / footers / page numbers (hidden from assistive tech in Pages mode). */
   readonly artifactSpanIndices?: readonly number[];
-  /** Semantic blocks over `textSpans` for Pages-mode wrappers (headings, paragraphs, lists, footnotes). */
+  /** Semantic blocks over `textSpans` for Pages-mode wrappers (headings, paragraphs, lists, footnotes, tables). */
   readonly pageSemantics?: readonly PdfPageSemanticBlock[];
+  /** Display math landmarks inferred from scattered equation glyphs (Pages mode `role="math"`). */
+  readonly inferredMath?: readonly PdfInferredMath[];
 }
 
 /** Fixed-layout PDF (ISO 32000-1 / 32000-2) or OpenXPS / XPS 1.0 (ECMA-388) document. */

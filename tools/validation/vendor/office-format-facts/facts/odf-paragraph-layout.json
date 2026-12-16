@@ -233,6 +233,21 @@
         { "spec": "LibreOffice-ODF-extensions", "ref": "Writer line-height leading distribution and fixed-height clipping" }
       ],
       "confidence": "observed-in-LibreOffice"
+    },
+    {
+      "id": "odf.p.page1MarginTopPreserved",
+      "kind": "producer-behavior",
+      "subject": ["fo:margin-top", "text:p", "fo:break-before"],
+      "value": {
+        "page_1": "LibreOffice Writer preserves fo:margin-top above the first flow block of document Page 1 (unlike OOXML Word, which drops w:spacing/@w:before at Page 1 top)",
+        "continuation_pages": "on continuation pages 2+, LibreOffice Writer collapses fo:margin-top to zero at the top of the page after a soft page wrap"
+      },
+      "viewer_relevance": "applying OOXML Page 1 top-spacing collapse to ODT documents shifts the opening block upward compared to LibreOffice Writer 24.2",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.209 fo:margin-top" },
+        { "spec": "observation", "ref": "LibreOffice 24.2 Writer Page 1 preserved fo:margin-top vs Page 2+ collapse" }
+      ],
+      "confidence": "observed-in-LibreOffice"
     }
   ]
 }

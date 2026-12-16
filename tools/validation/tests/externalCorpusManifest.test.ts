@@ -17,15 +17,18 @@ const ALLOWED_PERMISSIVE_LICENSES = new Set([
 describe('external open-license dissertations manifest', () => {
   const manifest = loadExternalCorpusManifest(EXTERNAL_MANIFEST_PATH);
 
-  it('contains 100 real open-licensed academic entries across DOCX, ODT, PDF, PPTX, and ODP', () => {
+  it('contains 500 real open-licensed academic entries, 100 per DOCX, ODT, PDF, PPTX, and ODP', () => {
     expect(manifest.version).toBe(1);
-    expect(manifest.entries.length).toBe(100);
+    expect(manifest.entries.length).toBe(500);
     expect(manifest.count).toBe(manifest.entries.length);
-    expect(manifest.byFormat['docx']).toBeGreaterThanOrEqual(30);
-    expect(manifest.byFormat['odt']).toBeGreaterThanOrEqual(10);
-    expect(manifest.byFormat['pdf']).toBeGreaterThanOrEqual(30);
-    expect(manifest.byFormat['pptx']).toBeGreaterThanOrEqual(5);
-    expect(manifest.byFormat['odp']).toBeGreaterThanOrEqual(5);
+    expect(manifest.byFormat['docx']).toBe(100);
+    expect(manifest.byFormat['odt']).toBe(100);
+    expect(manifest.byFormat['pdf']).toBe(100);
+    expect(manifest.byFormat['pptx']).toBe(100);
+    expect(manifest.byFormat['odp']).toBe(100);
+    for (const fmt of ['docx', 'odt', 'pdf', 'pptx', 'odp']) {
+      expect(manifest.entries.filter((e) => e.format === fmt).length, `${fmt} entries`).toBe(100);
+    }
   });
 
   it('uses strictly permissive open-access licenses, HTTPS URLs, unique IDs, and checksums', () => {

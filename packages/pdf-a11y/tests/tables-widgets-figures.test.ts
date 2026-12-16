@@ -163,6 +163,141 @@ describe('tables.ts — Two-Tier Low-False-Positive Table Reconstruction', () =>
     expect(table.rows[1]!.cells.map((c) => c.text)).toEqual(['ODV', '12ms', '42MB']);
   });
 
+  it('merges a wrapped booktabs header and rejoins a centered word fragment', () => {
+    const page = makePage({
+      graphics: [
+        { kind: 'h-line', bbox: { x0: 300, y0: 100, x1: 560, y1: 100 }, strokeWidthPt: 1 },
+        { kind: 'h-line', bbox: { x0: 300, y0: 124, x1: 560, y1: 124 }, strokeWidthPt: 0.5 },
+        { kind: 'h-line', bbox: { x0: 300, y0: 168, x1: 560, y1: 168 }, strokeWidthPt: 1 },
+      ],
+      spans: [
+        span('stem', 'STEM', 430, 106, { fontSizePt: 8, bold: true, widthPt: 24 }),
+        span('multi', 'Multilin', 488, 106, { fontSizePt: 8, bold: true, widthPt: 32 }),
+        span('sys', 'System', 308, 112, { fontSizePt: 8, bold: true, widthPt: 28 }),
+        span('thesis', 'Thesis', 372, 112, { fontSizePt: 8, bold: true, widthPt: 24 }),
+        span('mean', 'Mean', 528, 112, { fontSizePt: 8, bold: true, widthPt: 18 }),
+        span('math', 'Math', 434, 118, { fontSizePt: 8, bold: true, widthPt: 16 }),
+        span('gual', 'gual', 496, 118, { fontSizePt: 8, bold: true, widthPt: 16 }),
+        span('b1', 'Baseline', 308, 140, { fontSizePt: 8, widthPt: 36 }),
+        span('b2', '71', 380, 140, { fontSizePt: 8, widthPt: 10 }),
+        span('b3', '58', 438, 140, { fontSizePt: 8, widthPt: 10 }),
+        span('b4', '49', 496, 140, { fontSizePt: 8, widthPt: 10 }),
+        span('b5', '59.3', 528, 140, { fontSizePt: 8, widthPt: 16 }),
+        span('c1', 'Pandoc', 308, 156, { fontSizePt: 8, widthPt: 28 }),
+        span('c2', '84', 380, 156, { fontSizePt: 8, widthPt: 10 }),
+        span('c3', '62', 438, 156, { fontSizePt: 8, widthPt: 10 }),
+        span('c4', '55', 496, 156, { fontSizePt: 8, widthPt: 10 }),
+        span('c5', '67.0', 528, 156, { fontSizePt: 8, widthPt: 16 }),
+      ],
+    });
+
+    const { tables } = detectTablesOnPage(page, 10);
+    expect(tables).toHaveLength(1);
+    const table = tables[0]!;
+    expect(table.provenance.rule).toBe('booktabs-table');
+    expect(table.rows).toHaveLength(3);
+    expect(table.rows[0]!.isHeaderRow).toBe(true);
+    expect(table.rows[0]!.cells.map((c) => c.text)).toEqual(['System', 'Thesis', 'STEM Math', 'Multilingual', 'Mean']);
+    expect(table.rows[1]!.cells.map((c) => c.text)).toEqual(['Baseline', '71', '58', '49', '59.3']);
+    expect(table.rows[2]!.isHeaderRow).toBe(false);
+  });
+
+  it('keeps the header above the first row rule and the row below the last, and splits a later rule stack', () => {
+    const col = (id: string, text: string, x: number, y: number, bold = false) =>
+      span(id, text, x, y, { fontSizePt: 10, widthPt: Math.max(18, text.length * 5.2), ...(bold ? { bold: true } : {}) });
+    const rule = (y: number) => ({ kind: 'h-line' as const, bbox: { x0: 50, y0: y, x1: 460, y1: y }, strokeWidthPt: 0.6 });
+    const page = makePage({
+      graphics: [200, 218, 236, 254, 340, 358, 376].map(rule),
+      spans: [
+        col('h0', 'Sofa', 60, 192, true),
+        col('h1', 'Rating', 170, 192, true),
+        col('h2', 'Winter', 280, 192, true),
+        col('h3', 'Notes', 380, 192, true),
+        col('a0', 'Red', 60, 210),
+        col('a1', 'High', 170, 210),
+        col('a2', 'Yes', 280, 210),
+        col('a3', 'Deadly', 380, 210),
+        col('b0', 'Blue', 60, 228),
+        col('b1', 'High', 170, 228),
+        col('b2', 'Yes', 280, 228),
+        col('b3', 'Good', 380, 228),
+        col('c0', 'October', 60, 262),
+        col('c1', 'Fast', 170, 262),
+        col('c2', 'Partial', 280, 262),
+        col('c3', 'OK', 380, 262),
+        col('d0', 'Kind', 60, 332, true),
+        col('d1', 'Score', 170, 332, true),
+        col('d2', 'Zone', 280, 332, true),
+        col('d3', 'Note', 380, 332, true),
+        col('e0', 'Oak', 60, 350),
+        col('e1', 'Low', 170, 350),
+        col('e2', 'No', 280, 350),
+        col('e3', 'Fine', 380, 350),
+      ],
+    });
+
+    const { tables } = detectTablesOnPage(page, 10);
+    expect(tables).toHaveLength(2);
+    const first = tables[0]!;
+    expect(first.provenance.rule).toBe('booktabs-table');
+    expect(first.rows[0]!.isHeaderRow).toBe(true);
+    expect(first.rows.map((row) => row.cells.map((cell) => cell.text))).toEqual([
+      ['Sofa', 'Rating', 'Winter', 'Notes'],
+      ['Red', 'High', 'Yes', 'Deadly'],
+      ['Blue', 'High', 'Yes', 'Good'],
+      ['October', 'Fast', 'Partial', 'OK'],
+    ]);
+    const second = tables[1]!;
+    expect(second.rows[0]!.cells.map((cell) => cell.text)).toEqual(['Kind', 'Score', 'Zone', 'Note']);
+    expect(second.rows[1]!.cells.map((cell) => cell.text)).toEqual(['Oak', 'Low', 'No', 'Fine']);
+  });
+
+  it('does not treat a bold first column as a header row', () => {
+    const page = makePage({
+      spans: [
+        span('h0', 'Field', 60, 100, { bold: true, widthPt: 30 }),
+        span('h1', 'A', 180, 100, { bold: true, widthPt: 12 }),
+        span('h2', 'B', 300, 100, { bold: true, widthPt: 12 }),
+        span('r1a', 'Name', 60, 118, { bold: true, widthPt: 30 }),
+        span('r1b', '1', 180, 118, { widthPt: 10 }),
+        span('r1c', '2', 300, 118, { widthPt: 10 }),
+        span('r2a', 'Name', 60, 136, { bold: true, widthPt: 30 }),
+        span('r2b', '3', 180, 136, { widthPt: 10 }),
+        span('r2c', '4', 300, 136, { widthPt: 10 }),
+      ],
+    });
+    const { tables } = detectTablesOnPage(page, 10);
+    expect(tables).toHaveLength(1);
+    expect(tables[0]!.provenance.rule).toBe('aligned-columns-table');
+    expect(tables[0]!.rows[0]!.isHeaderRow).toBe(false);
+    expect(tables[0]!.rows[1]!.cells.map((cell) => cell.text)).toEqual(['Name', '1', '2']);
+  });
+
+  it('detects borderless colon-label rows whose value touches the label', () => {
+    const page = makePage({
+      spans: [
+        span('l1', 'Supervisor: ', 200, 100, { bold: true, widthPt: 70 }),
+        span('v1', 'Ada Lovelace', 270, 100, { widthPt: 80 }),
+        span('ord', '1', 190, 124, { bold: true, widthPt: 8 }),
+        span('sup', 'st', 198, 120, { bold: true, widthPt: 10, fontSizePt: 7 }),
+        span('l2', ' Examiner: ', 208, 124, { bold: true, widthPt: 62 }),
+        span('v2', 'Grace Hopper', 270, 124, { widthPt: 72 }),
+        span('l3', 'Chair: ', 220, 148, { bold: true, widthPt: 50 }),
+        span('v3', 'Alan Turing', 270, 148, { widthPt: 70 }),
+      ],
+    });
+    const { tables } = detectTablesOnPage(page, 11);
+    expect(tables).toHaveLength(1);
+    const table = tables[0]!;
+    expect(table.provenance.rule).toBe('colon-label-table');
+    expect(table.rows[0]!.isHeaderRow).toBe(false);
+    expect(table.rows.map((row) => row.cells.map((cell) => cell.text))).toEqual([
+      ['Supervisor:', 'Ada Lovelace'],
+      ['1st Examiner:', 'Grace Hopper'],
+      ['Chair:', 'Alan Turing'],
+    ]);
+  });
+
   it('detects Tier 2 aligned-column whitespace tables and rejects 2-column prose and TOC dot-leaders', () => {
     // Valid Tier 2 table + 2-column prose block + TOC block
     const proseLeft = 'This is a long narrative paragraph in the left column of an academic paper.';

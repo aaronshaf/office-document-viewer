@@ -36,8 +36,12 @@ function findConfigItem(el: XmlElement, targetName: string, depth = 0): string |
   return undefined;
 }
 
-export function readSettings(archive: Archive, diag: DiagnosticCollector): { zoomPercent?: number } {
+export function readSettings(
+  archive: Archive,
+  diag: DiagnosticCollector,
+): { zoomPercent?: number; addParaTableSpacingAtStart?: boolean } {
   if (!hasPart(archive, 'settings.xml')) return {};
+  const result: { zoomPercent?: number; addParaTableSpacingAtStart?: boolean } = {};
   try {
     const root = parseXml(getPartText(archive, 'settings.xml'), 'settings.xml');
     const settings = childElements(root, ODF_NS.office, 'settings')[0];
@@ -49,8 +53,15 @@ export function readSettings(archive: Archive, diag: DiagnosticCollector): { zoo
         if (rawZoom !== undefined) {
           const n = Number.parseFloat(rawZoom);
           if (Number.isFinite(n) && n > 0) {
-            return { zoomPercent: Math.max(10, Math.min(500, Math.round(n))) };
+            result.zoomPercent = Math.max(10, Math.min(500, Math.round(n)));
           }
+        }
+      } else if (name === 'ooo:configuration-settings' || name === 'configuration-settings') {
+        const rawAddStart = findConfigItem(set, 'AddParaTableSpacingAtStart');
+        if (rawAddStart !== undefined) {
+          const lower = rawAddStart.toLowerCase();
+          if (lower === 'true' || lower === '1') result.addParaTableSpacingAtStart = true;
+          else if (lower === 'false' || lower === '0') result.addParaTableSpacingAtStart = false;
         }
       }
     }
@@ -58,7 +69,7 @@ export function readSettings(archive: Archive, diag: DiagnosticCollector): { zoo
     if (!(error instanceof DocumentParseError)) throw error;
     diag.warn(error.code, 'settings.xml', `Settings could not be parsed: ${error.message}`);
   }
-  return {};
+  return result;
 }
 
 export function readMetadata(

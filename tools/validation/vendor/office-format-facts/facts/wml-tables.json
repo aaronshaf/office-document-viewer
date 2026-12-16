@@ -354,6 +354,35 @@
         { "spec": "observation", "ref": "Microsoft Word and LibreOffice Writer paginated rendering of wide fixed-width tables" }
       ],
       "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.tbl.tblIndOverrideAndSigned",
+      "kind": "behavior",
+      "subject": ["w:tblPr/w:tblInd", "w:tblStyle", "w:style/w:tblPr"],
+      "value": {
+        "signed_offset": "w:tblInd accepts signed twip values (including negative indents shifting the leading table edge left)",
+        "explicit_zero_override": "explicit direct w:tblInd with w:w='0' cancels any inherited table-style indent, whereas omitting w:tblInd allows style inheritance"
+      },
+      "viewer_relevance": "treating w:w='0' as absent or falsy leaves table-style indents active when a table explicitly zeros its indent",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.4.51 w:tblInd, §17.7.6 Table Styles" },
+        { "spec": "observation", "ref": "office-document-viewer Wave 29 signed w:tblInd and explicit w:w='0' style override" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.tbl.tblWAutoOverridesStyle",
+      "kind": "behavior",
+      "subject": ["w:tblPr/w:tblW", "w:tblStyle"],
+      "value": {
+        "direct_auto": "direct w:tblPr/w:tblW with w:type='auto' overrides a referenced table style's w:tblW (such as dxa or pct) and must not inherit it"
+      },
+      "viewer_relevance": "inheriting a table style's fixed or percentage w:tblW when direct markup specifies w:type='auto' forces wrong table widths",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.4.63 w:tblW, §17.7.6 Table Styles" },
+        { "spec": "observation", "ref": "office-document-viewer Wave 29 direct w:tblW w:type='auto' vs tblStyle precedence" }
+      ],
+      "confidence": "spec-stated"
     }
   ]
 }

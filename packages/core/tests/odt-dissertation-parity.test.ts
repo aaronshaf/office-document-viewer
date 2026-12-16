@@ -186,4 +186,38 @@ describe('ODT dissertation layout parity', () => {
     expect(bodyPara?.style.lineHeight).toBeCloseTo(1.15, 5);
     expect(bodyPara?.style.lineHeightRule).toBe('auto');
   });
+
+  it('parses settings.xml AddParaTableSpacingAtStart alongside ZoomFactor', () => {
+    const makeSettings = (addStart: string): string => `<?xml version="1.0"?>
+      <office:document-settings xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:config="urn:oasis:names:tc:opendocument:xmlns:config:1.0">
+        <office:settings>
+          <config:config-item-set config:name="ooo:view-settings">
+            <config:config-item config:name="ZoomFactor" config:type="short">125</config:config-item>
+          </config:config-item-set>
+          <config:config-item-set config:name="ooo:configuration-settings">
+            <config:config-item config:name="AddParaTableSpacingAtStart" config:type="boolean">${addStart}</config:config-item>
+          </config:config-item-set>
+        </office:settings>
+      </office:document-settings>`;
+
+    const withFalse = parseOdt(
+      zipSync({
+        mimetype: strToU8('application/vnd.oasis.opendocument.text'),
+        'content.xml': strToU8(body(`<text:p>Body</text:p>`)),
+        'settings.xml': strToU8(makeSettings('false')),
+      }),
+    );
+    expect(withFalse.zoomPercent).toBe(125);
+    expect(withFalse.compat?.addParaTableSpacingAtStart).toBe(false);
+
+    const withTrue = parseOdt(
+      zipSync({
+        mimetype: strToU8('application/vnd.oasis.opendocument.text'),
+        'content.xml': strToU8(body(`<text:p>Body</text:p>`)),
+        'settings.xml': strToU8(makeSettings('true')),
+      }),
+    );
+    expect(withTrue.zoomPercent).toBe(125);
+    expect(withTrue.compat?.addParaTableSpacingAtStart).toBe(true);
+  });
 });

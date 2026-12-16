@@ -7,6 +7,7 @@ import {
   type PdfImagePlacement,
   type PdfInferredFigure,
   type PdfPage,
+  type PdfInferredMath,
   type PdfPageSemanticBlock,
   type PdfLinearGradient,
   type PdfRadialGradient,
@@ -734,6 +735,8 @@ interface SpanPlacement {
   readonly originYPt?: number;
   /** Running header / footer / page number: hidden from assistive tech, still visible and selectable. */
   readonly artifact?: boolean;
+  /** Raw scattered equation glyph covered by a `role="math"` landmark: hidden from AT, still visible and selectable. */
+  readonly mathRaw?: boolean;
 }
 
 function spanFontDescriptor(
@@ -824,7 +827,10 @@ function renderTextSpan(
     ...(embeddedPdfFont ? ['data-pdf-embedded="1"'] : []),
     ...(rot !== undefined && rot !== 0 ? [`data-pdf-rot="${rot}"`] : []),
   ].join(' ');
-  const artifactAttrs = placement.artifact === true ? ' aria-hidden="true" data-pdf-artifact="true"' : '';
+  const artifactAttrs =
+    (placement.artifact === true || placement.mathRaw === true ? ' aria-hidden="true"' : '') +
+    (placement.artifact === true ? ' data-pdf-artifact="true"' : '') +
+    (placement.mathRaw === true ? ' data-pdf-math-raw="true"' : '');
   return `<span class="odv-pdf-span${rotatedClass}"${artifactAttrs} ${dataAttrs} style="${escapeAttr(decls.join('; '))}">${escapeHtml(span.text)}</span>`;
 }
 
@@ -1043,6 +1049,23 @@ interface SemItemPlan {
   readonly members: readonly number[];
 }
 
+interface SemTableCellPlan {
+  readonly bbox: SemBox;
+  /** Positions in the ordered horizontal list. */
+  readonly members: readonly number[];
+  readonly role: 'cell' | 'columnheader' | 'rowheader';
+  /** 0-based grid coordinates. */
+  readonly rowIndex: number;
+  readonly colIndex: number;
+  readonly colSpan: number;
+  readonly rowSpan: number;
+}
+
+interface SemTableRowPlan {
+  readonly rowIndex: number;
+  readonly cells: readonly SemTableCellPlan[];
+}
+
 type SemBlockTag = 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6' | 'p' | 'blockquote' | 'aside';
 
 type SemPlan =
@@ -1060,7 +1083,96 @@ type SemPlan =
       readonly start: number | undefined;
       readonly source: 'struct-tree' | 'inferred';
       readonly items: readonly SemItemPlan[];
+    }
+  | {
+      readonly kind: 'table';
+      readonly source: 'struct-tree' | 'inferred';
+      readonly rowCount: number;
+      readonly colCount: number;
+      readonly caption: string | undefined;
+      readonly rows: readonly SemTableRowPlan[];
     };
+
+/** Slack (pt) between a span's own centre and its cell box: the core maps spans with approximate metrics. */
+const SEM_TABLE_CELL_SLACK_PT = 3;
+/** Every table cell must keep at least this many spans overall, else the grid does not describe the text. */
+const SEM_TABLE_MIN_MEMBERS = 2;
+
+function planSemanticTable(
+  block: PdfPageSemanticBlock,
+  claimed: ReadonlySet<number>,
+  posByIdx: ReadonlyMap<number, number>,
+  geoAt: (pos: number) => SemSpanGeo,
+): SemPlan | undefined {
+  const rows = block.rows;
+  if (rows === undefined || rows.length === 0) return undefined;
+  const taken = new Set<number>();
+  const rowPlans: SemTableRowPlan[] = [];
+  let withMembers = 0;
+  let total = 0;
+  let maxRow = 0;
+  let maxCol = 0;
+  for (const row of rows) {
+    const cellPlans: SemTableCellPlan[] = [];
+    for (const cell of row.cells) {
+      if (!isUsableSemBox(cell.bbox)) return undefined;
+      const members: number[] = [];
+      for (const idx of cell.spanIndices) {
+        const pos = posByIdx.get(idx);
+        if (pos === undefined || claimed.has(pos) || taken.has(pos)) continue;
+        const g = geoAt(pos);
+        if (g.left < 0 || g.top < 0) continue;
+        const cx = (g.left + g.right) / 2;
+        const cy = (g.top + g.bottom) / 2;
+        if (
+          cx < cell.bbox.x0 - SEM_TABLE_CELL_SLACK_PT ||
+          cx > cell.bbox.x1 + SEM_TABLE_CELL_SLACK_PT ||
+          cy < cell.bbox.y0 - SEM_TABLE_CELL_SLACK_PT ||
+          cy > cell.bbox.y1 + SEM_TABLE_CELL_SLACK_PT
+        ) {
+          continue;
+        }
+        taken.add(pos);
+        members.push(pos);
+      }
+      members.sort((a, b) => a - b);
+      if (members.length > 0) withMembers += 1;
+      total += members.length;
+      const colSpan = Math.max(1, cell.colSpan ?? 1);
+      const rowSpan = Math.max(1, cell.rowSpan ?? 1);
+      maxRow = Math.max(maxRow, cell.rowIndex + rowSpan);
+      maxCol = Math.max(maxCol, cell.colIndex + colSpan);
+      cellPlans.push({
+        bbox: { x0: cell.bbox.x0, y0: cell.bbox.y0, x1: cell.bbox.x1, y1: cell.bbox.y1 },
+        members,
+        role: cell.isHeader ? (cell.scope === 'row' ? 'rowheader' : 'columnheader') : 'cell',
+        rowIndex: cell.rowIndex,
+        colIndex: cell.colIndex,
+        colSpan,
+        rowSpan,
+      });
+    }
+    if (cellPlans.length === 0) continue;
+    rowPlans.push({ rowIndex: Math.min(...cellPlans.map((c) => c.rowIndex)), cells: cellPlans });
+  }
+  if (rowPlans.length === 0 || withMembers < 2 || total < SEM_TABLE_MIN_MEMBERS) return undefined;
+  const declaredRows = block.rowCount ?? maxRow;
+  const declaredCols = block.colCount ?? maxCol;
+  return {
+    kind: 'table',
+    source: block.source,
+    rowCount: Math.max(declaredRows, maxRow),
+    colCount: Math.max(declaredCols, maxCol),
+    caption: block.caption,
+    rows: rowPlans,
+  };
+}
+
+function semPlanMembers(plan: SemPlan): number[] {
+  if (plan.kind === 'block') return [...plan.members];
+  if (plan.kind === 'list') return plan.items.flatMap((it) => it.members);
+  return plan.rows.flatMap((row) => row.cells.flatMap((cell) => cell.members));
+}
 
 /** Blink stores layout lengths in 1/64 px; origins on that grid keep `origin + offset` bit-identical to the direct position. */
 function snapDownToLayoutGridPt(valuePt: number): number {
@@ -1200,7 +1312,17 @@ function planSemanticWrappers(
     return [...new Set(out)].sort((a, b) => a - b);
   };
 
+  // Tables first: they are the highest-precision claim on their spans (a paragraph pass must not swallow cells).
   for (const block of semantics) {
+    if (block.kind !== 'table') continue;
+    const plan = planSemanticTable(block, claimed, posByIdx, geoAt);
+    if (plan === undefined) continue;
+    for (const pos of semPlanMembers(plan)) claimed.add(pos);
+    plans.push(plan);
+  }
+
+  for (const block of semantics) {
+    if (block.kind === 'table') continue;
     if (block.kind === 'list') {
       const itemPlans: Array<{ readonly itemIndex: number; readonly item: SemItemPlan }> = [];
       (block.items ?? []).forEach((item, itemIndex) => {
@@ -1276,6 +1398,63 @@ function semBoxStyle(left: number, top: number, width: number, height: number): 
   return `left: ${pt(left)}; top: ${pt(top)}; width: ${pt(Math.max(0, width))}; height: ${pt(Math.max(0, height))}`;
 }
 
+/**
+ * ARIA table grid: `div[role=table] > div[role=row] > div[role=cell|columnheader|rowheader]`, every level an exact-bbox
+ * absolutely positioned box (never `display: table` / `contents`). Each origin is the grid-snapped minimum of its own
+ * box and everything inside it, and every child offset is `childOrigin - parentOrigin`, so the sum down to a span is
+ * its original page coordinate and painted pixels do not move.
+ */
+function renderSemanticTable(
+  plan: Extract<SemPlan, { readonly kind: 'table' }>,
+  geos: readonly SemSpanGeo[],
+  spanHtml: (pos: number, placement?: SpanPlacement) => string,
+): string {
+  const rowData = plan.rows.map((row) => {
+    const cells = row.cells.map((cell) => ({
+      cell,
+      origin: semOrigin(cell.bbox, cell.members.map((p) => geos[p]!)),
+    }));
+    const x = Math.min(...cells.map((c) => c.origin.x));
+    const y = Math.min(...cells.map((c) => c.origin.y));
+    const x1 = Math.max(...cells.map((c) => c.cell.bbox.x1));
+    const y1 = Math.max(...cells.map((c) => c.cell.bbox.y1));
+    return { row, cells, origin: { x, y }, x1, y1 };
+  });
+  const tx = Math.min(...rowData.map((r) => r.origin.x));
+  const ty = Math.min(...rowData.map((r) => r.origin.y));
+  const tx1 = Math.max(...rowData.map((r) => r.x1));
+  const ty1 = Math.max(...rowData.map((r) => r.y1));
+  const rowsHtml = rowData
+    .map((rd) => {
+      const cellsHtml = rd.cells
+        .map(({ cell, origin }) => {
+          const inner = cell.members
+            .map((pos) => spanHtml(pos, { originXPt: origin.x, originYPt: origin.y }))
+            .join('');
+          const style = semBoxStyle(
+            origin.x - rd.origin.x,
+            origin.y - rd.origin.y,
+            cell.bbox.x1 - origin.x,
+            cell.bbox.y1 - origin.y,
+          );
+          const spanAttrs =
+            (cell.colSpan > 1 ? ` aria-colspan="${cell.colSpan}"` : '') +
+            (cell.rowSpan > 1 ? ` aria-rowspan="${cell.rowSpan}"` : '');
+          return `<div class="odv-pdf-sem-cell" role="${cell.role}" aria-colindex="${cell.colIndex + 1}"${spanAttrs} style="${escapeAttr(style)}">${inner}</div>`;
+        })
+        .join('');
+      const style = semBoxStyle(rd.origin.x - tx, rd.origin.y - ty, rd.x1 - rd.origin.x, rd.y1 - rd.origin.y);
+      return `<div class="odv-pdf-sem-row" role="row" aria-rowindex="${rd.row.rowIndex + 1}" style="${escapeAttr(style)}">${cellsHtml}</div>`;
+    })
+    .join('');
+  const style = semBoxStyle(tx, ty, tx1 - tx, ty1 - ty);
+  const label =
+    plan.caption !== undefined && plan.caption.trim() !== ''
+      ? ` aria-label="${escapeAttr(plan.caption.trim())}"`
+      : '';
+  return `<div class="odv-pdf-sem-table" role="table"${label} aria-rowcount="${plan.rowCount}" aria-colcount="${plan.colCount}" data-pdf-sem="table" data-a11y-source="${plan.source}" style="${escapeAttr(style)}">${rowsHtml}</div>`;
+}
+
 function renderSemanticPlan(
   plan: SemPlan,
   geos: readonly SemSpanGeo[],
@@ -1290,6 +1469,7 @@ function renderSemanticPlan(
     const role = plan.tag === 'aside' ? ' role="doc-footnote"' : '';
     return `<${plan.tag} class="odv-pdf-sem-block"${role} data-pdf-sem="${plan.semKind}" data-a11y-source="${plan.source}" style="${escapeAttr(style)}">${inner}</${plan.tag}>`;
   }
+  if (plan.kind === 'table') return renderSemanticTable(plan, geos, spanHtml);
   const itemOrigins = plan.items.map((it) => semOrigin(it.bbox, it.members.map((p) => geos[p]!)));
   const ulX = Math.min(...itemOrigins.map((o) => o.x));
   const ulY = Math.min(...itemOrigins.map((o) => o.y));
@@ -1342,6 +1522,8 @@ function renderTextLayer(
     page.artifactSpanIndices !== undefined && page.artifactSpanIndices.length > 0
       ? new Set(page.artifactSpanIndices)
       : undefined;
+  const mathRawIndices = new Set<number>();
+  for (const m of visibleInferredMath(page, visibility)) for (const idx of m.spanIndices) mathRawIndices.add(idx);
   const spanIndexOf = new Map<PdfTextSpan, number>();
   page.textSpans.forEach((span, idx) => spanIndexOf.set(span, idx));
 
@@ -1353,6 +1535,7 @@ function renderTextLayer(
       rotated.push(
         renderTextSpan(item, page.pageNumber, options, doc.fonts, doc.assets, {
           artifact: artifactIndices?.has(idx) === true,
+          mathRaw: mathRawIndices.has(idx),
         }),
       );
     } else {
@@ -1364,6 +1547,7 @@ function renderTextLayer(
     return renderTextSpan(item, page.pageNumber, options, doc.fonts, doc.assets, {
       ...placement,
       artifact: artifactIndices?.has(idx) === true,
+      mathRaw: mathRawIndices.has(idx),
     });
   };
 
@@ -1392,8 +1576,7 @@ function renderTextLayer(
     const planAt = new Map<number, SemPlan>();
     const claimedPos = new Set<number>();
     for (const plan of plans) {
-      const all =
-        plan.kind === 'block' ? plan.members : plan.items.flatMap((it) => it.members);
+      const all = semPlanMembers(plan);
       for (const pos of all) claimedPos.add(pos);
       planAt.set(Math.min(...all), plan);
     }
@@ -1846,6 +2029,39 @@ function renderPagesFigureLandmarks(page: PdfPage): string {
     .join('');
 }
 
+/** Display-math regions worth a landmark: valid box, a spoken label, and at least one glyph actually rendered. */
+function visibleInferredMath(
+  page: PdfPage,
+  visibility: ReadonlyMap<string, boolean>,
+): readonly PdfInferredMath[] {
+  const claimed = new Set<number>();
+  const out: PdfInferredMath[] = [];
+  for (const m of page.inferredMath ?? []) {
+    if (m.ariaLabel.trim() === '' || !isUsableSemBox(m.bbox)) continue;
+    const spanIndices = m.spanIndices.filter((idx) => {
+      const span = page.textSpans[idx];
+      return span !== undefined && isOcgVisible(visibility, span.ocgId) && !claimed.has(idx);
+    });
+    if (spanIndices.length === 0) continue;
+    for (const idx of spanIndices) claimed.add(idx);
+    out.push({ ...m, spanIndices });
+  }
+  return out;
+}
+
+/**
+ * Pages mode: zero-ink `role="math"` landmarks over inferred display equations. The scattered raw glyphs they cover
+ * are `aria-hidden` (still painted and selectable), so assistive tech reads one clean description instead.
+ */
+function renderPagesMathLandmarks(page: PdfPage, visibility: ReadonlyMap<string, boolean>): string {
+  return visibleInferredMath(page, visibility)
+    .map(
+      (m) =>
+        `<div class="odv-pdf-inferred-math" role="math" aria-label="${escapeAttr(m.ariaLabel.trim())}" data-a11y-source="inferred" style="${escapeAttr(rectBoxStyle(m.bbox))}"></div>`,
+    )
+    .join('');
+}
+
 function renderFixedPage(
   page: PdfPage,
   doc: PdfDocumentIR,
@@ -1860,6 +2076,7 @@ function renderFixedPage(
     renderTextLayer(page, options, doc, visibility) +
     renderFormLayer(page) +
     renderPagesFigureLandmarks(page) +
+    renderPagesMathLandmarks(page, visibility) +
     '</section>'
   );
 }

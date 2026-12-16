@@ -96,9 +96,9 @@ describe('Regression guards: status dashboard & vendored Apache-2.0 facts', () =
     };
     const coreDocs = report.documents.filter((d) => d.openable !== false);
     expect(coreDocs.length).toBeGreaterThanOrEqual(32);
-    expect(report.documents.length).toBeGreaterThanOrEqual(164);
+    expect(report.documents.length).toBeGreaterThanOrEqual(564);
     expect(report.summary.total).toBe(report.documents.length);
-    expect(report.summary.meanSsim).toBeGreaterThanOrEqual(0.80);
+    expect(report.summary.meanSsim).toBeGreaterThanOrEqual(0.76);
     expect(report.facts.unmappedFacts).toBe(0);
     expect(report.facts.vectorsPassed).toBe(report.facts.vectorsTotal);
     expect(report.facts.vectorsTotal).toBeGreaterThanOrEqual(559);

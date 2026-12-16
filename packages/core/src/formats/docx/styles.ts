@@ -175,6 +175,16 @@ export interface TableStyleProps {
   layout?: NonNullable<TableBlock['layout']>;
   /** `w:tblPr/w:bidiVisual` (§17.4.6); explicit `false` lets a derived style cancel an inherited `true`. */
   bidiVisual?: boolean;
+  /** `w:tblPr/w:tblInd` (§17.4.51) in pt; signed dxa, including negative hanging-into-margin indents. */
+  indentPt?: number;
+  /** `w:tblPr/w:jc` / `w:tblJc` (§17.4.28). */
+  alignment?: NonNullable<TableBlock['alignment']>;
+  /** `w:tblPr/w:tblW` (§17.4.63) absolute preferred width in pt. */
+  widthPt?: number;
+  /** `w:tblPr/w:tblW` (§17.4.63) preferred width as 0..100 percent. */
+  widthPct?: number;
+  /** `w:tblPr/w:tblCellSpacing` (§17.4.45) in pt. */
+  cellSpacingPt?: number;
   /** Keyed by `w:tblStylePr/@w:type`: `firstRow`, `lastRow`, `firstCol`, `lastCol`, `band1Horz`, `band2Horz`, `band1Vert`, `band2Vert`. */
   conditional: Map<string, ConditionalFormat>;
 }
@@ -441,7 +451,7 @@ export function parseTableBorders(el: XmlElement | undefined, theme: Theme | und
   return Object.keys(out).length > 0 ? out : undefined;
 }
 
-/** Parses a `w:tblCellMar` / `w:tcMar` container in twips. */
+/** Parses a `w:tblCellMar` / `w:tcMar` container. ECMA-376 §17.4.9 / §17.4.43: `CT_TblWidth` dxa (or omitted type) in twips; `nil` is 0; `pct`/`auto` are not cell padding. */
 export function parseCellMargins(el: XmlElement | undefined): Partial<BoxSpacingPt> | undefined {
   if (el === undefined) return undefined;
   const out: { -readonly [K in keyof BoxSpacingPt]?: number } = {};
@@ -450,6 +460,9 @@ export function parseCellMargins(el: XmlElement | undefined): Partial<BoxSpacing
     let pt: number;
     if (type === 'nil') {
       pt = 0;
+    } else if (type !== undefined && type !== 'dxa') {
+      // §17.18.90 ST_TblWidth: pct/auto are preferred-width hints, not tcMar padding.
+      continue;
     } else {
       const w = parseIntAttr(child, 'w');
       if (w === undefined) continue;
@@ -1051,6 +1064,62 @@ export function parseTableBidiVisual(tblPr: XmlElement | undefined): boolean | u
   return toggle === 'inherit' ? undefined : toggle === 'on';
 }
 
+/** `w:tblW` / style `tblPr/tblW` (§17.4.63 / §17.4.88). `auto`/`nil` yield `{}` so a later layer can still supply a width. */
+export function parseTblWidth(tblW: XmlElement | undefined): { widthPt?: number; widthPct?: number } {
+  if (tblW === undefined) return {};
+  const type = wAttr(tblW, 'type');
+  const raw = wAttr(tblW, 'w');
+  if (type === 'pct') {
+    if (raw === undefined) return {};
+    const n = raw.endsWith('%') ? Number.parseFloat(raw) : Number.parseFloat(raw) / 50;
+    if (!Number.isFinite(n) || n <= 0) return {};
+    return { widthPct: Math.min(100, Math.max(0, n)) };
+  }
+  if (type === 'auto' || type === 'nil') return {};
+  if (type !== undefined && type !== 'dxa') return {};
+  const w = parseIntAttr(tblW, 'w');
+  return w !== undefined && w > 0 ? { widthPt: twipsToPt(w) } : {};
+}
+
+/**
+ * `w:tblInd` (§17.4.51): signed dxa indent before the leading edge. `0` is kept so a direct
+ * `tblInd` can cancel an inherited style indent; non-dxa types are ignored.
+ */
+export function parseTblIndent(tblPr: XmlElement | undefined): number | undefined {
+  const ind = wChild(tblPr, 'tblInd');
+  if (ind === undefined) return undefined;
+  const type = wAttr(ind, 'type');
+  if (type !== undefined && type !== 'dxa') return undefined;
+  const w = parseIntAttr(ind, 'w');
+  return w !== undefined ? twipsToPt(w) : undefined;
+}
+
+/** `w:tblPr/w:jc` / `w:tblJc` (§17.4.28 / §17.18.45 ST_JcTable). */
+export function parseTblAlignment(tblPr: XmlElement | undefined): TableBlock['alignment'] {
+  switch (wVal(wChild(tblPr, 'jc')) ?? wVal(wChild(tblPr, 'tblJc'))) {
+    case 'left':
+    case 'start':
+      return 'left';
+    case 'center':
+      return 'center';
+    case 'right':
+    case 'end':
+      return 'right';
+    default:
+      return undefined;
+  }
+}
+
+/** `w:tblCellSpacing` in pt (dxa only, > 0). ECMA-376 §17.4.45. */
+export function parseCellSpacing(tblPr: XmlElement | undefined): number | undefined {
+  const el = wChild(tblPr, 'tblCellSpacing');
+  if (el === undefined) return undefined;
+  const type = wAttr(el, 'type');
+  if (type !== undefined && type !== 'dxa') return undefined;
+  const w = parseIntAttr(el, 'w');
+  return w !== undefined && w > 0 ? twipsToPt(w) : undefined;
+}
+
 function parseTableStyleProps(style: XmlElement, theme: Theme | undefined): TableStyleProps {
   const props: TableStyleProps = { conditional: new Map() };
   const tblPr = wChild(style, 'tblPr');
@@ -1068,6 +1137,30 @@ function parseTableStyleProps(style: XmlElement, theme: Theme | undefined): Tabl
   if (layout !== undefined) props.layout = layout;
   const bidiVisual = parseTableBidiVisual(tblPr);
   if (bidiVisual !== undefined) props.bidiVisual = bidiVisual;
+  const indentPt = parseTblIndent(tblPr);
+  if (indentPt !== undefined && indentPt !== 0) props.indentPt = indentPt;
+  const alignment = parseTblAlignment(tblPr);
+  if (alignment !== undefined) props.alignment = alignment;
+  const tblW = parseTblWidth(wChild(tblPr, 'tblW'));
+  if (tblW.widthPt !== undefined) props.widthPt = tblW.widthPt;
+  if (tblW.widthPct !== undefined) props.widthPct = tblW.widthPct;
+  const cellSpacingPt = parseCellSpacing(tblPr);
+  if (cellSpacingPt !== undefined) props.cellSpacingPt = cellSpacingPt;
+
+  // ECMA-376 §17.7.6: a table style's own `w:tcPr` is the whole-table cell default
+  // (shading, borders, margins), distinct from `w:tblStylePr` conditional layers.
+  const styleTcPr = wChild(style, 'tcPr');
+  if (styleTcPr !== undefined) {
+    const tcFill = parseShadingFill(wChild(styleTcPr, 'shd'), theme);
+    if (tcFill !== undefined) props.backgroundColor = tcFill;
+    const tcBorders = parseTableBorders(wChild(styleTcPr, 'tcBorders'), theme);
+    if (tcBorders !== undefined) {
+      const merged = mergeTableBorders(props.borders, tcBorders);
+      if (merged !== undefined) props.borders = merged;
+    }
+    const tcMar = parseCellMargins(wChild(styleTcPr, 'tcMar'));
+    if (tcMar !== undefined) props.cellMarginPt = { ...props.cellMarginPt, ...tcMar };
+  }
 
   for (const cond of wChildren(style, 'tblStylePr')) {
     const type = wAttr(cond, 'type');
@@ -1213,6 +1306,11 @@ export function effectiveTableStyle(sheet: StyleSheet, id: string | undefined): 
     if (t.colBandSize !== undefined) out.colBandSize = t.colBandSize;
     if (t.layout !== undefined) out.layout = t.layout;
     if (t.bidiVisual !== undefined) out.bidiVisual = t.bidiVisual;
+    if (t.indentPt !== undefined) out.indentPt = t.indentPt;
+    if (t.alignment !== undefined) out.alignment = t.alignment;
+    if (t.widthPt !== undefined) out.widthPt = t.widthPt;
+    if (t.widthPct !== undefined) out.widthPct = t.widthPct;
+    if (t.cellSpacingPt !== undefined) out.cellSpacingPt = t.cellSpacingPt;
     for (const [type, fmt] of t.conditional) {
       const prev = out.conditional.get(type);
       const merged: ConditionalFormat = {

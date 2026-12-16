@@ -13,10 +13,14 @@ import {
   mergeRunProps,
   parseBandSize,
   parseCellMargins,
+  parseCellSpacing,
   parseShadingFill,
   parseTableBidiVisual,
   parseTableLayout,
   parseTableBorders,
+  parseTblAlignment,
+  parseTblIndent,
+  parseTblWidth,
   type ConditionalFormat,
   type TableBorders,
   type TableLayer,
@@ -146,43 +150,6 @@ export function parseCnfStyle(el: XmlElement | undefined): Set<string> | undefin
   return keys.size > 0 ? keys : undefined;
 }
 
-function parseTblWidth(tblW: XmlElement | undefined): { widthPt?: number; widthPct?: number } {
-  if (tblW === undefined) return {};
-  const type = wAttr(tblW, 'type');
-  const raw = wAttr(tblW, 'w');
-  if (type === 'pct') {
-    if (raw === undefined) return {};
-    const n = raw.endsWith('%') ? Number.parseFloat(raw) : Number.parseFloat(raw) / 50;
-    if (!Number.isFinite(n) || n <= 0) return {};
-    return { widthPct: Math.min(100, Math.max(0, n)) };
-  }
-  const w = widthOf(tblW);
-  return w !== undefined ? { widthPt: w } : {};
-}
-
-function parseTblAlignment(tblPr: XmlElement | undefined): TableBlock['alignment'] {
-  switch (wVal(wChild(tblPr, 'jc')) ?? wVal(wChild(tblPr, 'tblJc'))) {
-    case 'left':
-    case 'start':
-      return 'left';
-    case 'center':
-      return 'center';
-    case 'right':
-    case 'end':
-      return 'right';
-    default:
-      return undefined;
-  }
-}
-
-function parseTblIndent(tblPr: XmlElement | undefined): number | undefined {
-  const ind = wChild(tblPr, 'tblInd');
-  if (ind === undefined) return undefined;
-  const type = wAttr(ind, 'type');
-  if (type !== undefined && type !== 'dxa') return undefined;
-  const w = parseIntAttr(ind, 'w');
-  return w !== undefined && w !== 0 ? twipsToPt(w) : undefined;
-}
 
 /**
  * `ST_Border` `nil` / `none` is kept as an explicit `style: 'none'` edge: it wins the precedence merge, so the
@@ -271,15 +238,6 @@ function isNonEmptyBlock(block: BlockNode): boolean {
   return false;
 }
 
-/** `w:tblCellSpacing` in pt (dxa only, > 0). */
-function parseCellSpacing(tblPr: XmlElement | undefined): number | undefined {
-  const el = wChild(tblPr, 'tblCellSpacing');
-  if (el === undefined) return undefined;
-  const type = wAttr(el, 'type');
-  if (type !== undefined && type !== 'dxa') return undefined;
-  const w = parseIntAttr(el, 'w');
-  return w !== undefined && w > 0 ? twipsToPt(w) : undefined;
-}
 
 /**
  * Parses `w:tbl`. `vMerge` chains are collapsed into exact `rowSpan`s and continuation cells are omitted;
@@ -300,10 +258,21 @@ export function parseTable(el: XmlElement, ctx: DocxContext, parseCellBlocks: Ce
   const tableBorders: TableBorders = { ...styleBorders, ...(directBorders ?? {}) };
   const tableMargins: Partial<BoxSpacingPt> = { ...(tstyle.cellMarginPt ?? {}), ...(parseCellMargins(wChild(tblPr, 'tblCellMar')) ?? {}) };
   const tableFill = parseShadingFill(wChild(tblPr, 'shd'), ctx.theme) ?? tstyle.backgroundColor;
-  const tblW = parseTblWidth(wChild(tblPr, 'tblW'));
-  const tblAlign = parseTblAlignment(tblPr);
-  const tblIndent = parseTblIndent(tblPr);
-  const cellSpacing = parseCellSpacing(tblPr);
+  // Direct `w:tblPr` wins over the table style, including an explicit `w:tblW type=auto` (no width).
+  // ECMA-376 §17.7.6 / §17.4.63 / §17.4.51 / §17.4.28 / §17.4.45.
+  const tblWEl = wChild(tblPr, 'tblW');
+  const tblW = parseTblWidth(tblWEl);
+  const widthPt = tblWEl !== undefined ? tblW.widthPt : tstyle.widthPt;
+  const widthPct = tblWEl !== undefined ? tblW.widthPct : tstyle.widthPct;
+  const tblAlign = parseTblAlignment(tblPr) ?? tstyle.alignment;
+  const hasDirectInd = wChild(tblPr, 'tblInd') !== undefined;
+  const parsedDirectInd = hasDirectInd ? parseTblIndent(tblPr) : undefined;
+  const tblIndent = hasDirectInd
+    ? parsedDirectInd !== undefined && parsedDirectInd !== 0
+      ? parsedDirectInd
+      : undefined
+    : tstyle.indentPt;
+  const cellSpacing = parseCellSpacing(tblPr) ?? tstyle.cellSpacingPt;
   const layout = parseTableLayout(tblPr) ?? tstyle.layout;
   const bidiVisual = parseTableBidiVisual(tblPr) ?? tstyle.bidiVisual ?? false;
   const caption = nonEmpty(wAttr(wChild(tblPr, 'tblCaption'), 'val'));
@@ -590,8 +559,8 @@ export function parseTable(el: XmlElement, ctx: DocxContext, parseCellBlocks: Ce
     kind: 'table',
     columnWidthsPt,
     rows,
-    ...(tblW.widthPt !== undefined ? { widthPt: tblW.widthPt } : {}),
-    ...(tblW.widthPct !== undefined ? { widthPct: tblW.widthPct } : {}),
+    ...(widthPt !== undefined ? { widthPt } : {}),
+    ...(widthPct !== undefined ? { widthPct } : {}),
     ...(tblAlign !== undefined ? { alignment: tblAlign } : {}),
     ...(tblIndent !== undefined ? { indentPt: tblIndent } : {}),
     ...(cellSpacing !== undefined ? { cellSpacingPt: cellSpacing } : {}),

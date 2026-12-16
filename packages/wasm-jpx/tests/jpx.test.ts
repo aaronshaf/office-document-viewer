@@ -329,6 +329,27 @@ describe('@office-document-viewer/wasm-jpx', () => {
     expect(code(valid)).toBe('OK');
   });
 
+  it('upsamples 4:2:0 sYCC JP2 before converting YCbCr to sRGB', () => {
+    const stream0 = extractJpxStreamsFromPdf('jpx_subsampling.pdf')[0]!;
+    const sig = Uint8Array.from([0x00, 0x00, 0x00, 0x0c, 0x6a, 0x50, 0x20, 0x20, 0x0d, 0x0a, 0x87, 0x0a]);
+    const ftyp = jp2Box('ftyp', Uint8Array.from([0x6a, 0x70, 0x32, 0x20, 0, 0, 0, 0, 0x6a, 0x70, 0x32, 0x20]));
+    const ihdr = jp2Box('ihdr', Uint8Array.from([0, 0, 0, 32, 0, 0, 0, 32, 0, 3, 7, 7, 0, 0]));
+    const colrSycc = jp2Box('colr', Uint8Array.from([1, 0, 0, 0, 0, 0, 18]));
+    const jp2h = jp2Box('jp2h', concatBytes(ihdr, colrSycc));
+    const jp2c = jp2Box('jp2c', stream0);
+    const syccJp2 = concatBytes(sig, ftyp, jp2h, jp2c);
+
+    const rawDec = parsePng(mod.decodeJpxToPng(stream0));
+    const syccDec = parsePng(mod.decodeJpxToPng(syccJp2));
+    expect(syccDec.width).toBe(32);
+    expect(syccDec.height).toBe(32);
+    expect(syccDec.colorType).toBe(2);
+    // At (8, 0), raw codestream values are Y=65, Cb=0, Cr=255 -> sYCC->sRGB = [243, 18, 0]
+    const off = 8 * 3;
+    expect([rawDec.pixels[off], rawDec.pixels[off + 1], rawDec.pixels[off + 2]]).toEqual([65, 0, 255]);
+    expect([syccDec.pixels[off], syccDec.pixels[off + 1], syccDec.pixels[off + 2]]).toEqual([243, 18, 0]);
+  });
+
   it('keeps the wasm binary compact (< 100 KB raw, < 40 KB brotli)', () => {
     const raw = wasmBytes.length;
     const gzip = gzipSync(wasmBytes, { level: 9 }).length;

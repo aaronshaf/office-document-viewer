@@ -929,7 +929,11 @@ function renderPaginated(doc: PaginatedDocumentIR, ctx: RenderContext): string {
     endnotes.length > 0 && !endnotesPaginatedOnPages
       ? `<aside class="odv-endnotes" aria-label="Endnotes"><h2 class="odv-notes-heading">Endnotes</h2><ol>${renderFootnoteListItems(endnotes, ctx, documentMarkers)}</ol></aside>`
       : '';
-  return `<div class="odv-mode-paginated"${langAttr(doc.source.metadata.language)}>${pages}${endnotesHtml}</div>`;
+  const collapsePage1TopAttr =
+    doc.source.format === 'odt' && doc.source.compat?.addParaTableSpacingAtStart === false
+      ? ' data-collapse-page1-top="true"'
+      : '';
+  return `<div class="odv-mode-paginated"${collapsePage1TopAttr}${langAttr(doc.source.metadata.language)}>${pages}${endnotesHtml}</div>`;
 }
 
 function renderFlowDocument(

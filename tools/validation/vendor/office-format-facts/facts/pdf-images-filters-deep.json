@@ -222,6 +222,47 @@
         { "spec": "ISO-32000-2", "ref": "§8.10.2 Form dictionaries" }
       ],
       "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.filter.jpxMctAndSyccSubsampling",
+      "kind": "behavior",
+      "subject": ["JPXDecode", "MCT", "sYCC", "XRsiz", "YRsiz"],
+      "value": {
+        "mct_requirements": "reversible (5/3 RCT) and irreversible (9/7 ICT) multi-component transforms (MCT) require uniform (XRsiz, YRsiz) subsampling, identical bit depth, and matching wavelet type (5/3 RCT vs 9/7 ICT) across the first three colour components (indices 0, 1, 2)",
+        "sycc_upsampling": "chroma-subsampled sYCC (JP2 EnumCS=18) sets mct=0 in the codestream and runs sYCC-to-sRGB colour conversion after upsampling chroma planes"
+      },
+      "note": "ISO/IEC 15444-1 §G.1 (RCT/ICT component constraints) and §I.5.3.3 (EnumCS=18 sYCC)",
+      "viewer_relevance": "applying MCT when subsampling differs or converting sYCC to sRGB before upsampling introduces chroma artifacts or decode failures",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.4.9 JPXDecode Filter; ISO/IEC 15444-1 §G.1" },
+        { "spec": "observation", "ref": "office-document-viewer Wave 29 JPXDecode MCT preconditions and sYCC post-upsampling conversion" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.filter.jpxProgressionPrecinctOrigin",
+      "kind": "behavior",
+      "subject": ["JPXDecode", "RPCL", "PCRL", "CPRL", "XOsiz", "YOsiz"],
+      "value": "in RPCL, PCRL, and CPRL progression orders with non-zero XOsiz/YOsiz offsets and an aligned tile origin trx0, precinct 0 is emitted once at the aligned boundary rather than duplicated",
+      "note": "ISO/IEC 15444-1 §A.6.1 (COD progression orders) and §B.12.1.3 (precinct/packet iteration with non-zero XOsiz/YOsiz)",
+      "viewer_relevance": "emitting precinct 0 twice at an aligned tile origin desynchronizes packet parsing across subbands and truncates JPX images",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.4.9 JPXDecode Filter; ISO/IEC 15444-1 §A.6.1, §B.12.1.3" },
+        { "spec": "observation", "ref": "office-document-viewer Wave 29 JPXDecode RPCL/PCRL/CPRL aligned trx0 precinct 0" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.filter.jpxExplicitColorSpacePlanes",
+      "kind": "behavior",
+      "subject": ["JPXDecode", "/ColorSpace", "/DeviceN"],
+      "value": "when an explicit PDF /ColorSpace (such as /DeviceN) is declared on a /JPXDecode image XObject, decoded JPX component planes act directly as colorant inputs to that PDF /ColorSpace and its tintTransform instead of defaulting to implicit Gray+Alpha or RGB",
+      "viewer_relevance": "interpreting 2-channel or N-channel JPX streams with explicit /DeviceN /ColorSpace as Gray+Alpha drops spot inks and corrupts duotone renders",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§7.4.9 JPXDecode Filter, §8.9.5 Image Dictionaries" },
+        { "spec": "observation", "ref": "office-document-viewer Wave 29 JPXDecode explicit PDF /ColorSpace (/DeviceN) plane mapping" }
+      ],
+      "confidence": "spec-stated"
     }
   ]
 }

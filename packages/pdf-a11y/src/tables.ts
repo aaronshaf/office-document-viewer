@@ -227,14 +227,18 @@ function joinLineSpansText(ordered: readonly SpanMetrics[]): string {
   for (let i = 0; i < ordered.length; i++) {
     const item = ordered[i];
     if (!item) continue;
-    const chunk = item.text.trim();
+    const raw = item.text.replace(/\s+/g, ' ');
+    const chunk = raw.trim();
     if (chunk.length === 0) continue;
     if (out.length === 0) {
       out = chunk;
     } else {
       const prev = ordered[i - 1];
+      const prevRaw = prev?.text.replace(/\s+/g, ' ') ?? '';
       const gap = prev === undefined ? 999 : prev.x1 <= item.x0 + 0.5 ? item.x0 - prev.x1 : prev.x0 - item.x1;
-      if (gap > Math.max(1.0, 0.14 * item.span.fontSizePt)) {
+      // A space stored on the span is a word break even when a superscript makes the glyphs touch.
+      const explicitSpace = raw.startsWith(' ') || prevRaw.endsWith(' ');
+      if (explicitSpace || gap > Math.max(1.0, 0.14 * item.span.fontSizePt)) {
         out += ` ${chunk}`;
       } else {
         out += chunk;
@@ -389,7 +393,7 @@ function formatCellSpans(
     return { text, inlines: composedInline(text, spans) };
   }
   const orderedAll: SpanMetrics[] = [];
-  const lineTexts: string[] = [];
+  const lineTexts: { text: string; x0: number; x1: number }[] = [];
 
   for (const line of lines) {
     const lineSpans = rtl
@@ -400,14 +404,62 @@ function formatCellSpans(
     }
     const lineText = joinLineSpansText(lineSpans);
     if (lineText.length > 0) {
-      lineTexts.push(lineText);
+      lineTexts.push({ text: lineText, x0: line.bbox.x0, x1: line.bbox.x1 });
     }
   }
 
   return {
-    text: lineTexts.join(' ').replace(/\s+/g, ' ').trim(),
+    text: joinWrappedLineTexts(lineTexts),
     inlines: buildInlineNodes(orderedAll),
   };
+}
+
+/**
+ * A centered lowercase fragment under a much wider line is a word broken
+ * across baselines ("Multilin" / "gual"), not a new word. Left-aligned or
+ * similar-width lines keep a space ("STEM" / "Math", "winter" / "resistant").
+ */
+function continuesWrappedWord(
+  prev: { readonly text: string; readonly x0: number; readonly x1: number },
+  next: { readonly text: string; readonly x0: number; readonly x1: number },
+): boolean {
+  const prevText = prev.text.trim();
+  const nextText = next.text.trim();
+  if (prevText.length === 0 || nextText.length === 0) return false;
+  if (/[-\u00AD]$/.test(prevText)) return true;
+  if (!/^\p{Ll}+$/u.test(nextText)) return false;
+  if (!/\p{L}$/u.test(prevText)) return false;
+  const prevW = prev.x1 - prev.x0;
+  const nextW = next.x1 - next.x0;
+  if (!(prevW > 0) || nextW > prevW - 8) return false;
+  const prevCx = (prev.x0 + prev.x1) / 2;
+  const nextCx = (next.x0 + next.x1) / 2;
+  if (Math.abs(prevCx - nextCx) > 3) return false;
+  if (Math.abs(next.x0 - prev.x0) <= 2.5) return false;
+  return true;
+}
+
+function joinWrappedLineTexts(
+  parts: readonly { readonly text: string; readonly x0: number; readonly x1: number }[],
+): string {
+  let out = '';
+  let prev: { text: string; x0: number; x1: number } | undefined;
+  for (const part of parts) {
+    const chunk = part.text.trim();
+    if (chunk.length === 0) continue;
+    if (prev === undefined) {
+      out = chunk;
+      prev = { text: chunk, x0: part.x0, x1: part.x1 };
+      continue;
+    }
+    if (continuesWrappedWord(prev, { text: chunk, x0: part.x0, x1: part.x1 })) {
+      out = out.replace(/[-\u00AD]\s*$/, '') + chunk;
+    } else {
+      out += ` ${chunk}`;
+    }
+    prev = { text: chunk, x0: part.x0, x1: part.x1 };
+  }
+  return out.replace(/\s+/g, ' ').trim();
 }
 
 function normalizeGraphics(
@@ -623,29 +675,46 @@ function overlapLength(a0: number, a1: number, b0: number, b1: number): number {
   return Math.max(0, Math.min(a1, b1) - Math.max(a0, b0));
 }
 
+function shadedRowWidth(rowBBox: PdfA11yBBox, shadedRects: readonly ShadedRect[]): number {
+  const rowH = Math.max(1, rowBBox.y1 - rowBBox.y0);
+  const intervals: { x0: number; x1: number }[] = [];
+  for (const rect of shadedRects) {
+    const oy = overlapLength(rowBBox.y0, rowBBox.y1, rect.bbox.y0, rect.bbox.y1);
+    if (oy < rowH * 0.5) continue;
+    const x0 = Math.max(rowBBox.x0, rect.bbox.x0);
+    const x1 = Math.min(rowBBox.x1, rect.bbox.x1);
+    if (x1 > x0) intervals.push({ x0, x1 });
+  }
+  intervals.sort((a, b) => a.x0 - b.x0);
+  let covered = 0;
+  let start = -Infinity;
+  let end = -Infinity;
+  for (const span of intervals) {
+    if (span.x0 > end) {
+      if (end > start) covered += end - start;
+      start = span.x0;
+      end = span.x1;
+    } else if (span.x1 > end) {
+      end = span.x1;
+    }
+  }
+  if (end > start) covered += end - start;
+  return covered;
+}
+
 function isRowShaded(
   rowBBox: PdfA11yBBox,
   nextRowBBox: PdfA11yBBox | undefined,
   shadedRects: readonly ShadedRect[],
 ): boolean {
   const rowW = Math.max(1, rowBBox.x1 - rowBBox.x0);
-  const rowH = Math.max(1, rowBBox.y1 - rowBBox.y0);
-  let coveredWidth = 0;
-  for (const rect of shadedRects) {
-    const oy = overlapLength(rowBBox.y0, rowBBox.y1, rect.bbox.y0, rect.bbox.y1);
-    const ox = overlapLength(rowBBox.x0, rowBBox.x1, rect.bbox.x0, rect.bbox.x1);
-    if (oy >= rowH * 0.5 && ox > 0) {
-      if (nextRowBBox) {
-        const nextH = Math.max(1, nextRowBBox.y1 - nextRowBBox.y0);
-        const nextOy = overlapLength(nextRowBBox.y0, nextRowBBox.y1, rect.bbox.y0, rect.bbox.y1);
-        if (nextOy >= nextH * 0.5) {
-          continue;
-        }
-      }
-      coveredWidth += ox;
-    }
+  if (shadedRowWidth(rowBBox, shadedRects) < rowW * 0.45) return false;
+  // A fill on every row is a cell background, not a header band.
+  if (nextRowBBox !== undefined) {
+    const nextW = Math.max(1, nextRowBBox.x1 - nextRowBBox.x0);
+    if (shadedRowWidth(nextRowBBox, shadedRects) >= nextW * 0.45) return false;
   }
-  return coveredWidth >= rowW * 0.45;
+  return true;
 }
 
 function pairTableCaption(
@@ -776,6 +845,24 @@ function rowAllNonEmptyCellsBold(cells: readonly { spans: readonly SpanMetrics[]
     }
   }
   return nonEmpty > 0;
+}
+
+/**
+ * Bold down the first column is a row-stub style (a label like "FIELD"), not
+ * evidence that the top row is a column header.
+ */
+function firstColumnBodyIsBoldStub(
+  rawRows: readonly { cells: readonly { spans: readonly SpanMetrics[] }[] }[],
+): boolean {
+  let body = 0;
+  let bold = 0;
+  for (let r = 1; r < rawRows.length; r++) {
+    const cell = rawRows[r]?.cells[0];
+    if (cell === undefined || cell.spans.length === 0) continue;
+    body++;
+    if (cell.spans.every((s) => s.span.bold === true)) bold++;
+  }
+  return body >= 1 && bold / body >= 0.75;
 }
 
 function gridIsProseFrame(
@@ -1041,7 +1128,10 @@ function detectVectorGridTables(
       y1: yCoords[2] ?? compBBox.y1,
     };
 
-    const row0Bold = row0 !== undefined && rowAllNonEmptyCellsBold(row0.cells);
+    const row0Bold =
+      row0 !== undefined &&
+      rowAllNonEmptyCellsBold(row0.cells) &&
+      !firstColumnBodyIsBoldStub(rawGridRows);
     const row0Shaded = isRowShaded(row0BBox, row1BBox, shadedRects);
     const y1Boundary = yCoords[1] ?? compBBox.y0;
     const row0DoubleRule = doubleYBoundaries.has(1);
@@ -1153,6 +1243,165 @@ function findWhitespaceValleys(lines: readonly VisualLine[], x0: number, x1: num
   return valleys;
 }
 
+function wrapBaselineGap(dy: number, fontSizePt: number): boolean {
+  const fs = Math.max(fontSizePt, 6);
+  return dy <= Math.max(0.82 * fs, 6);
+}
+
+/** Lines closer than a wrapped-cell leading belong to one table row. */
+function clusterLinesIntoRowGroups(lines: readonly VisualLine[]): VisualLine[][] {
+  if (lines.length === 0) return [];
+  const sorted = [...lines].sort((a, b) => a.yPt - b.yPt);
+  const groups: VisualLine[][] = [[sorted[0]!]];
+  for (let i = 1; i < sorted.length; i++) {
+    const prev = sorted[i - 1]!;
+    const cur = sorted[i]!;
+    const fs = Math.max(prev.fontSizePt, cur.fontSizePt);
+    const last = groups[groups.length - 1]!;
+    if (wrapBaselineGap(cur.yPt - prev.yPt, fs)) last.push(cur);
+    else groups.push([cur]);
+  }
+  return groups;
+}
+
+/**
+ * Split a stack of aligned rules where the gap jumps well past the row pitch.
+ * A running header rule or the next table must not be glued on.
+ * Gaps that are the only samples stay together up to ~46pt so a normal
+ * booktabs body band (top / mid / bottom) is not torn apart.
+ */
+function splitRulesByPitch(rules: readonly HSegment[]): HSegment[][] {
+  if (rules.length === 0) return [];
+  const gaps: number[] = [];
+  for (let i = 1; i < rules.length; i++) {
+    const prev = rules[i - 1];
+    const cur = rules[i];
+    if (prev && cur) gaps.push(cur.y - prev.y);
+  }
+  const tight = gaps.filter((g) => g <= 46);
+  const pitch = tight.length > 0 ? Math.min(...tight) : 16;
+  const limit = tight.length > 0 ? Math.max(50, pitch * 2.6) : 46;
+  const clusters: HSegment[][] = [[rules[0]!]];
+  for (let i = 1; i < rules.length; i++) {
+    const prev = rules[i - 1]!;
+    const cur = rules[i]!;
+    const last = clusters[clusters.length - 1]!;
+    if (cur.y - prev.y > limit) clusters.push([cur]);
+    else last.push(cur);
+  }
+  return clusters;
+}
+
+function groupAlignedRules(rules: readonly HSegment[]): HSegment[][] {
+  const used = new Set<number>();
+  const groups: HSegment[][] = [];
+  for (let i = 0; i < rules.length; i++) {
+    const first = rules[i];
+    if (!first || used.has(first.id)) continue;
+    const group: HSegment[] = [first];
+    used.add(first.id);
+    for (let j = i + 1; j < rules.length; j++) {
+      const cand = rules[j];
+      if (!cand || used.has(cand.id)) continue;
+      if (Math.abs(cand.x0 - first.x0) <= 14 && Math.abs(cand.x1 - first.x1) <= 14) {
+        group.push(cand);
+        used.add(cand.id);
+      }
+    }
+    groups.push(group);
+  }
+  return groups;
+}
+
+type RuleRawRow = { cells: { spans: SpanMetrics[]; bbox: PdfA11yBBox }[] };
+
+function spansBetweenY(
+  spans: readonly SpanMetrics[],
+  consumed: ReadonlySet<string>,
+  x0: number,
+  x1: number,
+  y0: number,
+  y1: number,
+): SpanMetrics[] {
+  if (y1 < y0) return [];
+  return spans.filter(
+    (s) =>
+      !consumed.has(s.span.id) &&
+      s.cx >= x0 &&
+      s.cx <= x1 &&
+      s.span.yPt >= y0 &&
+      s.span.yPt <= y1,
+  );
+}
+
+function filledCellCount(row: RuleRawRow): number {
+  return row.cells.filter((c) => c.spans.some((s) => s.text.trim().length > 0)).length;
+}
+
+function bucketLineGroup(lines: readonly VisualLine[], bounds: readonly number[]): RuleRawRow {
+  const spans = lines.flatMap((line) => [...line.spans]);
+  const y0 = Math.min(...lines.map((line) => line.bbox.y0));
+  const y1 = Math.max(...lines.map((line) => line.bbox.y1));
+  const cells = bounds.slice(0, -1).map((cx0, c) => {
+    const cx1 = bounds[c + 1] ?? cx0;
+    const last = c === bounds.length - 2;
+    const cellSpans = spans.filter((s) => s.cx >= cx0 - 0.75 && (last ? s.cx <= cx1 + 0.75 : s.cx < cx1));
+    return { spans: cellSpans, bbox: { x0: cx0, y0, x1: cx1, y1 } };
+  });
+  return { cells };
+}
+
+function columnBoundsForLines(lines: readonly VisualLine[], x0: number, x1: number): number[] | null {
+  if (lines.length === 0) return null;
+  const valleys = findWhitespaceValleys(lines, x0, x1);
+  if (valleys.length < 1) return null;
+  return [x0, ...valleys, x1];
+}
+
+function closestLineOnSide(
+  lines: readonly VisualLine[],
+  ruleY: number,
+  side: 'above' | 'below',
+  maxDist: number,
+): VisualLine | undefined {
+  let best: VisualLine | undefined;
+  let bestDy = Infinity;
+  for (const line of lines) {
+    const dy = side === 'above' ? ruleY - line.yPt : line.yPt - ruleY;
+    if (dy < 0.8 || dy > maxDist) continue;
+    if (dy < bestDy) {
+      best = line;
+      bestDy = dy;
+    }
+  }
+  return best;
+}
+
+function expandWrapGroup(
+  seed: VisualLine,
+  pool: readonly VisualLine[],
+  ruleY: number,
+  side: 'above' | 'below',
+  maxDist: number,
+): VisualLine[] {
+  const group = [seed];
+  for (let guard = 0; guard < pool.length; guard++) {
+    let added = false;
+    for (const line of pool) {
+      if (group.includes(line)) continue;
+      const dyRule = side === 'above' ? ruleY - line.yPt : line.yPt - ruleY;
+      if (dyRule < 0.8 || dyRule > maxDist) continue;
+      const fs = Math.max(seed.fontSizePt, line.fontSizePt);
+      if (group.some((member) => wrapBaselineGap(Math.abs(line.yPt - member.yPt), fs))) {
+        group.push(line);
+        added = true;
+      }
+    }
+    if (!added) break;
+  }
+  return group.sort((a, b) => a.yPt - b.yPt);
+}
+
 function detectBooktabsTables(
   page: PdfA11yPageInput,
   hSegments: readonly HSegment[],
@@ -1166,161 +1415,176 @@ function detectBooktabsTables(
   const remainingH = hSegments
     .filter((h) => !consumedHSegmentIds.has(h.id) && h.x1 - h.x0 >= 60)
     .sort((a, b) => a.y - b.y);
-  if (remainingH.length < 3) return tables;
+  if (remainingH.length < 2) return tables;
 
-  // Group horizontal rules that share horizontal extent (±14pt)
-  const usedRuleIds = new Set<number>();
-
-  for (let i = 0; i < remainingH.length; i++) {
-    const first = remainingH[i];
-    if (!first || usedRuleIds.has(first.id)) continue;
-
-    const alignedRules: HSegment[] = [first];
-    for (let j = i + 1; j < remainingH.length; j++) {
-      const cand = remainingH[j];
-      if (!cand || usedRuleIds.has(cand.id)) continue;
-      if (Math.abs(cand.x0 - first.x0) <= 14 && Math.abs(cand.x1 - first.x1) <= 14) {
-        alignedRules.push(cand);
-      }
-    }
-    if (alignedRules.length < 3) continue;
-
-    // Split into contiguous booktabs table groups if there's an empty gap or prose outside valleys
-    let startIdx = 0;
-    while (startIdx + 2 < alignedRules.length) {
-      // Try largest valid contiguous slice starting at startIdx, or build until a break
-      let endIdx = startIdx;
-      while (endIdx + 1 < alignedRules.length) {
-        const currRule = alignedRules[endIdx];
-        const nextRule = alignedRules[endIdx + 1];
-        if (!currRule || !nextRule) break;
-        const gap = nextRule.y - currRule.y;
-        if (gap > page.heightPt * 0.75) break;
-
-        // Check if the band between currRule and nextRule has any spans at all
-        const bandX0 = Math.min(currRule.x0, nextRule.x0) - 4;
-        const bandX1 = Math.max(currRule.x1, nextRule.x1) + 4;
-        const bandSpans = allSpans.filter(
-          (s) =>
-            !consumedSpanIds.has(s.span.id) &&
-            s.cx >= bandX0 &&
-            s.cx <= bandX1 &&
-            s.cy >= currRule.y - 2 &&
-            s.cy <= nextRule.y + 2,
-        );
-        if (bandSpans.length === 0 && endIdx - startIdx >= 2) {
-          break;
-        }
-        endIdx++;
-      }
-
-      if (endIdx - startIdx + 1 < 3) {
-        startIdx++;
-        continue;
-      }
-
-      const groupRules = alignedRules.slice(startIdx, endIdx + 1);
-      const topRule = groupRules[0];
-      const midRule = groupRules[1];
-      const botRule = groupRules[groupRules.length - 1];
-      if (!topRule || !midRule || !botRule) {
-        startIdx++;
-        continue;
-      }
-
-      const tx0 = Math.min(...groupRules.map((r) => r.x0));
-      const tx1 = Math.max(...groupRules.map((r) => r.x1));
-      const tableBBox: PdfA11yBBox = {
-        x0: tx0,
-        y0: topRule.y,
-        x1: tx1,
-        y1: botRule.y,
-      };
-
-      const tableSpans = allSpans.filter(
-        (s) =>
-          !consumedSpanIds.has(s.span.id) &&
-          s.cx >= tx0 - 4 &&
-          s.cx <= tx1 + 4 &&
-          s.cy >= topRule.y - 2 &&
-          s.cy <= botRule.y + 2,
+  for (const aligned of groupAlignedRules(remainingH)) {
+    for (const cluster of splitRulesByPitch(aligned)) {
+      if (cluster.length < 2) continue;
+      const built = buildRuleClusterTable(
+        page,
+        cluster,
+        allSpans,
+        allLines,
+        consumedSpanIds,
+        pageIsVisual,
       );
-
-      const lines = groupSpansIntoLines(tableSpans);
-      if (lines.length < 2) {
-        startIdx = endIdx + 1;
-        continue;
-      }
-
-      const valleys = findWhitespaceValleys(lines, tx0 - 4, tx1 + 4);
-      if (valleys.length < 1) {
-        startIdx = endIdx + 1;
-        continue;
-      }
-
-      const colBounds = [tx0 - 4, ...valleys, tx1 + 4];
-      const numCols = colBounds.length - 1;
-      if (numCols < 2) {
-        startIdx = endIdx + 1;
-        continue;
-      }
-
-      const rawRows: { cells: { spans: SpanMetrics[]; bbox: PdfA11yBBox }[] }[] = lines.map((line) => {
-        const cells = Array.from({ length: numCols }, (_, c) => {
-          const cx0 = colBounds[c] ?? tx0;
-          const cx1 = colBounds[c + 1] ?? tx1;
-          const cellSpans = line.spans.filter((s) => s.cx >= cx0 && s.cx < cx1);
-          return {
-            spans: cellSpans,
-            bbox: {
-              x0: cx0,
-              y0: line.bbox.y0,
-              x1: cx1,
-              y1: line.bbox.y1,
-            },
-          };
-        });
-        return { cells };
-      });
-
-      const headerLineCount = lines.filter((l) => l.yPt < midRule.y).length;
-      const row0IsHeader = headerLineCount >= 1;
-      const rtl = isPredominantlyRtl(tableSpans.map((s) => s.text).join(' '));
-      const rows = finalizeRowsWithHeaderAndRtl(rawRows, rtl, row0IsHeader, pageIsVisual);
-
-      for (const r of groupRules) {
-        usedRuleIds.add(r.id);
-        consumedHSegmentIds.add(r.id);
-      }
-      for (const s of tableSpans) {
-        consumedSpanIds.add(s.span.id);
-      }
-
-      const { caption, captionSpanIds } = pairTableCaption(tableBBox, allLines, consumedSpanIds);
-      for (const id of captionSpanIds) {
-        consumedSpanIds.add(id);
-      }
-
-      tables.push({
-        kind: 'table',
-        rows,
-        ...(caption !== undefined ? { caption } : {}),
-        ...(rtl ? { dir: 'rtl' as const } : {}),
-        provenance: {
-          source: 'inferred',
-          confidence: 0.88,
-          rule: 'booktabs-table',
-          pageNumber: page.pageNumber,
-          bbox: tableBBox,
-          spanIds: [...tableSpans.map((s) => s.span.id), ...captionSpanIds],
-        },
-      });
-
-      startIdx = endIdx + 1;
+      if (built === null) continue;
+      for (const rule of cluster) consumedHSegmentIds.add(rule.id);
+      for (const id of built.extraConsumed) consumedSpanIds.add(id);
+      tables.push(built.table);
     }
   }
 
   return tables;
+}
+
+function buildRuleClusterTable(
+  page: PdfA11yPageInput,
+  cluster: readonly HSegment[],
+  allSpans: readonly SpanMetrics[],
+  allLines: readonly VisualLine[],
+  consumedSpanIds: ReadonlySet<string>,
+  pageIsVisual: boolean,
+): { table: TableBlockNode; extraConsumed: string[] } | null {
+  const top = cluster[0];
+  const bottom = cluster[cluster.length - 1];
+  if (!top || !bottom) return null;
+  const x0 = Math.min(...cluster.map((rule) => rule.x0)) - 4;
+  const x1 = Math.max(...cluster.map((rule) => rule.x1)) + 4;
+  const gaps: number[] = [];
+  for (let i = 1; i < cluster.length; i++) {
+    const prev = cluster[i - 1];
+    const cur = cluster[i];
+    if (prev && cur) gaps.push(cur.y - prev.y);
+  }
+  const pitch = gaps.length > 0 ? Math.min(...gaps) : 16;
+  const maxFlank = Math.max(12, pitch * 0.9);
+
+  const bandGroups: VisualLine[][] = [];
+  for (let i = 0; i + 1 < cluster.length; i++) {
+    const rule = cluster[i];
+    const next = cluster[i + 1];
+    if (!rule || !next) continue;
+    const bandSpans = spansBetweenY(allSpans, consumedSpanIds, x0 - 4, x1 + 4, rule.y + 0.7, next.y - 0.7);
+    bandGroups.push(...clusterLinesIntoRowGroups(groupSpansIntoLines(bandSpans)));
+  }
+  const multiRowBand = (() => {
+    const perBand: number[] = [];
+    for (let i = 0; i + 1 < cluster.length; i++) {
+      const rule = cluster[i];
+      const next = cluster[i + 1];
+      if (!rule || !next) continue;
+      const bandSpans = spansBetweenY(allSpans, consumedSpanIds, x0 - 4, x1 + 4, rule.y + 0.7, next.y - 0.7);
+      perBand.push(clusterLinesIntoRowGroups(groupSpansIntoLines(bandSpans)).length);
+    }
+    return perBand.some((count) => count >= 2);
+  })();
+
+  // Pattern A: a booktabs header band plus several data lines before the next rule
+  // (top rule, midrule, bottom rule). Pattern B: one text line between each rule,
+  // with the header sitting just above the first rule and sometimes a last row
+  // just below the final rule (LibreOffice row separators).
+  const flankPool = (y0: number, y1: number): VisualLine[] =>
+    groupSpansIntoLines(spansBetweenY(allSpans, consumedSpanIds, x0 - 4, x1 + 4, y0, y1));
+
+  let rowLineGroups: VisualLine[][] = [];
+  let headerFromFlank = false;
+  let belowGroup: VisualLine[] = [];
+  if (!multiRowBand) {
+    const abovePool = flankPool(top.y - maxFlank - 1, top.y - 0.6);
+    const aboveSeed = closestLineOnSide(abovePool, top.y, 'above', maxFlank);
+    const aboveRaw = aboveSeed ? expandWrapGroup(aboveSeed, abovePool, top.y, 'above', maxFlank) : [];
+    const above = aboveRaw.some((line) => TOC_DOT_LEADER_RE.test(line.text.trim())) ? [] : aboveRaw;
+    const belowPool = flankPool(bottom.y + 0.6, bottom.y + maxFlank + 1);
+    const belowSeed = closestLineOnSide(belowPool, bottom.y, 'below', maxFlank);
+    const belowRaw = belowSeed ? expandWrapGroup(belowSeed, belowPool, bottom.y, 'below', maxFlank) : [];
+    belowGroup = belowRaw.some((line) => TOC_DOT_LEADER_RE.test(line.text.trim())) ? [] : belowRaw;
+    rowLineGroups = [...(above.length > 0 ? [above] : []), ...bandGroups];
+    headerFromFlank = above.length > 0;
+  } else {
+    const inner = spansBetweenY(allSpans, consumedSpanIds, x0 - 4, x1 + 4, top.y + 0.6, bottom.y - 0.6);
+    rowLineGroups = clusterLinesIntoRowGroups(groupSpansIntoLines(inner));
+  }
+
+  rowLineGroups = rowLineGroups.filter((group) => group.length > 0);
+  if (rowLineGroups.length + (belowGroup.length > 0 ? 1 : 0) < 2) return null;
+
+  const interiorLines = (headerFromFlank ? rowLineGroups.slice(1) : rowLineGroups).flat();
+  const bounds =
+    columnBoundsForLines(interiorLines, x0, x1) ??
+    columnBoundsForLines([...rowLineGroups.flat(), ...belowGroup], x0, x1);
+  if (bounds === null || bounds.length < 3) return null;
+  // Two rules and only two columns is a list broken by a pair of rules, not a grid.
+  if (!multiRowBand && cluster.length < 3 && bounds.length < 4) return null;
+
+  let rawRows: RuleRawRow[] = rowLineGroups.map((group) => bucketLineGroup(group, bounds));
+  if (headerFromFlank && filledCellCount(rawRows[0]!) < 2) {
+    rawRows = rawRows.slice(1);
+    rowLineGroups = rowLineGroups.slice(1);
+    headerFromFlank = false;
+  }
+  if (belowGroup.length > 0) {
+    const belowRow = bucketLineGroup(belowGroup, bounds);
+    if (filledCellCount(belowRow) >= 2) rawRows.push(belowRow);
+  }
+  if (rawRows.filter((row) => filledCellCount(row) >= 2).length < 2) return null;
+  if (gridIsProseFrame(rawRows)) return null;
+
+  const mid = cluster[1];
+  // Two rules plus a line above is a label/value block whose first line is often
+  // bold without being a header row. Three or more rules are a real row grid.
+  let row0IsHeader = headerFromFlank && cluster.length >= 3;
+  if (!row0IsHeader && !headerFromFlank && !multiRowBand) {
+    const row0 = rawRows[0];
+    row0IsHeader =
+      row0 !== undefined && rowAllNonEmptyCellsBold(row0.cells) && !firstColumnBodyIsBoldStub(rawRows);
+  }
+  if (!row0IsHeader && multiRowBand && mid !== undefined && cluster.length >= 3) {
+    const firstLines = rowLineGroups[0] ?? [];
+    const laterBody = rowLineGroups.slice(1).some((group) => group.some((line) => line.yPt > mid.y + 0.5));
+    row0IsHeader = firstLines.length > 0 && firstLines.every((line) => line.yPt < mid.y - 0.4) && laterBody;
+  }
+  if (!row0IsHeader && multiRowBand) {
+    const row0 = rawRows[0];
+    row0IsHeader =
+      row0 !== undefined && rowAllNonEmptyCellsBold(row0.cells) && !firstColumnBodyIsBoldStub(rawRows);
+  }
+
+  const tableSpans = rawRows.flatMap((row) => row.cells.flatMap((cell) => cell.spans));
+  if (tableSpans.length < 4) return null;
+  const rtl = isPredominantlyRtl(tableSpans.map((s) => s.text).join(' '));
+  const rows = finalizeRowsWithHeaderAndRtl(rawRows, rtl, row0IsHeader, pageIsVisual);
+  const yValues = [
+    top.y,
+    bottom.y,
+    ...rawRows.flatMap((row) => row.cells.flatMap((cell) => [cell.bbox.y0, cell.bbox.y1])),
+  ];
+  const tableBBox: PdfA11yBBox = {
+    x0,
+    y0: Math.min(...yValues),
+    x1,
+    y1: Math.max(...yValues),
+  };
+  const consumedNow = new Set(consumedSpanIds);
+  for (const span of tableSpans) consumedNow.add(span.span.id);
+  const { caption, captionSpanIds } = pairTableCaption(tableBBox, allLines, consumedNow);
+  return {
+    extraConsumed: [...tableSpans.map((span) => span.span.id), ...captionSpanIds],
+    table: {
+      kind: 'table',
+      rows,
+      ...(caption !== undefined ? { caption } : {}),
+      ...(rtl ? { dir: 'rtl' as const } : {}),
+      provenance: {
+        source: 'inferred',
+        confidence: 0.88,
+        rule: 'booktabs-table',
+        pageNumber: page.pageNumber,
+        bbox: tableBBox,
+        spanIds: [...tableSpans.map((span) => span.span.id), ...captionSpanIds],
+      },
+    },
+  };
 }
 
 interface LineSegment {
@@ -1710,7 +1974,10 @@ function detectAlignedColumnTables(
             const runSpans = run.flatMap((r) => r.line.spans);
             const tableBBox = unionBBox(run.map((r) => r.line.bbox));
             const row0 = rawRows[0];
-            const row0Bold = row0 !== undefined && rowAllNonEmptyCellsBold(row0.cells);
+            const row0Bold =
+              row0 !== undefined &&
+              rowAllNonEmptyCellsBold(row0.cells) &&
+              !firstColumnBodyIsBoldStub(rawRows);
             const rtl = isPredominantlyRtl(runSpans.map((s) => s.text).join(' '));
             const rows = finalizeRowsWithHeaderAndRtl(rawRows, rtl, row0Bold, pageRtl);
 
@@ -1951,6 +2218,117 @@ function horizontalRuleMeetsVerticals(page: PdfA11yPageInput, x0: number, x1: nu
   return meets(x0) && meets(x1);
 }
 
+function joinEdgeSpaces(spans: readonly SpanMetrics[]): string {
+  let out = '';
+  for (const span of spans) {
+    const raw = span.text.replace(/\s+/g, ' ');
+    if (raw.trim().length === 0) continue;
+    if (out.length === 0) {
+      out = raw.trimStart();
+      continue;
+    }
+    if (raw.startsWith(' ') || out.endsWith(' ')) out += ` ${raw.trim()}`;
+    else out += raw.trim();
+  }
+  return out.replace(/\s+/g, ' ').trim();
+}
+
+/**
+ * Borderless label/value rows whose value starts where the label's colon
+ * ends ("Supervisor:" | name). The two spans touch, so a whitespace gap
+ * never opens. A repeated value x and a colon on each of ≥3 lines is the grid.
+ */
+function detectColonLabelTables(
+  page: PdfA11yPageInput,
+  allSpans: readonly SpanMetrics[],
+  consumedSpanIds: Set<string>,
+): TableBlockNode[] {
+  const free = allSpans.filter((span) => !consumedSpanIds.has(span.span.id));
+  const lines = groupSpansIntoLines(free, false);
+  const tables: TableBlockNode[] = [];
+  let i = 0;
+  while (i < lines.length) {
+    const seed = lines[i];
+    if (!seed) {
+      i++;
+      continue;
+    }
+    const run: VisualLine[] = [seed];
+    let j = i + 1;
+    while (j < lines.length) {
+      const prev = lines[j - 1];
+      const cur = lines[j];
+      if (!prev || !cur) break;
+      const dy = cur.yPt - prev.yPt;
+      const fs = Math.max(prev.fontSizePt, cur.fontSizePt);
+      if (dy > Math.max(34, 2.8 * fs)) break;
+      run.push(cur);
+      j++;
+    }
+    const parsed = run.map((line) => {
+      const ordered = [...line.spans].sort((a, b) => a.x0 - b.x0);
+      let colonAt = -1;
+      for (let k = 0; k < ordered.length; k++) {
+        const text = ordered[k]?.text.trim() ?? '';
+        if (text.endsWith(':') || text.endsWith('：')) colonAt = k;
+      }
+      if (colonAt < 0 || colonAt >= ordered.length - 1) return null;
+      const labelSpans = ordered.slice(0, colonAt + 1);
+      const valueSpans = ordered.slice(colonAt + 1);
+      const label = joinEdgeSpaces(labelSpans);
+      const value = joinEdgeSpaces(valueSpans);
+      const valueX = valueSpans[0]?.x0 ?? 0;
+      if (label.length < 2 || label.length > 32 || value.length < 1 || value.length > 48) return null;
+      if (!labelSpans.every((span) => span.span.bold === true)) return null;
+      if (valueSpans.some((span) => span.span.bold === true)) return null;
+      return { line, labelSpans, valueSpans, label, value, valueX };
+    });
+    let count = 0;
+    while (count < parsed.length && parsed[count] !== null) count++;
+    const rows = parsed.slice(0, count).filter((row): row is NonNullable<(typeof parsed)[number]> => row !== null);
+    const valueSpread =
+      rows.length > 0 ? Math.max(...rows.map((row) => row.valueX)) - Math.min(...rows.map((row) => row.valueX)) : 99;
+    if (count > 8) {
+      i += count;
+      continue;
+    }
+    if (rows.length >= 3 && valueSpread <= 5) {
+      const rawRows = rows.map((row) => ({
+        cells: [
+          {
+            spans: row.labelSpans,
+            bbox: unionBBox(row.labelSpans.map((span) => ({ x0: span.x0, y0: span.y0, x1: span.x1, y1: span.y1 }))),
+          },
+          {
+            spans: row.valueSpans,
+            bbox: unionBBox(row.valueSpans.map((span) => ({ x0: span.x0, y0: span.y0, x1: span.x1, y1: span.y1 }))),
+          },
+        ],
+      }));
+      const finalized = finalizeRowsWithHeaderAndRtl(rawRows, false, false);
+      const used = rows.flatMap((row) => [...row.labelSpans, ...row.valueSpans]);
+      for (const span of used) consumedSpanIds.add(span.span.id);
+      const bbox = unionBBox(used.map((span) => ({ x0: span.x0, y0: span.y0, x1: span.x1, y1: span.y1 })));
+      tables.push({
+        kind: 'table',
+        rows: finalized,
+        provenance: {
+          source: 'inferred',
+          confidence: 0.8,
+          rule: 'colon-label-table',
+          pageNumber: page.pageNumber,
+          bbox,
+          spanIds: used.map((span) => span.span.id),
+        },
+      });
+      i += count;
+      continue;
+    }
+    i++;
+  }
+  return tables;
+}
+
 export function detectTablesOnPage(
   page: PdfA11yPageInput,
   bodySizePt: number,
@@ -1997,6 +2375,8 @@ export function detectTablesOnPage(
 
   const underlineTables = detectUnderlinePairTables(page, allSpans, consumedSpanIds, bodySizePt);
 
+  const colonLabelTables = detectColonLabelTables(page, allSpans, consumedSpanIds);
+
   const tier2Tables = detectAlignedColumnTables(
     page,
     bodySizePt,
@@ -2008,7 +2388,7 @@ export function detectTablesOnPage(
 
   const tier1CTables = detectValleyGridTables(page, allLines, consumedSpanIds, pageRtl);
 
-  const tables = [...tier1ATables, ...tier1BTables, ...underlineTables, ...tier2Tables, ...tier1CTables].sort(
+  const tables = [...tier1ATables, ...tier1BTables, ...underlineTables, ...colonLabelTables, ...tier2Tables, ...tier1CTables].sort(
     (a, b) => a.provenance.bbox.y0 - b.provenance.bbox.y0 || a.provenance.bbox.x0 - b.provenance.bbox.x0,
   );
 

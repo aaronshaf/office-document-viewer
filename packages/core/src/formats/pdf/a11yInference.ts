@@ -8,6 +8,7 @@ import {
   type PdfA11yDocument,
   type PdfA11yInlineNode,
   type PdfA11yPageInput,
+  type PdfA11yPageResult,
 } from '@office-document-viewer/pdf-a11y';
 import type {
   BlockNode,
@@ -17,9 +18,12 @@ import type {
   PdfAnnotation,
   PdfA11yInferenceSummary,
   PdfInferredFigure,
+  PdfInferredMath,
   PdfPage,
   PdfPageSemanticBlock,
   PdfPageSemanticListItem,
+  PdfPageSemanticTableCell,
+  PdfPageSemanticTableRow,
   PdfRect,
   TableBlock,
   TableCell,
@@ -439,16 +443,229 @@ function semanticSource(source: 'author' | 'inferred' | 'hybrid'): 'struct-tree'
   return source === 'author' ? 'struct-tree' : 'inferred';
 }
 
+/** Inferred table rules that are anchored in explicit ruling lines / booktabs rules (not whitespace alone). */
+const RULED_TABLE_RULES: ReadonlySet<string> = new Set(['vector-grid-table', 'booktabs-table']);
+/** Minimum confidence for an inferred, un-ruled table to become a Pages-mode `<table>` grid. */
+const TABLE_MIN_CONFIDENCE = 0.75;
+/** Whitespace-only column alignment is the weakest signal (and what two-column prose looks like): hold it higher. */
+const ALIGNED_TABLE_MIN_CONFIDENCE = 0.85;
+const MAX_SEMANTIC_TABLE_CELLS = 600;
+/** Cell boxes may touch / overlap by rounding noise, but never by real area. */
+const CELL_OVERLAP_EPS_PT = 0.75;
+const CELL_SPAN_TOLERANCE_PT = 1.5;
+/** Fewer than this share of a table's spans landing in a cell means the grid does not describe the text. */
+const MIN_TABLE_SPAN_COVERAGE = 0.7;
+const MIN_MATH_CONFIDENCE = 0.6;
+
+type PdfA11yTableBlock = Extract<PdfA11yBlockNode, { readonly kind: 'table' }>;
+
+function passesTableGate(block: PdfA11yTableBlock): boolean {
+  const rows = block.rows.length;
+  const prov = block.provenance;
+  if (prov.source === 'author') return rows >= 1 && block.rows.reduce((n, r) => n + r.cells.length, 0) >= 2;
+  if (rows < 2) return false;
+  if (RULED_TABLE_RULES.has(prov.rule)) return true;
+  const min = prov.rule === 'aligned-columns-table' ? ALIGNED_TABLE_MIN_CONFIDENCE : TABLE_MIN_CONFIDENCE;
+  return prov.confidence >= min;
+}
+
+function cellsOverlap(a: PdfA11yBBoxLike, b: PdfA11yBBoxLike): boolean {
+  return (
+    Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0) > CELL_OVERLAP_EPS_PT
+    && Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0) > CELL_OVERLAP_EPS_PT
+  );
+}
+
+function spanCenter(span: PdfPage['textSpans'][number]): { readonly x: number; readonly y: number } | undefined {
+  const w =
+    span.widthPt !== undefined && Number.isFinite(span.widthPt) && span.widthPt > 0
+      ? span.widthPt
+      : span.text.length * span.fontSizePt * 0.5;
+  const x = span.xPt + w / 2;
+  const y = span.yPt - span.fontSizePt * 0.3;
+  return Number.isFinite(x) && Number.isFinite(y) ? { x, y } : undefined;
+}
+
 /**
- * Maps inferred headings / paragraphs / lists / footnotes to `PdfPageSemanticBlock`s over `PdfPage.textSpans`.
- * Tables, code blocks and figures are intentionally not wrapped (their spans keep rendering unwrapped).
+ * High-precision table gate + grid builder. Returns `undefined` (the table's spans then stay unwrapped) unless the
+ * table is author-tagged, or an inferred ruled / high-confidence grid with at least 2 rows × 2 columns, valid
+ * non-overlapping cell boxes and spans that actually map into those cells.
+ */
+function buildSemanticTable(
+  block: PdfA11yTableBlock,
+  textSpans: readonly PdfPage['textSpans'][number][],
+): PdfPageSemanticBlock | undefined {
+  if (!passesTableGate(block)) return undefined;
+  const flat = block.rows.flatMap((row, rowOrdinal) => row.cells.map((cell) => ({ row, rowOrdinal, cell })));
+  if (flat.length < 2 || flat.length > MAX_SEMANTIC_TABLE_CELLS) return undefined;
+  for (const { cell } of flat) if (!validSemanticBBox(cell.bbox)) return undefined;
+  for (let i = 0; i < flat.length; i++) {
+    for (let j = i + 1; j < flat.length; j++) {
+      if (cellsOverlap(flat[i]!.cell.bbox, flat[j]!.cell.bbox)) return undefined;
+    }
+  }
+
+  // Grid placement: `rowSpan` cells occupy slots in the rows below them, so a row's n-th cell is not column n.
+  const occupied = new Set<string>();
+  const placed = new Map<PdfA11yTableBlock['rows'][number]['cells'][number], { rowIndex: number; colIndex: number }>();
+  let colCount = 0;
+  let rowCount = 0;
+  block.rows.forEach((row, r) => {
+    let col = 0;
+    for (const cell of row.cells) {
+      while (occupied.has(`${r}:${col}`)) col += 1;
+      const colSpan = Math.max(1, cell.colSpan ?? 1);
+      const rowSpan = Math.max(1, Math.min(cell.rowSpan ?? 1, block.rows.length - r));
+      for (let dr = 0; dr < rowSpan; dr++) for (let dc = 0; dc < colSpan; dc++) occupied.add(`${r + dr}:${col + dc}`);
+      placed.set(cell, { rowIndex: r, colIndex: col });
+      col += colSpan;
+      colCount = Math.max(colCount, col);
+      rowCount = Math.max(rowCount, r + rowSpan);
+    }
+  });
+  if (rowCount < 1 || colCount < 1) return undefined;
+  if (block.provenance.source !== 'author' && (rowCount < 2 || colCount < 2)) return undefined;
+
+  // Map each span to the single cell containing its centre; stragglers (captions, footers) stay unwrapped.
+  const cellSpans = new Map<(typeof flat)[number], number[]>();
+  const seen = new Set<number>();
+  let candidates = 0;
+  let mapped = 0;
+  for (const id of block.provenance.spanIds) {
+    const idx = Number(id);
+    const span = Number.isInteger(idx) ? textSpans[idx] : undefined;
+    if (span === undefined || seen.has(idx)) continue;
+    seen.add(idx);
+    candidates += 1;
+    const c = spanCenter(span);
+    if (c === undefined) continue;
+    let best: (typeof flat)[number] | undefined;
+    let bestDist = Infinity;
+    for (const entry of flat) {
+      const b = entry.cell.bbox;
+      const dx = Math.max(b.x0 - c.x, 0, c.x - b.x1);
+      const dy = Math.max(b.y0 - c.y, 0, c.y - b.y1);
+      if (dx > CELL_SPAN_TOLERANCE_PT || dy > CELL_SPAN_TOLERANCE_PT) continue;
+      const dist = dx + dy;
+      if (dist < bestDist) {
+        bestDist = dist;
+        best = entry;
+      }
+    }
+    if (best === undefined) continue;
+    mapped += 1;
+    const list = cellSpans.get(best);
+    if (list === undefined) cellSpans.set(best, [idx]);
+    else list.push(idx);
+  }
+  if (mapped < 2 || cellSpans.size < 2 || mapped / Math.max(1, candidates) < MIN_TABLE_SPAN_COVERAGE) return undefined;
+
+  const rows: PdfPageSemanticTableRow[] = [];
+  let x0 = Infinity;
+  let y0 = Infinity;
+  let x1 = -Infinity;
+  let y1 = -Infinity;
+  const allSpans: number[] = [];
+  for (const row of block.rows) {
+    if (row.cells.length === 0) continue;
+    const cells: PdfPageSemanticTableCell[] = [];
+    let rx0 = Infinity;
+    let ry0 = Infinity;
+    let rx1 = -Infinity;
+    let ry1 = -Infinity;
+    for (const cell of row.cells) {
+      const entry = flat.find((f) => f.cell === cell)!;
+      const pos = placed.get(cell)!;
+      const spanIndices = [...(cellSpans.get(entry) ?? [])].sort((a, b) => a - b);
+      allSpans.push(...spanIndices);
+      const b = cell.bbox;
+      rx0 = Math.min(rx0, b.x0);
+      ry0 = Math.min(ry0, b.y0);
+      rx1 = Math.max(rx1, b.x1);
+      ry1 = Math.max(ry1, b.y1);
+      const colSpan = Math.max(1, cell.colSpan ?? 1);
+      const rowSpan = Math.max(1, Math.min(cell.rowSpan ?? 1, block.rows.length - pos.rowIndex));
+      const header = cell.isHeader || row.isHeaderRow;
+      cells.push({
+        bbox: { x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1 },
+        spanIndices,
+        isHeader: header,
+        ...(header ? { scope: cell.scope ?? (row.isHeaderRow ? ('col' as const) : ('row' as const)) } : {}),
+        rowIndex: pos.rowIndex,
+        colIndex: pos.colIndex,
+        ...(colSpan > 1 ? { colSpan } : {}),
+        ...(rowSpan > 1 ? { rowSpan } : {}),
+      });
+    }
+    x0 = Math.min(x0, rx0);
+    y0 = Math.min(y0, ry0);
+    x1 = Math.max(x1, rx1);
+    y1 = Math.max(y1, ry1);
+    rows.push({ bbox: { x0: rx0, y0: ry0, x1: rx1, y1: ry1 }, isHeaderRow: row.isHeaderRow, cells });
+  }
+  if (rows.length === 0 || allSpans.length === 0) return undefined;
+  const caption = block.caption?.trim();
+  return {
+    kind: 'table',
+    bbox: { x0, y0, x1, y1 },
+    spanIndices: [...new Set(allSpans)].sort((a, b) => a - b),
+    rows,
+    rowCount,
+    colCount,
+    ...(caption !== undefined && caption !== '' ? { caption } : {}),
+    source: semanticSource(block.provenance.source),
+  };
+}
+
+/**
+ * Display-math clusters (never inline: those sit inside prose) with a spoken label and real span provenance.
+ * Clusters that share a span with an earlier cluster, or sit in a semantic table, are dropped.
+ */
+function buildInferredMath(
+  math: PdfA11yPageResult['math'],
+  pageIndex: number,
+  spanCount: number,
+  tableSpans: ReadonlySet<number>,
+): PdfInferredMath[] {
+  const out: PdfInferredMath[] = [];
+  const claimed = new Set<number>();
+  for (const expr of math ?? []) {
+    if (expr.display !== 'block' || expr.confidence < MIN_MATH_CONFIDENCE) continue;
+    const label = expr.ariaLabel.trim();
+    if (label === '' || !validSemanticBBox(expr.bbox)) continue;
+    const spanIndices = spanIdsToIndices(expr.spanIds, spanCount);
+    if (spanIndices.length === 0) continue;
+    if (spanIndices.some((i) => claimed.has(i) || tableSpans.has(i))) continue;
+    for (const i of spanIndices) claimed.add(i);
+    out.push({
+      id: `p${pageIndex}-math${out.length}`,
+      bbox: { x0: expr.bbox.x0, y0: expr.bbox.y0, x1: expr.bbox.x1, y1: expr.bbox.y1 },
+      spanIndices,
+      ariaLabel: label,
+      ...(expr.mathml !== '' ? { mathml: expr.mathml } : {}),
+      confidence: expr.confidence,
+    });
+  }
+  return out;
+}
+
+/**
+ * Maps inferred headings / paragraphs / lists / footnotes / tables to `PdfPageSemanticBlock`s over
+ * `PdfPage.textSpans`. Code blocks and figures are intentionally not wrapped (their spans keep rendering unwrapped),
+ * and tables only appear when they clear {@link buildSemanticTable}'s high-precision gate.
  */
 function buildPageSemantics(
   blocks: readonly PdfA11yBlockNode[],
-  spanCount: number,
+  textSpans: readonly PdfPage['textSpans'][number][],
 ): PdfPageSemanticBlock[] {
+  const spanCount = textSpans.length;
   const out: PdfPageSemanticBlock[] = [];
   for (const block of blocks) {
+    if (block.kind === 'table') {
+      const table = buildSemanticTable(block, textSpans);
+      if (table !== undefined) out.push(table);
+      continue;
+    }
     if (
       block.kind !== 'heading'
       && block.kind !== 'paragraph'
@@ -583,7 +800,11 @@ export function applyPdfA11yInference(
       pr !== undefined
         ? spanIdsToIndices(pr.artifacts.flatMap((a) => a.provenance.spanIds), spanCount)
         : [];
-    const pageSemantics = pr !== undefined ? buildPageSemantics(pr.blocks, spanCount) : [];
+    const pageSemantics = pr !== undefined ? buildPageSemantics(pr.blocks, b.partial.textSpans) : [];
+    const tableSpans = new Set(
+      pageSemantics.filter((s) => s.kind === 'table').flatMap((s) => s.spanIndices),
+    );
+    const inferredMath = buildInferredMath(pr?.math, pageIndex, spanCount, tableSpans);
 
     return {
       ...b.partial,
@@ -594,6 +815,7 @@ export function applyPdfA11yInference(
       ...(artifactCount > 0 ? { inferredArtifactCount: artifactCount } : {}),
       ...(artifactSpanIndices.length > 0 ? { artifactSpanIndices } : {}),
       ...(pageSemantics.length > 0 ? { pageSemantics } : {}),
+      ...(inferredMath.length > 0 ? { inferredMath } : {}),
     };
   });
 

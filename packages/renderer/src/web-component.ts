@@ -72,6 +72,16 @@ function applyRootDisplay(theme: OdvTheme, dyslexia: boolean): void {
   }
 }
 
+/**
+ * Embeddable viewer for `.docx`, `.odt`, `.pptx`, `.odp`, `.pdf`, `.oxps`, and `.xps` bytes or URLs.
+ *
+ * **Attributes:** `src`, `mode` (`reflow` | `page-sheet` | `paginated`), `theme`, `show-markup`,
+ * `revision-mode`, `dyslexia`, and optional `password` for encrypted packages.
+ *
+ * **Events:** `odv-load` (`detail: { doc, integrity }`) and `odv-error` (`detail: { error }`).
+ *
+ * **Slots:** `toolbar`, `empty` (shown before a document is loaded).
+ */
 export class OfficeDocumentViewerElement extends BaseElement {
   static readonly observedAttributes = OBSERVED;
 
@@ -173,6 +183,7 @@ export class OfficeDocumentViewerElement extends BaseElement {
     });
   }
 
+  /** Parse raw document bytes (any supported format) and mount the viewer. */
   async loadBytes(bytes: Uint8Array): Promise<void> {
     const password = this.password ?? this.getAttribute('password') ?? undefined;
     try {
@@ -193,6 +204,7 @@ export class OfficeDocumentViewerElement extends BaseElement {
     }
   }
 
+  /** Fetch `url`, parse the response, and mount the viewer (stale in-flight loads are ignored). */
   async loadUrl(url: string): Promise<void> {
     const seq = ++this.loadSeq;
     try {
@@ -283,6 +295,7 @@ export class OfficeDocumentViewerElement extends BaseElement {
   }
 }
 
+/** Define the `<office-document-viewer>` custom element (idempotent). */
 export function registerOfficeDocumentViewer(tagName = 'office-document-viewer'): void {
   if (typeof customElements === 'undefined') {
     return;

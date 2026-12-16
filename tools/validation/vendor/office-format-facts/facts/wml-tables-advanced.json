@@ -187,6 +187,42 @@
       ],
       "provenance": [{ "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.4" }],
       "confidence": "inferred"
+    },
+    {
+      "id": "wml.tcPr.noWrapContentBox",
+      "kind": "behavior",
+      "subject": ["w:tcPr/w:noWrap", "w:tcMar", "w:tblGrid"],
+      "value": "w:noWrap tests content fit against the cell's inner content box inside left and right w:tcMar padding rather than the outer w:tblGrid column boundary",
+      "viewer_relevance": "testing w:noWrap against the unpadded tblGrid column width under-counts text overflow by left + right cell margins",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.4.29 w:noWrap, §17.4.9 w:tcPr/grid fit, §17.4.68 w:tcMar" },
+        { "spec": "observation", "ref": "office-document-viewer Wave 29 w:noWrap inner content-box fit" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.tblStyle.directTcPrDefaults",
+      "kind": "behavior",
+      "subject": ["w:style[@w:type='table']/w:tcPr", "w:tblStylePr", "w:shd", "w:tcBorders", "w:tcMar"],
+      "value": "a table style's own direct w:tcPr element provides whole-table default cell properties (w:shd, w:tcBorders, w:tcMar), distinct from conditional w:tblStylePr region overrides",
+      "viewer_relevance": "ignoring w:style[@w:type='table']/w:tcPr drops baseline table-style shading, borders, and cell padding",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.7.6 Table Styles" },
+        { "spec": "observation", "ref": "office-document-viewer Wave 29 table style direct w:tcPr cell defaults" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.tblCellMar.ignoredPctAndAuto",
+      "kind": "behavior",
+      "subject": ["w:tblCellMar", "w:tcMar", "ST_TblWidth"],
+      "value": "ST_TblWidth types pct and auto on w:tblCellMar and w:tcMar edges are ignored as cell padding; only dxa twips and nil produce cell insets",
+      "viewer_relevance": "converting pct or auto margins on w:tblCellMar or w:tcMar into padding adds unintended whitespace inside cells",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.4.41–§17.4.42 w:tblCellMar, §17.4.68 w:tcMar, §17.18.90 ST_TblWidth" },
+        { "spec": "observation", "ref": "office-document-viewer Wave 29 pct/auto ignored on tblCellMar and tcMar" }
+      ],
+      "confidence": "spec-stated"
     }
   ]
 }

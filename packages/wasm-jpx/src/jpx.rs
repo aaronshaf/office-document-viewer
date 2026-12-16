@@ -2390,6 +2390,19 @@ fn visit_spatial_precinct(
         return Ok(());
     }
     let res = &tile_comps[v.c].resolutions[v.r];
+    if res.num_px == 0 || res.num_py == 0 {
+        return Ok(());
+    }
+    let p_mask_x = (1usize << ppx) - 1;
+    let p_mask_y = (1usize << ppy) - 1;
+    // ISO/IEC 15444-1 §B.12.1.3: if tx0 precedes an aligned trx0*x_div boundary that is a multiple
+    // of sx, that aligned coordinate will visit px=0; avoid double-reading precinct 0 at v.x == v.tx0.
+    if v.x == v.tx0 && sx > 0 && !v.tx0.is_multiple_of(sx) && (res.trx0 & p_mask_x) == 0 {
+        return Ok(());
+    }
+    if v.y == v.ty0 && sy > 0 && !v.ty0.is_multiple_of(sy) && (res.try0 & p_mask_y) == 0 {
+        return Ok(());
+    }
     let x_div = v.comps[v.c]
         .xr_siz
         .checked_shl((v.style.num_decomp - v.r) as u32)
@@ -2666,9 +2679,17 @@ fn decode_tile(
     // Reconstruct each tile-component
     let mut tile_bufs_i32: Vec<Vec<i32>> = Vec::with_capacity(num_comps);
     let mut tile_bufs_f64: Vec<Vec<f64>> = Vec::with_capacity(num_comps);
-    let use_ict =
-        tile_cod.mct != 0 && tile_cod.wavelet == Wavelet::Irreversible97 && num_comps >= 3;
-    let use_rct = tile_cod.mct != 0 && tile_cod.wavelet == Wavelet::Reversible53 && num_comps >= 3;
+    // ISO/IEC 15444-1 Annex G.1: RCT/ICT require >= 3 components with identical tile dimensions & wavelet.
+    let mct_compatible = num_comps >= 3
+        && tile_cod.mct != 0
+        && tile_comps[0].w == tile_comps[1].w
+        && tile_comps[0].h == tile_comps[1].h
+        && tile_comps[0].w == tile_comps[2].w
+        && tile_comps[0].h == tile_comps[2].h
+        && style_for(0).wavelet == style_for(1).wavelet
+        && style_for(0).wavelet == style_for(2).wavelet;
+    let use_ict = mct_compatible && style_for(0).wavelet == Wavelet::Irreversible97;
+    let use_rct = mct_compatible && style_for(0).wavelet == Wavelet::Reversible53;
 
     for c in 0..num_comps {
         let style = style_for(c);
@@ -2784,7 +2805,7 @@ fn decode_tile(
                     );
                 }
             }
-            if !use_ict {
+            if !(use_ict && c < 3) {
                 let int_vals: Vec<i32> = ll.into_iter().map(round_i32).collect();
                 tile_bufs_i32.push(int_vals);
                 tile_bufs_f64.push(Vec::new());
@@ -2843,7 +2864,11 @@ fn decode_tile(
     for c in 0..num_comps {
         let tc = &tile_comps[c];
         let (cx0, cy0, cw, ch) = comp_dims[c];
-        let shift = 1i32 << (hdr.comps[c].bit_depth - 1);
+        let shift = if hdr.comps[c].bit_depth <= 31 {
+            1i32 << (hdr.comps[c].bit_depth - 1)
+        } else {
+            0
+        };
         let src = &tile_bufs_i32[c];
         let dst = &mut out_comps[c];
         for y in 0..tc.h {
@@ -3347,17 +3372,18 @@ fn emit_png(
                 Ok(png::encode(width, height, 2, &rows))
             } else {
                 let mut rows = Vec::with_capacity(h * (1 + w * 4));
+                let sycc = color_space == ColorSpace::Sycc && !has_mct;
                 let _ = npix;
                 for y in 0..h {
                     rows.push(0);
                     for x in 0..w {
                         let i = y * w + x;
-                        rows.extend_from_slice(&[
-                            channels[0][i],
-                            channels[1][i],
-                            channels[2][i],
-                            channels[3][i],
-                        ]);
+                        let [r, g, b] = if sycc {
+                            sycc_to_rgb(channels[0][i], channels[1][i], channels[2][i])
+                        } else {
+                            [channels[0][i], channels[1][i], channels[2][i]]
+                        };
+                        rows.extend_from_slice(&[r, g, b, channels[3][i]]);
                     }
                 }
                 Ok(png::encode(width, height, 6, &rows))
@@ -3631,5 +3657,106 @@ mod tests {
         assert!(json.contains("\"width\":12"));
         assert!(json.contains("\"height\":34"));
         assert!(json.contains("\"reversible\":true"));
+    }
+
+    struct TileTestSpec<'a> {
+        xsiz: u32,
+        ysiz: u32,
+        xosiz: u32,
+        yosiz: u32,
+        comps: &'a [(u8, u8)],
+        prog: u8,
+        mct: u8,
+        rev: bool,
+        precinct_byte: Option<u8>,
+        sod_payload: &'a [u8],
+    }
+
+    fn build_tile_j2k(spec: TileTestSpec<'_>) -> Vec<u8> {
+        let mut cs = Vec::new();
+        cs.extend_from_slice(&[0xFF, 0x4F, 0xFF, 0x51]);
+        let siz_len = 38 + spec.comps.len() * 3;
+        cs.extend_from_slice(&(siz_len as u16).to_be_bytes());
+        cs.extend_from_slice(&0u16.to_be_bytes());
+        cs.extend_from_slice(&spec.xsiz.to_be_bytes());
+        cs.extend_from_slice(&spec.ysiz.to_be_bytes());
+        cs.extend_from_slice(&spec.xosiz.to_be_bytes());
+        cs.extend_from_slice(&spec.yosiz.to_be_bytes());
+        cs.extend_from_slice(&spec.xsiz.to_be_bytes());
+        cs.extend_from_slice(&spec.ysiz.to_be_bytes());
+        cs.extend_from_slice(&0u32.to_be_bytes());
+        cs.extend_from_slice(&0u32.to_be_bytes());
+        cs.extend_from_slice(&(spec.comps.len() as u16).to_be_bytes());
+        for &(xr, yr) in spec.comps {
+            cs.extend_from_slice(&[7, xr, yr]);
+        }
+        cs.extend_from_slice(&[0xFF, 0x52]);
+        let cod_len: u16 = if spec.precinct_byte.is_some() { 13 } else { 12 };
+        cs.extend_from_slice(&cod_len.to_be_bytes());
+        let scod = if spec.precinct_byte.is_some() { 1 } else { 0 };
+        cs.extend_from_slice(&[scod, spec.prog]);
+        cs.extend_from_slice(&1u16.to_be_bytes());
+        cs.extend_from_slice(&[spec.mct, 0, 2, 2, 0, u8::from(spec.rev)]);
+        if let Some(pb) = spec.precinct_byte {
+            cs.extend_from_slice(&[pb]);
+        }
+        cs.extend_from_slice(&[0xFF, 0x5C, 0x00, 0x04, 0x40, 0x40]);
+        let psot = 14 + spec.sod_payload.len();
+        cs.extend_from_slice(&[0xFF, 0x90, 0x00, 0x0A, 0x00, 0x00]);
+        cs.extend_from_slice(&(psot as u32).to_be_bytes());
+        cs.extend_from_slice(&[0x00, 0x01, 0xFF, 0x93]);
+        cs.extend_from_slice(spec.sod_payload);
+        cs.extend_from_slice(&[0xFF, 0xD9]);
+        cs
+    }
+
+    #[test]
+    fn subsampled_mct_mismatch_and_sycc_alpha_behave_safely() {
+        // 4:2:0 subsampled 3-comp J2K with mct=1 (both 5/3 and 9/7) must not panic or truncate.
+        for rev in [true, false] {
+            let cs = build_tile_j2k(TileTestSpec {
+                xsiz: 4,
+                ysiz: 4,
+                xosiz: 0,
+                yosiz: 0,
+                comps: &[(1, 1), (2, 2), (2, 2)],
+                prog: 0,
+                mct: 1,
+                rev,
+                precinct_byte: None,
+                sod_payload: &[0, 0, 0],
+            });
+            let png = decode_to_png(&cs).unwrap();
+            assert_eq!(png[25], 2);
+        }
+
+        // 4-channel sYCC without cdef must convert YCbCr -> RGB while preserving alpha.
+        let ch = vec![vec![76u8], vec![85u8], vec![255u8], vec![200u8]];
+        let png_sycc_a = emit_png(1, 1, &ch, 4, ColorSpace::Sycc, &[], false).unwrap();
+        assert_eq!(png_sycc_a[25], 6);
+        let expected = sycc_to_rgb(76, 85, 255);
+        assert_ne!(expected, [76, 85, 255]);
+    }
+
+    #[test]
+    fn rpcl_subsampled_nonzero_origin_visits_aligned_precinct_once() {
+        // XOsiz=3, YOsiz=3, Xsiz=7, Ysiz=7 (4x4 image), 2 comps: (1,1) and (2,2), RPCL, ppx=ppy=1 (2x2).
+        // Comp 0: trx 3..7 -> px 1..4 (3x3 = 9 precincts).
+        // Comp 1: trx 2..4 -> px 1..2 (1x1 = 1 precinct, aligned at x=4,y=4; must not also read at tx0=3).
+        let exact_packets = [0u8; 10];
+        let cs = build_tile_j2k(TileTestSpec {
+            xsiz: 7,
+            ysiz: 7,
+            xosiz: 3,
+            yosiz: 3,
+            comps: &[(1, 1), (2, 2)],
+            prog: 2,
+            mct: 0,
+            rev: true,
+            precinct_byte: Some(0x11),
+            sod_payload: &exact_packets,
+        });
+        let png = decode_to_png(&cs).unwrap();
+        assert_eq!(png[25], 4);
     }
 }

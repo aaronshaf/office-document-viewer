@@ -185,7 +185,7 @@ export function parseOdtArchive(archive: Archive, options: ParseOptions = {}): F
   // ---- metadata / settings ------------------------------------------------
   const hasProtection = hasTextProtection(text);
   const metadata = readMetadata(archive, sheet, diag, contentRoot, hasProtection);
-  const { zoomPercent } = readSettings(archive, diag);
+  const { zoomPercent, addParaTableSpacingAtStart } = readSettings(archive, diag);
 
   // ---- scripts ------------------------------------------------------------
   const detector = new ScriptDetector();
@@ -222,6 +222,7 @@ export function parseOdtArchive(archive: Archive, options: ParseOptions = {}): F
     sections,
     footnotes: ctx.footnotes,
     ...(Object.keys(ctx.comments).length > 0 ? { comments: ctx.comments } : {}),
+    ...(addParaTableSpacingAtStart !== undefined ? { compat: { addParaTableSpacingAtStart } } : {}),
     ...(zoomPercent !== undefined ? { zoomPercent } : {}),
   };
 

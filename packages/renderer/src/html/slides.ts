@@ -387,7 +387,9 @@ function renderPresentation(doc: PresentationIR, ctx: RenderContext): string {
                   ? ` fill-opacity="${clamp01(el.content.fillOpacity)}"`
                   : '';
               const viewBox = sanitizeSvgViewBox(el.content.svgViewBox, el.widthPt, el.heightPt);
-              inner = `<svg viewBox="${escapeAttr(viewBox)}" width="100%" height="100%" aria-hidden="true">${defs}<path d="${escapeAttr(el.content.svgPath)}" fill="${escapeAttr(fillValue)}"${fillOpacityAttr} stroke="${escapeAttr(el.content.stroke ?? 'none')}"${strokeWidthAttr}${strokeDashAttr}${strokeLineCapAttr}${markerAttrs} /></svg>`;
+              // ODF 1.3 §19.145 / §19.576: `draw:custom-shape` stretches its `svg:viewBox` non-uniformly to the frame box.
+              const preserveAspectAttr = el.content.svgViewBox !== undefined ? ' preserveAspectRatio="none"' : '';
+              inner = `<svg viewBox="${escapeAttr(viewBox)}"${preserveAspectAttr} width="100%" height="100%" aria-hidden="true">${defs}<path d="${escapeAttr(el.content.svgPath)}" fill="${escapeAttr(fillValue)}"${fillOpacityAttr} stroke="${escapeAttr(el.content.stroke ?? 'none')}"${strokeWidthAttr}${strokeDashAttr}${strokeLineCapAttr}${markerAttrs} /></svg>`;
               break;
             }
             default: {

@@ -98,12 +98,18 @@ export const PAGINATED_AND_PRINT_RULES = `.odv-mode-reflow img,
  * kept at the first content page of a section (w:sectPr next/odd/even). Soft
  * wrap-continuations and in-section w:pageBreakBefore pages collapse margin-top
  * (Writer drops spaceBefore after a mid-section page break; restarted
- * w:pgNumType/@w:start="1" is not document Page 1). ODF/Writer collapses
- * top-of-page margin-top on every page including Page 1. */
+ * w:pgNumType/@w:start="1" is not document Page 1). ODF fo:margin-top on Page 1
+ * is preserved when settings.xml AddParaTableSpacingAtStart is true/omitted,
+ * and collapsed when AddParaTableSpacingAtStart is false; Writer always
+ * collapses top-of-page margin on pages 2+. */
 .odv-root[data-format='docx'] .odv-mode-paginated .odv-page:not([data-section-start='true']) .odv-page-body > .odv-section-body:first-child > :first-child,
 .odv-root[data-format='docx'] .odv-mode-paginated .odv-page:not([data-section-start='true']) .odv-page-body > .odv-section-body:first-child > .odv-list:first-child > li:first-child,
-.odv-root:not([data-format='docx']) .odv-mode-paginated .odv-page .odv-page-body > .odv-section-body:first-child > :first-child,
-.odv-root:not([data-format='docx']) .odv-mode-paginated .odv-page .odv-page-body > .odv-section-body:first-child > .odv-list:first-child > li:first-child {
+.odv-root[data-format='odt'] .odv-mode-paginated .odv-page:not([data-page-number="1"]) .odv-page-body > .odv-section-body:first-child > :first-child,
+.odv-root[data-format='odt'] .odv-mode-paginated .odv-page:not([data-page-number="1"]) .odv-page-body > .odv-section-body:first-child > .odv-list:first-child > li:first-child,
+.odv-root[data-format='odt'] .odv-mode-paginated[data-collapse-page1-top='true'] .odv-page .odv-page-body > .odv-section-body:first-child > :first-child,
+.odv-root[data-format='odt'] .odv-mode-paginated[data-collapse-page1-top='true'] .odv-page .odv-page-body > .odv-section-body:first-child > .odv-list:first-child > li:first-child,
+.odv-root:not([data-format='docx']):not([data-format='odt']) .odv-mode-paginated .odv-page .odv-page-body > .odv-section-body:first-child > :first-child,
+.odv-root:not([data-format='docx']):not([data-format='odt']) .odv-mode-paginated .odv-page .odv-page-body > .odv-section-body:first-child > .odv-list:first-child > li:first-child {
   margin-top: 0 !important;
 }
 

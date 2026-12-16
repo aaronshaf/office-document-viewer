@@ -106,10 +106,6 @@ function finiteOrZero(n: number): number {
   return Number.isFinite(n) ? n : 0;
 }
 
-function log10OrZero(n: number): number {
-  return n > 0 && Number.isFinite(n) ? Math.log10(n) : 0;
-}
-
 function builtinValues(env: OdfEquationEnv): Readonly<Record<string, number>> {
   const left = env.left ?? 0;
   const top = env.top ?? 0;
@@ -126,8 +122,9 @@ function builtinValues(env: OdfEquationEnv): Readonly<Record<string, number>> {
     ystretch: env.ystretch ?? 0,
     hasstroke: env.hasstroke ?? 0,
     hasfill: env.hasfill ?? 0,
-    logwidth: env.logwidth ?? log10OrZero(width),
-    logheight: env.logheight ?? log10OrZero(height),
+    // ODF 1.3 §19.171: `logwidth`/`logheight` are logical width/height (not base-10 log).
+    logwidth: env.logwidth ?? width,
+    logheight: env.logheight ?? height,
     pi: env.pi ?? Math.PI,
   };
 }
@@ -186,8 +183,8 @@ export function evalOdfEquations(
     height: viewBox.height,
     right: viewBox.minX + viewBox.width,
     bottom: viewBox.minY + viewBox.height,
-    logwidth: log10OrZero(viewBox.width),
-    logheight: log10OrZero(viewBox.height),
+    logwidth: viewBox.width,
+    logheight: viewBox.height,
     ...overrides,
   };
   const builtins = builtinValues(baseEnv);

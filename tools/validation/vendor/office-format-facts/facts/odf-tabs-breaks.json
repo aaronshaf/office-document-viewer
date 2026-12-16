@@ -160,6 +160,21 @@
       },
       "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.195–20.199" }],
       "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.tabStops.originAndLineBreakReset",
+      "kind": "behavior",
+      "subject": ["style:tab-stop", "text:tab", "text:line-break"],
+      "value": {
+        "cumulative_origin": "left style:tab-stop positions are cumulative offsets measured from the paragraph's left origin",
+        "line_break_reset": "each hard <text:line-break/> resets horizontal cursor progress to the paragraph's left origin and restarts tab-stop consumption from the first stop"
+      },
+      "viewer_relevance": "continuing tab-stop consumption across <text:line-break/> instead of restarting from stop 1 misaligns tabbed columns on subsequent lines",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §6.1.5 text:line-break, §17.8 style:tab-stop, §19.519.3 style:position" },
+        { "spec": "observation", "ref": "LibreOffice 24.2 Writer cumulative left style:tab-stop positions and text:line-break stop reset" }
+      ],
+      "confidence": "observed-in-LibreOffice"
     }
   ]
 }
