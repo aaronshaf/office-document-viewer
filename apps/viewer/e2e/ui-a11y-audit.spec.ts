@@ -400,7 +400,8 @@ test.describe('Status dashboard', () => {
     await waitForStatusTable(page);
     await expect(page.getByTestId('parity-distribution-chart')).toBeVisible();
     await expect(page.getByRole('table', { name: 'WASM island binary sizes versus CI budgets' })).toBeVisible();
-    await expect(page.getByTestId('spec-facts-suite-strip')).toBeVisible();
+    await expect(page.getByTestId('spec-facts-conformance')).toBeVisible();
+    await expect(page.getByTestId('spec-facts-suite-strip')).toHaveCount(0);
     await page.getByRole('tab', { name: /PDF Accessibility/ }).click();
     await expect(page.getByRole('table', { name: 'PDF accessibility round-trip results by document' })).toBeVisible();
     await expect(page.getByRole('group', { name: 'Accessibility summary' })).toBeVisible();
@@ -628,7 +629,7 @@ test.describe('Status dashboard — Spec Facts Conformance', () => {
     });
   }
 
-  test('renders the stacked status bar, breakdown tooltips and suite mosaic strip with zero axe violations', async ({
+  test('renders the compact status bar and breakdown tooltips without suite mosaic noise (zero axe violations)', async ({
     page,
   }) => {
     await mockFacts(page, true);
@@ -641,11 +642,8 @@ test.describe('Status dashboard — Spec Facts Conformance', () => {
     await expect(section.getByText('Implemented', { exact: true })).toBeVisible();
     await expect(section.locator('abbr[data-tooltip*="fully implements"]')).toBeVisible();
     await expect(section.locator('table')).toHaveCount(0);
-    const pips = section.getByTestId('spec-facts-suite-strip').getByRole('button');
-    await expect(pips).toHaveCount(2);
-    await pips.nth(1).focus();
-    await expect(section).toContainText('PDF interactive forms');
-    await expect(section).toContainText('41 / 44');
+    await expect(section.getByTestId('spec-facts-suite-strip')).toHaveCount(0);
+    await expect(section).toContainText('1/2 suites');
     await expectZeroAxeViolations(page, '/status Spec Facts (light)');
 
     await page.evaluate(() => window.localStorage.setItem('odv:theme:v1', 'dark'));

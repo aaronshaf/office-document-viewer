@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import styles from '../StatusPage.module.css';
 import { GlossaryTerm } from '../StatusTooltip';
@@ -12,7 +11,6 @@ export function SpecFactsSection({
   readonly term: TermResolver;
 }) {
   const { t, i18n } = useTranslation();
-  const [hoveredSuite, setHoveredSuite] = useState<string | null>(null);
 
   const by = facts?.byStatus;
   const suites = Array.isArray(facts?.suites) ? facts.suites : [];
@@ -59,8 +57,6 @@ export function SpecFactsSection({
 
   const passingSuites = suites.filter((s) => s.passed === s.total).length;
   const allVectorsPass = facts.vectorsPassed === facts.vectorsTotal && facts.vectorsTotal > 0;
-  const activeSuite =
-    hoveredSuite !== null ? suites.find((s) => s.name === hoveredSuite) ?? null : null;
 
   return (
     <section
@@ -124,55 +120,6 @@ export function SpecFactsSection({
               </li>
             ))}
           </ul>
-        </div>
-      )}
-
-      {suites.length > 0 && (
-        <div className={styles.factsSuitesBlock}>
-          <div
-            className={styles.factsSuiteStrip}
-            role="group"
-            aria-label={t('status.specFacts.caption')}
-            data-testid="spec-facts-suite-strip"
-          >
-            {suites.map((suite) => {
-              const ok = suite.passed === suite.total;
-              const active = hoveredSuite === suite.name;
-              return (
-                <button
-                  key={suite.name}
-                  type="button"
-                  className={`${styles.factsSuitePip} ${ok ? styles.fillGood : styles.fillWarn}`}
-                  data-active={active ? 'true' : undefined}
-                  aria-label={`${suite.name}: ${fmt(suite.passed)} / ${fmt(suite.total)}`}
-                  onMouseEnter={() => setHoveredSuite(suite.name)}
-                  onMouseLeave={() => setHoveredSuite((cur) => (cur === suite.name ? null : cur))}
-                  onFocus={() => setHoveredSuite(suite.name)}
-                  onBlur={() => setHoveredSuite((cur) => (cur === suite.name ? null : cur))}
-                />
-              );
-            })}
-          </div>
-          <div className={styles.factsSuiteReadout} aria-live="polite">
-            {activeSuite !== null ? (
-              <>
-                <span className={styles.factsSuiteName}>{activeSuite.name}</span>
-                {' · '}
-                <span
-                  className={
-                    activeSuite.passed === activeSuite.total ? styles.toneGood : styles.toneWarn
-                  }
-                >
-                  {fmt(activeSuite.passed)} / {fmt(activeSuite.total)}
-                </span>
-              </>
-            ) : (
-              t('status.specFacts.lede', {
-                passed: fmt(facts.vectorsPassed),
-                total: fmt(facts.vectorsTotal),
-              })
-            )}
-          </div>
         </div>
       )}
     </section>

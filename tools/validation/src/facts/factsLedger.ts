@@ -862,6 +862,23 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     notes:
       "Set-level roll-up. Legacy index.xml / index.apxl (gzip) indexes, namespace prefixes, id/idref graphs, text storage, sections, masters, stylesheets, and media refs are parsed by pages.ts and keynote.ts when era is iwork-09-xml. Legacy sf:encrypted password unlock is not implemented.",
   },
+  // --- Coverage Wave 24 (office-format-facts @ 518c7f3): ISO/IEC 14496-22 OpenType MATH/BASE/JSTF & Variations/Color ---
+  'opentype-math-base-layout.json': {
+    ownerFiles: ['packages/wasm-shaper/src/index.ts', `${REND}/fonts.ts`],
+    verificationKind: 'unit-test',
+    verifiedBy: ['packages/wasm-shaper/tests/wasm-shaper.test.ts', 'packages/renderer/tests/open-fonts.test.ts'],
+    implementationStatus: 'partial',
+    notes:
+      'Set-level roll-up. HarfBuzz/Rustybuzz WASM shaping in wasm-shaper handles GSUB/GPOS/GDEF lookups, mark sets, anchors, and script/language resolution; OpenType MATH table assembly, BASE MinMax, and JSTF justification rely on browser native MathML/OpenType shaping.',
+  },
+  'opentype-variations-color-tables.json': {
+    ownerFiles: ['packages/wasm-shaper/src/index.ts', `${CORE}/formats/pdf/embeddedTtf.ts`, `${REND}/fonts.ts`],
+    verificationKind: 'unit-test',
+    verifiedBy: ['packages/wasm-shaper/tests/wasm-shaper.test.ts', T_PDF_CORE, 'packages/renderer/tests/open-fonts.test.ts'],
+    implementationStatus: 'partial',
+    notes:
+      'Set-level roll-up. Embedded SFNT name/post tables are inspected in embeddedTtf.ts and browser @font-face handles variable font axes (fvar/avar/gvar/HVAR/MVAR/STAT) and color fonts (CPAL/COLR/SVG/CBDT/sbix); custom JS variation-store delta evaluation is not implemented.',
+  },
 };
 
 // ---------------------------------------------------------------------------
@@ -3253,6 +3270,39 @@ export const FACT_ID_OVERRIDES: Readonly<Record<string, FactCoverageSpec>> = {
     'unit-test',
     ['packages/wasm-jpx/tests/jpx.test.ts', T_PDF_CORE],
     'wasm-jpx decodes all subsampled JPX component planes accurately; wiring raw multi-component planes through explicit PDF /DeviceN /ColorSpace tintTransforms in images.ts is tracked as follow-up.',
+  ),
+  // --- Coverage Wave 24 (518c7f3) OpenType GSUB/GPOS/GDEF & name/post implemented overrides ---
+  ...Object.fromEntries(
+    [
+      'opentype.layout.lookupFlagBits',
+      'opentype.gdef.markSetsAndCaretList',
+      'opentype.gpos.valueRecordAndAnchorFormats',
+      'opentype.gpos.cursiveAndMarkLigatureAnchors',
+      'opentype.gsub.scriptLangFeatureResolution',
+    ].map((id) => [
+      id,
+      upstreamFact(
+        'implemented',
+        ['packages/wasm-shaper/src/index.ts'],
+        'unit-test',
+        ['packages/wasm-shaper/tests/wasm-shaper.test.ts'],
+        'Handled natively by Rustybuzz/HarfBuzz OpenType shaping in wasm-shaper.',
+      ),
+    ]),
+  ),
+  'opentype.variation.nameFamilyPrecedence': upstreamFact(
+    'implemented',
+    [`${CORE}/formats/pdf/embeddedTtf.ts`, `${REND}/fonts.ts`],
+    'unit-test',
+    [T_PDF_CORE, 'packages/renderer/tests/open-fonts.test.ts'],
+    'SFNT name table family resolution and CSS @font-face alias matching implemented.',
+  ),
+  'opentype.variation.postVersionTwoGlyphNames': upstreamFact(
+    'implemented',
+    [`${CORE}/formats/pdf/embeddedTtf.ts`],
+    'unit-test',
+    [T_PDF_CORE],
+    'SFNT post v2.0 glyph name resolution implemented for embedded TrueType PDF fonts.',
   ),
 };
 

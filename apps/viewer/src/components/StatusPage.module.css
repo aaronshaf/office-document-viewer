@@ -669,59 +669,6 @@
   color: var(--text-muted);
 }
 
-.factsSuitesBlock {
-  margin-top: 16px;
-  padding-top: 14px;
-  border-top: 1px solid var(--border-subtle);
-}
-
-.factsSuiteStrip {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  width: 100%;
-  height: 18px;
-}
-
-.factsSuitePip {
-  appearance: none;
-  border: 0;
-  padding: 0;
-  flex: 1 1 0;
-  min-width: 3px;
-  height: 12px;
-  border-radius: 2.5px;
-  opacity: 0.78;
-  cursor: pointer;
-  transition: transform 0.1s ease, opacity 0.1s ease;
-}
-
-.factsSuitePip:hover,
-.factsSuitePip[data-active='true'] {
-  opacity: 1;
-  transform: scaleY(1.35);
-}
-
-.factsSuitePip:focus-visible {
-  opacity: 1;
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
-
-.factsSuiteReadout {
-  margin-top: 8px;
-  font-size: 12px;
-  color: var(--text-muted);
-  font-variant-numeric: tabular-nums;
-  min-height: 18px;
-}
-
-.factsSuiteName {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 11.5px;
-  color: var(--text);
-}
-
 @media (max-width: 560px) {
   .factsCard {
     padding: 14px;
@@ -738,10 +685,6 @@
     justify-content: space-between;
     padding-right: 0;
     border-right: 0;
-  }
-
-  .factsSuiteStrip {
-    gap: 2px;
   }
 }
 

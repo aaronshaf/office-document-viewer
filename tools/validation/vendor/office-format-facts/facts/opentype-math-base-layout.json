@@ -1,0 +1,318 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "opentype-math-base-layout",
+  "facts": [
+    {
+      "id": "opentype.math.tableHeaderAndConstants",
+      "kind": "content-model",
+      "subject": ["MATH", "MathConstants", "version", "MathValueRecord"],
+      "value": {
+        "header": "the MATH table opens with a version field and three offsets: MathConstants, MathGlyphInfo, and MathVariants; a zero offset means that sub-table is absent",
+        "MathValueRecord": "each constant that carries a size is stored as a value plus an offset to an optional device table that adjusts the value per ppem",
+        "scale_constants": "scriptPercentScaleDown and scriptScriptPercentScaleDown are percentages applied to the parent font size for first-level and second-level scripts"
+      },
+      "viewer_relevance": "a viewer that ignores the MathConstants offset falls back to ad hoc spacing, so superscripts and fraction bars drift away from the metrics the designer intended",
+      "provenance": [
+        { "spec": "ISO-14496-22", "ref": "MATH table header; MathConstants table" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opentype.math.scriptShiftAndGapConstants",
+      "kind": "value-space",
+      "subject": [
+        "subscriptShiftDown",
+        "subscriptTopMax",
+        "subscriptBaselineDropMin",
+        "superscriptShiftUp",
+        "superscriptShiftUpCramped",
+        "superscriptBottomMin",
+        "superscriptBaselineDropMax",
+        "subSuperscriptGapMin",
+        "superscriptBottomMaxWithSubscript",
+        "spaceAfterScript",
+        "upperLimitGapMin",
+        "upperLimitBaselineRiseMin",
+        "lowerLimitGapMin",
+        "lowerLimitBaselineDropMin",
+        "stackGapMin",
+        "stackDisplayStyleGapMin"
+      ],
+      "value": {
+        "subscript": "subscriptShiftDown moves a subscript below the baseline; subscriptTopMax caps its top edge; subscriptBaselineDropMin sets the minimum drop of the script baseline from the base baseline",
+        "superscript": "superscriptShiftUp raises a superscript, with a separate value for cramped styles; superscriptBottomMin keeps its bottom above a floor; superscriptBaselineDropMax limits how far the script baseline may sink",
+        "combined_scripts": "subSuperscriptGapMin is the minimum clearance between a stacked subscript and superscript, and superscriptBottomMaxWithSubscript caps the superscript bottom when both are present",
+        "limits": "upperLimitGapMin and lowerLimitGapMin set minimum clearance to the base for over- and under-limits; the baseline-rise and baseline-drop minima bound how far limits may move",
+        "stacks": "stackGapMin and stackDisplayStyleGapMin give clearance between stacked elements in text and display styles, and spaceAfterScript adds trailing space after a script"
+      },
+      "viewer_relevance": "reading these values as zero or as the script-scale percentages collapses sub/superscript stacks onto the base glyph and misplaces limits on sums and integrals",
+      "provenance": [
+        { "spec": "ISO-14496-22", "ref": "MATH MathConstants: script shift, gap, limit, and stack constants" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opentype.math.fractionRadicalAccentConstants",
+      "kind": "value-space",
+      "subject": [
+        "axisHeight",
+        "accentBaseHeight",
+        "flattenedAccentBaseHeight",
+        "fractionRuleThickness",
+        "fractionNumeratorShiftUp",
+        "fractionNumeratorDisplayStyleShiftUp",
+        "fractionDenominatorShiftDown",
+        "fractionDenominatorDisplayStyleShiftDown",
+        "fractionNumeratorGapMin",
+        "fractionDenominatorGapMin",
+        "radicalVerticalGap",
+        "radicalDisplayStyleVerticalGap",
+        "radicalRuleThickness",
+        "radicalExtraAscender",
+        "radicalDegreeBottomRaisePercent",
+        "delimiterSubFormulaMinHeight"
+      ],
+      "value": {
+        "axisHeight": "height of the math axis above the baseline, the line that fraction bars and operators center on",
+        "fraction": "fractionRuleThickness is the bar weight; fractionNumeratorShiftUp and fractionDenominatorShiftDown place the two halves, each with a display-style variant; GapMin values are the minimum clearance between each half and the bar",
+        "radical": "radicalVerticalGap separates the radicand from the overbar in text style, radicalDisplayStyleVerticalGap does so in display style; radicalRuleThickness is the bar weight; radicalExtraAscender extends the bar above the radicand; radicalDegreeBottomRaisePercent raises the degree as a percentage of the radical height",
+        "accent": "accentBaseHeight is the default height of a base glyph that receives an accent; flattenedAccentBaseHeight applies when the base is a flattened letter and the accent sits higher",
+        "delimiter": "delimiterSubFormulaMinHeight is the smallest height a delimiter must reach around a sub-formula"
+      },
+      "viewer_relevance": "fractions whose bar ignores axisHeight sit off the operator midline, and a radical whose gap uses the display value in text style overlaps the radicand",
+      "provenance": [
+        { "spec": "ISO-14496-22", "ref": "MATH MathConstants: axis, fraction, radical, accent, and delimiter constants" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opentype.math.glyphInfoItalicAccentCoverage",
+      "kind": "content-model",
+      "subject": ["MathGlyphInfo", "MathItalicsCorrectionInfo", "MathTopAccentAttachment", "ExtendedShapeCoverage"],
+      "value": {
+        "MathItalicsCorrectionInfo": "per-glyph italic correction values, keyed by glyph coverage, used to pad a slanted glyph's trailing edge before a superscript or limit",
+        "MathTopAccentAttachment": "per-glyph horizontal anchor for an accent placed above it, keyed by glyph coverage; glyphs absent from coverage use their advance midpoint",
+        "ExtendedShapeCoverage": "a coverage set naming glyphs that are extended shapes (stretchy delimiters, radicals, and similar) whose size and kerning rules differ from ordinary glyphs"
+      },
+      "viewer_relevance": "omitting the italic correction shoves superscripts into italic letters such as f and integral signs; omitting top accent attachment centers accents on the advance box and misaligns hats on slanted letters",
+      "provenance": [
+        { "spec": "ISO-14496-22", "ref": "MATH MathGlyphInfo: italics correction, top accent attachment, extended shape coverage" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opentype.math.kernInfoFourCorners",
+      "kind": "content-model",
+      "subject": ["MathKernInfo", "MathKern", "correctionHeight", "kernValue"],
+      "value": {
+        "corners": "each glyph may carry four MathKern tables: top-right, top-left, bottom-right, and bottom-left",
+        "staircase": "a MathKern holds a sorted correctionHeight array of heights and a kernValue array with one more entry than heights; the kern used is the entry for the band the query height falls in",
+        "interpretation": "the kern value is a horizontal offset applied at that corner, so a superscript at a given height is tucked in or pushed out according to the staircase"
+      },
+      "viewer_relevance": "applying a single kern per glyph instead of a staircase by corner leaves superscripts on italic and script letters colliding with the glyph's shoulder",
+      "provenance": [
+        { "spec": "ISO-14496-22", "ref": "MATH MathGlyphInfo: MathKernInfo and MathKern correction-height arrays" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opentype.math.variantConstructions",
+      "kind": "content-model",
+      "subject": ["MathVariants", "minConnectorOverlap", "MathGlyphConstruction", "MathGlyphVariantRecord"],
+      "value": {
+        "minConnectorOverlap": "the minimum overlap two adjacent parts of a built delimiter must share so the connectors meet without a visible seam",
+        "coverage": "vertical and horizontal coverage tables select the base glyphs that have growing constructions in that direction",
+        "variants": "each MathGlyphConstruction lists MathGlyphVariantRecord entries, each a glyph ID with an advance measurement; the list is ordered from smallest to largest and a viewer picks the first variant at least as large as the request",
+        "assembly_fallback": "a construction may also carry a GlyphAssembly, used when no single variant is large enough"
+      },
+      "viewer_relevance": "choosing a variant by index rather than by advance measurement gives undersized parentheses on tall matrices and oversized glyphs on inline expressions",
+      "provenance": [
+        { "spec": "ISO-14496-22", "ref": "MATH MathVariants: minConnectorOverlap, glyph coverage, MathGlyphConstruction, MathGlyphVariantRecord" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opentype.math.glyphAssemblyParts",
+      "kind": "content-model",
+      "subject": ["GlyphAssembly", "GlyphPartRecord", "EXTENDER_FLAG", "startConnectorLength", "endConnectorLength", "fullAdvance"],
+      "value": {
+        "italicsCorrection": "the assembly carries its own italic correction value applied to the built glyph",
+        "parts": "each GlyphPartRecord gives a glyph ID plus startConnectorLength, endConnectorLength, and fullAdvance measured along the growth axis",
+        "EXTENDER_FLAG": "bit 0x0001 in the part flags marks a part as an extender; extender parts may be repeated any number of times to reach the requested length, while non-extender parts appear once",
+        "assembly_order": "parts are listed bottom to top for vertical growth or left to right for horizontal growth, and adjacent parts overlap by the smaller of their connector lengths, never less than minConnectorOverlap"
+      },
+      "viewer_relevance": "treating extender parts as single-use makes stretched braces and radicals end short, and ignoring connector overlap leaves hairline gaps between stacked pieces",
+      "provenance": [
+        { "spec": "ISO-14496-22", "ref": "MATH GlyphAssembly and GlyphPartRecord; part flags" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opentype.base.baselineTablesAndTags",
+      "kind": "content-model",
+      "subject": ["BASE", "HorizAxis", "VertAxis", "BaseTagList", "BaseScriptList", "BaseCoord"],
+      "value": {
+        "axes": "BASE holds a horizontal axis table (HorizAxis) for line-direction baselines and a vertical axis table (VertAxis) for columns in vertical writing; each axis has its own tag list and script list",
+        "standard_tags": {
+          "romn": "Roman alphabetic baseline",
+          "ideo": "ideographic em-box bottom edge baseline",
+          "idtp": "ideographic em-box top edge baseline",
+          "icfb": "ideographic character-face bottom baseline",
+          "icft": "ideographic character-face top baseline",
+          "hang": "hanging baseline",
+          "math": "mathematical centered baseline"
+        },
+        "coordinates": "each BaseValues entry stores one coordinate per listed baseline, in font units relative to the default baseline of the script"
+      },
+      "viewer_relevance": "placing CJK text on romn instead of ideo or icfb shifts ruby and mixed-script runs off the expected centerline",
+      "provenance": [
+        { "spec": "ISO-14496-22", "ref": "BASE table: HorizAxis and VertAxis; baseline tags" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opentype.base.defaultBaselineAndMinMax",
+      "kind": "behavior",
+      "subject": ["BASE", "BaseValues", "defaultBaselineIndex", "MinMax", "FeatMinMaxRecord", "featureTableTag"],
+      "value": {
+        "defaultBaselineIndex": "each script record names which entry of the baseline tag list is its default, so a viewer aligns that script's glyphs on that baseline before applying offsets",
+        "MinMax": "each language system may carry a MinMax record with a default minimum and maximum extent for line bounding",
+        "FeatMinMaxRecord": "per-feature overrides in the MinMax record name a feature tag and give its own minimum and maximum extent, applied when that feature is active"
+      },
+      "viewer_relevance": "ignoring defaultBaselineIndex aligns Han text on the Roman baseline, and ignoring feature-specific MinMax values keeps line extents from growing for features such as small caps or superscript forms",
+      "provenance": [
+        { "spec": "ISO-14496-22", "ref": "BASE BaseValues defaultBaselineIndex; MinMax and FeatMinMaxRecord" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opentype.jstf.extendersAndPriority",
+      "kind": "behavior",
+      "subject": ["JSTF", "JstfScriptRecord", "JstfLangSysRecord", "JstfPriority", "extender glyphs"],
+      "value": {
+        "script_level": "JSTF stores justification data per script and language system, separately from GSUB and GPOS feature lists",
+        "extenders": "a language system lists extender glyphs, such as the Arabic kashida, that a justifier may repeat or stretch to fill extra width",
+        "JstfPriority": "each priority entry gives ordered lists of GSUB and GPOS lookup indices to enable or disable at each justification stage: a shrinkage group (ShrinkageEnableGSUB, ShrinkageDisableGSUB, ShrinkageEnableGPOS, ShrinkageDisableGPOS, ShrinkageJstfMax) and an extension group (ExtensionEnableGSUB, ExtensionDisableGSUB, ExtensionEnableGPOS, ExtensionDisableGPOS, ExtensionJstfMax)",
+        "staging": "a justifier applies priorities in ascending order, enabling the listed lookups at each step until the line fits"
+      },
+      "viewer_relevance": "without JSTF an Arabic line justifies only by spacing, which looks uneven; honoring extenders and priority order produces the connected kashida look",
+      "provenance": [
+        { "spec": "ISO-14496-22", "ref": "JSTF table: script and language system records; extender glyphs; JstfPriority shrinkage and extension lookup lists" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opentype.layout.lookupFlagBits",
+      "kind": "value-space",
+      "subject": ["LookupFlag", "RIGHT_TO_LEFT", "IGNORE_BASE_GLYPHS", "IGNORE_LIGATURES", "IGNORE_MARKS", "USE_MARK_FILTERING_SET", "MARK_ATTACHMENT_TYPE_MASK"],
+      "value": {
+        "RIGHT_TO_LEFT_0x0001": "for cursive and contextual lookups, scan the sequence from right to left",
+        "IGNORE_BASE_GLYPHS_0x0002": "skip base glyphs when matching the lookup's input",
+        "IGNORE_LIGATURES_0x0004": "skip ligature glyphs when matching",
+        "IGNORE_MARKS_0x0008": "skip all mark glyphs when matching",
+        "USE_MARK_FILTERING_SET_0x0010": "skip marks that are not members of the mark glyph set named by the lookup's mark filtering set index",
+        "MARK_ATTACHMENT_TYPE_MASK_0xFF00": "high byte selects a mark attachment class; only marks in that class are visited, and zero means no class filter"
+      },
+      "viewer_relevance": "dropping the mark-attachment mask lets a lookup attach a dot-below to a base that expects only a top accent, and skipping the filtering-set bit mis-stacks Indic vowel signs",
+      "provenance": [
+        { "spec": "ISO-14496-22", "ref": "GSUB and GPOS Lookup table: LookupFlag bit assignments" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opentype.gdef.markSetsAndCaretList",
+      "kind": "content-model",
+      "subject": ["GDEF", "MarkGlyphSetsTable", "CaretList", "CaretValue"],
+      "value": {
+        "MarkGlyphSetsTable": "a list of coverage tables, each a set of mark glyphs; a lookup's mark filtering set index selects one of them, and only marks inside that set participate",
+        "CaretList": "for each ligature glyph, CaretValue records give the x position of each caret (insertion point) between the ligature's components",
+        "CaretValue_formats": {
+          "1": "a design-unit coordinate",
+          "2": "a contour point index whose position locates the caret",
+          "3": "a coordinate plus an offset to a device table adjusting it per ppem"
+        }
+      },
+      "viewer_relevance": "without caret positions a cursor in an fi ligature lands at the ligature's midpoint, and selection highlights span the whole ligature instead of its components",
+      "provenance": [
+        { "spec": "ISO-14496-22", "ref": "GDEF MarkGlyphSetsTable; GDEF LigatureCaretList and CaretValue formats" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opentype.gpos.valueRecordAndAnchorFormats",
+      "kind": "content-model",
+      "subject": ["GPOS", "ValueRecord", "valueFormat", "Anchor"],
+      "value": {
+        "valueFormat_bits": {
+          "0x0001": "XPlacement",
+          "0x0002": "YPlacement",
+          "0x0004": "XAdvance",
+          "0x0008": "YAdvance",
+          "0x0010": "XPlacement device offset",
+          "0x0020": "YPlacement device offset",
+          "0x0040": "XAdvance device offset",
+          "0x0080": "YAdvance device offset"
+        },
+        "record_size": "only the fields whose bits are set are present, in ascending bit order, so the bitmask determines the record width",
+        "Anchor_formats": {
+          "1": "x and y coordinates only",
+          "2": "x and y plus an anchor point index used to snap to a contour point",
+          "3": "x and y plus offsets to device tables for ppem-specific adjustment"
+        }
+      },
+      "viewer_relevance": "reading a ValueRecord with the wrong bitmask shifts every later field in the subtable, and ignoring anchor point indices leaves marks off the intended outline point",
+      "provenance": [
+        { "spec": "ISO-14496-22", "ref": "GPOS ValueRecord valueFormat bits; Anchor table formats 1-3" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opentype.gpos.cursiveAndMarkLigatureAnchors",
+      "kind": "content-model",
+      "subject": ["GPOS", "CursivePos", "EntryExitRecord", "entryAnchor", "exitAnchor", "MarkLigPos", "LigatureArray", "ComponentRecord"],
+      "value": {
+        "cursive": "each glyph in a cursive lookup may carry an entry anchor and an exit anchor; a glyph's entry is aligned to the exit of the preceding glyph so the joined glyphs run along one baseline line, and an absent anchor means that side does not connect",
+        "mark_to_ligature": "a ligature has a LigatureArray with one ComponentRecord per component; each component stores an anchor per mark class, so a mark attaches to the component it sits on",
+        "selection": "the component index chosen for a mark is the one the input sequence covers, so marks on the second component of a two-part ligature use that component's anchors"
+      },
+      "viewer_relevance": "attaching every mark to the first ligature component displaces Arabic and Indic marks from the joined form they are designed to sit under",
+      "provenance": [
+        { "spec": "ISO-14496-22", "ref": "GPOS CursivePos entry and exit anchors; MarkLigPos LigatureArray and ComponentRecord" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opentype.gsub.scriptLangFeatureResolution",
+      "kind": "behavior",
+      "subject": ["GSUB", "ScriptList", "LangSys", "FeatureList", "DFLT", "requiredFeatureIndex"],
+      "value": {
+        "script_selection": "a shaper looks up the requested script tag in ScriptList; when no record matches, it falls back to the DFLT script record",
+        "language_selection": "within a script, the requested language system is used when present, otherwise the script's default LangSys applies",
+        "requiredFeatureIndex": "a LangSys may name one required feature index; that feature is always applied for the language, and the value 0xFFFF means none is required",
+        "feature_resolution": "the LangSys featureIndices array selects entries in FeatureList, whose lookup indices are then applied in lookup order"
+      },
+      "viewer_relevance": "skipping the DFLT fallback drops required joining or ligature features for unlisted scripts, and ignoring requiredFeatureIndex omits forms a script depends on, such as required Arabic joins",
+      "provenance": [
+        { "spec": "ISO-14496-22", "ref": "GSUB ScriptList, Script, LangSys, FeatureList; DFLT default script" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opentype.mathBaseLayout.viewerChecklist",
+      "kind": "invariant",
+      "subject": "OpenType math, baseline, justification, and advanced layout viewer checklist",
+      "value": [
+        "read MATH offsets first; a zero offset means the sub-table is absent, and every MathValueRecord may need its device-table adjustment at the rendering ppem",
+        "place sub/superscripts, limits, and fraction halves using the shift, gap, and drop minima before falling back to script-scale percentages",
+        "build delimiters and radicals from MathGlyphConstruction variants chosen by advance, then from GlyphAssembly parts that repeat EXTENDER_FLAG parts to the requested length",
+        "align scripts on the BASE defaultBaselineIndex and apply MinMax extents per feature; use JSTF extender glyphs and priority lists when justifying Arabic-style lines",
+        "honor LookupFlag mask bits, mark filtering sets, and mark attachment classes when matching GSUB/GPOS lookups; use CaretList for ligature selection geometry",
+        "resolve ScriptList with DFLT fallback and apply requiredFeatureIndex first; anchor cursive and mark-to-ligature attachments by component and mark class"
+      ],
+      "provenance": [
+        { "spec": "ISO-14496-22", "ref": "MATH, BASE, JSTF, GDEF, GSUB, and GPOS table sections" }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

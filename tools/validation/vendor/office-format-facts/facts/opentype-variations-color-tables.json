@@ -1,0 +1,289 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "opentype-variations-color-tables",
+  "facts": [
+    {
+      "id": "opentype.variation.fvarAxesAndInstances",
+      "kind": "content-model",
+      "subject": ["fvar", "VariationAxisRecord", "InstanceRecord", "axisTag", "HIDDEN_AXIS"],
+      "value": {
+        "registered_axes": {
+          "wght": "weight",
+          "wdth": "width",
+          "ital": "italic toggle",
+          "slnt": "slant angle",
+          "opsz": "optical size"
+        },
+        "axis_range": "each VariationAxisRecord stores minValue, defaultValue, and maxValue as Fixed 16.16 values in user space, plus a name identifier for UI labels",
+        "HIDDEN_AXIS_0x0001": "an axis flagged hidden is still interpolated but should not be exposed as a user control",
+        "named_instances": "each InstanceRecord gives a coordinate per axis, a subfamilyNameID for its menu label, and an optional postScriptNameID present only when the record size includes the extra field"
+      },
+      "viewer_relevance": "ignoring the default coordinate on a non-zero default axis misplaces the master, and exposing a hidden axis as a slider clutters the UI with internal controls",
+      "provenance": [
+        { "spec": "ISO-14496-22", "ref": "fvar table: axes array; VariationAxisRecord flags; InstanceRecord" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opentype.variation.avarSegmentMaps",
+      "kind": "behavior",
+      "subject": ["avar", "axisSegmentMap", "AxisValueMap", "fromCoordinate", "toCoordinate"],
+      "value": {
+        "mapping": "each axis may carry a piecewise-linear map from default-normalized coordinates in [-1.0, 1.0] to modified normalized coordinates, stored as AxisValueMap pairs of F2Dot14 numbers",
+        "mandatory_anchors": "every map must include the points -1.0 to -1.0, 0.0 to 0.0, and 1.0 to 1.0 so the default and extremes keep their normalized positions",
+        "monotonicity": "fromCoordinate values must be strictly increasing and toCoordinate values must not decrease; the map is linear between adjacent pairs"
+      },
+      "viewer_relevance": "omitting the mandatory anchors or applying a non-monotonic map inverts the interpolation direction, so a heavier request can produce a lighter outline",
+      "provenance": [
+        { "spec": "ISO-14496-22", "ref": "avar table: axisSegmentMaps and AxisValueMap records" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opentype.variation.ivsRegionTents",
+      "kind": "value-space",
+      "subject": ["ItemVariationStore", "VariationRegionList", "VariationRegion", "startCoord", "peakCoord", "endCoord"],
+      "value": {
+        "region_shape": "each VariationRegion stores, per axis, a startCoord, a peakCoord, and an endCoord in F2Dot14, forming a tent function over the normalized axis",
+        "scalar": "for a given normalized location, each axis contributes 1 at the peak and falls linearly to 0 at the start and end; an axis whose peak is 0 contributes 1, and a location outside start-to-end contributes 0",
+        "combination": "a region's scalar is the product of its per-axis contributions, so a region applies only where every axis it names is active"
+      },
+      "viewer_relevance": "evaluating regions with a box function instead of a tent makes deltas jump at region edges, which shows as visible kinks while animating weight",
+      "provenance": [
+        { "spec": "ISO-14496-22", "ref": "Item Variation Store: VariationRegionList and region scalar computation" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opentype.variation.ivsDeltaSetsAndIndexMap",
+      "kind": "content-model",
+      "subject": ["ItemVariationData", "DeltaSetIndexMap", "deltaSet", "outer index", "inner index"],
+      "value": {
+        "item_variation_data": "each ItemVariationData lists the region indices it uses, then one delta set per item; each delta set holds one delta per region in that list",
+        "word_deltas": "the high bit of wordDeltaCount selects 32-bit (long) delta words versus 16-bit words, and the low bits give how many of the leading columns use that width; remaining columns are 8-bit; all deltas are signed",
+        "DeltaSetIndexMap": "maps an item index to an outer index (ItemVariationData selector) and an inner index (delta set position); entry format bits set the width of each entry and the number of bytes per field",
+        "absent_map": "when the map is absent, the item index is used directly as the delta set index"
+      },
+      "viewer_relevance": "looking up deltas by raw glyph ID when a DeltaSetIndexMap exists reads the wrong delta set for every glyph after the first remapped one",
+      "provenance": [
+        { "spec": "ISO-14496-22", "ref": "Item Variation Store: ItemVariationData; DeltaSetIndexMap" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opentype.variation.hvarVvarMetricDeltas",
+      "kind": "mapping",
+      "subject": ["HVAR", "VVAR", "advanceWidthMapping", "lsbMapping", "rsbMapping", "advanceHeightMapping", "tsbMapping", "bsbMapping", "vOrgMapping"],
+      "value": {
+        "HVAR": "stores an ItemVariationStore plus optional DeltaSetIndexMaps for advance width, left side bearing, and right side bearing deltas",
+        "VVAR": "stores the same pattern for vertical advance height, top side bearing, bottom side bearing, and vertical origin deltas",
+        "fallback": "when a mapping is absent for a metric, the glyph ID is used as the delta set index for that metric"
+      },
+      "viewer_relevance": "leaving advances unvaried while the outlines move gives text that drifts out of its layout box as the weight changes",
+      "provenance": [
+        { "spec": "ISO-14496-22", "ref": "HVAR and VVAR tables: ItemVariationStore and per-metric mapping offsets" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opentype.variation.mvarGlobalMetricTags",
+      "kind": "mapping",
+      "subject": ["MVAR", "valueTag", "deltaSetOuterIndex", "deltaSetInnerIndex"],
+      "value": {
+        "record_layout": "MVAR holds an ItemVariationStore and a list of value records, each giving a four-character tag plus the outer and inner delta set index that supply its delta",
+        "horizontal_tags": ["hasc", "hdsc", "hlgp"],
+        "vertical_tags": ["vasc", "vdsc", "vlgp"],
+        "text_decoration_tags": ["undo", "unds", "stro", "strs"],
+        "style_metric_tags": ["xhgt", "cpht", "sbxs", "sbys", "sbxo", "sbyo", "spxs", "spys", "spxo", "spyo"],
+        "meaning": "hasc/hdsc/hlgp are horizontal ascender, descender, and line gap; vasc/vdsc/vlgp are the vertical counterparts; undo/unds are underline offset and size; stro/strs are strikeout offset and size; xhgt and cpht are x-height and cap height; sb and sp tags are subscript and superscript sizes and offsets"
+      },
+      "viewer_relevance": "keeping static OS/2 and hhea values after a weight change makes line spacing and underline position disagree with the instance being rendered",
+      "provenance": [
+        { "spec": "ISO-14496-22", "ref": "MVAR table: value tags and delta set indices" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opentype.variation.gvarTupleVariations",
+      "kind": "content-model",
+      "subject": ["gvar", "sharedTuples", "tupleVariationHeader", "phantomPoints", "IUP"],
+      "value": {
+        "header": "gvar opens with axis and glyph counts, a shared tuple array, and per-glyph offsets into glyph variation data; a flag selects long or short offsets",
+        "tuple_header": "each tuple variation header gives a data size and an index into the shared tuples, unless it embeds its own peak tuple; flags mark an embedded peak, an intermediate region with start and end tuples, and private point numbers",
+        "shared_vs_private_points": "point numbers may be shared across tuples or given privately per tuple; deltas for the points not named are inferred",
+        "phantom_points": "four phantom points are appended to every glyph: left and right for horizontal metrics, and top and bottom for vertical metrics, so advance deltas flow through the same mechanism as outline points",
+        "IUP": "untouched contour points are interpolated from neighboring touched points on the same contour, using the coordinate order of the nearest touched points on each side"
+      },
+      "viewer_relevance": "skipping IUP leaves untouched contour points at their default positions, which bends glyph curves and breaks the contour shape on heavy instances",
+      "provenance": [
+        { "spec": "ISO-14496-22", "ref": "gvar table: header, tuple variation headers, phantom points, interpolation of untouched points" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opentype.variation.statDesignAxesAndValues",
+      "kind": "content-model",
+      "subject": ["STAT", "DesignAxisRecord", "AxisValue", "elidedFallbackNameID", "OLDER_SIBLING_FONT_ATTRIBUTE", "ELIDABLE_AXIS_VALUE_NAME"],
+      "value": {
+        "design_axes": "STAT lists design axes with tags, name identifiers, and ordering, which tells a menu how to sort and group the axes",
+        "axis_value_formats": {
+          "1": "one axis at a single value with a name",
+          "2": "one axis with a nominal value and a min-max range that the name covers",
+          "3": "one axis at a value with a linked value that is the value for a related style",
+          "4": "several axes at once, each with a value, naming a combined location"
+        },
+        "flags": {
+          "OLDER_SIBLING_FONT_ATTRIBUTE_0x0001": "the name refers to an attribute that an older sibling face in the family already carries",
+          "ELIDABLE_AXIS_VALUE_NAME_0x0002": "the name may be omitted from a composed label when it is the default"
+        },
+        "elidedFallbackNameID": "a name identifier used when every axis value in a style is elidable, so a viewer still has a label to show"
+      },
+      "viewer_relevance": "building style menus from fvar alone yields raw axis names, and ignoring elidable flags repeats words like Regular in every composed name",
+      "provenance": [
+        { "spec": "ISO-14496-22", "ref": "STAT table: design axes; axis value formats 1-4; flags; elidedFallbackNameID" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opentype.variation.cpalPaletteRecords",
+      "kind": "content-model",
+      "subject": ["CPAL", "ColorRecord", "paletteTypes", "paletteLabels", "paletteEntryLabels"],
+      "value": {
+        "layout": "CPAL holds a count of palette entries, a count of palettes, and a flat array of color records; each palette is a contiguous slice of entries",
+        "ColorRecord": "each color is stored as four bytes in blue, green, red, alpha order, with alpha 255 meaning opaque",
+        "version_1_extras": "version 1 adds paletteTypes, a per-palette flag word where USABLE_WITH_LIGHT_BACKGROUND (0x0001) and USABLE_WITH_DARK_BACKGROUND (0x0002) mark suitability; it also adds name identifiers for palette labels and for individual entry labels",
+        "foreground_sentinel": "the palette entry index 0xFFFF means the current text foreground color, not a stored color"
+      },
+      "viewer_relevance": "reading color bytes as RGBA swaps red and blue, and treating 0xFFFF as a real index drops or mis-colors glyph layers that should follow the text color",
+      "provenance": [
+        { "spec": "ISO-14496-22", "ref": "CPAL table: palette and color record layout; version 1 palette types and labels" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opentype.variation.colrVersion0Layers",
+      "kind": "content-model",
+      "subject": ["COLR", "version 0", "BaseGlyphRecord", "LayerRecord", "firstLayerIndex", "numLayers", "paletteIndex"],
+      "value": {
+        "BaseGlyphRecord": "each base glyph maps to a first layer index and a layer count into the layer array",
+        "LayerRecord": "each layer names a glyph ID to draw and a palette index for its fill; a palette index of 0xFFFF selects the foreground color",
+        "painter_order": "layers are painted in array order from first to last, each one a flat outline filled with a single palette color, so later layers sit on top"
+      },
+      "viewer_relevance": "reversing the layer order or ignoring palette indices produces inverted emoji shading, and failing to fall back to the monochrome base glyph when a base has no record leaves a blank cell",
+      "provenance": [
+        { "spec": "ISO-14496-22", "ref": "COLR version 0: BaseGlyphRecord and LayerRecord arrays" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opentype.variation.colrVersion1PaintGraph",
+      "kind": "invariant",
+      "subject": ["COLR", "version 1", "BaseGlyphList", "LayerList", "ClipList", "Paint", "PaintColrLayers", "PaintSolid", "PaintLinearGradient", "PaintRadialGradient", "PaintSweepGradient", "PaintGlyph", "PaintColrGlyph", "PaintTransform", "PaintComposite"],
+      "value": {
+        "structure": "version 1 replaces flat layers with a directed graph of Paint tables that a base glyph's BaseGlyphList entry points at; a ClipList optionally bounds a base glyph's paints with clip boxes",
+        "paint_kinds": {
+          "PaintColrLayers": "paints a run of layers from the LayerList in order",
+          "PaintSolid": "fills the current outline with a palette color, optionally with a variable alpha",
+          "PaintLinearGradient": "fills with a color line between two points",
+          "PaintRadialGradient": "fills with a color line radiating from a center with a radius pair",
+          "PaintSweepGradient": "fills with a color line swept by angle around a center",
+          "PaintGlyph": "uses a glyph outline as the clip path for a child paint",
+          "PaintColrGlyph": "reuses the full paint graph of another base glyph",
+          "PaintTransform": "applies an affine transform, or a Translate, Scale, Rotate, or Skew variant, to a child paint",
+          "PaintComposite": "composites a source paint onto a backdrop paint with a Porter-Duff or blend mode"
+        },
+        "acyclicity": "the paint graph must be acyclic; a viewer tracks visited paints or base glyphs while walking the graph and stops when a reference would recurse, so a cyclic reference cannot loop forever"
+      },
+      "viewer_relevance": "walking PaintColrGlyph references without cycle detection hangs the renderer on malformed fonts, and skipping the clip list lets gradients spill outside a glyph's intended shape",
+      "provenance": [
+        { "spec": "ISO-14496-22", "ref": "COLR version 1: BaseGlyphList, LayerList, ClipList, Paint table formats" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opentype.variation.svgDocumentGlyphRanges",
+      "kind": "content-model",
+      "subject": ["SVG ", "SVGDocumentList", "startGlyphID", "endGlyphID", "svgDocOffset", "svgDocLength"],
+      "value": {
+        "document_list": "the SVG table holds a SVGDocumentList; each entry covers a range of glyph IDs and points at one SVG document in the table",
+        "encoding": "a document is either plain UTF-8 XML or gzip-compressed XML, and a viewer decompresses it before parsing",
+        "coordinate_system": "the drawing uses a y-down system whose unit is unitsPerEm, with the baseline at y equals 0 and glyph origin at x equals 0",
+        "color_binding": "fill and stroke may use currentColor, which takes the text color, or a var(--colorN) reference, where N is a CPAL palette index",
+        "isolation": "documents should not load external resources or run scripts, and a viewer should render them as static vector art"
+      },
+      "viewer_relevance": "treating SVG y as up flips icons upside down relative to the baseline, and ignoring var(--colorN) bindings renders palette-driven icons in a fixed fallback color",
+      "provenance": [
+        { "spec": "ISO-14496-22", "ref": "SVG table: SVGDocumentList, glyph ranges, document encoding and coordinate conventions" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opentype.variation.bitmapStrikesCbdtSbix",
+      "kind": "content-model",
+      "subject": ["CBLC", "CBDT", "sbix", "strike", "ppem", "graphicType", "dupe"],
+      "value": {
+        "cbdt_strikes": "CBLC holds bitmap size records, one strike per ppem, each with an index subtable mapping glyph IDs to offsets in CBDT; CBDT holds the bitmap data in PNG or raw-pixel formats",
+        "sbix_strikes": "sbix holds one strike per ppem; each strike lists glyph data records whose graphicType is a four-character tag: png, jpg, tiff, or mask",
+        "indirection": "an sbix record with the dupe graphic type holds a glyph ID instead of pixels and points at another glyph's bitmap in the same strike",
+        "strike_selection": "a viewer picks the strike whose ppem is closest to the requested size, preferring the next larger strike when scaling down",
+        "outline_fallback": "when no strike covers a glyph, or no strike exists at the requested size, the viewer draws the glyph from its outline or color layers"
+      },
+      "viewer_relevance": "scaling a single small strike up instead of choosing the nearest larger one blurs emoji, and a missing strike with no outline fallback leaves an empty cell",
+      "provenance": [
+        { "spec": "ISO-14496-22", "ref": "CBLC/CBDT bitmap size and index tables; sbix strikes and graphic types" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opentype.variation.nameFamilyPrecedence",
+      "kind": "behavior",
+      "subject": ["name", "nameID 1", "nameID 2", "nameID 16", "nameID 17", "nameID 21", "nameID 22", "nameID 6", "platformID", "encodingID", "languageID"],
+      "value": {
+        "legacy_family": "nameID 1 (family) and nameID 2 (subfamily) form the legacy four-member family, limited to Regular, Bold, Italic, and Bold Italic",
+        "typographic_family": "nameID 16 and nameID 17 hold the typographic family and subfamily, used when the family has more than four styles",
+        "wws_family": "nameID 21 and nameID 22 hold the weight, width, and slope family and subfamily, used by menus that group by WWS naming",
+        "postscript_name": "nameID 6 is the PostScript name, restricted to printable ASCII without spaces",
+        "precedence": "for display, prefer the WWS names when present, then typographic names, then legacy names; for matching a font request, prefer the legacy four-member names for the RIBBI styles",
+        "platform_resolution": "choose the Windows platform (3) with English US language 0x0409 first, then Macintosh (1) with language 0, then Unicode (0); decode Windows records as UTF-16 big-endian and Macintosh records by their encoding ID"
+      },
+      "viewer_relevance": "reading only nameID 1 for a family with four or more weights lists the same family name for every style, and reading the wrong platform decodes names as garbled text",
+      "provenance": [
+        { "spec": "ISO-14496-22", "ref": "name table: nameID meanings 1, 2, 6, 16, 17, 21, 22; platform and language selection" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opentype.variation.postVersionTwoGlyphNames",
+      "kind": "content-model",
+      "subject": ["post", "version 2.0", "glyphNameIndex", "italicAngle", "underlinePosition", "underlineThickness", "isFixedPitch"],
+      "value": {
+        "glyph_names": "in version 2.0, each glyph has a uint16 index: indices 0 to 257 select one of the 258 standard Macintosh glyph names, and higher indices select a Pascal string from the trailing list, offset by 258",
+        "italicAngle": "a Fixed 16.16 value giving the slant in degrees, counterclockwise positive",
+        "underline": "underlinePosition and underlineThickness are FWord values in font units, giving the default underline placement and weight",
+        "isFixedPitch": "a uint32 that is non-zero when every glyph has the same advance"
+      },
+      "viewer_relevance": "reading the Pascal string list at the wrong offset mislabels glyphs for name-based lookup, and an unchecked italicAngle sign slants a synthetic oblique the wrong way",
+      "provenance": [
+        { "spec": "ISO-14496-22", "ref": "post table version 2.0: glyph name index, Pascal string list, italicAngle, underline and pitch fields" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opentype.variation.viewerChecklist",
+      "kind": "invariant",
+      "subject": "OpenType variations, color, and name/post viewer checklist",
+      "value": [
+        "read fvar axes and named instances, honor HIDDEN_AXIS, and apply avar maps with their mandatory -1, 0, and 1 anchors before evaluating IVS regions as tents",
+        "fetch IVS deltas through DeltaSetIndexMaps when present; apply HVAR/VVAR and MVAR deltas so advances and metrics follow the instance, and gvar with IUP and phantom points for outlines",
+        "use STAT to order axes and compose style names, skipping ELIDABLE_AXIS_VALUE_NAME entries and using elidedFallbackNameID when all values are elidable",
+        "decode CPAL as BGRA, treat 0xFFFF as the text foreground color, and pick palettes by USABLE_WITH_LIGHT or DARK_BACKGROUND flags when present",
+        "render COLR v0 layers in array order and COLR v1 paint graphs with cycle detection, clip boxes, and transforms; select bitmap strikes by nearest ppem and fall back to outlines when a strike is missing",
+        "choose name strings by WWS, then typographic, then legacy nameID precedence and platform order, and read post version 2.0 names with the 258-name standard set plus Pascal strings"
+      ],
+      "provenance": [
+        { "spec": "ISO-14496-22", "ref": "fvar, avar, ItemVariationStore, HVAR, VVAR, MVAR, gvar, STAT, CPAL, COLR, SVG, CBDT/CBLC, sbix, name, post" }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

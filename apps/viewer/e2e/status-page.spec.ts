@@ -37,10 +37,11 @@ test.describe('Status dashboard — summary chart, telemetry and URL state', () 
     await expect(panel.getByRole('group', { name: 'Visual parity summary' }).locator('> div')).toHaveCount(3);
     await expect(page.getByRole('tab', { name: /Visual Parity/ })).toContainText('564');
 
-    // No 564-row detail table or per-suite table; only the compact 4-row WASM Budgets table remains.
+    // No 564-row detail table, per-suite table, or suite mosaic strip; only the compact 4-row WASM Budgets table remains.
     await expect(panel.getByRole('group', { name: 'Filter by format' })).toHaveCount(0);
     await expect(panel.locator('table')).toHaveCount(1);
-    await expect(panel.getByTestId('spec-facts-suite-strip').getByRole('button')).toHaveCount(51);
+    await expect(panel.getByTestId('spec-facts-conformance')).toBeVisible();
+    await expect(panel.getByTestId('spec-facts-suite-strip')).toHaveCount(0);
 
     // Custom accessible tooltips explain SSIM, LibreOffice, and Poppler (no native OS title popups).
     await expect(page.locator('abbr[title]')).toHaveCount(0);

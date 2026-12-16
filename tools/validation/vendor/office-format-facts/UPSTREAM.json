@@ -1,7 +1,7 @@
 {
   "repository": "https://github.com/aaronshaf/office-format-facts",
   "license": "Apache-2.0",
-  "commit": "a83dbde2225b6625604cf51cbc730fe5286bbfd2",
+  "commit": "518c7f322eb20b0e98cebc7f5f05c8411cea8cad",
   "excludedSuites": [
     "formula-semantics.json",
     "spreadsheet-cells.json",
@@ -168,7 +168,9 @@
     "opc-packaging.json",
     "opc-relationships-transform-validation.json",
     "opc-security-encryption.json",
+    "opentype-math-base-layout.json",
     "opentype-sfnt-shaping-metrics.json",
+    "opentype-variations-color-tables.json",
     "oxps-graphics-glyphs-brushes.json",
     "oxps-packaging-document-tree.json",
     "pdf-a4-ua2-x-profiles.json",
@@ -541,7 +543,9 @@
     "facts/opc-packaging.json": "da9b1792524cfd8667b6f1ac2a92c900a6eb3068e2d1de0d8f389c01c184e445",
     "facts/opc-relationships-transform-validation.json": "8a65c70ba86743fbc79c719fe7daccdbca9264579b850d4e7751e8d4314dca86",
     "facts/opc-security-encryption.json": "8f38430e32514be936761513abe252d88bc4b2e5cb2c34912a3d6864cc4343e6",
+    "facts/opentype-math-base-layout.json": "0e69ee3fd081101926a84801ca61a01f909131540daa613c4a7e5c473e614d9d",
     "facts/opentype-sfnt-shaping-metrics.json": "408f62d51c4ba40ad50c3f47d6245f0441c8ad87f457965e1abc0b46ae371cc3",
+    "facts/opentype-variations-color-tables.json": "91031c8653ef796d6b3699f740d199ced7a9d05d017363ddbb3c6989b5a9e006",
     "facts/oxps-graphics-glyphs-brushes.json": "4db47db9f015f41a9541e111181d9a88eedb3623900fcf497fccdb73ebb27df7",
     "facts/oxps-packaging-document-tree.json": "dafed20b0d6b019bab541e3b0af28ded05cf7959c288820b8a2d424fa2b234cf",
     "facts/pdf-a4-ua2-x-profiles.json": "b90c750bc1e3e260e97a1fa4015ff68d08a5ff76177429d43e025b0af79aba2e",
