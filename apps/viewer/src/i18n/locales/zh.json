@@ -790,6 +790,18 @@
       "colSuite": "套件",
       "colPassed": "通过",
       "colTotal": "总计"
+    },
+    "chart": {
+      "title": "各格式 SSIM 分布",
+      "ariaLabel": "各文档格式的视觉一致性 SSIM 分布",
+      "legendDoc": "文档",
+      "legendIqr": "四分位距",
+      "legendMean": "均值",
+      "corpusSummary": "已测 {{n}} 篇 · 均值 {{mean}} · 中位数 {{median}}",
+      "formatSummary": "{{format}} · 中位数 {{median}} · IQR {{p25}}–{{p75}} · 页数精确匹配 {{matched}}/{{total}}",
+      "meanTick": "均值 {{value}}",
+      "rowPrefix": "筛选分布：",
+      "rowSuffix": "，中位数 {{median}}"
     }
   },
   "compare": {

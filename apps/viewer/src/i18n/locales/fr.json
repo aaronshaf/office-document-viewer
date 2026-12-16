@@ -790,6 +790,18 @@
       "colSuite": "Suite",
       "colPassed": "Réussis",
       "colTotal": "Total"
+    },
+    "chart": {
+      "title": "Distribution SSIM par format",
+      "ariaLabel": "Distribution de parité visuelle SSIM par format de document",
+      "legendDoc": "doc",
+      "legendIqr": "IQR",
+      "legendMean": "moy.",
+      "corpusSummary": "{{n}} mesurés · moy. {{mean}} · médiane {{median}}",
+      "formatSummary": "{{format}} · médiane {{median}} · IQR {{p25}}–{{p75}} · {{matched}}/{{total}} pages exactes",
+      "meanTick": "moy. {{value}}",
+      "rowPrefix": "Filtrer la distribution :",
+      "rowSuffix": ", médiane {{median}}"
     }
   },
   "compare": {

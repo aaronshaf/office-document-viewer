@@ -790,6 +790,18 @@
       "colSuite": "Suite",
       "colPassed": "Superados",
       "colTotal": "Total"
+    },
+    "chart": {
+      "title": "Distribución de SSIM por formato",
+      "ariaLabel": "Distribución de paridad visual SSIM entre formatos de documento",
+      "legendDoc": "doc",
+      "legendIqr": "RIC",
+      "legendMean": "media",
+      "corpusSummary": "{{n}} medidos · media {{mean}} · mediana {{median}}",
+      "formatSummary": "{{format}} · mediana {{median}} · RIC {{p25}}–{{p75}} · {{matched}}/{{total}} páginas exactas",
+      "meanTick": "media {{value}}",
+      "rowPrefix": "Filtrar distribución:",
+      "rowSuffix": ", mediana {{median}}"
     }
   },
   "compare": {

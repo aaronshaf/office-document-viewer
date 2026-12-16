@@ -790,6 +790,18 @@
       "colSuite": "المجموعة",
       "colPassed": "ناجح",
       "colTotal": "الإجمالي"
+    },
+    "chart": {
+      "title": "توزيع SSIM حسب التنسيق",
+      "ariaLabel": "توزيع التطابق البصري SSIM عبر تنسيقات المستندات",
+      "legendDoc": "مستند",
+      "legendIqr": "المدى الربيعي",
+      "legendMean": "المتوسط",
+      "corpusSummary": "{{n}} مقاسًا · المتوسط {{mean}} · الوسيط {{median}}",
+      "formatSummary": "{{format}} · الوسيط {{median}} · IQR {{p25}}–{{p75}} · {{matched}}/{{total}} صفحات مطابقة",
+      "meanTick": "المتوسط {{value}}",
+      "rowPrefix": "تصفية التوزيع:",
+      "rowSuffix": "، الوسيط {{median}}"
     }
   },
   "compare": {

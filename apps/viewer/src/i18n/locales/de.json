@@ -790,6 +790,18 @@
       "colSuite": "Suite",
       "colPassed": "Bestanden",
       "colTotal": "Gesamt"
+    },
+    "chart": {
+      "title": "SSIM-Verteilung nach Format",
+      "ariaLabel": "Verteilung der visuellen SSIM-Parität nach Dokumentformat",
+      "legendDoc": "Dok.",
+      "legendIqr": "IQR",
+      "legendMean": "Mittel",
+      "corpusSummary": "{{n}} gemessen · Mittel {{mean}} · Median {{median}}",
+      "formatSummary": "{{format}} · Median {{median}} · IQR {{p25}}–{{p75}} · {{matched}}/{{total}} exakte Seiten",
+      "meanTick": "Mittel {{value}}",
+      "rowPrefix": "Verteilung filtern:",
+      "rowSuffix": ", Median {{median}}"
     }
   },
   "compare": {

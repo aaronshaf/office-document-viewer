@@ -790,6 +790,18 @@
       "colSuite": "スイート",
       "colPassed": "合格",
       "colTotal": "合計"
+    },
+    "chart": {
+      "title": "形式別 SSIM 分布",
+      "ariaLabel": "ドキュメント形式別の視覚的整合性 SSIM 分布",
+      "legendDoc": "文書",
+      "legendIqr": "四分位範囲",
+      "legendMean": "平均",
+      "corpusSummary": "{{n}} 件計測 · 平均 {{mean}} · 中央値 {{median}}",
+      "formatSummary": "{{format}} · 中央値 {{median}} · IQR {{p25}}–{{p75}} · ページ一致 {{matched}}/{{total}}",
+      "meanTick": "平均 {{value}}",
+      "rowPrefix": "分布を絞り込み:",
+      "rowSuffix": "、中央値 {{median}}"
     }
   },
   "compare": {

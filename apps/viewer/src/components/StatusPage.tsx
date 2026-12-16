@@ -6,6 +6,7 @@ import styles from './StatusPage.module.css';
 import { LanguageSelector } from './LanguageSelector';
 import { GlossaryTerm } from './StatusTooltip';
 import { A11yBenchmarkTable } from './status/A11yBenchmarkTable';
+import { ParityDistributionChart } from './status/ParityDistributionChart';
 import { SpecFactsSection } from './status/SpecFactsSection';
 import { A11ySummaryBar, VisualSummaryBar } from './status/StatusSummaryBar';
 import {
@@ -302,6 +303,12 @@ export function StatusPage() {
           hidden={tab !== 'visual'}
         >
           <VisualSummaryBar report={report} term={term} />
+          <ParityDistributionChart
+            docs={docs}
+            corpusMean={report?.summary.meanSsim ?? null}
+            activeFormat={format}
+            onFormatClick={onFormatClick}
+          />
           <VisualParityTable
             format={format}
             formatCounts={formatCounts}

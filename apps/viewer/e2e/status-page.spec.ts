@@ -187,6 +187,29 @@ test.describe('Status dashboard — URL state and parity table', () => {
     });
   });
 
+  test('summary distribution chart shows all 5 formats with per-doc ticks and toggles format filter', async ({
+    page,
+  }) => {
+    await page.goto('/status');
+    await waitForStatusTable(page);
+
+    const chart = page.getByTestId('parity-distribution-chart');
+    await expect(chart).toBeVisible();
+    await expect(chart.getByRole('button')).toHaveCount(5);
+    expect(await chart.locator('svg rect').count()).toBeGreaterThanOrEqual(555);
+
+    const pdfTrack = chart.getByRole('button', { name: /Filter distribution: PDF/ });
+    await pdfTrack.click();
+    await expect.poll(async () => (await urlParams(page)).get('format')).toBe('pdf');
+    await expect(pdfTrack).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#panel-visual table').first().locator('tbody tr')).toHaveCount(142);
+
+    // Clicking the active format track clears back to all documents.
+    await pdfTrack.click();
+    await expect.poll(async () => (await urlParams(page)).get('format')).toBeNull();
+    await expect(page.locator('#panel-visual table').first().locator('tbody tr')).toHaveCount(564);
+  });
+
   test('has zero serious or critical axe violations', async ({ page }) => {
     await page.goto('/status');
     await waitForStatusTable(page);
