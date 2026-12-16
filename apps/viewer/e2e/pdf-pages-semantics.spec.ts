@@ -345,6 +345,78 @@ test.describe('PDF Pages mode semantics', () => {
       ).toEqual([]);
     }
   });
+
+  test('dragging across inter-word gaps inside a multi-line PDF paragraph never jumps to paragraph end', async ({
+    page,
+  }) => {
+    await openPdf(page, TRACEMONKEY);
+    // Center the target line vertically in the workspace so dragging horizontally never triggers viewport edge auto-scroll.
+    const row = await page.evaluate(() => {
+      const spans = Array.from(
+        document.querySelectorAll<HTMLElement>('#odv-pdf-page-1 .odv-pdf-span:not(.odv-pdf-span-rotated)'),
+      );
+      const target = spans.find((el) => el.textContent === 'laboration');
+      if (!target) return null;
+      target.scrollIntoView({ block: 'center', behavior: 'instant' });
+      const r = target.getBoundingClientRect();
+      const sibs = spans
+        .filter((el) => Math.abs(el.getBoundingClientRect().top - r.top) < 4 && el.getBoundingClientRect().left >= r.left - 2)
+        .sort((a, b) => a.getBoundingClientRect().left - b.getBoundingClientRect().left);
+      if (sibs.length < 5) return null;
+      const last = sibs[4]!.getBoundingClientRect();
+      return {
+        startX: r.left + 4,
+        endX: last.right - 2,
+        y: (r.top + r.bottom) / 2,
+      };
+    });
+    expect(row).not.toBeNull();
+
+    await page.evaluate(() => {
+      (window as unknown as { __interWordJumps: number[]; __prevLen: number }).__interWordJumps = [];
+      (window as unknown as { __prevLen: number }).__prevLen = 0;
+      document.addEventListener('selectionchange', () => {
+        const w = window as unknown as { __interWordJumps: number[]; __prevLen: number };
+        const len = (window.getSelection()?.toString() ?? '').length;
+        if (len - w.__prevLen > 30) {
+          w.__interWordJumps.push(len - w.__prevLen);
+        }
+        w.__prevLen = len;
+      });
+    });
+
+    // Forward drag across 4 inter-word gaps.
+    await page.mouse.move(row!.startX, row!.y);
+    await page.mouse.down();
+    await page.mouse.move(row!.endX, row!.y, { steps: 60 });
+    await page.mouse.up();
+    const fwd = await page.evaluate(() => ({
+      text: window.getSelection()?.toString() ?? '',
+      jumps: (window as unknown as { __interWordJumps: number[] }).__interWordJumps,
+    }));
+    expect(fwd.jumps).toEqual([]);
+    expect(fwd.text).toContain('Suite.');
+    expect(fwd.text.length).toBeLessThan(80);
+
+    // Clear and run backward drag across the same inter-word gaps.
+    await page.evaluate(() => {
+      window.getSelection()?.removeAllRanges();
+      const w = window as unknown as { __interWordJumps: number[]; __prevLen: number };
+      w.__interWordJumps = [];
+      w.__prevLen = 0;
+    });
+    await page.mouse.move(row!.endX, row!.y);
+    await page.mouse.down();
+    await page.mouse.move(row!.startX, row!.y, { steps: 60 });
+    await page.mouse.up();
+    const bwd = await page.evaluate(() => ({
+      text: window.getSelection()?.toString() ?? '',
+      jumps: (window as unknown as { __interWordJumps: number[] }).__interWordJumps,
+    }));
+    expect(bwd.jumps).toEqual([]);
+    expect(bwd.text).toContain('Suite.');
+    expect(bwd.text.length).toBeLessThan(80);
+  });
 });
 
 // ---------------------------------------------------------------------------

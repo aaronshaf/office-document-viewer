@@ -415,6 +415,7 @@ export function attachPdfSelectionStabilizer(container: HTMLElement): () => void
   let anchorSpan: HTMLElement | null = null;
   let anchorLayer: HTMLElement | null = null;
   let pointerOnEmptySpace = false;
+  let pointerInAutoScrollEdge = false;
   let lastSafeFocus: SafeFocusTarget | null = null;
   const activeLayers = new Map<HTMLElement, ActiveLayerCache>();
 
@@ -442,6 +443,7 @@ export function attachPdfSelectionStabilizer(container: HTMLElement): () => void
     anchorCol = null;
     activeCol = null;
     pointerOnEmptySpace = false;
+    pointerInAutoScrollEdge = false;
     lastSafeFocus = null;
     for (const cache of activeLayers.values()) {
       restoreSentinel(cache);
@@ -513,7 +515,16 @@ export function attachPdfSelectionStabilizer(container: HTMLElement): () => void
     }
     clamping = true;
     try {
-      sel.extend(lastSafeFocus.node, lastSafeFocus.offset);
+      const anchorEl =
+        sel.anchorNode instanceof Element ? sel.anchorNode : sel.anchorNode.parentElement;
+      const anchorSpanEl = anchorEl?.closest<HTMLElement>(HORIZONTAL_SPAN_SELECTOR) ?? null;
+      if (anchorSpanEl === null || !container.contains(anchorSpanEl)) {
+        // Drag began on an inter-word/inter-line gap (e.g. `.odv-pdf-end-of-content`):
+        // re-anchor cleanly on the resolved span edge instead of extending from the sentinel.
+        sel.collapse(lastSafeFocus.node, lastSafeFocus.offset);
+      } else {
+        sel.extend(lastSafeFocus.node, lastSafeFocus.offset);
+      }
     } catch {
       // Ignore cross-shadow or detached selection edge cases.
     } finally {
@@ -543,17 +554,16 @@ export function attachPdfSelectionStabilizer(container: HTMLElement): () => void
       return;
     }
 
-    // 2. While the pointer is in empty space (inter-line gap, paragraph break, gutter, margin),
-    //    never let Blink jump focus into a different column or different page than our resolved safe focus.
+    // 2. While the pointer is in empty space (inter-word gap, inter-line gap, paragraph break,
+    //    gutter, margin), Blink's native hit-testing against `.odv-pdf-end-of-content` (which sits
+    //    outside semantic `<p>`/`<li>`/table wrappers) can snap focus to the end of the entire
+    //    wrapper even within the same column and page. Always clamp back to our geometrically
+    //    resolved `lastSafeFocus` before paint.
     if (pointerOnEmptySpace) {
-      const focusLayer = focusSpan.closest<HTMLElement>('.odv-pdf-text-layer');
-      if (focusLayer !== lastSafeFocus.layer) {
-        extendSelectionToSafeFocus();
-        return;
-      }
-      const cache = activeLayers.get(focusLayer);
-      const focusCol = cache?.colByEl.get(focusSpan) ?? parseCol(focusSpan);
-      if (focusCol !== lastSafeFocus.col) {
+      if (
+        sel.focusNode !== lastSafeFocus.node ||
+        sel.focusOffset !== lastSafeFocus.offset
+      ) {
         extendSelectionToSafeFocus();
       }
     }
@@ -652,6 +662,9 @@ export function attachPdfSelectionStabilizer(container: HTMLElement): () => void
     }
 
     pointerOnEmptySpace = true;
+    const viewportH = win?.innerHeight ?? 0;
+    pointerInAutoScrollEdge =
+      viewportH > 0 && (event.clientY < 48 || event.clientY > viewportH - 48);
     const colForLayer = layer === anchorLayer ? activeCol : null;
     const draggingForward =
       anchorLayer !== null && layer !== anchorLayer
@@ -676,8 +689,24 @@ export function attachPdfSelectionStabilizer(container: HTMLElement): () => void
     }
   };
 
+  const onMouseMove = (event: MouseEvent): void => {
+    if (!active || !pointerOnEmptySpace || pointerInAutoScrollEdge) {
+      return;
+    }
+    if ((event.buttons & 1) === 0) {
+      reset();
+      return;
+    }
+    // The pointer is in empty space (inter-word gap, inter-line gap, paragraph break,
+    // gutter, or margin) and `onPointerMove` has already extended the selection to
+    // `lastSafeFocus`. Suppress Blink's native drag hit-test on `.odv-pdf-end-of-content`
+    // so the selection never flashes to the end of the enclosing semantic wrapper for a frame.
+    event.preventDefault();
+  };
+
   container.addEventListener('pointerdown', onPointerDown, { capture: true });
   doc.addEventListener('pointermove', onPointerMove, { capture: true, passive: true });
+  doc.addEventListener('mousemove', onMouseMove, { capture: true });
   doc.addEventListener('selectionchange', onSelectionChange);
   doc.addEventListener('pointerup', reset);
   doc.addEventListener('pointercancel', reset);
@@ -687,6 +716,7 @@ export function attachPdfSelectionStabilizer(container: HTMLElement): () => void
     reset();
     container.removeEventListener('pointerdown', onPointerDown, { capture: true });
     doc.removeEventListener('pointermove', onPointerMove, { capture: true });
+    doc.removeEventListener('mousemove', onMouseMove, { capture: true });
     doc.removeEventListener('selectionchange', onSelectionChange);
     doc.removeEventListener('pointerup', reset);
     doc.removeEventListener('pointercancel', reset);
