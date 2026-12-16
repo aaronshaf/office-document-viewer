@@ -24,6 +24,8 @@
     "validate:bench": "bun tools/validation/src/bench/runBench.ts",
     "validate:visual": "bun tools/validation/src/visual/runVisualDiff.ts",
     "validate:external": "bun tools/validation/src/corpus/runExternalParity.ts",
+    "corpus:fetch:fixtures": "node tools/validation/src/corpus/fetchFixtures.mjs",
+    "corpus:check:fixtures": "node tools/validation/src/corpus/fetchFixtures.mjs --check",
     "corpus:fetch": "bun tools/validation/src/corpus/fetchExternalCorpus.ts",
     "corpus:check": "bun tools/validation/src/corpus/fetchExternalCorpus.ts --check",
     "validate:spec": "bun tools/validation/src/spec/runSpecCompliance.ts",

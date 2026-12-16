@@ -34,6 +34,15 @@ jobs:
       - name: Install dependencies
         run: pnpm install --prefer-offline --frozen-lockfile
 
+      - name: Cache external corpus archive
+        uses: actions/cache@v4
+        with:
+          path: tools/validation/.cache/fixtures
+          key: odv-corpus-${{ hashFiles('tools/validation/corpus/fixtures-manifest.json') }}
+
+      - name: Materialize external corpus fixtures
+        run: pnpm corpus:fetch:fixtures
+
       - name: Build and typecheck workspace
         run: pnpm -r --workspace-concurrency=4 build
 
@@ -74,6 +83,15 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --prefer-offline --frozen-lockfile
+
+      - name: Cache external corpus archive
+        uses: actions/cache@v4
+        with:
+          path: tools/validation/.cache/fixtures
+          key: odv-corpus-${{ hashFiles('tools/validation/corpus/fixtures-manifest.json') }}
+
+      - name: Materialize external corpus fixtures
+        run: pnpm corpus:fetch:fixtures
 
       - name: Cache Playwright Chromium
         id: pw-cache

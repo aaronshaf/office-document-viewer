@@ -1,0 +1,1062 @@
+{
+  "version": 1,
+  "releaseTag": "corpus-v1",
+  "archiveName": "odv-corpus-v1.tar.gz",
+  "archiveUrl": "https://github.com/aaronshaf/office-document-viewer/releases/download/corpus-v1/odv-corpus-v1.tar.gz",
+  "archiveSha256": "b4ab1bac7aca60cd22df673b03c5817a91c8668f4573db879871d53b4ffc359b",
+  "archiveBytes": 8715382,
+  "uniqueBlobCount": 175,
+  "totalFileCount": 210,
+  "files": [
+    {
+      "path": "apps/viewer/public/test-documents/arxiv-2411-12035-dns-parsing.pdf",
+      "sha256": "fca1561615fca51e42d3e92ce474e585273bab36100005c750650b028033eba9",
+      "bytes": 344598
+    },
+    {
+      "path": "apps/viewer/public/test-documents/bme-engineering-thesis.docx",
+      "sha256": "0084fef022ad0ea4af0ce13f4b2ee899f868cd77497a7d4b4642227c2d7bf0e4",
+      "bytes": 496241
+    },
+    {
+      "path": "apps/viewer/public/test-documents/docling-multi-omml.docx",
+      "sha256": "39d5f6c4aff8191dc3c371b612f6decd9399a41869c86fcaf32522d5e0ed803e",
+      "bytes": 36838
+    },
+    {
+      "path": "apps/viewer/public/test-documents/english-en.docx",
+      "sha256": "b01fc01da7a967c851e94427af880aed336581555f243499fdc98f6bb96ff547",
+      "bytes": 16244
+    },
+    {
+      "path": "apps/viewer/public/test-documents/hart-natural-law-thesis.docx",
+      "sha256": "07b008fc00145c747f4fae8ad265b9560070f695e511fda173fdf966c3404cb2",
+      "bytes": 78369
+    },
+    {
+      "path": "apps/viewer/public/test-documents/hart-natural-law-thesis.odt",
+      "sha256": "1d63b1c828f6e0a2fc022a76fb80aaf362bdea82690712f5f92f0e72fbe2d4b8",
+      "bytes": 70460
+    },
+    {
+      "path": "apps/viewer/public/test-documents/ieee-transactions-two-column.docx",
+      "sha256": "eea69bea29ff9c6e72eabc7717cd0cb58a39ea187894d73d09d70817773d817b",
+      "bytes": 210353
+    },
+    {
+      "path": "apps/viewer/public/test-documents/ieee-two-column-paper.docx",
+      "sha256": "9a0afda88f6a6d15ae49ae9816b41ea5e58c1e260a6619fd562d85f186ab896f",
+      "bytes": 8481
+    },
+    {
+      "path": "apps/viewer/public/test-documents/irs-form-1040.pdf",
+      "sha256": "b9c7d6f6027374fdd5dc4688bd9c8b1098084fabe719910aa2607c8e897ee2ef",
+      "bytes": 279773
+    },
+    {
+      "path": "apps/viewer/public/test-documents/irs-form-w9.pdf",
+      "sha256": "2d420cbb4123dcf1fb82595b2359cfbb5d81f00b9df9d359fcc7af361d093f53",
+      "bytes": 140815
+    },
+    {
+      "path": "apps/viewer/public/test-documents/libreoffice-thesis.odt",
+      "sha256": "3335fff79622bf27b6004524333ab765ad40d853e6170747d4c0b92b65e79161",
+      "bytes": 283491
+    },
+    {
+      "path": "apps/viewer/public/test-documents/lo-docx-chart.docx",
+      "sha256": "222628bcdb587c232e968d6aa1ba0a70dfd80845a4a2b8050316ec9d142ad33f",
+      "bytes": 24453
+    },
+    {
+      "path": "apps/viewer/public/test-documents/lo-equation-captions.docx",
+      "sha256": "c374744274fc17a8963628b3def12a872862da978db000922b36724d8fbf2a59",
+      "bytes": 15211
+    },
+    {
+      "path": "apps/viewer/public/test-documents/lo-exotic-rotated-textframe.docx",
+      "sha256": "a1aa85b7f81d5adaaed033695bd8275cf97c8985b197cdb88fce83eb034d289d",
+      "bytes": 25798
+    },
+    {
+      "path": "apps/viewer/public/test-documents/lo-odp-invalid-enums.odp",
+      "sha256": "8a07be7e6ad94d22c04528bb65633ab329753038b84dac4111de68be2bb7e747",
+      "bytes": 59659
+    },
+    {
+      "path": "apps/viewer/public/test-documents/lo-odp-tile-background.odp",
+      "sha256": "d28d89819f7499f33fe67dffbcd8a5e71bba29b6d6eddf7c7ffed7f5295bb0fc",
+      "bytes": 95650
+    },
+    {
+      "path": "apps/viewer/public/test-documents/lo-odt-contextual-sections.odt",
+      "sha256": "7793ffea5e755bb197020dc81eb48c2b01827c7a2128a268d1d9e10e74b9faf9",
+      "bytes": 40288
+    },
+    {
+      "path": "apps/viewer/public/test-documents/lo-odt-floating-wrap.odt",
+      "sha256": "af457918adc6fbf3de78534c07eac5c48e65d81745a3de427be48fdb0e56d571",
+      "bytes": 117036
+    },
+    {
+      "path": "apps/viewer/public/test-documents/lo-odt-form-zindex.odt",
+      "sha256": "402b645e09a750156568321774e51fcb234bfd434025b1a331eeba2179dbfa0f",
+      "bytes": 25828
+    },
+    {
+      "path": "apps/viewer/public/test-documents/lo-shapes-test.odp",
+      "sha256": "643b9011d19caa28e03ce127fc12039bd77bc034770770922d52225b0f45ec70",
+      "bytes": 61333
+    },
+    {
+      "path": "apps/viewer/public/test-documents/lo-slides-cellspan.odp",
+      "sha256": "dcef446623d635c61f3faeb7a8e5bbf4967eca94e9a31c140cd1748ab8cad0da",
+      "bytes": 13489
+    },
+    {
+      "path": "apps/viewer/public/test-documents/lo-slides-table-fill.odp",
+      "sha256": "2f5d378f7ea4cd4773745ea481c641da376ebf0751b81f7657d45db5a13b4cc5",
+      "bytes": 28869
+    },
+    {
+      "path": "apps/viewer/public/test-documents/ntu-dissertation-bilingual.docx",
+      "sha256": "05d5df5bb7ec60805631ac988efb1e012a73f4c89cbb62853ff9ed143a5a4307",
+      "bytes": 483735
+    },
+    {
+      "path": "apps/viewer/public/test-documents/oxpt-complicated-layout.docx",
+      "sha256": "a8a2606fb50ba4b3e3edb13ee0c287e70f617c15be791b88da5b384c07f8c278",
+      "bytes": 42336
+    },
+    {
+      "path": "apps/viewer/public/test-documents/oxpt-hebrew-01.docx",
+      "sha256": "3fa5838eeeeaea20ec56843e8194b62f9dd3805fd9aba3a6cda64869d933f8c4",
+      "bytes": 46952
+    },
+    {
+      "path": "apps/viewer/public/test-documents/oxpt-rtl-table.docx",
+      "sha256": "6b3603cd842aee4bd33294e54afed5aab3c99cf518759e5edf8c09187a7ea3de",
+      "bytes": 47927
+    },
+    {
+      "path": "apps/viewer/public/test-documents/pandoc-lecture-speaker-notes.pptx",
+      "sha256": "34ba695c338788b94cd553b69506f2328588ec18adb1027e3a90be908209fa85",
+      "bytes": 42923
+    },
+    {
+      "path": "apps/viewer/public/test-documents/pdf20-utf8-test.pdf",
+      "sha256": "a7ca717ef062df0a65e58487d26358c81424b76084a2000ca1c74b9e5776b7a1",
+      "bytes": 13926
+    },
+    {
+      "path": "apps/viewer/public/test-documents/pdfjs-arabic-rtl.pdf",
+      "sha256": "22f86721114c600e0756f91b97761ac2ddbb5c5b3ee58bf7dd6a274b57b8cb3b",
+      "bytes": 62718
+    },
+    {
+      "path": "apps/viewer/public/test-documents/pdfjs-blendmode.pdf",
+      "sha256": "39ce34c2d32738c7c94970fd76559ecb9efd671f5ab99e515a853674e7a824ce",
+      "bytes": 50567
+    },
+    {
+      "path": "apps/viewer/public/test-documents/pdfjs-canvas-vectors.pdf",
+      "sha256": "3548b2605bef8ff9656efe8ef8fd94814dfbcf94f547c7d1ff8603e8a46cef6b",
+      "bytes": 150904
+    },
+    {
+      "path": "apps/viewer/public/test-documents/pdfjs-cmyk-jpeg.pdf",
+      "sha256": "659d6b19912f63db988b0b26b9bde0e6d8100667ef162051a4a84ea8e5b90272",
+      "bytes": 374080
+    },
+    {
+      "path": "apps/viewer/public/test-documents/pdfjs-colorkeymask.pdf",
+      "sha256": "655a470881a3bc4fac682abe88522c86c11ff41d08ecf94fae2f53ecd0c2d27c",
+      "bytes": 161533
+    },
+    {
+      "path": "apps/viewer/public/test-documents/pdfjs-rotation-mixed.pdf",
+      "sha256": "5087c2afe763d145537d652bb3bc6c321ace3a267b2679ae2c178add3ba7f1d9",
+      "bytes": 6605
+    },
+    {
+      "path": "apps/viewer/public/test-documents/pdfjs-text-widget.pdf",
+      "sha256": "9f091ceb368ad0406094efaa6c50d5033735ee52f383e0973dc53a7467089d7c",
+      "bytes": 93171
+    },
+    {
+      "path": "apps/viewer/public/test-documents/pdfjs-tracemonkey.pdf",
+      "sha256": "3662ff519e485810520552bf301d8c3b2b917fd2f83303f4965d7abed367e113",
+      "bytes": 1016315
+    },
+    {
+      "path": "apps/viewer/public/test-documents/plos-one-template.docx",
+      "sha256": "4829331eb9906887c21e53750d44ff6e182d9e1ad9c1bbbf030d7e51197fc720",
+      "bytes": 24811
+    },
+    {
+      "path": "apps/viewer/public/test-documents/poi-chart-picture-bg.pptx",
+      "sha256": "97bad7041fa5f23408eea513cd85bf7fed47a8ba218d8791a59be14cb53fdaa5",
+      "bytes": 651648
+    },
+    {
+      "path": "apps/viewer/public/test-documents/poi-chartex-modern.docx",
+      "sha256": "5d7f0ca9aa26d0244eedbc8ff862f08910689ec3848a036c622b17d56a290b57",
+      "bytes": 133304
+    },
+    {
+      "path": "apps/viewer/public/test-documents/poi-comments-deck.pptx",
+      "sha256": "0295a51f63150e3ee680154d07dab88062ba2306030b790561f85436f3ded7c8",
+      "bytes": 308394
+    },
+    {
+      "path": "apps/viewer/public/test-documents/poi-keyframes-shapes.pptx",
+      "sha256": "bc9dd90cee7318ef1637c4e6175d44756004e67c7cb68c2e320f62ff2e7ce6a0",
+      "bytes": 389330
+    },
+    {
+      "path": "apps/viewer/public/test-documents/poi-placeholder-colors.pptx",
+      "sha256": "b683af99cf4e71db112fe87db15840846c53dbc7a6839cbf84804980d21af9ce",
+      "bytes": 346876
+    },
+    {
+      "path": "apps/viewer/public/test-documents/poi-themes.pptx",
+      "sha256": "3ea86e4ee84a8bca6b99fe3a9f2a9a9186c0655df28ff92a2d02da24926c64ba",
+      "bytes": 322325
+    },
+    {
+      "path": "apps/viewer/public/test-documents/rfc9457-problem-details.pdf",
+      "sha256": "9e556f5dcbf7dd780928cfe03ec7f2080a635e1bcb41ddbeecbe8141c67d09ed",
+      "bytes": 214288
+    },
+    {
+      "path": "apps/viewer/public/test-documents/sample-deck.pptx",
+      "sha256": "633bacbe549e58c3cc74039e84a310709822269971037dff9385f0668b40b234",
+      "bytes": 10959
+    },
+    {
+      "path": "apps/viewer/public/test-documents/test1.docx",
+      "sha256": "c085a9c7cbb30c0500d13075840447a697ef1dd98a8b3c729b27fc862276d382",
+      "bytes": 157320
+    },
+    {
+      "path": "apps/viewer/public/test-documents/test1.odt",
+      "sha256": "f6c5fe70401090b4d80d3c70877d1e54014ae3500be435dd0f2d858536ff9e3c",
+      "bytes": 129602
+    },
+    {
+      "path": "apps/viewer/public/test-documents/tika-smartart-diagram.docx",
+      "sha256": "c4c3f15c28df87ffb1c062e489a8b22bf72ef22df5bdb8020e48f26dd3b7a57e",
+      "bytes": 49860
+    },
+    {
+      "path": "apps/viewer/public/test-documents/torture-complex.docx",
+      "sha256": "c538f4995b0db6c4b5edb4af706b061b41959b6ca43b5cf602a0de687a90db78",
+      "bytes": 10130
+    },
+    {
+      "path": "apps/viewer/public/test-documents/ucl-thesis-template.docx",
+      "sha256": "f7ac8ac0d095b5c1cc67d5e9dc9f0934e75d547013dfd5d00e101b16eee7dfcb",
+      "bytes": 59090
+    },
+    {
+      "path": "apps/viewer/public/test-documents/utokyo-master-thesis-ja.docx",
+      "sha256": "35d2867bafd48d4c650f196898ad4058499104cb1d15a982cf992e19dfbae422",
+      "bytes": 53782
+    },
+    {
+      "path": "tools/validation/corpus/academic/arxiv-2411-12035-dns-parsing.pdf",
+      "sha256": "fca1561615fca51e42d3e92ce474e585273bab36100005c750650b028033eba9",
+      "bytes": 344598
+    },
+    {
+      "path": "tools/validation/corpus/academic/bme-engineering-thesis.docx",
+      "sha256": "0084fef022ad0ea4af0ce13f4b2ee899f868cd77497a7d4b4642227c2d7bf0e4",
+      "bytes": 496241
+    },
+    {
+      "path": "tools/validation/corpus/academic/docling-east-asian-lists.docx",
+      "sha256": "b0b6555348043d90c65fc3a013c75f944aedb517aa4bd8b97dad7436b21bb610",
+      "bytes": 24379
+    },
+    {
+      "path": "tools/validation/corpus/academic/docling-iso-strict.docx",
+      "sha256": "87742da12fecf8301faa898fb457b9045de462128523011f0d0658f6b5e8fbe3",
+      "bytes": 11923
+    },
+    {
+      "path": "tools/validation/corpus/academic/docling-multi-omml.docx",
+      "sha256": "39d5f6c4aff8191dc3c371b612f6decd9399a41869c86fcaf32522d5e0ed803e",
+      "bytes": 36838
+    },
+    {
+      "path": "tools/validation/corpus/academic/docling-sdt-table-cells.docx",
+      "sha256": "388a46e167e39b9418fb3bd25e6c562ced36c5e97dcbee04356b1fd1440cfcd7",
+      "bytes": 36909
+    },
+    {
+      "path": "tools/validation/corpus/academic/docling-symbol-glyphs.docx",
+      "sha256": "4e21c58dce60a543f9b76e48431d86cca0dc8c323f8ff2a4714facc7d67d26f0",
+      "bytes": 35539
+    },
+    {
+      "path": "tools/validation/corpus/academic/docling-table-equations.docx",
+      "sha256": "fe924e9bef7ab34a7785fcd4fd74c975142e2530ba6e5db75a9ad16421c942a8",
+      "bytes": 14228
+    },
+    {
+      "path": "tools/validation/corpus/academic/docx4j-arabic-align.docx",
+      "sha256": "198f98953c82f1be499c98dd39e1ad0b27cb8c9ec64bafdcda65d4198201e516",
+      "bytes": 31832
+    },
+    {
+      "path": "tools/validation/corpus/academic/docx4j-arabic-numbering.docx",
+      "sha256": "15d77d6eec68ee3f6e40ba37cfee73ea517d775a1a83b3bed2dfeb236847d65d",
+      "bytes": 16976
+    },
+    {
+      "path": "tools/validation/corpus/academic/docx4j-bidi-word365.docx",
+      "sha256": "388109c1c309253740ad2e5962e223ab187e97c3de15b4c7bc369a5e4743768c",
+      "bytes": 12249
+    },
+    {
+      "path": "tools/validation/corpus/academic/elsevier-single-column.docx",
+      "sha256": "385efc90d9ae53995917e35a906a1fb4fc6d5451d775490d9275447fbbd5c7c2",
+      "bytes": 26577
+    },
+    {
+      "path": "tools/validation/corpus/academic/hart-natural-law-thesis.docx",
+      "sha256": "07b008fc00145c747f4fae8ad265b9560070f695e511fda173fdf966c3404cb2",
+      "bytes": 78369
+    },
+    {
+      "path": "tools/validation/corpus/academic/hart-natural-law-thesis.odt",
+      "sha256": "1d63b1c828f6e0a2fc022a76fb80aaf362bdea82690712f5f92f0e72fbe2d4b8",
+      "bytes": 70460
+    },
+    {
+      "path": "tools/validation/corpus/academic/ieee-access-template.docx",
+      "sha256": "7f076ccbd932acb0c8faa31976afb9088b224cae5c0d6925311c3030f24bf205",
+      "bytes": 335174
+    },
+    {
+      "path": "tools/validation/corpus/academic/ieee-transactions-two-column.docx",
+      "sha256": "eea69bea29ff9c6e72eabc7717cd0cb58a39ea187894d73d09d70817773d817b",
+      "bytes": 210353
+    },
+    {
+      "path": "tools/validation/corpus/academic/ieee-two-column-paper.docx",
+      "sha256": "9a0afda88f6a6d15ae49ae9816b41ea5e58c1e260a6619fd562d85f186ab896f",
+      "bytes": 8481
+    },
+    {
+      "path": "tools/validation/corpus/academic/irs-form-w9.pdf",
+      "sha256": "2d420cbb4123dcf1fb82595b2359cfbb5d81f00b9df9d359fcc7af361d093f53",
+      "bytes": 140815
+    },
+    {
+      "path": "tools/validation/corpus/academic/jp-master-thesis-abstract.docx",
+      "sha256": "f7f34bc55eb22105b3cc4e829a40671e1e3baa90b5838f34ca145f9311708be4",
+      "bytes": 38478
+    },
+    {
+      "path": "tools/validation/corpus/academic/libreoffice-thesis.odt",
+      "sha256": "3335fff79622bf27b6004524333ab765ad40d853e6170747d4c0b92b65e79161",
+      "bytes": 283491
+    },
+    {
+      "path": "tools/validation/corpus/academic/lo-docx-btlr-textbox.docx",
+      "sha256": "7403d7eceda7e0c12b04d02a08d964268427746a6ad65893625ddfde0756e61e",
+      "bytes": 15965
+    },
+    {
+      "path": "tools/validation/corpus/academic/lo-docx-chart-prop.docx",
+      "sha256": "8743d336c0c6f99947756d6f41b0a4d9b93ec46bc2e3f1a5f5ac90d3ce1e683c",
+      "bytes": 17749
+    },
+    {
+      "path": "tools/validation/corpus/academic/lo-docx-chart.docx",
+      "sha256": "222628bcdb587c232e968d6aa1ba0a70dfd80845a4a2b8050316ec9d142ad33f",
+      "bytes": 24453
+    },
+    {
+      "path": "tools/validation/corpus/academic/lo-docx-column-break.docx",
+      "sha256": "4307cc9e36df7be84dacd66e82556f62b3b91f49157df9fd9d7d15cf3a89b52a",
+      "bytes": 12703
+    },
+    {
+      "path": "tools/validation/corpus/academic/lo-docx-embedded-chart.docx",
+      "sha256": "475e994c539d028de601c26972a15ac40bbcd2448979cff5a6a62513cd1e93cf",
+      "bytes": 21785
+    },
+    {
+      "path": "tools/validation/corpus/academic/lo-docx-groupshape-picture.docx",
+      "sha256": "587930f8e751cf551557ddca7bee981f0f7c5a3a78cebdf05b86a04972d33e81",
+      "bytes": 24669
+    },
+    {
+      "path": "tools/validation/corpus/academic/lo-docx-groupshape-sdt.docx",
+      "sha256": "98efc9677a7e2f3a3a43db8007eeba074da82156a063b4ae6fa2b3b3be7b12fc",
+      "bytes": 19727
+    },
+    {
+      "path": "tools/validation/corpus/academic/lo-docx-groupshape-textbox.docx",
+      "sha256": "2d56d69ba25f665ca1ec9801da5df56700bbe0106cf8034c5e54250d6964febb",
+      "bytes": 17394
+    },
+    {
+      "path": "tools/validation/corpus/academic/lo-docx-page-borders.docx",
+      "sha256": "8a95e99b880d510dc782294ddab5bcb28a41420509e67efc184075a227629c2e",
+      "bytes": 10014
+    },
+    {
+      "path": "tools/validation/corpus/academic/lo-docx-toc.docx",
+      "sha256": "7d161ef7e9be8614c050965a123409178dc2f9e8bc0008e418478f70d0d0a855",
+      "bytes": 18485
+    },
+    {
+      "path": "tools/validation/corpus/academic/lo-equation-captions.docx",
+      "sha256": "c374744274fc17a8963628b3def12a872862da978db000922b36724d8fbf2a59",
+      "bytes": 15211
+    },
+    {
+      "path": "tools/validation/corpus/academic/lo-equation-scientific-numbering.docx",
+      "sha256": "34b4729cb333ebd321bd48c171ecd45689cf4611086b836a2264bda0c9d8293b",
+      "bytes": 16850
+    },
+    {
+      "path": "tools/validation/corpus/academic/lo-exotic-dropcap-numbered.docx",
+      "sha256": "ee0e461d0850301dd8970480df28d9457a7b88c8996a676577bfad31a754023e",
+      "bytes": 2394
+    },
+    {
+      "path": "tools/validation/corpus/academic/lo-exotic-dropcap-sdt.docx",
+      "sha256": "9a2bcefef863a1dabef7356c13169171be30d4370d708bdd1b1cc7cd997a81e7",
+      "bytes": 2192
+    },
+    {
+      "path": "tools/validation/corpus/academic/lo-exotic-floating-table-math.docx",
+      "sha256": "4aa628bda291091a6b19ddc1ad9239f0b9ff8a0769844363fe7a45d9867d4905",
+      "bytes": 17046
+    },
+    {
+      "path": "tools/validation/corpus/academic/lo-exotic-math-vertical-stacks.docx",
+      "sha256": "fe0d9581f9974dc87ed67af38e94ac29d2e4fcd5ec823c9cf100f90d13717b23",
+      "bytes": 3522
+    },
+    {
+      "path": "tools/validation/corpus/academic/lo-exotic-mce-nested.docx",
+      "sha256": "9c4246a16c1c6191dc74167cf768cf52f91685b7e4a9a7ab5a4cd57f77a060e0",
+      "bytes": 32734
+    },
+    {
+      "path": "tools/validation/corpus/academic/lo-exotic-multicol-index.docx",
+      "sha256": "2cc18cbc17a59cd6184009b7c225f8843113aa0f2f35bca6abecb2620c1ad07d",
+      "bytes": 15937
+    },
+    {
+      "path": "tools/validation/corpus/academic/lo-exotic-multicol-rule.docx",
+      "sha256": "22b9d6c36eb8ef14885888be621f1cecce695f192410638d8e4dc29af971ad04",
+      "bytes": 11618
+    },
+    {
+      "path": "tools/validation/corpus/academic/lo-exotic-rotated-textframe.docx",
+      "sha256": "a1aa85b7f81d5adaaed033695bd8275cf97c8985b197cdb88fce83eb034d289d",
+      "bytes": 25798
+    },
+    {
+      "path": "tools/validation/corpus/academic/lo-exotic-shape-in-floattable.docx",
+      "sha256": "be51ab2ee88035755fc54cf17f93a5145b0726a1da8912f9d34853b6453e69cd",
+      "bytes": 26161
+    },
+    {
+      "path": "tools/validation/corpus/academic/lo-exotic-vertical-text.docx",
+      "sha256": "e25368386bcc7cdf9af4114e142461665cf3a4408c66f34443014eda44d15ed8",
+      "bytes": 20751
+    },
+    {
+      "path": "tools/validation/corpus/academic/lo-footnote.docx",
+      "sha256": "9c3ef260d32723c6e8195c47a504f40d275afa5b82d98d60faecf55a39f60eda",
+      "bytes": 15779
+    },
+    {
+      "path": "tools/validation/corpus/academic/lo-hebrew-rtl-list.docx",
+      "sha256": "506799c16f8177a554c1e9cba893197d5f8a0bb4051e3fa8df1cd05668a93ca3",
+      "bytes": 17030
+    },
+    {
+      "path": "tools/validation/corpus/academic/lo-japanese-cjk-list.docx",
+      "sha256": "4c64fff5bfc4a49e8c94aac95847dea0e752413acc1bed68af0dd7bff4ab017b",
+      "bytes": 13395
+    },
+    {
+      "path": "tools/validation/corpus/academic/lo-math-accents.docx",
+      "sha256": "3248b895b4113e9dd1674cdbbd1ad6329f750bde9509e0db9b7c654e18a37b00",
+      "bytes": 3555
+    },
+    {
+      "path": "tools/validation/corpus/academic/lo-math-delimiters.docx",
+      "sha256": "52bdd01bc742108215aac9c44e231aaee5f893a20fbfb23b9cfda466445a0708",
+      "bytes": 3633
+    },
+    {
+      "path": "tools/validation/corpus/academic/lo-math-escaping.docx",
+      "sha256": "5ab5dbd6054923049fa006935c5d6a94b0552c2c171e2167a2ba7c3098829a59",
+      "bytes": 3481
+    },
+    {
+      "path": "tools/validation/corpus/academic/lo-rtl-bidi.docx",
+      "sha256": "9594bbbc4d50dbc22b2c514fcbd6616b58c5193ffc7ed08ab519fa172b969f1a",
+      "bytes": 13857
+    },
+    {
+      "path": "tools/validation/corpus/academic/lo-rtl-footnote.docx",
+      "sha256": "75a4a49bfd25b3c2e5c4e88708676633d5fe1264ab21c15d0c967b2f14e3f29c",
+      "bytes": 13551
+    },
+    {
+      "path": "tools/validation/corpus/academic/lo-rtl-gutter.docx",
+      "sha256": "32f641b3cc63f0cadef35c3cd69026262413a495506882af12a3f70b27c6e7a5",
+      "bytes": 8843
+    },
+    {
+      "path": "tools/validation/corpus/academic/lo-rtl-para-align.docx",
+      "sha256": "6cbda9cdda1c0e4aea9e6bbd826a3ee9f4e70f7bccb6a7b5a124794185586877",
+      "bytes": 5266
+    },
+    {
+      "path": "tools/validation/corpus/academic/lo-rtl-table.docx",
+      "sha256": "97fe9822a1b5d1a5a9fbcc21a166b9a61306c732ff537c730819f8565250abe7",
+      "bytes": 13449
+    },
+    {
+      "path": "tools/validation/corpus/academic/lo-slides-16-9.odp",
+      "sha256": "a6851686ee63dee52b32fef9ff8819e48bca65034334a8bc0caa2e2d4352690f",
+      "bytes": 9360
+    },
+    {
+      "path": "tools/validation/corpus/academic/lo-slides-background.odp",
+      "sha256": "545ce0108d8fe01de86db9ce9becf5f5d940a58e87e19e63555d545e890dfcbc",
+      "bytes": 14126
+    },
+    {
+      "path": "tools/validation/corpus/academic/lo-slides-cellspan.odp",
+      "sha256": "dcef446623d635c61f3faeb7a8e5bbf4967eca94e9a31c140cd1748ab8cad0da",
+      "bytes": 13489
+    },
+    {
+      "path": "tools/validation/corpus/academic/lo-slides-svg-image.odp",
+      "sha256": "28e5ce7843f25f9ed8979b70aed0365730e29b912ffe04f653cdafc4c8fc1bbd",
+      "bytes": 15922
+    },
+    {
+      "path": "tools/validation/corpus/academic/lo-slides-table-fill.odp",
+      "sha256": "2f5d378f7ea4cd4773745ea481c641da376ebf0751b81f7657d45db5a13b4cc5",
+      "bytes": 28869
+    },
+    {
+      "path": "tools/validation/corpus/academic/lo-table-captions.docx",
+      "sha256": "4bce6a10b00d0e375f27b38bdf5b33c37e4f2f291d711c29ea4d1ada86814da0",
+      "bytes": 14761
+    },
+    {
+      "path": "tools/validation/corpus/academic/maehr-academic-thesis.docx",
+      "sha256": "56a4b55a7c0933b6482fe57ebdc9d2bfb0f6663a6a41024cd867e67cbaf1a2e1",
+      "bytes": 41303
+    },
+    {
+      "path": "tools/validation/corpus/academic/mammoth-iso-strict.docx",
+      "sha256": "86d90f50d8fd3310c4079291c6622878d8f4d8864d665d1e34841f407e7b7662",
+      "bytes": 11692
+    },
+    {
+      "path": "tools/validation/corpus/academic/mdpi-sensors-template.docx",
+      "sha256": "569154b1f0c6fdf2c163c8bd9e92ae271c7b81d23ea5e91fc3c6ae7d11df8a85",
+      "bytes": 38387
+    },
+    {
+      "path": "tools/validation/corpus/academic/nature-scientific-reports.docx",
+      "sha256": "6141741c881c2a87dd7914720240bf47d85623a824a6fa33984226416aeaa808",
+      "bytes": 38204
+    },
+    {
+      "path": "tools/validation/corpus/academic/ntu-dissertation-bilingual.docx",
+      "sha256": "05d5df5bb7ec60805631ac988efb1e012a73f4c89cbb62853ff9ed143a5a4307",
+      "bytes": 483735
+    },
+    {
+      "path": "tools/validation/corpus/academic/officedown-bookdown-thesis.docx",
+      "sha256": "a9a5f2bf20185b749caa33bb720cc8465e91f1903d273e06d21b2d5248db8ca3",
+      "bytes": 71219
+    },
+    {
+      "path": "tools/validation/corpus/academic/officer-complex-table.docx",
+      "sha256": "224bdee70cd38f961b90549a03b80c3905975794aee6cb1e1f8a73cdbf7b2c14",
+      "bytes": 60595
+    },
+    {
+      "path": "tools/validation/corpus/academic/officer-multilevel-lists.docx",
+      "sha256": "516b5bb26dd6bc0abf1a4466f6154ac32c779cd6cd80b2573ede0e5f65a4940b",
+      "bytes": 62566
+    },
+    {
+      "path": "tools/validation/corpus/academic/officer-peer-comments.docx",
+      "sha256": "68d3430a1d5c454fe212c3222e0ceae4aec43d87a63f3afce0728766a9f0dc58",
+      "bytes": 17942
+    },
+    {
+      "path": "tools/validation/corpus/academic/oxpt-chart.docx",
+      "sha256": "fc56de3bbe6ab73d8cd289f9dd6c884d57fcf3e7160be5960796d1a5e809e248",
+      "bytes": 24275
+    },
+    {
+      "path": "tools/validation/corpus/academic/oxpt-complicated-layout.docx",
+      "sha256": "a8a2606fb50ba4b3e3edb13ee0c287e70f617c15be791b88da5b384c07f8c278",
+      "bytes": 42336
+    },
+    {
+      "path": "tools/validation/corpus/academic/oxpt-conflicting-borders.docx",
+      "sha256": "8e7d9bb15590442f357d34d04a36b1fcbe15d61202cf63f7c0147ee42923e7b2",
+      "bytes": 12651
+    },
+    {
+      "path": "tools/validation/corpus/academic/oxpt-hebrew-01.docx",
+      "sha256": "3fa5838eeeeaea20ec56843e8194b62f9dd3805fd9aba3a6cda64869d933f8c4",
+      "bytes": 46952
+    },
+    {
+      "path": "tools/validation/corpus/academic/oxpt-hebrew-02.docx",
+      "sha256": "ddf1bae403bd61a380a3f775c14acff91803a25b320d968a36ba9ca49e4f12d0",
+      "bytes": 30357
+    },
+    {
+      "path": "tools/validation/corpus/academic/oxpt-rtl-table.docx",
+      "sha256": "6b3603cd842aee4bd33294e54afed5aab3c99cf518759e5edf8c09187a7ea3de",
+      "bytes": 47927
+    },
+    {
+      "path": "tools/validation/corpus/academic/oxpt-symbols.docx",
+      "sha256": "f1581c6788817b5ae37450a92c86b075d59b1b7aa492bfac4c855348e8c3dd28",
+      "bytes": 11406
+    },
+    {
+      "path": "tools/validation/corpus/academic/oxpt-tabs.docx",
+      "sha256": "3e058aaa32d7b5842accfeed75f65014fda84778c3f2387ca2750c50743cdd79",
+      "bytes": 11710
+    },
+    {
+      "path": "tools/validation/corpus/academic/pandoc-comments.docx",
+      "sha256": "6e9dba2ccd578ca66b900878f756882359e9b03ad9165cfab04e05f37674a51a",
+      "bytes": 4929
+    },
+    {
+      "path": "tools/validation/corpus/academic/pandoc-cross-reference.docx",
+      "sha256": "2b88d52a14847d61a1ecd751bf2eb6c800f76443ec10de1a2ba97be385d7f971",
+      "bytes": 3061
+    },
+    {
+      "path": "tools/validation/corpus/academic/pandoc-dir-bdo-ruby.docx",
+      "sha256": "732ebb6fcf3e9469171e33c890e077345c62de0d3e968072a8816f1dd247aab9",
+      "bytes": 1696
+    },
+    {
+      "path": "tools/validation/corpus/academic/pandoc-endnote.odt",
+      "sha256": "1fb4a0e063a9128c096b2b8a2c7bf664eb805ae9107ce83f212bd6c3d1cf3130",
+      "bytes": 5634
+    },
+    {
+      "path": "tools/validation/corpus/academic/pandoc-footnote.odt",
+      "sha256": "16e6e527506d00b985fb046ece7213008f89850d1db90aa3818499971234e2f6",
+      "bytes": 5530
+    },
+    {
+      "path": "tools/validation/corpus/academic/pandoc-formula.odt",
+      "sha256": "ef6db24a7bc419d3e839e66e6d37f23c3dd5a4968ad08f703bf6f3fd17459f2f",
+      "bytes": 6625
+    },
+    {
+      "path": "tools/validation/corpus/academic/pandoc-image-textbox-caption.docx",
+      "sha256": "0047468279a5211674c4f3670c3ff0e9dc612b20732469a4eb4220e75040a05d",
+      "bytes": 9793
+    },
+    {
+      "path": "tools/validation/corpus/academic/pandoc-lecture-endnotes.pptx",
+      "sha256": "d9823fb6c4f7407355c406c64b9dc6d8a9ffdd75828c1ab7958b39402e5ea33c",
+      "bytes": 41645
+    },
+    {
+      "path": "tools/validation/corpus/academic/pandoc-lecture-images.pptx",
+      "sha256": "0e87aa13c365e12bacd99ad6392e1fe204912fda696366f317012c6ea4d3aba2",
+      "bytes": 59315
+    },
+    {
+      "path": "tools/validation/corpus/academic/pandoc-lecture-speaker-notes.pptx",
+      "sha256": "34ba695c338788b94cd553b69506f2328588ec18adb1027e3a90be908209fa85",
+      "bytes": 42923
+    },
+    {
+      "path": "tools/validation/corpus/academic/pandoc-lists-level-override.docx",
+      "sha256": "2ad8d5731b0a86461b345d98732677a40e194b4c04acbc6f47487913b605f8e5",
+      "bytes": 5781
+    },
+    {
+      "path": "tools/validation/corpus/academic/pandoc-mendeley-citations.docx",
+      "sha256": "08521b306f7611e2b77e80c27868c3b09222084516c0cb547a2512a3404121ba",
+      "bytes": 5554
+    },
+    {
+      "path": "tools/validation/corpus/academic/pandoc-notes.docx",
+      "sha256": "0ed7d5ec2ddb41769a24fe79abd987f3253fe2985c72dac84e8e5944d06c853e",
+      "bytes": 4219
+    },
+    {
+      "path": "tools/validation/corpus/academic/pandoc-sdt-in-footnote.docx",
+      "sha256": "b827ea0ad3bb2b11f49f9a4d240d8fd870075d6800383032e930bfce96ecf4ac",
+      "bytes": 8922
+    },
+    {
+      "path": "tools/validation/corpus/academic/pandoc-table-gridbefore.docx",
+      "sha256": "532e55cf1a9947708f3b58397ca385fde8e54002776596e7f39b9f9d4256a26c",
+      "bytes": 6136
+    },
+    {
+      "path": "tools/validation/corpus/academic/pandoc-table-header-rowspan.docx",
+      "sha256": "207d43c531c5db79e737cae8a2a9df564595a76da1fd10629ad945f78b4755d9",
+      "bytes": 5519
+    },
+    {
+      "path": "tools/validation/corpus/academic/pandoc-track-changes-move.docx",
+      "sha256": "f88a99bb5c1ac9ec2de34c7b7d81fcda44fb52efe7e7dca608406dae58177513",
+      "bytes": 2590
+    },
+    {
+      "path": "tools/validation/corpus/academic/pandoc-unicode-multilingual.docx",
+      "sha256": "eb2372f3490b410b8eeaa96c2d0769efbaae82b26e3b43621e8cab84a8d53f98",
+      "bytes": 2605
+    },
+    {
+      "path": "tools/validation/corpus/academic/pandoc-zotero-citations.docx",
+      "sha256": "16f3cfef498ab51c055818c7f16ce855c275695fae2b4ff936a86c59de16c94c",
+      "bytes": 4656
+    },
+    {
+      "path": "tools/validation/corpus/academic/pdf20-utf8-test.pdf",
+      "sha256": "a7ca717ef062df0a65e58487d26358c81424b76084a2000ca1c74b9e5776b7a1",
+      "bytes": 13926
+    },
+    {
+      "path": "tools/validation/corpus/academic/plos-one-template.docx",
+      "sha256": "4829331eb9906887c21e53750d44ff6e182d9e1ad9c1bbbf030d7e51197fc720",
+      "bytes": 24811
+    },
+    {
+      "path": "tools/validation/corpus/academic/poi-rtl.docx",
+      "sha256": "d159b6ac6734f14a9ecf8e97ca5029bdcddbfae2d33ba0128aa774924e0b190d",
+      "bytes": 6838
+    },
+    {
+      "path": "tools/validation/corpus/academic/poi-table-footnotes.docx",
+      "sha256": "69666500a7dd00600da64cc7676f8939c84df8804967ec2fc75567fad41f21a9",
+      "bytes": 13177
+    },
+    {
+      "path": "tools/validation/corpus/academic/poi-three-col-head-foot.docx",
+      "sha256": "c2d16e89c23a8c1f7366f3b65ab33c6e14fcf00f916dfecfd8af1a3e7797f73d",
+      "bytes": 13123
+    },
+    {
+      "path": "tools/validation/corpus/academic/poi-unicode-header-footer.docx",
+      "sha256": "ec439ac0643294e1e2961b381983304e044444f3a8f0dc465a98adf9ebee0e67",
+      "bytes": 15079
+    },
+    {
+      "path": "tools/validation/corpus/academic/rfc9457-problem-details.pdf",
+      "sha256": "9e556f5dcbf7dd780928cfe03ec7f2080a635e1bcb41ddbeecbe8141c67d09ed",
+      "bytes": 214288
+    },
+    {
+      "path": "tools/validation/corpus/academic/tika-custom-props.docx",
+      "sha256": "6ccf04f70122b1c32b3623c739b2b8a4d2d7795968b8e2939e665319bf482787",
+      "bytes": 13942
+    },
+    {
+      "path": "tools/validation/corpus/academic/tika-endnote-table.docx",
+      "sha256": "105709ab279ee6d5642edddf8b5e32257ff9b9cf54c2e886d7d251cb29e39c34",
+      "bytes": 18504
+    },
+    {
+      "path": "tools/validation/corpus/academic/tika-smartart-diagram.docx",
+      "sha256": "c4c3f15c28df87ffb1c062e489a8b22bf72ef22df5bdb8020e48f26dd3b7a57e",
+      "bytes": 49860
+    },
+    {
+      "path": "tools/validation/corpus/academic/tika-table-in-run.docx",
+      "sha256": "11cdfd70ce1d984fa6c28d278cd516ce5b7573331d84ffbb58f0c8c8c170550f",
+      "bytes": 18606
+    },
+    {
+      "path": "tools/validation/corpus/academic/ucl-thesis-template.docx",
+      "sha256": "f7ac8ac0d095b5c1cc67d5e9dc9f0934e75d547013dfd5d00e101b16eee7dfcb",
+      "bytes": 59090
+    },
+    {
+      "path": "tools/validation/corpus/academic/unstructured-jagged-table.docx",
+      "sha256": "ce9765fa393eea92c019293fcf2ca2a29d140dcd94462e3e1167b93511009a79",
+      "bytes": 17044
+    },
+    {
+      "path": "tools/validation/corpus/academic/utokyo-master-thesis-ja.docx",
+      "sha256": "35d2867bafd48d4c650f196898ad4058499104cb1d15a982cf992e19dfbae422",
+      "bytes": 53782
+    },
+    {
+      "path": "tools/validation/corpus/english-en.docx",
+      "sha256": "b01fc01da7a967c851e94427af880aed336581555f243499fdc98f6bb96ff547",
+      "bytes": 16244
+    },
+    {
+      "path": "tools/validation/corpus/papaja-apa-manuscript.docx",
+      "sha256": "1405280294ae972bdafb8878268d53f8fd445b424312f563caf986fbfb959cb3",
+      "bytes": 178703
+    },
+    {
+      "path": "tools/validation/corpus/pdf-torture/pdf20-incremental-save.pdf",
+      "sha256": "9b25d59d07034634a990e79db6ef82b9f86769d9b94d8d8635f20d06aaec9d18",
+      "bytes": 5607
+    },
+    {
+      "path": "tools/validation/corpus/pdf-torture/pdf20-offset-start.pdf",
+      "sha256": "a5b92313770f16ba1db649ccdc97d42f7744659c691897538734eebdc1bc9e9a",
+      "bytes": 5264
+    },
+    {
+      "path": "tools/validation/corpus/pdf-torture/pdf20-utf8-annot.pdf",
+      "sha256": "f3a018213564a420db81062a0e584fbcc5f705e353ed477da43bab6222f137b6",
+      "bytes": 4504
+    },
+    {
+      "path": "tools/validation/corpus/pdf-torture/pdfjs-arabic-rtl.pdf",
+      "sha256": "22f86721114c600e0756f91b97761ac2ddbb5c5b3ee58bf7dd6a274b57b8cb3b",
+      "bytes": 62718
+    },
+    {
+      "path": "tools/validation/corpus/pdf-torture/pdfjs-blendmode.pdf",
+      "sha256": "39ce34c2d32738c7c94970fd76559ecb9efd671f5ab99e515a853674e7a824ce",
+      "bytes": 50567
+    },
+    {
+      "path": "tools/validation/corpus/pdf-torture/pdfjs-button-widget.pdf",
+      "sha256": "f7b1c9c7b2ecb909f6b168cc1b137230076533f977a205472b212b7f0d3a78d7",
+      "bytes": 23785
+    },
+    {
+      "path": "tools/validation/corpus/pdf-torture/pdfjs-cycle-type3.pdf",
+      "sha256": "131aec277c444c985d502e5f589f37735d275a8ea247c1beedba0781fbe99d40",
+      "bytes": 2440
+    },
+    {
+      "path": "tools/validation/corpus/pdf-torture/pdfjs-rotated.pdf",
+      "sha256": "ab0cb700cd5e5338fd676dfca25becae800acd2be03a4e57856485b8cfd2d28b",
+      "bytes": 1324
+    },
+    {
+      "path": "tools/validation/corpus/pdf-torture/pdfjs-shading-text.pdf",
+      "sha256": "13ac785e8445fbf01d5a8200e0e899daa204cdbe723b02f38f8af61ac48707bb",
+      "bytes": 4671
+    },
+    {
+      "path": "tools/validation/corpus/pdf-torture/pdfjs-text-widget.pdf",
+      "sha256": "9f091ceb368ad0406094efaa6c50d5033735ee52f383e0973dc53a7467089d7c",
+      "bytes": 93171
+    },
+    {
+      "path": "tools/validation/corpus/pdf-torture/pdfjs-type3-wordspacing.pdf",
+      "sha256": "8ac40dc49d40af8b5a50b442ced56b8db962c961a779a0284cd3a6207adc0bb7",
+      "bytes": 2693
+    },
+    {
+      "path": "tools/validation/corpus/pdf-torture/pdfjs-unbalanced-q.pdf",
+      "sha256": "55b55cd7804cb203f01c8ac4079576bb7cfd58582682b1a3ebadecbc7a326b25",
+      "bytes": 714
+    },
+    {
+      "path": "tools/validation/corpus/pdfjs/ArabicCIDTrueType.pdf",
+      "sha256": "1cad1de912ba29f89a6d8b08bc5b0f84382874ffedab2c8f9e05ef608c265bb1",
+      "bytes": 39370
+    },
+    {
+      "path": "tools/validation/corpus/pdfjs/acroform_calculation_order.pdf",
+      "sha256": "9081aad78cb6bb1871eb5c51addbe75ce73e4617a3e1fa15aa3da21232b6b755",
+      "bytes": 1041
+    },
+    {
+      "path": "tools/validation/corpus/pdfjs/annotation-ink-without-appearance.pdf",
+      "sha256": "663c7419206b1995c6ae651a1cbf8dbf9d89f0f6b3e61014cf545e21335e75b8",
+      "bytes": 6288
+    },
+    {
+      "path": "tools/validation/corpus/pdfjs/axial_shading_pattern_matrix.pdf",
+      "sha256": "9c633fde46e78f760547732021edcc7b770c2d823609c3018d97c34df7e7ae85",
+      "bytes": 1427
+    },
+    {
+      "path": "tools/validation/corpus/pdfjs/blendmode.pdf",
+      "sha256": "39ce34c2d32738c7c94970fd76559ecb9efd671f5ab99e515a853674e7a824ce",
+      "bytes": 50567
+    },
+    {
+      "path": "tools/validation/corpus/pdfjs/checkbox_no_appearance.pdf",
+      "sha256": "31e82e933f4d4664c6ae1c4418cc44efce0c614c10c85c34b515b38e04e08bcd",
+      "bytes": 694
+    },
+    {
+      "path": "tools/validation/corpus/pdfjs/cid_cff.pdf",
+      "sha256": "d894d356411217414fd9040d3d038612e1f4a1598936b2385a76458dd6d64d38",
+      "bytes": 19970
+    },
+    {
+      "path": "tools/validation/corpus/pdfjs/clippath.pdf",
+      "sha256": "cbcbf53e8109ed56f9a3fbc696081455c8a5d32cc5cff4e741e85250788dcbff",
+      "bytes": 459
+    },
+    {
+      "path": "tools/validation/corpus/pdfjs/colorkeymask.pdf",
+      "sha256": "655a470881a3bc4fac682abe88522c86c11ff41d08ecf94fae2f53ecd0c2d27c",
+      "bytes": 161533
+    },
+    {
+      "path": "tools/validation/corpus/pdfjs/copy_paste_ligatures.pdf",
+      "sha256": "3a6948ca33558a0f1c9dabf70902e14e263e814b6a12da44ba8ec9439c0bafdd",
+      "bytes": 32408
+    },
+    {
+      "path": "tools/validation/corpus/pdfjs/file_url_link.pdf",
+      "sha256": "008215b7ccd2caa787789140de7321e36225b6a545442212a6650803c1b820df",
+      "bytes": 856
+    },
+    {
+      "path": "tools/validation/corpus/pdfjs/function_based_shading.pdf",
+      "sha256": "21a0d4951f2d45f86d90dd9bac824805b54b2bd2fefe6efad763d227d484ed64",
+      "bytes": 3869
+    },
+    {
+      "path": "tools/validation/corpus/pdfjs/gradientfill.pdf",
+      "sha256": "47df49b25adf1cc4048c3ec2051f1b304535b5d99090bbfb6eaf2f7a45e0bb14",
+      "bytes": 1444
+    },
+    {
+      "path": "tools/validation/corpus/pdfjs/highlight.pdf",
+      "sha256": "ad646d6a4b730c28ba9816c9a6a0b42f44b7d6795971b40503a0a4da3b771b76",
+      "bytes": 12710
+    },
+    {
+      "path": "tools/validation/corpus/pdfjs/issue18768_type3.pdf",
+      "sha256": "41595618b5c49ab585fd334471206f4db4da55140f428d9951e7fc5e3707fef9",
+      "bytes": 951
+    },
+    {
+      "path": "tools/validation/corpus/pdfjs/issue7847_radial.pdf",
+      "sha256": "816c816188e1ad8af5ba1f70a66ebb9d3c07cbc674dd6999f063eee34e58c13f",
+      "bytes": 1467
+    },
+    {
+      "path": "tools/validation/corpus/pdfjs/jbig2_symbol_offset.pdf",
+      "sha256": "305b71c67829ef0bb8bddab9fa3ee763dcecd173f5fd996740d17212888fa97d",
+      "bytes": 1157
+    },
+    {
+      "path": "tools/validation/corpus/pdfjs/jpx_smaskindata.pdf",
+      "sha256": "a82813559c74f074b0caf92c80875fc018acb737269a2af5508c7e083b2a5fd3",
+      "bytes": 2515
+    },
+    {
+      "path": "tools/validation/corpus/pdfjs/jpx_subsampling.pdf",
+      "sha256": "01f92ae453f8f6d2e8c61574054c1ca3160e3481a3f9c8cc365aa1ff7cd3e1f3",
+      "bytes": 5146
+    },
+    {
+      "path": "tools/validation/corpus/pdfjs/knockout_smask.pdf",
+      "sha256": "8c33ad7d984a62355e1c5643b50855ea82538756bc8303256a791177d186f540",
+      "bytes": 1153
+    },
+    {
+      "path": "tools/validation/corpus/pdfjs/radial_gradients.pdf",
+      "sha256": "4ff43a6591900d190a5c48dace581028a47f4d9bc8a2ae151e8d5805ead7ddc0",
+      "bytes": 11851
+    },
+    {
+      "path": "tools/validation/corpus/pdfjs/red_stamp.pdf",
+      "sha256": "41371762b5efdde3b81896e64445736abdec2f9e09d37c8979054e430293cfe4",
+      "bytes": 5860
+    },
+    {
+      "path": "tools/validation/corpus/pdfjs/rotated.pdf",
+      "sha256": "08c31db1ebd2345d1dcdcd3ee2baffe47845db76e9911a823ad9ed8638b5a294",
+      "bytes": 12963
+    },
+    {
+      "path": "tools/validation/corpus/pdfjs/simpletype3font.pdf",
+      "sha256": "a5697cbc51c19816944658b91e3a41f86e98ae63fbd1007798994b073385aef1",
+      "bytes": 1624
+    },
+    {
+      "path": "tools/validation/corpus/pdfjs/smask_alpha_bc.pdf",
+      "sha256": "fda2a361be849a4b4d95120c8a87208f3d68b06d92fa2293e4dcb96e052d1e34",
+      "bytes": 945
+    },
+    {
+      "path": "tools/validation/corpus/pdfjs/structure_form_xobject_mcid.pdf",
+      "sha256": "85f26df0cb472297e4c008f9d4224acf335c3e724a1fdf38f8f172d6f1e32131",
+      "bytes": 2299
+    },
+    {
+      "path": "tools/validation/corpus/pdfjs/text_clip_cff_cid.pdf",
+      "sha256": "81aaf48f55c659d29d7a533cd913bd9d028ffad183b46580a2122eebe5187506",
+      "bytes": 7393
+    },
+    {
+      "path": "tools/validation/corpus/pdfjs/tiling-pattern-fold-order.pdf",
+      "sha256": "f4f23cc9b86e5282fb81ef370e084e784ffb732fda3e607c84c427dbc4a35183",
+      "bytes": 715
+    },
+    {
+      "path": "tools/validation/corpus/pdfjs/tiling-pattern-tiny-steps.pdf",
+      "sha256": "d004bae146c16d257472cc679c3037859b2c03809f74ad9303187e85cc7548b7",
+      "bytes": 688
+    },
+    {
+      "path": "tools/validation/corpus/pdfjs/tiling_patterns_variations.pdf",
+      "sha256": "2b7b9cccccef7407c18690cf4f007a04fc8a013b868738d025a71113a4700350",
+      "bytes": 2326
+    },
+    {
+      "path": "tools/validation/corpus/pdfjs/vertical.pdf",
+      "sha256": "514511143db12309893fb69cdf98c76f2361c20da394f79fdff2c119ed7a4393",
+      "bytes": 6905
+    },
+    {
+      "path": "tools/validation/corpus/pdfjs/xref_command_missing.pdf",
+      "sha256": "88d3905774607b3f529e369db122b2d14051417993c9a704472c91c6702ccff6",
+      "bytes": 631
+    },
+    {
+      "path": "tools/validation/corpus/sample-deck.pptx",
+      "sha256": "633bacbe549e58c3cc74039e84a310709822269971037dff9385f0668b40b234",
+      "bytes": 10959
+    },
+    {
+      "path": "tools/validation/corpus/test1.docx",
+      "sha256": "c085a9c7cbb30c0500d13075840447a697ef1dd98a8b3c729b27fc862276d382",
+      "bytes": 157320
+    },
+    {
+      "path": "tools/validation/corpus/test1.odt",
+      "sha256": "f6c5fe70401090b4d80d3c70877d1e54014ae3500be435dd0f2d858536ff9e3c",
+      "bytes": 129602
+    },
+    {
+      "path": "tools/validation/corpus/torture-complex.docx",
+      "sha256": "c538f4995b0db6c4b5edb4af706b061b41959b6ca43b5cf602a0de687a90db78",
+      "bytes": 10130
+    }
+  ]
+}

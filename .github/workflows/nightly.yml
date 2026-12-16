@@ -61,6 +61,10 @@ jobs:
         if: ${{ steps.check.outputs.skip == 'false' }}
         run: pnpm install --prefer-offline --frozen-lockfile
 
+      - name: Materialize external corpus fixtures
+        if: ${{ steps.check.outputs.skip == 'false' }}
+        run: pnpm corpus:fetch:fixtures
+
       - name: Install Playwright Chromium
         if: ${{ steps.check.outputs.skip == 'false' }}
         run: pnpm --filter @office-document-viewer/viewer exec playwright install chromium

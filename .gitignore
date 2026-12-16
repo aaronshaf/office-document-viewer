@@ -15,6 +15,32 @@ test-results/
 .oracle-gaps-*/
 .cache/
 
+# External corpus document binaries (materialized via `pnpm corpus:fetch:fixtures`, hosted on GitHub Release `corpus-v1`)
+apps/viewer/public/test-documents/*.docx
+apps/viewer/public/test-documents/*.odt
+apps/viewer/public/test-documents/*.pdf
+apps/viewer/public/test-documents/*.pptx
+apps/viewer/public/test-documents/*.odp
+apps/viewer/public/test-documents/*.oxps
+apps/viewer/public/test-documents/*.xps
+apps/viewer/public/test-documents/*.xlsx
+tools/validation/corpus/**/*.docx
+tools/validation/corpus/**/*.odt
+tools/validation/corpus/**/*.pdf
+tools/validation/corpus/**/*.pptx
+tools/validation/corpus/**/*.odp
+tools/validation/corpus/**/*.oxps
+tools/validation/corpus/**/*.xps
+tools/validation/corpus/**/*.xlsx
+tools/validation/corpus/*.docx
+tools/validation/corpus/*.odt
+tools/validation/corpus/*.pdf
+tools/validation/corpus/*.pptx
+tools/validation/corpus/*.odp
+tools/validation/corpus/*.oxps
+tools/validation/corpus/*.xps
+tools/validation/corpus/*.xlsx
+
 # OS & editor artifacts
 .DS_Store
 *.log

@@ -10,6 +10,8 @@ on:
       - 'pnpm-lock.yaml'
       - 'pnpm-workspace.yaml'
       - 'tsconfig.base.json'
+      - 'tools/validation/corpus/fixtures-manifest.json'
+      - 'tools/validation/src/corpus/fetchFixtures.mjs'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 
@@ -42,6 +44,15 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --prefer-offline --frozen-lockfile
+
+      - name: Cache external corpus archive
+        uses: actions/cache@v4
+        with:
+          path: tools/validation/.cache/fixtures
+          key: odv-corpus-${{ hashFiles('tools/validation/corpus/fixtures-manifest.json') }}
+
+      - name: Materialize external corpus fixtures
+        run: pnpm corpus:fetch:fixtures
 
       - name: Build libraries and viewer app
         env:
