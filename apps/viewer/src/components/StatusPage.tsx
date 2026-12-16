@@ -1208,6 +1208,17 @@ export function StatusPage() {
             )}
           </span>
         ))}
+        <span>
+          {footerParts.length > 0 && ' · '}
+          <a
+            className={styles.footerLink}
+            href="https://github.com/aaronshaf/office-document-viewer"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            GitHub
+          </a>
+        </span>
       </footer>
     </div>
   );

@@ -432,6 +432,18 @@
   gap: 6px 14px;
 }
 
+.footerLink {
+  color: inherit;
+  text-decoration: none;
+  transition: color 0.12s ease;
+}
+
+.footerLink:hover {
+  color: var(--text);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
 /* Tab panels use the native `hidden` attribute; only the transitions need motion handling here. */
 @media (prefers-reduced-motion: reduce) {
   .tab,
