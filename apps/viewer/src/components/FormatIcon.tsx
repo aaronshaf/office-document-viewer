@@ -100,16 +100,22 @@ export function FormatIcon({
         focusable="false"
       >
         <path
-          d="M4.5 2.5h6.75L16 7.25v10.25a1 1 0 0 1-1 1H4.5a1 1 0 0 1-1-1v-14a1 1 0 0 1 1-1Z"
-          stroke="#0d7490"
-          strokeWidth="1.4"
-          strokeLinejoin="round"
-        />
-        <path d="M12.25 2.5H16v3.75L12.25 2.5Z" fill="#0d7490" />
-        <path
-          d="M6.75 10.25h6.5M6.75 13h6.5M6.75 15.5h4"
+          d="M4.5 2.25h5.65L16.25 8.35v8.4a1.25 1.25 0 0 1-1.25 1.25H4.5a1.25 1.25 0 0 1-1.25-1.25V3.5A1.25 1.25 0 0 1 4.5 2.25Z"
+          fill="#0d7490"
+          fillOpacity="0.07"
           stroke="#0d7490"
           strokeWidth="1.35"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M13.1 1.65h2.85a.9.9 0 0 1 .9.9V5.4L13.1 1.65Z"
+          fill="#0d7490"
+        />
+        <rect x="5.75" y="6.85" width="4.4" height="1.65" rx="0.825" fill="#0d7490" />
+        <path
+          d="M6.1 10.65h7.3M6.1 12.9h7.3M6.1 15.15h4.7"
+          stroke="#0d7490"
+          strokeWidth="1.25"
           strokeLinecap="round"
         />
       </svg>
