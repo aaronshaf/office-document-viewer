@@ -1,0 +1,327 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "wml-modern-sdt-conflicts-settings",
+  "facts": [
+    {
+      "id": "wml.docxExt.stylesWithEffectsPart",
+      "kind": "packaging",
+      "subject": ["stylesWithEffects part", "Style Definitions part"],
+      "value": {
+        "role": "holds a snapshot copy of the Style Definitions part, stored beside it",
+        "multiplicity": "a package holds at most two stylesWithEffects parts",
+        "schema_basis": "the Style Definitions rules of ISO/IEC 29500-1 section 11.3.12 govern the copy",
+        "unverified": "content type, relationship type, and target path are not stated in the cached MS-DOCX section 2.1.1 text"
+      },
+      "viewer_relevance": "Optional styling copy. A reader that cannot use it should continue with the ordinary Style Definitions part.",
+      "needs": "Confirm the content type string, relationship type, and target name from MS-OI29500 or from Word-produced output before a writer emits this part.",
+      "provenance": [{ "spec": "MS-DOCX", "ref": "§2.1.1 stylesWithEffects" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.docxExt.settingsExtensionElements",
+      "kind": "element-type",
+      "subject": "w:settings extension children",
+      "value": {
+        "w15_children": ["chartTrackingRefBased", "docId"],
+        "w14_children": ["conflictMode", "discardImageEditingData", "defaultImageDpi", "docId"],
+        "declaration": "each child prefix is declared in an Ignorable list so consumers that do not know it skip the child"
+      },
+      "viewer_relevance": "Read these as document-wide switches and identifiers under settings. The two docId elements live in different namespaces and carry different value types.",
+      "provenance": [
+        { "spec": "MS-DOCX", "ref": "§2.2.2 Settings Extensions, §2.5.1.2, §2.5.1.7, §2.6.1.7, §2.6.1.12–§2.6.1.14" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.docxExt.anchorIdAndNoSpellErr",
+      "kind": "attributes",
+      "subject": ["w14:anchorId", "w14:noSpellErr"],
+      "value": {
+        "anchorId": {
+          "hosts": ["w:object", "w:pict"],
+          "type": "ST_LongHexNumber",
+          "range": "greater than 0 and below 0x80000000"
+        },
+        "noSpellErr": {
+          "hosts": ["w:p"],
+          "type": "ST_OnOff",
+          "default": false,
+          "true": "the paragraph had no spelling errors when the flag was written",
+          "false": "no spelling information is recorded for the paragraph"
+        }
+      },
+      "viewer_relevance": "anchorId is a stable key for an embedded object or VML picture across edits. noSpellErr is a spell-check status hint and carries no content.",
+      "provenance": [
+        { "spec": "MS-DOCX", "ref": "§2.2.4 p and tr Extensions, §2.2.6 Pict and Object Extensions, §2.6.2.1 anchorId, §2.6.2.2 noSpellErr" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.docxExt.sectPrFootnoteColumns",
+      "kind": "behavior",
+      "subject": "w:sectPr/w15:footnoteColumns",
+      "value": {
+        "type": "CT_DecimalNumber",
+        "non_zero": "the footnote area of the page carrying this section uses that many columns",
+        "absent_or_zero": "the footnote area follows the column count of the page as displayed"
+      },
+      "viewer_relevance": "Lay out footnotes in the stated number of columns for that section; otherwise match the body column count.",
+      "provenance": [{ "spec": "MS-DOCX", "ref": "§2.2.8 sectPr Extensions, §2.5.1.8 footnoteColumns" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.docxExt.sdtPrExtensionChildren",
+      "kind": "element-type",
+      "subject": "w:sdtPr extension children",
+      "value": {
+        "w14": ["entityPicker", "checkbox"],
+        "w15": ["repeatingSection", "repeatingSectionItem", "appearance", "color", "dataBinding", "webExtensionsLinked", "webExtensionCreated"],
+        "spelling_note": "section 2.2.3 spells the linked flag webExtensionsLinked, while the element definition in section 2.5.1.13 uses webExtensionLinked"
+      },
+      "viewer_relevance": "These appear as extensions of a content control's property set. Accept both spellings of the linked flag.",
+      "needs": "Check which spelling Word writes before relying on either form.",
+      "provenance": [
+        { "spec": "MS-DOCX", "ref": "§2.2.3 sdtPr Extensions, §2.5.1.13 webExtensionLinked, §2.6.1.1 checkbox, §2.6.1.15 entityPicker" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.docxExt.conflictInsDelWrappers",
+      "kind": "element-type",
+      "subject": ["w14:conflictIns", "w14:conflictDel"],
+      "value": {
+        "run_level": {
+          "w14:conflictIns": "CT_RunTrackChange wrapping inline content that was inserted in conflict",
+          "w14:conflictDel": "CT_RunTrackChange wrapping inline content that was deleted in conflict"
+        },
+        "object_level": {
+          "w14:conflictIns": "CT_TrackChange marking the parent object as inserted in conflict",
+          "w14:conflictDel": "CT_TrackChange marking the parent object as deleted in conflict"
+        },
+        "hosts": "any element that can contain w:ins or w:del, and any element that parents those markers; one or more of each may appear",
+        "consumer_option": "a consumer may show the conflicted content as an ordinary tracked insertion or deletion"
+      },
+      "viewer_relevance": "When no native conflict view exists, show these spans as tracked changes so that co-author collisions stay visible.",
+      "provenance": [{ "spec": "MS-DOCX", "ref": "§2.2.5 Conflict Extensions, §2.6.1.3–§2.6.1.6" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.docxExt.customXmlConflictRanges",
+      "kind": "element-type",
+      "subject": [
+        "w14:customXmlConflictInsRangeStart",
+        "w14:customXmlConflictInsRangeEnd",
+        "w14:customXmlConflictDelRangeStart",
+        "w14:customXmlConflictDelRangeEnd"
+      ],
+      "value": {
+        "start_markers": "CT_TrackChange, the same shape as a tracked-change marker",
+        "end_markers": "CT_Markup, an identifier-only marker",
+        "meaning": "bracket a span of custom XML markup that was inserted or deleted in conflict with another author's edits",
+        "hosts": "parents of customXmlIns and customXmlDel range markers",
+        "consumer_option": "may be ignored"
+      },
+      "viewer_relevance": "Safe to skip when rendering. The bound custom XML content is still read from its customXml part.",
+      "provenance": [{ "spec": "MS-DOCX", "ref": "§2.2.5 Conflict Extensions, §2.6.1.8–§2.6.1.11" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.docxExt.conflictModeSetting",
+      "kind": "behavior",
+      "subject": "w:settings/w14:conflictMode",
+      "value": {
+        "type": "CT_OnOff",
+        "true": "a conflict resolution was underway at save time",
+        "absent": "no such resolution state is recorded"
+      },
+      "viewer_relevance": "A signal only. It says a merge was in progress at save time, but it does not identify which conflicts remain.",
+      "provenance": [{ "spec": "MS-DOCX", "ref": "§2.2.2 Settings Extensions, §2.6.1.7 conflictMode" }],
+      "confidence": "inferred"
+    },
+    {
+      "id": "wml.docxExt.imageSaveSettings",
+      "kind": "behavior",
+      "subject": ["w14:defaultImageDpi", "w14:discardImageEditingData"],
+      "value": {
+        "defaultImageDpi": {
+          "type": "CT_DefaultImageDpi with a required val (ST_DecimalNumber)",
+          "meaning": "resolution used when images in the document are saved",
+          "ignored_when": [
+            "an image declares its own useLocalDpi resolution",
+            "doNotAutoCompressPictures is true"
+          ]
+        },
+        "discardImageEditingData": {
+          "type": "CT_OnOff",
+          "true": "cropped-out pixels are not written; the stored picture is the original with the crop applied",
+          "absent_or_false": "cropped-out areas are kept in the stored picture"
+        }
+      },
+      "viewer_relevance": "When re-encoding images, apply the DPI cap unless one of the exemptions holds. Drop crop residue only when discardImageEditingData is on.",
+      "provenance": [
+        { "spec": "MS-DOCX", "ref": "§2.2.2 Settings Extensions, §2.6.1.12 defaultImageDpi, §2.6.1.13 discardImageEditingData, §2.6.3.4 CT_DefaultImageDpi" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.docxExt.docIdPair",
+      "kind": "attributes",
+      "subject": ["w15:docId", "w14:docId"],
+      "value": {
+        "w15:docId": {
+          "type": "CT_Guid whose val is an ST_Guid",
+          "lexical": "braced, uppercase GUID in the 8-4-4-4-12 hex pattern",
+          "meaning": "identifies a family of copies that trace back to the same origin"
+        },
+        "w14:docId": {
+          "type": "CT_LongHexNumber",
+          "range": "greater than 0 and below 0x80000000",
+          "meaning": "context identifier that scopes paragraph identifiers"
+        },
+        "textId_rule": "when two documents share a w14:docId, paragraphs with equal paraId and textId should hold identical text"
+      },
+      "viewer_relevance": "Use the w14 docId as the scope when matching paragraphs across co-authored copies. The w15 GUID identifies the family of copies.",
+      "provenance": [
+        { "spec": "MS-DOCX", "ref": "§2.5.1.7 docId, §2.5.3.3 CT_Guid, §2.5.4.1 ST_Guid, §2.6.1.14 docId, §2.6.2.4 textId" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.docxExt.entityPickerBinding",
+      "kind": "content-model",
+      "subject": ["w14:entityPicker", "w:dataBinding", "customXml data parts"],
+      "value": {
+        "host": "content control containing text-compatible content, plus a dataBinding",
+        "required_parts": [
+          "a customXml part whose root namespace is the metadata-properties namespace, with an identifier that matches the binding's store item id",
+          "a customXml part whose root namespace is the content-type namespace, holding an XML Schema element for the bound node"
+        ],
+        "schema_fixed_attributes": ["SystemInstance", "EntityNamespace", "EntityName", "BdcField"],
+        "placement_attributes": ["RelatedFieldWssStaticName", "SecondaryFieldBdcNames", "SecondaryFieldsWssStaticNames"],
+        "result": "the chosen instance identifier becomes the text of the sibling named by RelatedFieldWssStaticName, and each selected secondary field value goes to the sibling at the same index in SecondaryFieldsWssStaticNames",
+        "name_list_encoding": "the two name lists are packed into one string using length-based prefixes and a trailing start offset, then percent-escaped per RFC 3986"
+      },
+      "viewer_relevance": "Without access to the external content type, show the stored text and leave the picker inactive.",
+      "provenance": [{ "spec": "MS-DOCX", "ref": "§2.2.3 sdtPr Extensions, §2.6.1.15 entityPicker" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.docxExt.chartTrackingRefBased",
+      "kind": "behavior",
+      "subject": "w:settings/w15:chartTrackingRefBased",
+      "value": {
+        "type": "CT_OnOff",
+        "true": "datapoint properties and data labels in every chart follow their reference",
+        "false": "datapoint properties and data labels in every chart follow their position in the chart",
+        "affected_data": "datapoint formatting (MS-ODRAWXML 2.8.3.1) and data label settings (MS-ODRAWXML 2.2.1.2)"
+      },
+      "viewer_relevance": "Choose the chart formatting rule named by this flag before placing per-point formatting and labels.",
+      "provenance": [{ "spec": "MS-DOCX", "ref": "§2.2.2 Settings Extensions, §2.5.1.2 chartTrackingRefBased" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.docxExt.webExtensionCreatedVsLinked",
+      "kind": "behavior",
+      "subject": ["w15:webExtensionCreated", "w15:webExtensionLinked"],
+      "value": {
+        "webExtensionCreated": {
+          "type": "CT_OnOff on a content control",
+          "true": "the control originated from a web extension and remains bound to one or more of them"
+        },
+        "webExtensionLinked": {
+          "type": "CT_OnOff on a content control",
+          "true": "the control is bound to at least one web extension",
+          "default": "not bound"
+        },
+        "precedence": "when both are present, webExtensionCreated governs and webExtensionLinked is ignored",
+        "default": "the control is neither created by nor bound to a web extension"
+      },
+      "viewer_relevance": "The created flag marks controls the add-in itself produced. The linked flag is the weaker binding.",
+      "needs": "The web extension definition is referenced from MS-DOCX but lives outside the cached text, so its structure is not covered here.",
+      "provenance": [
+        { "spec": "MS-DOCX", "ref": "§2.2.3 sdtPr Extensions, §2.5.1.12 webExtensionCreated, §2.5.1.13 webExtensionLinked" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.docxExt.sdtAppearanceValues",
+      "kind": "value-space",
+      "subject": ["w15:appearance", "CT_SdtAppearance", "ST_SdtAppearance"],
+      "value": {
+        "element": "w15:appearance with a single val attribute",
+        "boundingBox": "the control's region is outlined or shaded when a visual cue is wanted, and control-specific UI shows when needed",
+        "tags": "the characters that delimit the control stay visible, together with control-specific UI",
+        "hidden": "no visual cue at all"
+      },
+      "viewer_relevance": "Map boundingBox to a frame or shading, tags to visible start and end markers, and hidden to no adornment.",
+      "provenance": [
+        { "spec": "MS-DOCX", "ref": "§2.5.1.1 appearance, §2.5.3.7 CT_SdtAppearance, §2.5.4.2 ST_SdtAppearance" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.docxExt.repeatingSectionBinding",
+      "kind": "content-model",
+      "subject": ["w15:repeatingSection", "w15:repeatingSectionItem", "CT_SdtRepeatedSection"],
+      "value": {
+        "container": "w15:repeatingSection on a content control whose children are only repeatingSectionItem controls",
+        "item": "empty marker on a content control nested inside a repeatingSection at block, row, or cell level",
+        "section_properties": {
+          "sectionTitle": "optional CT_String giving the section's display name",
+          "doNotAllowInsertDeleteSection": "optional CT_OnOff; when true, items cannot be added or removed, except as needed to keep the item count equal to the bound element count"
+        },
+        "count_invariant": "with a dataBinding, the number of repeatingSectionItem children must match the number of matched XML elements"
+      },
+      "viewer_relevance": "Offer add and remove commands for items unless the lock flag is set, and keep the item count equal to the bound element count.",
+      "provenance": [
+        { "spec": "MS-DOCX", "ref": "§2.5.1.10 repeatingSection, §2.5.1.11 repeatingSectionItem, §2.5.3.8 CT_SdtRepeatedSection" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.docxExt.w15DataBindingRichText",
+      "kind": "behavior",
+      "subject": "w15:dataBinding",
+      "value": {
+        "type": "CT_DataBinding",
+        "non_rich_text_host": "behaves like the standard w:dataBinding element",
+        "rich_text_host": "the bound XML element stores an escaped string that holds a flattened WordprocessingML document of the control's formatted content",
+        "standard_extension": "the standard dataBinding element may also carry the store item checksum attribute"
+      },
+      "viewer_relevance": "For rich-text bindings, unescape the stored string and parse it as a flattened WordprocessingML fragment instead of reading plain text.",
+      "provenance": [{ "spec": "MS-DOCX", "ref": "§2.5.1.6 dataBinding, §2.2.12 dataBinding Extensions" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.docxExt.storeItemChecksum",
+      "kind": "attribute",
+      "subject": "w:dataBinding/w16sdtdh:storeItemChecksum",
+      "value": {
+        "namespace_host": "schemas.microsoft.com",
+        "namespace_path": "office/word/2020/wordml/sdtdatahash",
+        "type": "ST_String holding a base64-encoded CRC",
+        "algorithm": "MsoCrc32Compute, cited by MS-DOCX section 2.11.2.1",
+        "input": "the uncompressed, unencrypted byte stream of the paired custom XML data part"
+      },
+      "viewer_relevance": "Compare with a fresh checksum of the bound custom XML part. A mismatch suggests the cached control text may be stale.",
+      "needs": "The staleness reading is an inference from the checksum definition, not a rule stated in the spec.",
+      "provenance": [{ "spec": "MS-DOCX", "ref": "§2.11.2.1 storeItemChecksum, §2.2.12 dataBinding Extensions" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.docxExt.formattingAllowedLock",
+      "kind": "attribute",
+      "subject": "w16sdtfl:formattingAllowed",
+      "value": {
+        "namespace_host": "schemas.microsoft.com",
+        "namespace_path": "office/word/2024/wordml/sdtformatlock",
+        "type": "ST_OnOff",
+        "meaning": "restricts the content control to formatting changes",
+        "applies_with": ["contentLocked", "sdtContentLocked"]
+      },
+      "viewer_relevance": "On a content-locked control, allow formatting edits only while this flag is on.",
+      "provenance": [{ "spec": "MS-DOCX", "ref": "§2.13.2.1 formattingAllowed" }],
+      "confidence": "spec-stated"
+    }
+  ]
+}

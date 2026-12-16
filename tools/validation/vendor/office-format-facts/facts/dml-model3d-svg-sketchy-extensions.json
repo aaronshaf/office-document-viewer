@@ -1,0 +1,396 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "dml-model3d-svg-sketchy-extensions",
+  "facts": [
+    {
+      "id": "dml.modernExt.namespaces",
+      "kind": "namespace",
+      "subject": [
+        "SVG/main",
+        "model3d",
+        "animation/model3d",
+        "animation",
+        "sketchyshapes"
+      ],
+      "value": {
+        "namespace_host": "schemas.microsoft.com",
+        "namespaces": {
+          "svg": {
+            "namespace_path": "office/drawing/2016/SVG/main",
+            "schema_prefix": "none declared in prefix table (commonly asvg)"
+          },
+          "model3d": {
+            "namespace_path": "office/drawing/2017/model3d",
+            "schema_prefix": "am3d"
+          },
+          "animation_model3d": {
+            "namespace_path": "office/drawing/2018/animation/model3d",
+            "schema_prefix": "a3danim (imported prefix in model3d schema)"
+          },
+          "animation": {
+            "namespace_path": "office/drawing/2018/animation",
+            "schema_prefix": "aanim (imported prefix in animation/model3d schema)"
+          },
+          "sketchyshapes": {
+            "namespace_path": "office/drawing/2018/sketchyshapes",
+            "schema_prefix": "none declared in prefix table"
+          }
+        }
+      },
+      "viewer_relevance": "Register all five target namespaces under schemas.microsoft.com when dispatching DrawingML extLst payloads for modern vectors, 3D scenes, animations, and hand-drawn shapes.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.26, §2.31, §2.36, §2.37, §2.38, §5.0" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.modernExt.svgBlipPackaging",
+      "kind": "packaging",
+      "subject": ["svgBlip", "CT_SVGBlip", "a:blip"],
+      "value": {
+        "element": "svgBlip (CT_SVGBlip)",
+        "location": "extension inside a:blip/a:extLst",
+        "attributes": {
+          "r:embed": "relationship ID to an embedded SVG image part inside the package",
+          "r:link": "relationship ID to an external SVG file outside the package"
+        },
+        "attr_group": "a:AG_Blob",
+        "part_kind": "packaged as a standard OOXML image part (Part 1 §15.2.14)",
+        "raster_fallback": "parent a:blip/@r:embed carries a pre-rendered PNG snapshot for viewers without SVG support (Office 2013 and earlier)"
+      },
+      "viewer_relevance": "Prefer svgBlip over the parent raster blip for sharp scaling; render the parent PNG when SVG decoding fails or a linked target is unreachable.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§1.3.3 Pictures, §2.26.1.1 svgBlip, §2.26.3.1 CT_SVGBlip, §5.24" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.modernExt.model3dContainer",
+      "kind": "content-model",
+      "subject": ["am3d:model3d", "CT_Model3D"],
+      "value": {
+        "blob_attrs": "a:AG_Blob (@r:embed for local binary model asset, @r:link for external model)",
+        "required_children_order": [
+          "spPr (a:CT_ShapeProperties)",
+          "camera (CT_Model3DCamera)",
+          "trans (CT_Model3DTransform)",
+          "viewport choice: objViewport OR winViewport"
+        ],
+        "optional_children": [
+          "attrSrcUrl (a1611:CT_PictureAttributionSourceURL, @r:id to source URL content part)",
+          "raster (CT_Model3DRaster fallback snapshot)",
+          "extLst (a:CT_OfficeArtExtensionList)",
+          "ambientLight (CT_AmbientLight, 0..1)",
+          "lights (unbounded choice of ptLight, spotLight, dirLight, unkLight)"
+        ]
+      },
+      "viewer_relevance": "Load the 3D asset from r:embed or r:link, position it inside spPr bounds using camera, trans, and viewport mode, and keep attrSrcUrl for attribution metadata.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.31.1.1 model3d, §2.31.3.3 CT_Model3D, §2.27.3.1 CT_PictureAttributionSourceURL, §5.29" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.modernExt.model3dRasterFallback",
+      "kind": "content-model",
+      "subject": ["raster", "CT_Model3DRaster"],
+      "value": {
+        "child": "optional blip (a:CT_Blip) referencing the pre-rasterized 2D image of the model",
+        "required_attrs": {
+          "rName": "string naming the renderer that produced the snapshot",
+          "rVer": "string giving that renderer's version"
+        }
+      },
+      "viewer_relevance": "Draw raster/blip when a 3D pipeline is absent or disabled; treat rName and rVer as provenance for cache invalidation.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.31.3.5 CT_Model3DRaster" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.modernExt.model3dCamera",
+      "kind": "content-model",
+      "subject": ["camera", "CT_Model3DCamera", "orthographic", "perspective"],
+      "value": {
+        "required_vectors": {
+          "pos": "a:CT_Point3D camera origin relative to the model origin",
+          "up": "a:CT_Vector3D world-space up axis",
+          "lookAt": "a:CT_Point3D world-space aim target"
+        },
+        "projection_choice": {
+          "orthographic": "CT_OrthographicProjection with required child sz (CT_PositiveRatio) giving 1 model unit relative to viewport height",
+          "perspective": "CT_PerspectiveProjection with required @fov (a:ST_FOVAngle) strictly inside (0, 180) degrees vertical field of view"
+        },
+        "optional_child": "extLst"
+      },
+      "viewer_relevance": "Build the view matrix from pos, lookAt, and up, then switch between parallel scaling via orthographic/sz and perspective projection via @fov.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.31.3.4 CT_Model3DCamera, §2.31.3.8 CT_OrthographicProjection, §2.31.3.9 CT_PerspectiveProjection" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.modernExt.model3dTransformOrder",
+      "kind": "behavior",
+      "subject": ["trans", "CT_Model3DTransform", "CT_Scale3D", "CT_Rotate3D"],
+      "value": {
+        "unit_scale": "meterPerModelUnit (optional CT_PositiveRatio converting model units to meters)",
+        "pipeline_order": [
+          "1. preTrans (a:CT_Vector3D) shifts the rotation pivot",
+          "2. scale (CT_Scale3D: required sx, sy, sz of a:CT_Ratio)",
+          "3. rot (CT_Rotate3D: optional @ax, @ay, @az Euler angles in a:ST_Angle, default 0)",
+          "4. postTrans (a:CT_Vector3D) shifts the final model origin"
+        ],
+        "optional_child": "extLst"
+      },
+      "viewer_relevance": "Compose preTrans, scale, rot, and postTrans in that exact sequence; reordering collapses the split between rotation center and world origin.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.31.3.6 CT_Model3DTransform, §2.31.3.11 CT_Rotate3D, §2.31.3.12 CT_Scale3D" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.modernExt.model3dPositiveRatio",
+      "kind": "value-space",
+      "subject": "CT_PositiveRatio",
+      "value": {
+        "attributes": {
+          "n": "required unsignedLong numerator (>= 0)",
+          "d": "required unsignedLong denominator (> 0)"
+        },
+        "consumers": [
+          "meterPerModelUnit",
+          "orthographic/sz",
+          "ambientLight/illuminance",
+          "dirLight/illuminance",
+          "ptLight/intensity",
+          "spotLight/intensity"
+        ]
+      },
+      "viewer_relevance": "Evaluate every CT_PositiveRatio as n / d and guard against d == 0 when validating untrusted files.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.31.3.16 CT_PositiveRatio" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.modernExt.model3dViewportModes",
+      "kind": "behavior",
+      "subject": ["objViewport", "winViewport"],
+      "value": {
+        "objViewport": {
+          "default_mode": true,
+          "required_attr": "viewportSz (a:ST_PositiveCoordinate square viewport size centered at lookAt)",
+          "behavior": "frame dimensions and projection recompute when rotated so visible model bounds fit inside the graphics frame; viewport center equals frame center"
+        },
+        "winViewport": {
+          "attrs": "none (optional extLst only)",
+          "behavior": "preserves user-sized frame; panning shifts lookAt to the model point at frame center and edges may clip the 3D scene"
+        }
+      },
+      "viewer_relevance": "Auto-fit the frame on rotation under objViewport, whereas under winViewport keep the frame rectangle fixed and clip overflowing geometry.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.31.3.7 CT_ObjectViewport, §2.31.3.15 CT_WindowViewport" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.modernExt.model3dAmbientAndDirLight",
+      "kind": "content-model",
+      "subject": ["ambientLight", "dirLight", "ST_AngularRadius"],
+      "value": {
+        "ambientLight": {
+          "children": ["clr (a:CT_Color)", "illuminance (CT_PositiveRatio in lux)", "optional extLst"],
+          "attrs": { "enabled": "boolean, optional, default true" }
+        },
+        "dirLight": {
+          "children": [
+            "clr (a:CT_Color)",
+            "illuminance (CT_PositiveRatio in lux)",
+            "pos (a:CT_Point3D, UI/visual placement only; does not alter lighting)",
+            "lookAt (a:CT_Point3D)",
+            "optional extLst"
+          ],
+          "attrs": {
+            "enabled": "boolean, optional, default true",
+            "angularRad": "required ST_AngularRadius in 1/60000 deg, range [0, 5400000] ([0, 90] deg); 0 yields sharp parallel shadows, > 0 softens shadow edges"
+          }
+        }
+      },
+      "viewer_relevance": "Ignore dirLight/pos for shading math and derive parallel rays from lookAt; use angularRad to control shadow penumbra softness.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.31.3.1 CT_AmbientLight, §2.31.3.2 CT_DirectionalLight, §2.31.4.1 ST_AngularRadius" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.modernExt.model3dPointSpotUnknownLights",
+      "kind": "content-model",
+      "subject": ["ptLight", "spotLight", "unkLight"],
+      "value": {
+        "ptLight": {
+          "children": ["clr", "intensity (CT_PositiveRatio in Candela)", "pos (a:CT_Point3D)", "optional extLst"],
+          "attrs": {
+            "enabled": "boolean, default true",
+            "rad": "required a:ST_PositiveCoordinate radius in EMU"
+          }
+        },
+        "spotLight": {
+          "children": ["clr", "intensity (CT_PositiveRatio in Candela)", "pos", "lookAt", "optional extLst"],
+          "attrs": {
+            "enabled": "boolean, default true",
+            "rad": "required distance/radius in EMU",
+            "spotAng": "required a:ST_FOVAngle cone angle"
+          }
+        },
+        "unkLight": "empty CT_UnknownLight element preserving forward-compatible light slots"
+      },
+      "viewer_relevance": "Convert Candela intensity and EMU rad into physical shader units for point and spot emitters; skip unkLight safely without failing the scene load.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.31.3.10 CT_PointLight, §2.31.3.13 CT_SpotLight, §2.31.3.14 CT_UnknownLight" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.modernExt.model3dEmbeddedAnim",
+      "kind": "content-model",
+      "subject": ["embedAnim", "CT_EmbeddedAnimation", "ST_EmbeddedAnimationID"],
+      "value": {
+        "required_attr": "animId (ST_EmbeddedAnimationID, unsignedInt 0-based index picking one animation embedded inside the 3D asset)",
+        "children": [
+          "animPr (required aanim:CT_AnimationProperties)",
+          "extLst (optional a:CT_OfficeArtExtensionList)"
+        ]
+      },
+      "viewer_relevance": "Index into the glTF/embedded animation list with @animId (0-based) and drive its timeline via the child animPr attributes.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.36.1.2 embedAnim, §2.36.3.1 CT_EmbeddedAnimation, §2.36.4.1 ST_EmbeddedAnimationID" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.modernExt.model3dPosterFrame",
+      "kind": "behavior",
+      "subject": ["posterFrame", "CT_PosterFrame"],
+      "value": {
+        "required_attr": "animId (ST_EmbeddedAnimationID, 0-based animation index)",
+        "optional_attr": "frame (a:ST_PositiveFixedPercentage, default 0, 1/1000th percent from 0% start to 100% end)",
+        "when_used": "static rendering targets where motion is disabled or disallowed, such as printing and print preview"
+      },
+      "viewer_relevance": "Seek the indexed embedded animation to frame / 1000 percent for static thumbnails, printouts, or when continuous playback is turned off.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.36.1.1 posterFrame, §2.36.3.2 CT_PosterFrame" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.modernExt.animPrTimingAndLoop",
+      "kind": "attributes",
+      "subject": ["animPr", "CT_AnimationProperties", "ST_PlayCount", "ST_Indefinite"],
+      "value": {
+        "length": "required ST_UniversalTimeOffset duration of one pass",
+        "count": "optional ST_PlayCount (unsignedInt or token 'indefinite'), default 1; 0 suppresses animation and 'indefinite' loops forever",
+        "auto": "optional boolean, default true (start automatically when ready, e.g., on open)",
+        "offset": "optional ST_UniversalTimeOffset start delay for staggering objects, default '0'",
+        "name": "optional ST_AnimationName descriptive label, default ''; has no behavioral effect",
+        "child": "optional extLst"
+      },
+      "viewer_relevance": "Treat count=0 as static, loop until count passes or continuously on 'indefinite', and delay start by offset after auto-triggering.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.37.1.1 animPr, §2.37.3.1 CT_AnimationProperties, §2.37.4.1–§2.37.4.3" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.modernExt.animPrTrimAndReverse",
+      "kind": "behavior",
+      "subject": ["animPr/@st", "animPr/@end", "ST_UniversalTimeOffset"],
+      "value": {
+        "st": "optional ST_UniversalTimeOffset trimming from the start of the sequence, default '0'",
+        "end": "optional ST_UniversalTimeOffset trimming from the end of the sequence, default '0'",
+        "reverse_rule": "when st specifies a later point than end, play the enclosed sub-range in reverse",
+        "time_offset_grammar": {
+          "pattern": "digits with optional fractional part plus optional unit suffix",
+          "units": ["h", "min", "s", "ms", "µs", "ns"],
+          "default_unit": "ms when suffix is omitted"
+        }
+      },
+      "viewer_relevance": "Parse bare numeric offsets as milliseconds, support sub-millisecond and hour units, and invert playback direction whenever st > end.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.37.3.1 CT_AnimationProperties, §2.37.4.4 ST_UniversalTimeOffset" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.modernExt.sketchyLineStyleProps",
+      "kind": "content-model",
+      "subject": ["lineSketchStyleProps", "CT_LineSketchStyleProperties"],
+      "value": {
+        "children": [
+          "optional a:EG_Geometry (custGeom for freeform or prstGeom storing the original preset shape)",
+          "optional type (CT_LineSketchTypeProperties)",
+          "optional seed (ST_LineSketchSeed element)",
+          "optional extLst (a:CT_OfficeArtExtensionList)"
+        ],
+        "attributes": {
+          "sd": "optional ST_LineSketchSeed attribute"
+        }
+      },
+      "viewer_relevance": "Read either prstGeom or custGeom inside lineSketchStyleProps to recover the base geometry before perturbing edges into hand-drawn strokes.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.38.1.1 lineSketchStyleProps, §2.38.3.2 CT_LineSketchStyleProperties, §5.36" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.modernExt.sketchyLineTypes",
+      "kind": "value-space",
+      "subject": ["CT_LineSketchTypeProperties", "EG_LineSketchType"],
+      "value": {
+        "representation": "choice of 0..1 empty CT_Empty child element inside type, acting as an extensible enum",
+        "options": {
+          "lineSketchNone": "no sketch distortion (equivalent to empty type)",
+          "lineSketchCurved": "bows each edge into a single smooth curve",
+          "lineSketchFreehand": "subtle organic jitter mimicking a hand-drawn line",
+          "lineSketchScribble": "heavy oscillation producing an intentionally messy stroke"
+        }
+      },
+      "viewer_relevance": "Treat an omitted type element or unknown child equivalently to lineSketchNone rather than failing shape rendering.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.38.3.1 CT_Empty, §2.38.3.3 CT_LineSketchTypeProperties" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.modernExt.sketchySeedDeterminism",
+      "kind": "invariant",
+      "subject": ["ST_LineSketchSeed", "seed", "sd"],
+      "value": {
+        "type": "xsd:unsignedInt",
+        "carriers": ["seed child element", "@sd attribute"],
+        "guarantee": "identical shape type, transform, sketch type, and seed produce identical perturbed geometry across independent viewers"
+      },
+      "viewer_relevance": "Feed ST_LineSketchSeed into a deterministic PRNG keyed on shape type and transform so copied or re-opened shapes keep stable outlines.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.38.3.2 CT_LineSketchStyleProperties, §2.38.4.1 ST_LineSketchSeed" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.modernExt.viewerChecklist",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "decode svgBlip from a:blip/a:extLst and fall back to the parent PNG blip when SVG is unsupported or an external link fails",
+        "render am3d:model3d via raster/blip when 3D is unavailable; otherwise apply preTrans -> scale -> rot -> postTrans and obey objViewport vs winViewport",
+        "validate CT_PositiveRatio (d > 0) and dirLight/@angularRad in [0, 5400000] 1/60000 deg while ignoring dirLight/pos for shading",
+        "drive embedAnim via animPr (@length, @count/indefinite, @offset, reverse when @st > @end) and sample posterFrame/@frame on static/print output",
+        "apply sketchy EG_LineSketchType styles deterministically from ST_LineSketchSeed alongside custGeom/prstGeom"
+      ],
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§1.3.3, §2.26, §2.31, §2.36, §2.37, §2.38" }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

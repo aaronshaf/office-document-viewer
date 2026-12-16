@@ -11,6 +11,14 @@ import {
 import { prstDashToArray, resolveLineWidthEmu } from '../ooxml/connectorsLines.js';
 import { emuToPt } from '../ooxml/units.js';
 import {
+  blipRefCandidates,
+  findLineSketchStyleProps,
+  findModel3D,
+  parseModel3D,
+  perturbSvgPathSketchy,
+  type BlipRelRef,
+} from '../ooxml/model3dAndSketchy.js';
+import {
   applyAlphaModFix,
   buildCustGeomGuideEnv,
   buildPrstGeomGuideEnv,
@@ -531,7 +539,13 @@ export function parseShapeAppearance(
     evalInscribedTextRect(rect, prstEnv);
   }
   const custom = custGeomToPath(custGeom, w, h);
-  const svgPath = custom?.svgPath ?? (prst !== undefined ? presetGeomToPath(prst, w, h, prstGeom) : undefined);
+  const baseSvgPath = custom?.svgPath ?? (prst !== undefined ? presetGeomToPath(prst, w, h, prstGeom) : undefined);
+  // `lineSketchStyleProps` (MS-ODRAWXML §2.38): deterministic hand-drawn outline keyed on the stored seed.
+  const sketch = findLineSketchStyleProps(spPr);
+  const svgPath =
+    baseSvgPath !== undefined && sketch !== undefined && sketch.sketchType !== 'lineSketchNone'
+      ? perturbSvgPathSketchy(baseSvgPath, sketch.sketchType, sketch.seed ?? 0)
+      : baseSvgPath;
   const shadowCss = parseEffectLst(spPr, theme, colorMap);
   return {
     ...(fill !== undefined ? { fill } : {}),
@@ -856,4 +870,46 @@ export function parseSmartArtGraphicFrame(
     zIndex: placement.zIndex,
     content: { type: 'image', image },
   };
+}
+
+// ---------------------------------------------------------------------------
+// Modern DrawingML extensions on slides: svgBlip, model3d, ink replay fallback
+// ---------------------------------------------------------------------------
+
+/**
+ * Relationship candidates for a slide picture `a:blip`, in render order: `asvg:svgBlip` (`@r:embed`, else `@r:link`)
+ * first, then the parent raster PNG. The caller tries each in turn and falls back to the next when the part is missing,
+ * unreadable or an unreachable link (MS-ODRAWXML §2.26).
+ */
+export function pptxPictureBlipCandidates(blip: XmlElement | undefined): readonly (BlipRelRef & { readonly isSvg: boolean })[] {
+  return blipRefCandidates(blip);
+}
+
+/**
+ * Relationship id of the pre-rasterized 2D snapshot (`am3d:model3d/am3d:raster/a:blip`) of a slide `p:graphicFrame`
+ * (or any element containing `a:graphicData`). Slides without a 3D pipeline paint this image (MS-ODRAWXML §2.31.3.5).
+ */
+export function pptxModel3DRasterRef(frame: XmlElement): BlipRelRef | undefined {
+  const el = findModel3D(frame);
+  if (el === undefined) return undefined;
+  return parseModel3D(el).raster?.blip;
+}
+
+/**
+ * `mc:AlternateContent` hosting ink (`mc:Choice` with `p14:contentPart` / `p:contentPart` / `iact:actions`) paired with
+ * a static `p:pic` snapshot in `mc:Fallback`. Without InkML replay the snapshot is the only faithful rendering, so this
+ * returns the fallback's `p:pic` elements. Returns `undefined` when the element is not ink alternate content.
+ */
+export function inkAlternateContentFallbackPics(alternateContent: XmlElement): readonly XmlElement[] | undefined {
+  if (alternateContent.ns !== NS.mc || alternateContent.localName !== 'AlternateContent') return undefined;
+  const hasInk = (el: XmlElement): boolean =>
+    el.children.some(
+      (c) =>
+        c.type === 'element' &&
+        ((c.localName === 'contentPart' && c.ns !== null) || (c.localName === 'actions' && c.ns === NS.iact) || hasInk(c)),
+    );
+  const choices = childElements(alternateContent, NS.mc, 'Choice');
+  if (!choices.some(hasInk)) return undefined;
+  const fallback = childElements(alternateContent, NS.mc, 'Fallback')[0];
+  return fallback === undefined ? [] : childElements(fallback, PML_NS, 'pic');
 }

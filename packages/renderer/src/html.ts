@@ -595,6 +595,8 @@ function renderPageFootnotes(
     readonly documentMarkers: ReadonlyMap<string, string>;
     readonly pageMarkers?: Readonly<Record<string, string>> | undefined;
     readonly page: { readonly pageNumber: number };
+    readonly footnoteColumns?: number | undefined;
+    readonly columnGapPt?: number | undefined;
   },
 ): string {
   if (footnoteIds.length === 0) {
@@ -640,7 +642,16 @@ function renderPageFootnotes(
       ? 'odv-page-footnotes-beneath'
       : 'odv-page-footnotes-bottom';
   const continuedClass = continuedSet.size > 0 ? ' odv-page-footnotes-continued' : '';
-  return `<aside class="odv-footnotes odv-page-footnotes ${posClass}${continuedClass}" data-footnote-position="${options.position}" aria-label="Footnotes"><h3 class="odv-visually-hidden">Footnotes</h3><ol>${items}</ol></aside>`;
+  const fnCols = options.footnoteColumns !== undefined && options.footnoteColumns > 0 ? Math.floor(options.footnoteColumns) : undefined;
+  const fnColsAttr = fnCols !== undefined ? ` data-footnote-columns="${fnCols}"` : '';
+  const fnListStyle =
+    fnCols !== undefined && fnCols > 1
+      ? styleAttr({
+          'column-count': String(fnCols),
+          'column-gap': `${Number((options.columnGapPt ?? 18).toFixed(2))}pt`,
+        })
+      : '';
+  return `<aside class="odv-footnotes odv-page-footnotes ${posClass}${continuedClass}" data-footnote-position="${options.position}"${fnColsAttr} aria-label="Footnotes"><h3 class="odv-visually-hidden">Footnotes</h3><ol${fnListStyle}>${items}</ol></aside>`;
 }
 
 type PageStartKind = 'soft' | 'hard';
@@ -816,14 +827,20 @@ function renderPaginated(doc: PaginatedDocumentIR, ctx: RenderContext): string {
         page.pageSetup.footnotePosition ??
         sourceSection?.pageSetup.footnotePosition ??
         'pageBottom';
+      const explicitFootnoteColumns =
+        page.pageSetup.footnoteColumns ?? sourceSection?.pageSetup.footnoteColumns;
       const footnotesHtml = renderPageFootnotes(page.footnoteIds, footnotes, pageCtx, {
         position: footnotePosition,
         documentMarkers,
         pageMarkers: page.footnoteMarkers,
         page,
+        footnoteColumns: explicitFootnoteColumns,
+        columnGapPt: page.pageSetup.columnGapPt ?? sourceSection?.pageSetup.columnGapPt,
       });
       const colFnSliceIdx =
-        footnotesHtml !== '' && page.slices !== undefined
+        footnotesHtml !== '' &&
+        (explicitFootnoteColumns === undefined || explicitFootnoteColumns <= 0) &&
+        page.slices !== undefined
           ? page.slices.findIndex(
               (s) => s.columnFootnoteSplitIndex !== undefined && s.pageSetup.columns > 1,
             )

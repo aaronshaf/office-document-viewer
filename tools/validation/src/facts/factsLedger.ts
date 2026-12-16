@@ -717,6 +717,51 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     notes:
       'parseChartStyleAndColorStyle extracts c15:datalabelsRange, c15:filteredSeriesTitle, and c15:showLeaderLines 2012 chart extensions.',
   },
+  // --- Wave 25 (office-format-facts PRs #98 & #100 @ 6bc4cb8) ---
+  'wml-modern-sdt-conflicts-settings.json': {
+    ownerFiles: [
+      `${DOCX}/wordExtensions.ts`,
+      `${DOCX}/body.ts`,
+      `${DOCX}/sections.ts`,
+      `${DOCX}/index.ts`,
+      `${REND}/html.ts`,
+    ],
+    verificationKind: 'unit-test',
+    verifiedBy: ['packages/core/tests/wave25a-ms-docx-extensions.test.ts'],
+    implementationStatus: 'implemented',
+    notes:
+      'Wave 25A implements MS-DOCX w14:conflictIns/conflictDel, customXml conflict ranges, w15:footnoteColumns (core + renderer), settings extensions (w14/w15 docId, conflictMode, defaultImageDpi, discardImageEditingData, chartTrackingRefBased), anchorId/noSpellErr, stylesWithEffects tolerance, and modern SDT extensions (checkbox, entityPicker, repeatingSection, appearance, w15:dataBinding rich text, webExtensionCreated vs Linked, storeItemChecksum CRC-32, formattingAllowed).',
+  },
+  'wml-word-extensions-2015-2026.json': {
+    ownerFiles: [
+      `${DOCX}/wordExtensions.ts`,
+      `${DOCX}/run.ts`,
+      `${DOCX}/numbering.ts`,
+      `${DOCX}/comments.ts`,
+      `${DOCX}/index.ts`,
+    ],
+    verificationKind: 'unit-test',
+    verifiedBy: ['packages/core/tests/wave25a-ms-docx-extensions.test.ts'],
+    implementationStatus: 'implemented',
+    notes:
+      'Wave 25A implements MS-DOCX 2015–2026 extensions: umalqura/hijri calendar resolution, w15:restartNumberingAfterBreak, modern compatSetting switches, extended numFmt zero-padding & 29-symbol modular sequences, w16se:symEx, w16cid:durableId on numbering/comments, w14 text effects (glow/shadow/reflection/textFill/textOutline/scene3d/props3d), w16:extLst, commentsExtensible (intelligentPlaceholder + reactions), w16du:dateUtc, and w16cei:commentEntityInfo.',
+  },
+  'dml-model3d-svg-sketchy-extensions.json': {
+    ownerFiles: [`${OOXML}/model3dAndSketchy.ts`, `${DOCX}/drawing.ts`, `${PPTX}/shapes.ts`, PML_INDEX],
+    verificationKind: 'unit-test',
+    verifiedBy: ['packages/core/tests/wave25b-dml-model3d-sketchy-ink.test.ts'],
+    implementationStatus: 'implemented',
+    notes:
+      'Wave 25B implements MS-ODRAWXML SVG blips (asvg:svgBlip preferred over PNG fallback in DOCX + PPTX), am3d:model3d full schema parsing + pre-rasterized raster/a:blip 2D fallback rendering in DOCX + PPTX, animPr/posterFrame/embedAnim timing grammar, and deterministic sketchy line perturbation (lineSketchStyleProps) across DOCX + PPTX.',
+  },
+  'dml-ink-extensions-and-actions.json': {
+    ownerFiles: [`${OOXML}/inkExtensions.ts`, `${PPTX}/shapes.ts`, PML_INDEX],
+    verificationKind: 'unit-test',
+    verifiedBy: ['packages/core/tests/wave25b-dml-model3d-sketchy-ink.test.ts'],
+    implementationStatus: 'implemented',
+    notes:
+      'Wave 25B implements MS-ODRAWXML msink:context hierarchy parsing (23 known node types + GUID, type-gated attrs, Himetric units, source/dest links, 11 semantic types), iact:actions replay schema/sorting/validation, ink2016 extended brush properties (10 inkEffects + anchorX/Y + scaleFactor), and PPTX mc:AlternateContent mc:Fallback p:pic snapshot rendering.',
+  },
 };
 
 // ---------------------------------------------------------------------------
@@ -2800,6 +2845,77 @@ export const FACT_ID_OVERRIDES: Readonly<Record<string, FactCoverageSpec>> = {
     notes:
       'Roll-up of the rows above. Hosts, watermark text paths and fill opacity are implemented. Coordinate projection, flip, custom geometry, adjust handles, shadow and extrusion, and w10:wrap are not.',
   },
+  // --- Wave 25 honest partial overrides (parsed in full, 3D WebGL / live InkML stroke replay intentionally fall back to 2D snapshots) ---
+  'wml.wordExt.scene3dCameraAndLightRig': upstreamFact(
+    'partial',
+    [`${DOCX}/wordExtensions.ts`, `${DOCX}/run.ts`],
+    'unit-test',
+    ['packages/core/tests/wave25a-ms-docx-extensions.test.ts'],
+    'parseW14TextEffects parses w14:scene3d camera and lightRig presets cleanly; 2D HTML/CSS glyph rendering falls back to neutral 2D projection as permitted.',
+  ),
+  'wml.wordExt.props3dAndBevel': upstreamFact(
+    'partial',
+    [`${DOCX}/wordExtensions.ts`, `${DOCX}/run.ts`],
+    'unit-test',
+    ['packages/core/tests/wave25a-ms-docx-extensions.test.ts'],
+    'parseW14TextEffects parses w14:props3d bevelT/bevelB, extrusion/contour colors, and material presets; 3D glyph mesh extrusion is not projected in 2D HTML.',
+  ),
+  'dml.modernExt.model3dCamera': upstreamFact(
+    'partial',
+    [`${OOXML}/model3dAndSketchy.ts`, `${DOCX}/drawing.ts`, `${PPTX}/shapes.ts`, PML_INDEX],
+    'unit-test',
+    ['packages/core/tests/wave25b-dml-model3d-sketchy-ink.test.ts'],
+    'parseModel3D parses orthographic/perspective camera vectors and FOV bounds; live WebGL 3D projection is absent so viewers paint the pre-rasterized raster/a:blip snapshot.',
+  ),
+  'dml.modernExt.model3dTransformOrder': upstreamFact(
+    'partial',
+    [`${OOXML}/model3dAndSketchy.ts`, `${DOCX}/drawing.ts`, `${PPTX}/shapes.ts`, PML_INDEX],
+    'unit-test',
+    ['packages/core/tests/wave25b-dml-model3d-sketchy-ink.test.ts'],
+    'parseModel3D preserves the exact preTrans -> scale -> rot -> postTrans pipeline and meterPerModelUnit; 2D rendering uses the raster/a:blip fallback.',
+  ),
+  'dml.modernExt.model3dViewportModes': upstreamFact(
+    'partial',
+    [`${OOXML}/model3dAndSketchy.ts`],
+    'unit-test',
+    ['packages/core/tests/wave25b-dml-model3d-sketchy-ink.test.ts'],
+    'parseModel3D distinguishes objViewport (@viewportSz) vs winViewport; interactive 3D rotation/panning is not implemented and falls back to the raster snapshot.',
+  ),
+  'dml.modernExt.model3dAmbientAndDirLight': upstreamFact(
+    'partial',
+    [`${OOXML}/model3dAndSketchy.ts`],
+    'unit-test',
+    ['packages/core/tests/wave25b-dml-model3d-sketchy-ink.test.ts'],
+    'parseModel3D parses ambientLight/dirLight (ignoring dirLight/pos for shading and validating angularRad in [0, 5400000]); 3D shading is not rendered.',
+  ),
+  'dml.modernExt.model3dPointSpotUnknownLights': upstreamFact(
+    'partial',
+    [`${OOXML}/model3dAndSketchy.ts`],
+    'unit-test',
+    ['packages/core/tests/wave25b-dml-model3d-sketchy-ink.test.ts'],
+    'parseModel3D parses ptLight, spotLight, and skips unkLight cleanly; 3D physical shaders are not rendered.',
+  ),
+  'dml.modernExt.model3dEmbeddedAnim': upstreamFact(
+    'partial',
+    [`${OOXML}/model3dAndSketchy.ts`],
+    'unit-test',
+    ['packages/core/tests/wave25b-dml-model3d-sketchy-ink.test.ts'],
+    'parseModel3D extracts embedAnim (@animId + animPr); live glTF timeline playback is not implemented and static views show raster/a:blip.',
+  ),
+  'dml.modernExt.model3dPosterFrame': upstreamFact(
+    'partial',
+    [`${OOXML}/model3dAndSketchy.ts`],
+    'unit-test',
+    ['packages/core/tests/wave25b-dml-model3d-sketchy-ink.test.ts'],
+    'parseModel3D extracts posterFrame (@animId, @frame); static rendering paints the pre-rasterized raster/a:blip snapshot.',
+  ),
+  'dml.inkExt.viewerChecklist': upstreamFact(
+    'partial',
+    [`${OOXML}/inkExtensions.ts`, `${PPTX}/shapes.ts`, PML_INDEX],
+    'unit-test',
+    ['packages/core/tests/wave25b-dml-model3d-sketchy-ink.test.ts'],
+    'Full msink:context, iact:actions, and ink2016 brush parsers are implemented and PPTX renders mc:Fallback p:pic snapshots; interactive stroke replay shaders are not rendered.',
+  ),
 };
 
 // ---------------------------------------------------------------------------

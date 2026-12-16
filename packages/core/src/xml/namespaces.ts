@@ -36,8 +36,44 @@ export const NS = {
   wpg: 'http://schemas.microsoft.com/office/word/2010/wordprocessingGroup',
   /** DrawingML SVG blip extension (asvg:svgBlip) */
   asvg: 'http://schemas.microsoft.com/office/drawing/2016/SVG/main',
+  /** DrawingML 3D model extension (am3d:model3d) */
+  am3d: 'http://schemas.microsoft.com/office/drawing/2017/model3d',
+  /** DrawingML 3D model animation extension (a3danim) */
+  a3danim: 'http://schemas.microsoft.com/office/drawing/2018/animation/model3d',
+  /** DrawingML animation properties extension (aanim:animPr) */
+  aanim: 'http://schemas.microsoft.com/office/drawing/2018/animation',
+  /** DrawingML sketchy line shapes extension */
+  asketch: 'http://schemas.microsoft.com/office/drawing/2018/sketchyshapes',
+  /** DrawingML 2016 extended ink brushes */
+  aink16: 'http://schemas.microsoft.com/office/drawing/2016/ink',
+  /** Microsoft Ink Analysis context (msink:context) */
+  msink: 'http://schemas.microsoft.com/ink/2010/main',
+  /** PowerPoint 2014 Ink Actions (iact:actions) */
+  iact: 'http://schemas.microsoft.com/office/powerpoint/2014/inkAction',
+  /** W3C InkML */
+  inkml: 'http://www.w3.org/2003/InkML',
+  /** W3C EMMA */
+  emma: 'http://www.w3.org/2003/04/emma',
   /** Word 2010 extensions */
   w14: 'http://schemas.microsoft.com/office/word/2010/wordml',
+  /** Word 2012 extensions */
+  w15: 'http://schemas.microsoft.com/office/word/2012/wordml',
+  /** Word 2015 extended symbol extension */
+  w16se: 'http://schemas.microsoft.com/office/word/2015/wordml/symex',
+  /** Word 2016 durable comment/numbering IDs */
+  w16cid: 'http://schemas.microsoft.com/office/word/2016/wordml/cid',
+  /** Word 2018 extension list */
+  w16: 'http://schemas.microsoft.com/office/word/2018/wordml',
+  /** Word 2018 comments extensible */
+  w16cex: 'http://schemas.microsoft.com/office/word/2018/wordml/cex',
+  /** Word 2020 SDT store-item checksum */
+  w16sdtdh: 'http://schemas.microsoft.com/office/word/2020/wordml/sdtdatahash',
+  /** Word 2023 UTC tracked-change dates */
+  w16du: 'http://schemas.microsoft.com/office/word/2023/wordml/word16du',
+  /** Word 2024 SDT formatting-allowed lock */
+  w16sdtfl: 'http://schemas.microsoft.com/office/word/2024/wordml/sdtformatlock',
+  /** Word 2026 comment entity info */
+  w16cei: 'http://schemas.microsoft.com/office/word/2026/wordml/cei',
   /** Core properties */
   cp: 'http://schemas.openxmlformats.org/package/2006/metadata/core-properties',
   dc: 'http://purl.org/dc/elements/1.1/',

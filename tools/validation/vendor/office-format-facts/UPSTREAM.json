@@ -1,7 +1,7 @@
 {
   "repository": "https://github.com/aaronshaf/office-format-facts",
   "license": "Apache-2.0",
-  "commit": "7c06e428d18d2ca3e8bc5dbde723f87b35ed27eb",
+  "commit": "6bc4cb8287510e4cb7bea27138880c9feb792328",
   "excludedSuites": [
     "formula-semantics.json",
     "spreadsheet-cells.json",
@@ -85,7 +85,9 @@
     "sml-modern-excel-extensions.json",
     "sml-page-setup-breaks.json",
     "sml-pivottables.json",
+    "sml-rich-data-and-feature-bags.json",
     "sml-shared-revisions-macros.json",
+    "sml-slicers-timelines-sheetviews.json",
     "sml-tables-filters-print.json",
     "sml-views-outlines.json",
     "sml-workbook-cells.json"
@@ -97,6 +99,8 @@
     "dml-chartex-and-picture-3d-effects.json",
     "dml-charts.json",
     "dml-connectors-lines.json",
+    "dml-ink-extensions-and-actions.json",
+    "dml-model3d-svg-sketchy-extensions.json",
     "dml-preset-guides-effects.json",
     "dml-shapes-transforms.json",
     "dml-smartart-diagrams.json",
@@ -227,6 +231,7 @@
     "wml-frames-dropcaps-textboxes.json",
     "wml-links-notes.json",
     "wml-modern-extensions-subparts.json",
+    "wml-modern-sdt-conflicts-settings.json",
     "wml-numbering.json",
     "wml-paragraph-layout.json",
     "wml-paragraph-run.json",
@@ -235,7 +240,8 @@
     "wml-settings-metadata.json",
     "wml-tables-advanced.json",
     "wml-tables.json",
-    "wml-tabs-breaks.json"
+    "wml-tabs-breaks.json",
+    "wml-word-extensions-2015-2026.json"
   ],
   "corpusDocx": [
     "alloy-dangling-abstractnum.docx",
@@ -455,6 +461,8 @@
     "facts/dml-chartex-and-picture-3d-effects.json": "bb1eb12c1270909ffcdf074750ee5c5c189fd642cd6527df324982d6101c0eb6",
     "facts/dml-charts.json": "857d19aba566610be512e68933051cbe0e73a6b7983d0368d82816b6833ceffb",
     "facts/dml-connectors-lines.json": "888499d54a4e1bdca17204b2f60a4e0bd4a64478b1dc5ae0dceafc056e320fa7",
+    "facts/dml-ink-extensions-and-actions.json": "7b5310f9d6c896d8f1cb9495c02dcd38e1a76a0d5147e676951110a55f4819d1",
+    "facts/dml-model3d-svg-sketchy-extensions.json": "62486a522f6a6f7e13e228f73ea65dc22e80f3ee8fa2a7e6cd64c004b2e80f1a",
     "facts/dml-preset-guides-effects.json": "abd9c6d2cea53b8a8e9d4bcd995939cf6efded09c6a889fd88480277fa4dbafc",
     "facts/dml-shapes-transforms.json": "da6f111bc530038d5aa67a7da3dd81847cc9390555ea3d650530fa1b7f60a502",
     "facts/dml-smartart-diagrams.json": "f6f165547b88282ff8db7d9dbe5943e51151b64d7ce4203cde102d857ecc0470",
@@ -585,6 +593,7 @@
     "facts/wml-frames-dropcaps-textboxes.json": "5b938cb0550a26a69e6fa0131cb8b72375c2935183a4c0799722895442bdeb12",
     "facts/wml-links-notes.json": "3369cf7a9b191b0dafc700233904a227a46fa8e6bc804bc678740166556701bf",
     "facts/wml-modern-extensions-subparts.json": "121eeef8c20491fe2d6c87c0299c2efb5fc2328f851da84e80fe76cd7517aac5",
+    "facts/wml-modern-sdt-conflicts-settings.json": "c8936fcad927f2dc4afbc8c94f7bc7fbe613ae5e661939b9ea223a985cbc21d3",
     "facts/wml-numbering.json": "3dc9237850af9370d4ab76f76271e81044c7f72f05c172ea11d708c24d146f69",
     "facts/wml-paragraph-layout.json": "b1ba3e82f9d3701623c0b56f70080c7caaea3ab0b3ef8204682cafc6d498b72e",
     "facts/wml-paragraph-run.json": "80293880feb2bfb71c6736bc96f0784e05d2694a0ea5e784286293de3551af54",
@@ -594,6 +603,7 @@
     "facts/wml-tables-advanced.json": "02b8f8bd5f8a300700f8cb9a722647b32797b247e34e5735cf1cc47861a165ff",
     "facts/wml-tables.json": "a4457ab3dca9ebce74e6f7d08da5a4d603b4417c49430a6d09f31ed06f73e3dd",
     "facts/wml-tabs-breaks.json": "da45691f0fdb8b84aaed9c935f7fb9a1fbf0ce5c9edc23d103e99c175a409bbb",
+    "facts/wml-word-extensions-2015-2026.json": "53b256c3d20ad449cfc4cf30047316927d3c9b7199eb22bd3f36af9f9c39c25a",
     "corpus/docx/alloy-dangling-abstractnum.docx": "a4a23c3623ee8a9b0a3463c7bfbebb501ec42be2fd2e1f44deb1af1ead621b49",
     "corpus/docx/alloy-dangling-basedon.docx": "8fb11994b6b4bdb88cee8f26b18909a9c7f0e714c4ba30089ba01ed9c108a492",
     "corpus/docx/alloy-dangling-blip.docx": "f43d3a3fa4874c4bad024f879190026e8ef3ad7b46faa5f248151e3b02c6b9ae",

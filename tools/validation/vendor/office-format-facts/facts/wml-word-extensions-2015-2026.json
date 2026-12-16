@@ -1,0 +1,377 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "wml-word-extensions-2015-2026",
+  "facts": [
+    {
+      "id": "wml.wordExt.calendarUmAlQura",
+      "kind": "value-space",
+      "subject": "ST_CalendarType enumeration",
+      "value": {
+        "new_value": "umalqura",
+        "meaning": "the Um Al-Qura lunar calendar, as defined by a Saudi Arabian science body",
+        "wrapping": "the value must sit inside mc:AlternateContent, with a Fallback that selects the hijri calendar type"
+      },
+      "viewer_relevance": "Use Um Al-Qura arithmetic when the Choice branch is understood. Otherwise take the hijri fallback branch.",
+      "provenance": [{ "spec": "MS-DOCX", "ref": "§2.2.7 Calendar Type Extensions" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.wordExt.restartNumberingAfterBreak",
+      "kind": "attribute",
+      "subject": "w:abstractNum/@w15:restartNumberingAfterBreak",
+      "value": {
+        "namespace_host": "schemas.microsoft.com",
+        "namespace_path": "office/word/2012/wordml",
+        "type": "ST_OnOff",
+        "host": "numbering definition (abstractNum)",
+        "effect": "numbering restarts when the next section begins"
+      },
+      "viewer_relevance": "When on, reset the list counter at the start of the next section.",
+      "provenance": [
+        { "spec": "MS-DOCX", "ref": "§2.2.10 Numbering Definition Extensions, §2.5.2.1 restartNumberingAfterBreak" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.wordExt.compatAllowTextAfterFloatingTableBreak",
+      "kind": "behavior",
+      "subject": "w:compat/w:compatSetting[name=allowTextAfterFloatingTableBreak]",
+      "value": {
+        "uri": "schemas.microsoft.com/office/word",
+        "val": "ST_OnOff",
+        "false_default": "content after a floating table that breaks across pages starts after the end of the table",
+        "true": "following content may share pages with the table, follows the usual breaking rules, and may flow around the table"
+      },
+      "viewer_relevance": "With the default, keep following text clear of a split floating table. When true, let text flow around it.",
+      "provenance": [{ "spec": "MS-DOCX", "ref": "§2.3.6 allowTextAfterFloatingTableBreak" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.wordExt.compatAllowHyphenationAtTrackBottom",
+      "kind": "behavior",
+      "subject": [
+        "w:compat/w:compatSetting[name=allowHyphenationAtTrackBottom]",
+        "w:compat/w:compatSetting[name=useWord2013TrackBottomHyphenation]"
+      ],
+      "value": {
+        "allowHyphenationAtTrackBottom": {
+          "default": false,
+          "false": "the useWord2013TrackBottomHyphenation setting decides the layout",
+          "true": "a line ending in a hyphenated word may be the last line on a page or column, and useWord2013TrackBottomHyphenation is ignored"
+        },
+        "useWord2013TrackBottomHyphenation": {
+          "false": "the hyphenated word moves to the next page or column while the rest of its line stays behind",
+          "true_or_absent": "the whole line holding the hyphenated word moves to the next page or column"
+        }
+      },
+      "viewer_relevance": "Evaluate the allow flag first. Only when it is false does the track-bottom flag matter, and an absent track-bottom flag acts as true.",
+      "provenance": [
+        { "spec": "MS-DOCX", "ref": "§2.3.7 allowHyphenationAtTrackBottom, §2.3.8 useWord2013TrackBottomHyphenation" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.wordExt.compatUsePre2018iOSMacLayout",
+      "kind": "behavior",
+      "subject": "w:compat/w:compatSetting[name=usePre2018iOSMacLayout]",
+      "value": {
+        "uri": "schemas.microsoft.com/office/word",
+        "false": "Windows font metrics are used on both Windows and Mac",
+        "true": "the pre-2025 Mac font metrics are used on both platforms",
+        "absent": "the choice follows the platform that opens the document"
+      },
+      "viewer_relevance": "Select the font metric source from this flag. When it is absent, decide by the current platform.",
+      "needs": "The element name says pre-2018 while the body text describes pre-2025 metrics. Confirm the intended year before implementing.",
+      "provenance": [{ "spec": "MS-DOCX", "ref": "§2.3.9 usePre2018iOSMacLayout" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.wordExt.numFmtStringExtensions",
+      "kind": "mapping",
+      "subject": "w:numFmt/@w:val extension strings",
+      "value": {
+        "table_one": "pairs a sample numeral string with an ST_NumberFormat value for many scripts, including Japanese kana and ideographic counters, Korean, Chinese, Arabic abjad and alpha forms, Hebrew, Hindi, Thai, Vietnamese, and Cyrillic and Greek sequences",
+        "table_two": "generation rules for alphabetic sequences: each ordinal is mapped onto a 29-symbol set by remainder, and the chosen symbol repeats once per full pass; the same scheme covers Latin, Greek, and Cyrillic styles",
+        "zero_padded": "decimal forms padded with leading zeros to 3, 4, or 5 digits, covering values 1 to 99, 1 to 999, and 1 to 9999 respectively"
+      },
+      "viewer_relevance": "Use table one to resolve a numFmt string that is not in the base list. Use table two to generate labels past the table's listed range.",
+      "needs": "The cached text extraction does not cleanly separate the two columns of the first table. Confirm token-to-sample pairs against the source document before implementing.",
+      "provenance": [{ "spec": "MS-DOCX", "ref": "§2.4 numFmt Extensions" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.wordExt.symExExtendedSymbol",
+      "kind": "element-type",
+      "subject": ["w16se:symEx", "CT_SymEx"],
+      "value": {
+        "namespace_host": "schemas.microsoft.com",
+        "namespace_path": "office/word/2015/wordml/symex",
+        "placement": "child of run content, added as an extension of the run element",
+        "attributes": {
+          "font": "string naming the font used to draw the glyph",
+          "char": "ST_LongHexNumber code point"
+        },
+        "relation": "mirrors w:sym, except that char uses the longer hex type rather than the shorter one used by w:sym"
+      },
+      "viewer_relevance": "Parse the char value as long hex, so code points beyond the basic range decode correctly.",
+      "provenance": [{ "spec": "MS-DOCX", "ref": "§2.2.11 r Extensions, §2.7.1.1 symEx, §2.7.3.1 CT_SymEx" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.wordExt.durableIdOnNumbering",
+      "kind": "attribute",
+      "subject": "w16cid:durableId",
+      "value": {
+        "namespace_host": "schemas.microsoft.com",
+        "namespace_path": "office/word/2016/wordml/cid",
+        "numbering_hex_form": "ST_LongHexNumber on the numbering instance (w:num), greater than 0 and below 0x7FFFFFFF; values need not be sequential",
+        "numbering_decimal_form": "ST_DecimalNumber, optional, on the numbering instance (w:num), greater than 0 and below 2147483647",
+        "comment_form": "CT_CommentId carries a required durableId as ST_LongHexNumber, next to the paraId of the comment's last paragraph"
+      },
+      "viewer_relevance": "Key numbering instances by durableId across edits, and treat the value as an opaque identifier rather than an ordinal.",
+      "needs": "The spec types the same attribute on the same host twice, once as hexadecimal and once as decimal. Confirm which form Word writes before choosing a parser.",
+      "provenance": [
+        { "spec": "MS-DOCX", "ref": "§2.8.2.1 durableId, §2.8.2.2 durableId, §2.8.3.1 CT_CommentId" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.wordExt.glowAndShadowEffects",
+      "kind": "content-model",
+      "subject": ["w14:glow", "w14:shadow", "CT_Glow", "CT_Shadow"],
+      "value": {
+        "glow": {
+          "color": "one color choice: srgbClr or schemeClr",
+          "rad": "positive coordinate radius, default 0; absent means no glow"
+        },
+        "shadow": {
+          "color": "one color choice: srgbClr or schemeClr",
+          "blurRad": "positive coordinate blur radius, default 0",
+          "dist": "positive coordinate offset, default 0",
+          "dir": "positive fixed angle, default 0",
+          "sx_sy": "percentage scale factors, default 0; a negative value flips the shadow",
+          "kx_ky": "fixed angle skew factors, default 0",
+          "algn": "rectangle alignment token, default none"
+        },
+        "units": "coordinates, angles, and percentages use the DrawingML units named by their types; the unit scaling is not restated in MS-DOCX"
+      },
+      "viewer_relevance": "Draw glow as a blurred halo just outside the glyph edges, and shadow as an offset blurred copy. Apply a negative scale as a flip.",
+      "provenance": [
+        { "spec": "MS-DOCX", "ref": "§2.6.1.16 glow, §2.6.1.23 shadow, §2.6.3.6 CT_Glow, §2.6.3.27 CT_SchemeColor, §2.6.3.30 CT_Shadow" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.wordExt.reflectionEffect",
+      "kind": "attributes",
+      "subject": ["w14:reflection", "CT_Reflection"],
+      "value": {
+        "blurRad": "positive coordinate, default 0",
+        "stA": "starting opacity as a positive fixed percentage, default 0",
+        "stPos": "position on the gradient ramp of stA, positive fixed percentage, default 0",
+        "endA": "ending opacity as a positive fixed percentage, default 0",
+        "endPos": "position on the gradient ramp of endA, positive fixed percentage, default 0",
+        "dist": "offset of the reflection from the text, positive coordinate, default 0",
+        "dir": "direction of that offset, positive fixed angle, default 0",
+        "fadeDir": "direction of the alpha ramp relative to the text, positive fixed angle, default 0",
+        "sx_sy": "percentage scale factors, default 0",
+        "kx_ky": "fixed angle skew factors, default 0",
+        "algn": "rectangle alignment token, default none"
+      },
+      "viewer_relevance": "Paint a mirrored copy offset by dist in direction dir, with opacity ramping from stA at stPos to endA at endPos along fadeDir.",
+      "provenance": [{ "spec": "MS-DOCX", "ref": "§2.6.1.21 reflection, §2.6.3.24 CT_Reflection" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.wordExt.textFillAndOutlineEffects",
+      "kind": "content-model",
+      "subject": ["w14:textFill", "w14:textOutline", "CT_FillTextEffect", "CT_TextOutlineEffect"],
+      "value": {
+        "textFill": {
+          "children": "at most one of noFill, solidFill, or gradFill",
+          "empty": "solid black",
+          "absent": "the run's color element decides the glyph color"
+        },
+        "gradient_fill": {
+          "gsLst": "gradient stops, each with a positive fixed percentage pos and one color choice",
+          "lin": "linear shade with an angle and a scaled flag",
+          "path": "path shade used instead of a linear line",
+          "default": "with neither lin nor path, a linear shade at angle 0 with scaled false is assumed"
+        },
+        "textOutline": {
+          "attributes": {
+            "w": "outline width, ST_LineWidth; no width by default",
+            "cap": "rnd, sq, or flat; by default lines end at the endpoint",
+            "cmpd": "sng, dbl, thickThin, thinThick, or tri; by default a single line of normal width",
+            "algn": "ctr or in; by default ctr"
+          },
+          "children": "one fill choice (noFill, solidFill, or gradFill), an optional prstDash, and one join choice (round, bevel, or miter)",
+          "empty": "an empty outline falls back to the bevel join as the spec states"
+        }
+      },
+      "viewer_relevance": "Fill glyphs with the text fill when it is present, and otherwise with the run color. Stroke the outline with the cap, compound, and alignment settings.",
+      "needs": "The spec states that an empty textOutline uses a bevel join. Verify that default against Word output.",
+      "provenance": [
+        {
+          "spec": "MS-DOCX",
+          "ref": "§2.6.1.25 textFill, §2.6.1.26 textOutline, §2.6.3.5 CT_FillTextEffect, §2.6.3.7 CT_GradientFillProperties, §2.6.3.8 CT_GradientStop, §2.6.3.9 CT_GradientStopList, §2.6.3.31 CT_SolidColorFillProperties, §2.6.3.36 CT_TextOutlineEffect"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.wordExt.scene3dCameraAndLightRig",
+      "kind": "content-model",
+      "subject": ["w14:scene3d", "CT_Scene3D", "CT_Camera", "CT_LightRig"],
+      "value": {
+        "scene3d": "a sequence of camera then lightRig, both required",
+        "camera": {
+          "prst": "required ST_PresetCameraType preset that fixes the camera pose; the enumeration covers legacy oblique and perspective variants, isometric and orthographic views, and oblique and perspective presets"
+        },
+        "lightRig": {
+          "rig": "ST_LightRigType preset, from the legacyFlat, legacyNormal, and legacyHarsh families or from named presets such as balanced, soft, morning, and glow",
+          "dir": "ST_LightRigDirection token: tl, t, tr, l, r, bl, b, or br",
+          "rot": "optional CT_SphereCoords rotation; absent means the rig is not rotated"
+        }
+      },
+      "viewer_relevance": "Build the camera pose and light rig from these presets when the renderer supports them. For an unknown preset, fall back to a neutral rendering.",
+      "provenance": [
+        {
+          "spec": "MS-DOCX",
+          "ref": "§2.6.1.22 scene3d, §2.6.3.2 CT_Camera, §2.6.3.11 CT_LightRig, §2.6.3.26 CT_Scene3D, §2.6.4.4 ST_LightRigDirection, §2.6.4.5 ST_LightRigType"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.wordExt.props3dAndBevel",
+      "kind": "content-model",
+      "subject": ["w14:props3d", "CT_Props3D", "CT_Bevel", "CT_Color"],
+      "value": {
+        "props3d": {
+          "children": ["bevelT and bevelB (each CT_Bevel)", "extrusionClr and contourClr (each CT_Color)"],
+          "attributes": {
+            "extrusionH": "positive coordinate height of the extrusion, default 0",
+            "contourW": "positive coordinate width of the contour, default 0",
+            "prstMaterial": "ST_PresetMaterialType, default warmMatte (written 'warm matte' in the prose)"
+          }
+        },
+        "bevel": {
+          "w": "positive coordinate width, default 0",
+          "h": "positive coordinate height, default 0",
+          "prst": "ST_BevelPresetType, default circle"
+        },
+        "bevel_presets": ["relaxedInset", "circle", "slope", "cross", "angle", "softRound", "convex", "coolSlant", "divot", "riblet", "hardEdge", "artDeco"],
+        "material_presets": ["legacyMatte", "legacyPlastic", "legacyMetal", "legacyWireframe", "matte", "plastic", "metal", "warmMatte", "translucentPowder", "powder", "dkEdge", "softEdge", "clear", "flat", "softmetal", "none"],
+        "color_defaults": "extrusion and contour colors are black when their elements are omitted",
+        "color_choice": "CT_Color holds one srgbClr or one schemeClr"
+      },
+      "viewer_relevance": "Extrude glyphs by extrusionH, bevel the top and bottom faces with the presets, and shade the faces with the material preset.",
+      "provenance": [
+        {
+          "spec": "MS-DOCX",
+          "ref": "§2.6.1.20 props3d, §2.6.3.1 CT_Bevel, §2.6.3.3 CT_Color, §2.6.3.23 CT_Props3D, §2.6.4.1 ST_BevelPresetType, §2.6.4.14 ST_PresetMaterialType"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.wordExt.sharedTextEffectEnumerations",
+      "kind": "value-space",
+      "subject": ["ST_CompoundLine", "ST_LineCap", "ST_PenAlignment", "ST_RectAlignment"],
+      "value": {
+        "ST_CompoundLine": ["sng", "dbl", "thickThin", "thinThick", "tri"],
+        "ST_LineCap": ["rnd", "sq", "flat"],
+        "ST_PenAlignment": ["ctr", "in"],
+        "ST_RectAlignment": ["none", "tl", "t", "tr", "l", "ctr", "r", "bl", "b", "br"]
+      },
+      "viewer_relevance": "These tokens drive outline compound style, end caps, and pen placement, and also the alignment of reflection and shadow. An unrecognized token falls back to the attribute default.",
+      "provenance": [
+        {
+          "spec": "MS-DOCX",
+          "ref": "§2.6.4.2 ST_CompoundLine, §2.6.4.6 ST_LineCap, §2.6.4.11 ST_PenAlignment, §2.6.4.15 ST_RectAlignment"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.wordExt.extensionListStructure",
+      "kind": "element-type",
+      "subject": ["w16:extLst", "w16:ext", "CT_ExtensionList", "CT_Extension"],
+      "value": {
+        "namespace_host": "schemas.microsoft.com",
+        "namespace_path": "office/word/2018/wordml",
+        "CT_ExtensionList": "holds zero or more ext children; used by commentExtensible, commentsExtensible, and commentEntityInfo",
+        "CT_Extension": {
+          "uri": "token that identifies the extension",
+          "content": "any element, processed leniently"
+        }
+      },
+      "viewer_relevance": "Dispatch on the uri token. Keep the payload of an unrecognized uri as opaque data so that a round trip does not drop it.",
+      "provenance": [
+        { "spec": "MS-DOCX", "ref": "§2.9 wordml 2018 namespace, §2.9.3.1 CT_Extension, §2.9.3.2 CT_ExtensionList" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.wordExt.commentsExtensibleStructure",
+      "kind": "content-model",
+      "subject": ["w16cex:commentsExtensible", "w16cex:commentExtensible", "w16:extLst"],
+      "value": {
+        "root": "commentsExtensible holding zero or more commentExtensible children, then an optional extLst",
+        "commentExtensible": {
+          "durableId": "required ST_LongHexNumber matching the comment's durableId",
+          "dateUtc": "optional date-time in UTC",
+          "intelligentPlaceholder": "optional ST_OnOff marking a follow-up comment; must be absent on replies, which the commentEx paraIdParent attribute identifies",
+          "children": "optional extLst"
+        },
+        "reactions_extension": "an ext whose uri is the GUID in braces {CE6994B0-6A32-4C9F-8C6B-6E91EDA988CE} carries a reactions11 element defined by MS-OREACTXML section 2.1.1.1",
+        "placeholder_content": "when intelligentPlaceholder is true, consumers should ignore the comment body"
+      },
+      "viewer_relevance": "Hide the body of a follow-up placeholder comment, and attach reactions from the matching ext payload.",
+      "provenance": [
+        {
+          "spec": "MS-DOCX",
+          "ref": "§2.2.13 commentsExtensible Extensions, §2.10.1.1 commentsExtensible, §2.10.3.1 CT_CommentExtensible, §2.10.3.2 CT_CommentsExtensible"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.wordExt.dateUtcTrackedChanges",
+      "kind": "attribute",
+      "subject": "w16du:dateUtc",
+      "value": {
+        "namespace_host": "schemas.microsoft.com",
+        "namespace_path": "office/word/2023/wordml/word16du",
+        "type": "xsd:dateTime",
+        "zone": "UTC",
+        "host": "tracked-change markup"
+      },
+      "viewer_relevance": "Order revisions by dateUtc when it is present, and fall back to the local date attribute otherwise.",
+      "provenance": [{ "spec": "MS-DOCX", "ref": "§2.12 word16du namespace, §2.12.2.1 dateUtc" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.wordExt.commentEntityInfo",
+      "kind": "element-type",
+      "subject": ["w16cei:commentEntityInfo", "CT_CommentEntityInfo"],
+      "value": {
+        "namespace_host": "schemas.microsoft.com",
+        "namespace_path": "office/word/2026/wordml/cei",
+        "element": "commentEntityInfo with an optional extLst (CT_ExtensionList)",
+        "entityType": {
+          "type": "unsignedInt",
+          "default": 0,
+          "meaning": "classifies the kind of comment entity; the cached text does not enumerate its values"
+        }
+      },
+      "viewer_relevance": "Treat entityType as opaque unless a value table is available. An absent attribute reads as 0.",
+      "needs": "The cached MS-DOCX text does not name the parent element of commentEntityInfo and does not list entityType values. Confirm placement against a Word-produced sample before writing.",
+      "provenance": [
+        { "spec": "MS-DOCX", "ref": "§2.14 cei namespace, §2.14.1.1 commentEntityInfo, §2.14.3.1 CT_CommentEntityInfo" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

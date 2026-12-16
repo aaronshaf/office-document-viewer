@@ -1,0 +1,413 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "dml-ink-extensions-and-actions",
+  "facts": [
+    {
+      "id": "dml.inkExt.namespaces",
+      "kind": "namespace",
+      "subject": ["msink", "iact", "office/drawing/2016/ink"],
+      "value": {
+        "namespace_host": "schemas.microsoft.com",
+        "namespaces": {
+          "msink": {
+            "namespace_path": "ink/2010/main",
+            "schema_prefix": "msink"
+          },
+          "iact": {
+            "namespace_path": "office/powerpoint/2014/inkAction",
+            "schema_prefix": "iact"
+          },
+          "ink2016": {
+            "namespace_path": "office/drawing/2016/ink",
+            "schema_prefix": "none declared in prefix table"
+          }
+        }
+      },
+      "viewer_relevance": "Map ink/2010/main for ink analysis context trees, powerpoint/2014/inkAction for stroke replay/edit timelines, and drawing/2016/ink for textured brush properties.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.11, §2.21, §2.30, §5.0" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.inkExt.contentPartPackaging",
+      "kind": "packaging",
+      "subject": ["msink:context", "p:contentPart", "inkml:traceGroup"],
+      "value": {
+        "slide_host": "mc:AlternateContent/mc:Choice holds p:contentPart/@r:id (or iact:actions in PowerPoint), while mc:Fallback holds a static p:pic snapshot",
+        "part_xml": "Ink content part combines W3C InkML, W3C EMMA, and msink:context",
+        "required_nesting": "inkml:traceGroup -> inkml:annotationXML -> emma:interpretation -> msink:context"
+      },
+      "viewer_relevance": "Walk traceGroup -> annotationXML -> interpretation -> msink:context to read recognition structure; use the Fallback picture if InkML/inkAction is unsupported.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§1.3.2 Content Parts and Ink, §2.11.1.1 context, §3.2" },
+        { "spec": "MS-PPTX", "ref": "§2.2.3.1 Ink Extensions" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.inkExt.ctxNodeHierarchy",
+      "kind": "content-model",
+      "subject": ["msink:context", "CT_CtxNode"],
+      "value": {
+        "required_attr": "type (ST_CtxNodeType: ST_KnownCtxNodeType or ST_Guid)",
+        "common_optional_attrs": {
+          "id": "ST_Guid identifying this context node",
+          "rotatedBoundingBox": "ST_Points enclosing rectangle; valid on any node type"
+        },
+        "children_sequence": [
+          "property (CT_Property, 0..unbounded)",
+          "sourceLink (CT_CtxLink, 0..unbounded)",
+          "destinationLink (CT_CtxLink, 0..unbounded)"
+        ],
+        "typical_nesting": "traceGroup nodes nest writingRegion -> paragraph -> line -> inkWord/inkBullet/textWord, or mathRegion -> mathEquation -> mathStruct -> leaf math nodes"
+      },
+      "viewer_relevance": "Build the logical writing, drawing, or math hierarchy from nested InkML traceGroups annotated by msink:context.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.11.3.2 CT_CtxNode, §3.2" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.inkExt.knownCtxNodeTypes",
+      "kind": "value-space",
+      "subject": ["ST_CtxNodeType", "ST_KnownCtxNodeType"],
+      "value": {
+        "union": ["ST_KnownCtxNodeType", "ST_Guid"],
+        "known_tokens": [
+          "root",
+          "unclassifiedInk",
+          "writingRegion",
+          "analysisHint",
+          "object",
+          "inkDrawing",
+          "image",
+          "paragraph",
+          "line",
+          "inkBullet",
+          "inkWord",
+          "textWord",
+          "customRecognizer",
+          "mathRegion",
+          "mathEquation",
+          "mathStruct",
+          "mathSymbol",
+          "mathIdentifier",
+          "mathOperator",
+          "mathNumber",
+          "nonInkDrawing",
+          "groupNode",
+          "mixedDrawing"
+        ]
+      },
+      "viewer_relevance": "Dispatch recognition layout across the 23 built-in node categories and tolerate custom ST_Guid node types without aborting.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.11.4.1 ST_CtxNodeType, §2.11.4.4 ST_KnownCtxNodeType" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.inkExt.ctxNodeTypeGatedAttrs",
+      "kind": "attributes",
+      "subject": "CT_CtxNode/@type attribute constraints",
+      "value": {
+        "paragraph_only": {
+          "alignmentLevel": "int, default 0",
+          "contentType": "int, default 0"
+        },
+        "line_only": {
+          "ascender": "ST_Points, default '0,0'",
+          "descender": "ST_Points, default '0,0'",
+          "baseline": "ST_Points, default '0,0'",
+          "midline": "ST_Points, default '0,0'"
+        },
+        "customRecognizer_only": {
+          "customRecognizerId": "ST_Guid"
+        },
+        "math_nodes": {
+          "mathML": "string, default '', requires type='mathEquation'",
+          "mathStruct": "string, default '', requires type='mathStruct'",
+          "mathSymbol": "string, default '', requires type='mathSymbol'"
+        },
+        "drawing_nodes_ink_nonInk_mixed": {
+          "beginModifierType": "string, default ''",
+          "endModifierType": "string, default ''",
+          "rotationAngle": "int degrees, default 0",
+          "hotPoints": "ST_Points",
+          "centroid": "ST_Point",
+          "shapeName": "string, default ''"
+        },
+        "nonInkDrawing_only": {
+          "shapeGeometry": "ST_Points"
+        },
+        "writingRegion_or_drawing_nodes": {
+          "semanticType": "ST_SemanticType, default 'none'"
+        }
+      },
+      "viewer_relevance": "Validate and interpret specialized attributes only under their permitted node @type (for example, mathML only on mathEquation and typographic baselines only on line).",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.11.3.2 CT_CtxNode" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.inkExt.ctxLinksAndRefs",
+      "kind": "content-model",
+      "subject": ["sourceLink", "destinationLink", "CT_CtxLink", "ST_Dir", "ST_Ref"],
+      "value": {
+        "elements": ["sourceLink", "destinationLink"],
+        "direction_tokens": {
+          "to": "origin of a directed link such as an arrow tail",
+          "from": "target of a directed link such as an arrow head",
+          "with": "undirected association such as an underline linked to its word"
+        },
+        "ref_union": {
+          "ST_Guid": "links to another msink:context node in the document",
+          "unsignedInt": "links to a DrawingML shape ID elsewhere in the drawing"
+        }
+      },
+      "viewer_relevance": "Inspect @ref syntax to tell context-node GUID links apart from integer shape-ID links, and use @direction to resolve arrow endpoints versus undirected annotations.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.11.3.1 CT_CtxLink, §2.11.4.2 ST_Dir, §2.11.4.8 ST_Ref" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.inkExt.ctxSemanticTypes",
+      "kind": "value-space",
+      "subject": ["ST_SemanticType", "ST_KnownSemanticType"],
+      "value": {
+        "union": ["ST_KnownSemanticType", "xsd:unsignedInt"],
+        "known_tokens": [
+          "none",
+          "underline",
+          "strikethrough",
+          "highlight",
+          "scratchOut",
+          "verticalRange",
+          "callout",
+          "enclosure",
+          "comment",
+          "container",
+          "connector"
+        ]
+      },
+      "viewer_relevance": "Identify ink annotations (underline, highlight, scratchOut, callout, enclosure, connector) via semanticType; treat numeric values as custom semantic IDs.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.11.4.5 ST_KnownSemanticType, §2.11.4.9 ST_SemanticType" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.inkExt.pointUnitsAndBinaryProperty",
+      "kind": "unit",
+      "subject": ["ST_Point", "ST_Points", "ST_Guid", "CT_Property"],
+      "value": {
+        "ST_Point": {
+          "syntax": "'-?[0-9]+,-?[0-9]+' (signed integer x,y pair)",
+          "unit": "1/1000 of 1 centimeter (10 micrometers / 1 Himetric unit)"
+        },
+        "ST_Points": "whitespace-delimited list of zero or more ST_Point tokens",
+        "ST_Guid": "braced uppercase RFC 4122 hex UUID (8-4-4-4-12 digits inside {})",
+        "CT_Property": "msink:property element holding hexBinary custom data tagged by @type (ST_Guid)"
+      },
+      "viewer_relevance": "Scale ST_Point coordinates by 1/1000 cm when aligning bounding boxes or baselines with slide geometry, and preserve opaque hexBinary property blocks by GUID.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.11.3.3 CT_Property, §2.11.4.3 ST_Guid, §2.11.4.6 ST_Point, §2.11.4.7 ST_Points" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.inkExt.inkActionsRoot",
+      "kind": "content-model",
+      "subject": ["iact:actions", "CT_Actions"],
+      "value": {
+        "availability": "PowerPoint February 10, 2015 update and later; stored inside mc:Choice alongside p14:contentPart",
+        "children_order": [
+          "optional inkml:definitions (0..1)",
+          "unbounded choice of actionGroup (CT_ActionGroup) or action (CT_Action)"
+        ],
+        "attributes": {
+          "lengthUnit": "required inkml:ST_StandardLengthUnits",
+          "timeUnit": "required inkml:ST_StandardTimeUnits",
+          "xml:id": "optional string, default ''"
+        }
+      },
+      "viewer_relevance": "Read lengthUnit and timeUnit from iact:actions first because all child startTime and stroke coordinates interpret their scales from those root attributes.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.21.1.1 actions, §2.21.3.6 CT_Actions, §5.19" },
+        { "spec": "MS-PPTX", "ref": "§2.2.3.1 Ink Extensions" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.inkExt.inkActionAndGroup",
+      "kind": "attributes",
+      "subject": ["CT_Action", "CT_ActionGroup"],
+      "value": {
+        "shared_required_attrs": {
+          "type": "ST_ActionType (reserved or user string)",
+          "startTime": "xsd:decimal timestamp in CT_Actions/@timeUnit"
+        },
+        "shared_optional_attrs": {
+          "xml:id": "string, default ''"
+        },
+        "CT_ActionGroup_children": "1..unbounded action elements",
+        "CT_Action_children": [
+          "property (CT_ActionProperty, 0..unbounded)",
+          "choice of actionData (CT_ActionData) or actionDataGroup (CT_ActionDataGroup) (0..unbounded)"
+        ]
+      },
+      "viewer_relevance": "Sort or schedule ink replay using each action or actionGroup's decimal @startTime relative to the root @timeUnit.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.21.3.1 CT_Action, §2.21.3.4 CT_ActionGroup" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.inkExt.inkActionTypesAndDataNames",
+      "kind": "behavior",
+      "subject": ["ST_ActionTypeReserved", "ST_DataNameReserved"],
+      "value": {
+        "reserved_actions": {
+          "add": "inserts ink or eraser strokes; requires 1 child actionData/actionDataGroup named 'stroke' or 'path'",
+          "remove": "deletes existing strokes; requires 1 child actionData/actionDataGroup named 'stroke'",
+          "transform": "moves/warps strokes; requires 2 child actionData/actionDataGroup elements named 'target' and 'path'"
+        },
+        "data_names": {
+          "stroke": "ink stroke payload",
+          "path": "eraser or transform path payload",
+          "target": "target strokes affected by transform"
+        },
+        "extensibility": "ST_ActionType and ST_DataName union reserved enums with arbitrary user strings (ST_ActionTypeUser, ST_DataNameUser)"
+      },
+      "viewer_relevance": "Match each action/@type to its expected named actionData parameters (stroke, path, target) to apply incremental ink replay and erasing.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.21.4.1–§2.21.4.6" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.inkExt.inkActionDataPayloads",
+      "kind": "content-model",
+      "subject": ["CT_ActionData", "CT_ActionDataGroup"],
+      "value": {
+        "CT_ActionData": {
+          "children": [
+            "optional transform (inkml:CT_Matrix)",
+            "0..unbounded choice of inkml:trace or inkml:traceView"
+          ],
+          "attrs": {
+            "xml:id": "optional string, default ''",
+            "name": "ST_DataName, optional, default 'stroke'",
+            "ref": "optional anyURI referencing external/existing action data, default ''"
+          }
+        },
+        "CT_ActionDataGroup": {
+          "children": "1..unbounded actionData",
+          "attrs": {
+            "xml:id": "optional string, default ''",
+            "name": "ST_DataName, optional, default 'stroke'"
+          }
+        }
+      },
+      "viewer_relevance": "Apply inkml:CT_Matrix transforms to referenced traceViews or inline traces inside actionData, and resolve @ref URIs when strokes are defined elsewhere.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.21.3.2 CT_ActionData, §2.21.3.3 CT_ActionDataGroup" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.inkExt.inkActionPropertiesAndReplay",
+      "kind": "behavior",
+      "subject": ["CT_ActionProperty", "ST_PropertyNameReserved", "ST_PropertyValueReserved"],
+      "value": {
+        "attrs": {
+          "name": "required ST_PropertyName",
+          "value": "optional ST_PropertyValue, default 'ink'"
+        },
+        "reserved_properties": {
+          "dataType": ["ink", "pointEraser", "strokeEraser"],
+          "style": {
+            "instant": "draw or apply action immediately, ignoring per-sample timing inside CT_ActionData"
+          }
+        },
+        "extensibility": "unions ST_PropertyNameUser and ST_PropertyValueUser allow custom string metadata"
+      },
+      "viewer_relevance": "Distinguish partial point erasing from whole-stroke erasing via dataType, and skip intra-stroke timing delays whenever style='instant' is present.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.21.3.5 CT_ActionProperty, §2.21.4.7–§2.21.4.12" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.inkExt.extendedBrushProperties",
+      "kind": "attributes",
+      "subject": ["ST_ExtendedBrushPropertyName", "inkml:brushProperty"],
+      "value": {
+        "host": "extends inkml:brushProperty/@name (InkML §4.3.2) inside brush definitions; schema defines simple types only",
+        "properties": {
+          "inkEffects": {
+            "meaning": "textured ink preset (ST_InkEffectsType)",
+            "default": "none"
+          },
+          "anchorX": {
+            "meaning": "horizontal texture offset from left edge in High Metric Units",
+            "default": 0
+          },
+          "anchorY": {
+            "meaning": "vertical texture offset from top edge in High Metric Units",
+            "default": 0
+          },
+          "scaleFactor": {
+            "meaning": "texture zoom factor (1.0 equals 100%)",
+            "default": 0.5
+          }
+        }
+      },
+      "viewer_relevance": "Apply textured brush tiling using anchorX, anchorY (in High Metric Units), and scaleFactor (default 0.5) on top of standard InkML brush color and width.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.30.4.1 ST_ExtendedBrushPropertyName, §5.28" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.inkExt.inkEffectsPresets",
+      "kind": "value-space",
+      "subject": "ST_InkEffectsType",
+      "value": [
+        "none",
+        "pencil",
+        "rainbow",
+        "galaxy",
+        "gold",
+        "silver",
+        "lava",
+        "ocean",
+        "rosegold",
+        "bronze"
+      ],
+      "viewer_relevance": "Map the 9 non-none inkEffects tokens to texture shaders or fall back to solid brush color when textured pens are not implemented.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.30.4.2 ST_InkEffectsType, §5.28" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.inkExt.viewerChecklist",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "render p:pic in mc:Fallback when InkML/iact replay is unsupported, or decode msink:context inside traceGroup/annotationXML/emma:interpretation",
+        "enforce CT_CtxNode/@type gating for math, line, paragraph, and drawing attributes while tolerating GUID extensions",
+        "convert ST_Point values from 1/1000 cm and distinguish GUID vs shape-ID references in CT_CtxLink/@ref",
+        "drive iact:actions replay using root lengthUnit/timeUnit, action @startTime, dataType (ink/pointEraser/strokeEraser), and style='instant'",
+        "honor inkEffects (10 tokens), anchorX/anchorY (High Metric Units), and scaleFactor (default 0.5) on inkml:brushProperty"
+      ],
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§1.3.2, §2.11, §2.21, §2.30, §3.2" }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

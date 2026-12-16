@@ -13,6 +13,7 @@ import {
 import { addInstruction, beginField, emitInline, endField, separateField, textOfNodes } from './fields.js';
 import { formatNumber, normalizeBullet } from './numbering.js';
 import { applyComplexScriptStyle, type ComplexScriptOverrides, parseRunProps, resolveRunStyle } from './styles.js';
+import { applyW14TextEffectsToStyle, decodeSymExChar, parseW14TextEffects } from './wordExtensions.js';
 
 /** Per-paragraph state shared with runs. */
 export interface ParagraphState {
@@ -34,6 +35,9 @@ const SUPPORTED_MCE_PREFIXES: ReadonlySet<string> = new Set([
   'w16cid',
   'w16cex',
   'w16sdtdh',
+  'w16du',
+  'w16sdtfl',
+  'w16cei',
   'a',
   'a14',
   'pic',
@@ -346,13 +350,16 @@ function noteMarker(ctx: DocxContext, kind: 'footnote' | 'endnote', global: numb
 
 /** Parses a `w:r` element, emitting inline nodes through the field router. */
 export function parseRun(run: XmlElement, ctx: DocxContext, ps: ParagraphState, out: InlineNode[]): void {
-  const direct = parseRunProps(wChild(run, 'rPr'), ctx.theme);
+  const rPr = wChild(run, 'rPr');
+  const direct = parseRunProps(rPr, ctx.theme);
   const resolved = resolveRunStyle(ctx.styles, {
     paragraphStyleId: ps.styleId,
     characterStyleId: direct.styleId,
     table: ctx.table,
     direct,
   });
+  const w14Effects = parseW14TextEffects(rPr);
+  const effectStyle = applyW14TextEffectsToStyle(resolved.style, w14Effects);
 
   let buffer = '';
   const flush = (): void => {
@@ -365,7 +372,7 @@ export function parseRun(run: XmlElement, ctx: DocxContext, ps: ParagraphState, 
       kind: 'text',
       text,
       style: withExplicitUnderlineNone(
-        styleForText(resolved.style, text, resolved.eastAsiaFont, resolved.csFont, resolved.cs, resolved.languageCs, resolved.languageEa),
+        styleForText(effectStyle, text, resolved.eastAsiaFont, resolved.csFont, resolved.cs, resolved.languageCs, resolved.languageEa),
         direct.underline,
         direct.styleId,
       ),
@@ -384,6 +391,25 @@ export function parseRun(run: XmlElement, ctx: DocxContext, ps: ParagraphState, 
         if (branch) walk(branch);
         continue;
       }
+      if (child.ns === NS.w16se && child.localName === 'symEx') {
+        const ch = getAttr(child, NS.w16se, 'char') ?? getAttr(child, null, 'char') ?? getAttr(child, NS.w, 'char');
+        if (ch === undefined) continue;
+        const font = getAttr(child, NS.w16se, 'font') ?? getAttr(child, null, 'font') ?? getAttr(child, NS.w, 'font');
+        const mapped = symbolText(ch, font);
+        const text = mapped !== '' ? mapped : decodeSymExChar(ch);
+        if (text === '') continue;
+        flush();
+        if (!resolved.hidden) {
+          emitInline(ctx, out, {
+            kind: 'text',
+            text,
+            style: effectStyle,
+            ...(ps.revision !== undefined ? { revision: ps.revision } : {}),
+            ...commentAnchor(ctx),
+          });
+        }
+        continue;
+      }
       if (child.ns !== NS.w) continue;
 
       switch (child.localName) {
@@ -396,7 +422,7 @@ export function parseRun(run: XmlElement, ctx: DocxContext, ps: ParagraphState, 
           if (!resolved.hidden) {
             emitInline(ctx, out, {
               kind: 'tab',
-              ...(resolved.style.webHidden ? { webHidden: true } : {}),
+              ...(effectStyle.webHidden ? { webHidden: true } : {}),
             });
           }
           break;
@@ -409,7 +435,7 @@ export function parseRun(run: XmlElement, ctx: DocxContext, ps: ParagraphState, 
             kind: 'tab',
             ...(alignment !== undefined ? { alignment } : {}),
             ...(leader !== undefined ? { leader } : {}),
-            ...(resolved.style.webHidden ? { webHidden: true } : {}),
+            ...(effectStyle.webHidden ? { webHidden: true } : {}),
           });
           break;
         }
@@ -443,7 +469,7 @@ export function parseRun(run: XmlElement, ctx: DocxContext, ps: ParagraphState, 
             emitInline(ctx, out, {
               kind: 'text',
               text,
-              style: resolved.style,
+              style: effectStyle,
               ...(ps.revision !== undefined ? { revision: ps.revision } : {}),
               ...commentAnchor(ctx),
             });
@@ -526,7 +552,7 @@ export function parseRun(run: XmlElement, ctx: DocxContext, ps: ParagraphState, 
           flush();
           const type = wAttr(child, 'fldCharType');
           if (type === 'begin') {
-            beginField(ctx, resolved.style);
+            beginField(ctx, effectStyle);
             const ffData = wChild(child, 'ffData');
             if (ffData !== undefined) {
               const spec = parseFfData(ffData);

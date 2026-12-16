@@ -1,9 +1,10 @@
 import type { ListItemMeta, RunStyle } from '../../ir/types.js';
-import { parseXml, childElements, type XmlElement } from '../../xml/parser.js';
+import { parseXml, childElements, getAttr, getAttrLocal, type XmlElement } from '../../xml/parser.js';
 import { NS } from '../../xml/namespaces.js';
 import type { Theme } from '../ooxml/theme.js';
-import { parseIntAttr } from '../ooxml/units.js';
+import { parseIntAttr, parseOnOffToken } from '../ooxml/units.js';
 import { wAttr, wChild, wChildren, wVal } from '../ooxml/wml.js';
+import { parseNumberingDurableId } from './wordExtensions.js';
 import { mergeParaProps, parseParagraphProps, parseRunProps, toRunStyle, type ParaProps, type RunProps } from './styles.js';
 
 export interface NumLevel {
@@ -24,6 +25,8 @@ export interface NumLevel {
 export interface AbstractNum {
   readonly id: string;
   readonly levels: ReadonlyMap<number, NumLevel>;
+  /** `w15:restartNumberingAfterBreak`: reset this list when the next section begins. */
+  readonly restartNumberingAfterBreak?: boolean;
 }
 
 export interface NumInstance {
@@ -31,6 +34,8 @@ export interface NumInstance {
   readonly abstractNumId: string;
   readonly startOverrides: ReadonlyMap<number, number>;
   readonly levelOverrides: ReadonlyMap<number, NumLevel>;
+  /** `w16cid:durableId` on `w:num` (hex or decimal), stored as 8-digit uppercase hex. */
+  readonly durableId?: string;
 }
 
 /** The list level a paragraph style is bound to through `w:lvl/w:pStyle`. */
@@ -92,7 +97,13 @@ export function parseNumbering(xml: string, theme: Theme | undefined, part = 'wo
     if (styleLink !== undefined && styleLink !== '') styleLinkToAbs.set(styleLink, id);
     const numStyleLink = wVal(wChild(abs, 'numStyleLink'));
     if (numStyleLink !== undefined && numStyleLink !== '') numStyleLinks.set(id, numStyleLink);
-    abstractNums.set(id, { id, levels });
+    const restartRaw = getAttr(abs, NS.w15, 'restartNumberingAfterBreak') ?? getAttrLocal(abs, 'restartNumberingAfterBreak');
+    const restartParsed = restartRaw === undefined ? undefined : parseOnOffToken(restartRaw);
+    abstractNums.set(id, {
+      id,
+      levels,
+      ...(restartParsed === true ? { restartNumberingAfterBreak: true } : {}),
+    });
   }
 
   // §17.9.21 w:numStyleLink / §17.9.27 w:styleLink: resolve numbering-style indirection with cycle guard.
@@ -107,7 +118,11 @@ export function parseNumbering(xml: string, theme: Theme | undefined, part = 'wo
       visited.add(targetId);
       const target = abstractNums.get(targetId);
       if (target !== undefined && target.levels.size > 0) {
-        abstractNums.set(id, { id, levels: target.levels });
+        abstractNums.set(id, {
+          id,
+          levels: target.levels,
+          ...(abs.restartNumberingAfterBreak === true ? { restartNumberingAfterBreak: true } : {}),
+        });
         break;
       }
       curStyle = numStyleLinks.get(targetId);
@@ -131,7 +146,14 @@ export function parseNumbering(xml: string, theme: Theme | undefined, part = 'wo
         if (parsed) levelOverrides.set(ilvl, parsed);
       }
     }
-    nums.set(numId, { numId, abstractNumId, startOverrides, levelOverrides });
+    const durableId = parseNumberingDurableId(getAttr(num, NS.w16cid, 'durableId') ?? getAttrLocal(num, 'durableId'));
+    nums.set(numId, {
+      numId,
+      abstractNumId,
+      startOverrides,
+      levelOverrides,
+      ...(durableId !== undefined ? { durableId } : {}),
+    });
   }
   return { abstractNums, nums, styleToNumPr: buildStyleBindings(abstractNums, nums) };
 }
@@ -300,12 +322,42 @@ function ordinal(n: number): string {
   }
 }
 
+/** MS-DOCX §2.4: modulus of the extended alphabetic numbering sequences. */
+export const MODULAR_ALPHABET_SIZE = 29;
+
+/**
+ * Alphabetic sequence generator (MS-DOCX §2.4 table two): remainder into a symbol set, then the
+ * chosen symbol repeats once per full pass. Latin / Greek / Cyrillic styles share this scheme;
+ * Word's 29-symbol alphabets use `symbols.length === 29`.
+ */
+export function formatModularAlphabet(n: number, symbols: readonly string[]): string {
+  if (n <= 0 || symbols.length === 0) return String(n);
+  const size = symbols.length;
+  return (symbols[(n - 1) % size] as string).repeat(Math.floor((n - 1) / size) + 1);
+}
+
+/** Zero-pad decimals to `width` digits while `n` is in `1 .. 10^(width-1) - 1`. */
+export function formatDecimalZeroPad(n: number, width: number): string {
+  if (n < 0 || width < 2) return String(n);
+  const limit = 10 ** (width - 1);
+  return n < limit ? String(n).padStart(width, '0') : String(n);
+}
+
 export function formatNumber(n: number, numFmt: string): string {
   switch (numFmt) {
     case 'decimal':
       return String(n);
     case 'decimalZero':
-      return n >= 0 && n < 10 ? `0${n}` : String(n);
+      return formatDecimalZeroPad(n, 2);
+    case 'decimalZero3':
+    case '001':
+      return formatDecimalZeroPad(n, 3);
+    case 'decimalZero4':
+    case '0001':
+      return formatDecimalZeroPad(n, 4);
+    case 'decimalZero5':
+    case '00001':
+      return formatDecimalZeroPad(n, 5);
     case 'lowerLetter':
       return toLetters(n, false);
     case 'upperLetter':
@@ -408,6 +460,25 @@ export class NumberingState {
 
   private levelFor(num: NumInstance, abs: AbstractNum | undefined, ilvl: number): NumLevel | undefined {
     return num.levelOverrides.get(ilvl) ?? abs?.levels.get(ilvl);
+  }
+
+  private abstractRestartsAfterBreak(key: string): boolean {
+    if (key.startsWith('abs:')) {
+      return this.defs.abstractNums.get(key.slice(4))?.restartNumberingAfterBreak === true;
+    }
+    if (key.startsWith('num:')) {
+      const num = this.defs.nums.get(key.slice(4));
+      if (num === undefined) return false;
+      return this.defs.abstractNums.get(num.abstractNumId)?.restartNumberingAfterBreak === true;
+    }
+    return false;
+  }
+
+  /** `w15:restartNumberingAfterBreak`: reset flagged lists at the start of the next section. */
+  restartAfterSectionBreak(): void {
+    for (const key of [...this.counters.keys()]) {
+      if (this.abstractRestartsAfterBreak(key)) this.counters.delete(key);
+    }
   }
 
   /** The list level bound to paragraph style `styleId` via `w:lvl/w:pStyle` (§17.9.10), if any. */

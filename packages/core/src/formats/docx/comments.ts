@@ -3,6 +3,7 @@ import { NS } from '../../xml/namespaces.js';
 import { childElements, getAttr, getAttrLocal, textContent, type XmlElement } from '../../xml/parser.js';
 import { wAttr } from '../ooxml/wml.js';
 import { isValidW14ParaId } from './modern.js';
+import { applyWordExtensionMarkup, parseCommentsExtensibleRoot, type CommentExtensible } from './wordExtensions.js';
 
 /** Word 2012 comments-extended / people namespace. */
 const W15 = 'http://schemas.microsoft.com/office/word/2012/wordml';
@@ -18,6 +19,10 @@ export type ModernCommentEntry = CommentEntry & {
   readonly durableId?: string;
   readonly providerId?: string;
   readonly userId?: string;
+  readonly dateUtc?: string;
+  readonly intelligentPlaceholder?: boolean;
+  readonly reactions?: readonly { readonly type?: string; readonly userId?: string }[];
+  readonly entityType?: number;
 };
 
 /** Uppercases and validates an optional `w14:paraId` before using it for comment linking. */
@@ -79,7 +84,16 @@ function attrAny(el: XmlElement, localName: string, ns?: string): string | undef
   return getAttrLocal(el, localName);
 }
 
-const MODERN_KEYS = ['paraId', 'durableId', 'providerId', 'userId'] as const;
+const MODERN_KEYS = [
+  'paraId',
+  'durableId',
+  'providerId',
+  'userId',
+  'dateUtc',
+  'intelligentPlaceholder',
+  'reactions',
+  'entityType',
+] as const;
 
 /**
  * Extra modern-part fields stay non-enumerable so existing `toEqual` comment snapshots
@@ -104,6 +118,7 @@ export function parseCommentsRoot(root: XmlElement): {
   comments: Record<string, ModernCommentEntry>;
   paraIdToCommentId: Map<string, string>;
 } {
+  applyWordExtensionMarkup(root);
   const comments: Record<string, ModernCommentEntry> = {};
   const paraIdToCommentId = new Map<string, string>();
   for (const c of childElements(root, NS.w, 'comment')) {
@@ -229,4 +244,60 @@ export function applyPeople(comments: Record<string, ModernCommentEntry>, root: 
     if (info.providerId === undefined && info.userId === undefined) continue;
     comments[id] = withModernFields(current, { ...current, ...info });
   }
+}
+
+function durableIdKey(raw: string | undefined): string | undefined {
+  if (raw === undefined || raw === '') return undefined;
+  return raw.toUpperCase();
+}
+
+/**
+ * Applies `word/commentsExtensible.xml` (`w16cex:commentExtensible` keyed by `durableId`):
+ * UTC date, intelligent-placeholder body hiding, reactions, and `w16cei:commentEntityInfo`.
+ */
+export function applyCommentsExtensible(comments: Record<string, ModernCommentEntry>, root: XmlElement): void {
+  const parsed = parseCommentsExtensibleRoot(root);
+  if (parsed.comments.length === 0) return;
+
+  const byDurable = new Map<string, string>();
+  const byPara = new Map<string, string>();
+  for (const [id, current] of Object.entries(comments)) {
+    const durable = durableIdKey(current.durableId);
+    if (durable !== undefined && !byDurable.has(durable)) byDurable.set(durable, id);
+    const paraId = durableIdKey(current.paraId);
+    if (paraId !== undefined && !byPara.has(paraId)) byPara.set(paraId, id);
+  }
+
+  for (const ext of parsed.comments) {
+    const commentId = byDurable.get(ext.durableId) ?? byPara.get(ext.durableId);
+    if (commentId === undefined) continue;
+    const current = comments[commentId];
+    if (current === undefined) continue;
+    applyOneCommentExtensible(comments, commentId, current, ext);
+  }
+}
+
+function applyOneCommentExtensible(
+  comments: Record<string, ModernCommentEntry>,
+  commentId: string,
+  current: ModernCommentEntry,
+  ext: CommentExtensible,
+): void {
+  const isReply = current.parentId !== undefined;
+  const hideBody = ext.intelligentPlaceholder === true && !isReply;
+  const entityInfo = ext.entityInfo;
+  comments[commentId] = withModernFields(
+    {
+      ...current,
+      ...(ext.dateUtc !== undefined ? { date: ext.dateUtc } : {}),
+      ...(hideBody ? { text: '' } : {}),
+    },
+    {
+      ...current,
+      ...(ext.dateUtc !== undefined ? { dateUtc: ext.dateUtc } : {}),
+      ...(ext.intelligentPlaceholder !== undefined ? { intelligentPlaceholder: ext.intelligentPlaceholder } : {}),
+      ...(ext.reactions !== undefined ? { reactions: ext.reactions } : {}),
+      ...(entityInfo !== undefined ? { entityType: entityInfo.entityType } : {}),
+    },
+  );
 }

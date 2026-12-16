@@ -34,6 +34,7 @@ import { applyCustomXmlDataBindings, attachRubyPropertiesFromXml } from './body.
 import { applyBetweenBorders, applyContextualSpacing, parseBlockChildren, parseCellBlocks, type BlockSink } from './blocks.js';
 import {
   applyCommentsExtended,
+  applyCommentsExtensible,
   applyCommentsIds,
   applyPeople,
   parseCommentsRoot,
@@ -62,6 +63,7 @@ import {
   resolveStyleChain,
   type StyleSheet,
 } from './styles.js';
+import { applyWordExtensionMarkup, parseDocxSettingsExtensions } from './wordExtensions.js';
 
 export interface ParseOptions {
   /** Overrides for ZIP safety limits. */
@@ -250,6 +252,8 @@ function parseDocxArchiveLive(
       return undefined;
     }
   };
+  // `stylesWithEffects.xml` is an optional snapshot copy of the Style Definitions part (MS-DOCX §2.1.1).
+  // Readers that cannot use it continue with the ordinary `styles.xml` part.
   const styles: StyleSheet =
     optional(partOf(archive, mainRels, '/styles', 'word/styles.xml'), (xml, p) => parseStyles(xml, theme, p)) ?? emptyStyleSheet();
   const numberingDefs =
@@ -386,8 +390,10 @@ function parseDocxArchiveLive(
       ctx.counters.section += 1;
       ctx.counters.footnoteInSection = 0;
       ctx.counters.endnoteInSection = 0;
+      ctx.numbering.restartAfterSectionBreak();
     },
   };
+  applyWordExtensionMarkup(documentRoot);
   applyCustomXmlDataBindings(documentRoot, archive);
   parseBlockChildren(body, ctx, sink);
   attachRubyPropertiesFromXml(body, allBlocks);
@@ -477,6 +483,7 @@ function parseDocxArchiveLive(
     const path = partOf(archive, mainRels, typeSuffix, fallback);
     optional(path, (xml, p) => {
       const root = parseXml(xml, p);
+      applyWordExtensionMarkup(root);
       const noteCtx = withPart(ctx, p, readRelationships(archive, p));
       for (const note of childElements(root, NS.w, elementName)) {
         const id = wAttr(note, 'id');
@@ -515,6 +522,10 @@ function parseDocxArchiveLive(
   });
   optional(partOf(archive, mainRels, '/people', 'word/people.xml'), (xml, p) => {
     applyPeople(comments, parseXml(xml, p));
+    return undefined;
+  });
+  optional(partOf(archive, mainRels, '/commentsExtensible', 'word/commentsExtensible.xml'), (xml, p) => {
+    applyCommentsExtensible(comments, parseXml(xml, p));
     return undefined;
   });
 
@@ -557,7 +568,15 @@ function parseDocxArchiveLive(
     if (options.strict) throw new IRValidationError(violations);
     for (const v of violations) diagnostics.error('IR_INVARIANT', mainPath, v);
   }
-  return { ...draft, diagnostics: diagnostics.toArray() };
+  const result: FlowDocumentIR = { ...draft, diagnostics: diagnostics.toArray() };
+  if (settingsRoot !== undefined) {
+    Object.defineProperty(result, 'settingsExtensions', {
+      value: parseDocxSettingsExtensions(settingsRoot),
+      enumerable: false,
+      configurable: true,
+    });
+  }
+  return result;
 }
 
 const SECTION_WRAPPERS: ReadonlySet<string> = new Set(['sdt', 'sdtContent', 'ins', 'moveTo', 'customXml', 'smartTag']);

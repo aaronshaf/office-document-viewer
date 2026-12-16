@@ -5,6 +5,7 @@ import { NS } from '../../xml/namespaces.js';
 import { childElements, findDescendant, firstChild, getAttr, getAttrLocal, textContent, type XmlElement } from '../../xml/parser.js';
 import { transcodeMetafileToSvg } from '../ooxml/metafileToSvg.js';
 import { emuToPt } from '../ooxml/units.js';
+import { blipRefCandidates, findLineSketchStyleProps, findModel3D, looksLikeSvg, parseModel3D, perturbSvgPathSketchy } from '../ooxml/model3dAndSketchy.js';
 import {
   blipAlphaModFixOpacity,
   custGeomToPath,
@@ -101,22 +102,31 @@ export function docxBlipFilterDefs(blip: XmlElement | undefined, ctx: DocxContex
   return blipEffectsToSvgFilter(blip, 'docxblip', (holder) => parseColorChild(holder, ctx.theme))?.defs;
 }
 
-/** Prefers `asvg:svgBlip` over the raster fallback on `a:blip`. */
+/**
+ * Prefers `asvg:svgBlip` over the raster fallback on `a:blip` (MS-ODRAWXML §2.26). The SVG is used only when its part is
+ * present, readable and actually SVG; a missing part, an unreachable `r:link` or undecodable bytes fall back to the
+ * parent raster blip.
+ */
 export function blipEmbedId(blip: XmlElement | undefined, ctx: DocxContext): string | undefined {
   if (blip === undefined) return undefined;
-  const extLst = firstChild(blip, NS.a, 'extLst');
-  if (extLst !== undefined) {
-    for (const ext of childElements(extLst, NS.a, 'ext')) {
-      const svgBlip = firstChild(ext, NS.asvg, 'svgBlip');
-      const svgEmbed = getAttr(svgBlip, NS.r, 'embed');
-      if (svgEmbed !== undefined && svgEmbed !== '') {
-        const svgId = loadImageAsset(ctx, svgEmbed);
-        if (svgId !== undefined) return svgId;
-      }
+  const candidates = blipRefCandidates(blip);
+  for (let i = 0; i < candidates.length; i++) {
+    const cand = candidates[i]!;
+    const hasLaterCandidate = i < candidates.length - 1;
+    if (cand.isSvg) {
+      const rel = ctx.rels.byId.get(cand.relId);
+      // An unreachable external SVG link, or a missing relationship, silently yields to the raster fallback.
+      if (hasLaterCandidate && (cand.isExternal || rel === undefined || rel.targetMode === 'External' || rel.partPath === undefined)) continue;
+      const id = loadImageAsset(ctx, cand.relId);
+      if (id === undefined) continue;
+      const asset = ctx.assets[id];
+      if (hasLaterCandidate && asset !== undefined && !(asset.mimeType === 'image/svg+xml' && looksLikeSvg(asset.bytes))) continue;
+      return id;
     }
+    const id = loadImageAsset(ctx, cand.relId);
+    if (id !== undefined) return id;
   }
-  const embed = getAttr(blip, NS.r, 'embed') ?? getAttr(blip, NS.r, 'link');
-  return embed === undefined ? undefined : loadImageAsset(ctx, embed);
+  return undefined;
 }
 
 /** `a:srcRect` (1/1000 of a percent per side) of the picture's `a:blipFill`, clamped to 0..95%. */
@@ -308,7 +318,15 @@ export function parseDrawing(drawing: XmlElement, ctx: DocxContext): ImageNode |
     ctx.diagnostics.warn('UNSUPPORTED_DRAWING', ctx.partPath, 'Drawing without wp:inline or wp:anchor', 'w:drawing');
     return undefined;
   }
-  const blip = findDescendant(container, NS.a, 'blip');
+  // `am3d:model3d` (MS-ODRAWXML §2.31): no 3D pipeline here, so paint its pre-rasterized `raster/a:blip` snapshot.
+  const model3dEl = graphicData === undefined ? undefined : findModel3D(graphicData);
+  const model3d = model3dEl === undefined ? undefined : parseModel3D(model3dEl);
+  const rasterBlip = model3dEl === undefined ? undefined : findDescendant(firstChild(model3dEl, NS.am3d, 'raster') ?? model3dEl, NS.a, 'blip');
+  if (model3d !== undefined && rasterBlip === undefined) {
+    ctx.diagnostics.warn('UNSUPPORTED_DRAWING', ctx.partPath, '3D model without a raster fallback image', 'am3d:model3d');
+    return undefined;
+  }
+  const blip = rasterBlip ?? findDescendant(container, NS.a, 'blip');
   const assetId = blipEmbedId(blip, ctx);
   if (assetId === undefined) {
     if (hoistedTextbox) return undefined;
@@ -635,8 +653,21 @@ function parseAnchoredWpsShape(drawing: XmlElement, ctx: DocxContext): ImageNode
   const { widthPt, heightPt } = readDrawingMeta(anchor);
   if (widthPt === undefined || heightPt === undefined) return undefined;
   const custom = custGeomToPath(custGeom, widthPt, heightPt);
-  const path = custom?.svgPath ?? (prst !== undefined ? presetGeomToPath(prst, widthPt, heightPt, prstGeom) : undefined);
-  if (path === undefined) return undefined;
+  const sketch = findLineSketchStyleProps(spPr);
+  // `lineSketchStyleProps` may store the original geometry when the shape itself carries none.
+  const sketchPrst = sketch?.prstGeom;
+  const basePath =
+    custom?.svgPath ??
+    (prst !== undefined
+      ? presetGeomToPath(prst, widthPt, heightPt, prstGeom)
+      : (() => {
+          const sketchPrstName = getAttr(sketchPrst, null, 'prst');
+          const sketchCust = custGeomToPath(sketch?.custGeom, widthPt, heightPt)?.svgPath;
+          return sketchCust ?? (sketchPrstName !== undefined ? presetGeomToPath(sketchPrstName, widthPt, heightPt, sketchPrst) : undefined);
+        })());
+  if (basePath === undefined) return undefined;
+  // Hand-drawn outline: seeded PRNG ⇒ identical output for identical (path, type, seed) in every viewer.
+  const path = sketch !== undefined && sketch.sketchType !== 'lineSketchNone' ? perturbSvgPathSketchy(basePath, sketch.sketchType, sketch.seed ?? 0) : basePath;
 
   const horizontal = parseAnchorAxis(anchor, 'H');
   const vertical = parseAnchorAxis(anchor, 'V');

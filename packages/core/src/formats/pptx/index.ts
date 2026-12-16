@@ -54,6 +54,7 @@ import { parseTheme, type Theme } from '../ooxml/theme.js';
 import { emuToPt, parseIntAttr, parseOnOffToken } from '../ooxml/units.js';
 import {
   adjustValue,
+  inkAlternateContentFallbackPics,
   parseColorChild,
   parseLineStroke,
   parseLineStyle,
@@ -61,6 +62,8 @@ import {
   parseShapeAppearance,
   parseSmartArtGraphicFrame,
   PML_NS,
+  pptxModel3DRasterRef,
+  pptxPictureBlipCandidates,
   presetGeomToPath,
   resolveFillRef,
   applyGroupToXfrm,
@@ -443,9 +446,15 @@ function parsePicture(
   const spPr = childElements(pic, PML_NS, 'spPr')[0];
   const xfrm = applyGroupToXfrm(resolveXfrm(readPartialXfrm(spPr), parents?.layout?.xfrm, parents?.master?.xfrm), group);
   const blip = findDescendant(pic, NS.a, 'blip');
-  const embed = getAttr(blip, NS.r, 'embed');
-  if (embed === undefined) return undefined;
-  const assetId = loadImageAsset(ctx, embed);
+  let assetId: string | undefined;
+  for (const candidate of pptxPictureBlipCandidates(blip)) {
+    if (candidate.isExternal) continue;
+    const loaded = loadImageAsset(ctx, candidate.relId);
+    if (loaded === undefined) continue;
+    if (candidate.isSvg && ctx.assets[loaded]?.mimeType !== 'image/svg+xml') continue;
+    assetId = loaded;
+    break;
+  }
   if (assetId === undefined) return undefined;
   const cNvPr = findDescendant(pic, PML_NS, 'cNvPr');
   const descr = getAttr(cNvPr, null, 'descr');
@@ -543,6 +552,32 @@ function parseGraphicFrame(
     },
   );
   if (smartArt !== undefined) return smartArt;
+  const model3dRaster = pptxModel3DRasterRef(frame);
+  if (model3dRaster !== undefined && !model3dRaster.isExternal) {
+    const assetId = loadImageAsset(ctx, model3dRaster.relId);
+    if (assetId !== undefined) {
+      const cNvPr = findDescendant(frame, PML_NS, 'cNvPr');
+      const descr = getAttr(cNvPr, null, 'descr');
+      const name = getAttr(cNvPr, null, 'name');
+      const alt = descr !== undefined && descr !== '' ? descr : (name ?? '3D model');
+      return {
+        id: shapeId(frame, ctx),
+        ...xfrm,
+        zIndex,
+        content: {
+          type: 'image',
+          image: {
+            kind: 'image',
+            assetId,
+            alt,
+            ...(xfrm.widthPt > 0 ? { widthPt: xfrm.widthPt } : {}),
+            ...(xfrm.heightPt > 0 ? { heightPt: xfrm.heightPt } : {}),
+            ...(xfrm.rotationDeg !== undefined ? { rotationDeg: xfrm.rotationDeg } : {}),
+          },
+        },
+      };
+    }
+  }
   return undefined;
 }
 
@@ -555,7 +590,19 @@ function walkSpTree(
 ): SlideElement[] {
   const out: SlideElement[] = [];
   for (const child of spTree.children) {
-    if (child.type !== 'element' || child.ns !== PML_NS) continue;
+    if (child.type !== 'element') continue;
+    if (child.ns === NS.mc && child.localName === 'AlternateContent') {
+      const fallbackPics = inkAlternateContentFallbackPics(child);
+      if (fallbackPics !== undefined) {
+        for (const pic of fallbackPics) {
+          if (isShapeHidden(pic)) continue;
+          const el = parsePicture(pic, ctx, zCounter.n++, group);
+          if (el !== undefined) out.push(el);
+        }
+      }
+      continue;
+    }
+    if (child.ns !== PML_NS) continue;
     const z = zCounter.n++;
     switch (child.localName) {
       case 'sp':

@@ -649,6 +649,8 @@ export interface PageSetup {
   readonly footnoteNumFmt?: string;
   /** `w:footnotePr/w:numStart/@w:val`: starting footnote number (default 1). */
   readonly footnoteStart?: number;
+  /** `w:sectPr/w15:footnoteColumns/@w:val` (MS-DOCX §2.2.8): explicit footnote-area column count when > 0. */
+  readonly footnoteColumns?: number;
 }
 
 export interface HeaderFooterSet {

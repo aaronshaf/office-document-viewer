@@ -4,12 +4,13 @@ import { DEFAULT_PAGE_SETUP } from '../../defaults.js';
 import type { BlockNode, BorderEdge, BoxBorders, HeaderFooterSet, PageSetup } from '../../ir/types.js';
 import { sanitizeCssColor } from '../../security/sanitize.js';
 import { NS } from '../../xml/namespaces.js';
-import { childElements, getAttr, parseXml, type XmlElement } from '../../xml/parser.js';
+import { childElements, firstChild, getAttr, getAttrLocal, parseXml, type XmlElement } from '../../xml/parser.js';
 import { resolveColor, type Theme } from '../ooxml/theme.js';
 import { parseIntAttr, parseToggleAttr, twipsToPt } from '../ooxml/units.js';
 import { wAttr, wChild } from '../ooxml/wml.js';
 import { withPart, type DocxContext, type NoteNumbering, type NoteProps } from './context.js';
 import { parseBorderEdge } from './styles.js';
+import { applyWordExtensionMarkup } from './wordExtensions.js';
 
 /**
  * ECMA-376 Part 1 §17.6.4: when `w:equalWidth` is false and `w:col` children specify `@w:space`,
@@ -223,6 +224,16 @@ export function parseSectPr(sectPr: XmlElement | undefined, evenAndOddHeaders = 
   const numFmt = wAttr(pgNumType, 'fmt');
   const vAlign = wAttr(wChild(sectPr, 'vAlign'), 'val');
   const verticalAlign = vAlign === 'top' || vAlign === 'center' || vAlign === 'bottom' || vAlign === 'both' ? vAlign : undefined;
+  const footnoteColumnsEl = firstChild(sectPr, NS.w15, 'footnoteColumns') ?? firstChild(sectPr, undefined, 'footnoteColumns');
+  const footnoteColumnsRaw =
+    footnoteColumnsEl === undefined
+      ? undefined
+      : getAttr(footnoteColumnsEl, NS.w, 'val') ?? getAttr(footnoteColumnsEl, NS.w15, 'val') ?? getAttrLocal(footnoteColumnsEl, 'val');
+  const footnoteColumnsParsed = footnoteColumnsRaw === undefined ? undefined : Number.parseInt(footnoteColumnsRaw, 10);
+  const footnoteColumns =
+    footnoteColumnsParsed !== undefined && Number.isFinite(footnoteColumnsParsed) && footnoteColumnsParsed > 0
+      ? footnoteColumnsParsed
+      : undefined;
   const pageBorders = parsePageBorders(wChild(sectPr, 'pgBorders'), extras.theme);
   const docGrid = wChild(sectPr, 'docGrid');
   const gridTypeRaw = wAttr(docGrid, 'type');
@@ -271,6 +282,7 @@ export function parseSectPr(sectPr: XmlElement | undefined, evenAndOddHeaders = 
       ...(defaultTabStopPt !== undefined ? { defaultTabStopPt } : {}),
       ...settingsFlags,
       ...footnoteLayout,
+      ...(footnoteColumns !== undefined ? { footnoteColumns } : {}),
     },
     headerRefs: readRefs(sectPr, 'headerReference'),
     footerRefs: readRefs(sectPr, 'footerReference'),
@@ -289,6 +301,7 @@ function loadPart(relId: string, ctx: DocxContext, parseBlocks: BlockParser): Bl
   const cached = ctx.headerFooterCache.get(path);
   if (cached) return cached;
   const root = parseXml(getPartText(ctx.archive, path), path);
+  applyWordExtensionMarkup(root);
   const partCtx = withPart(ctx, path, readRelationships(ctx.archive, path));
   const blocks = parseBlocks(root, partCtx);
   ctx.headerFooterCache.set(path, blocks);

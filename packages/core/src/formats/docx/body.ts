@@ -2,12 +2,17 @@ import type { Archive } from '../../archive/zip.js';
 import { getPartText, hasPart, tryGetPartText } from '../../archive/zip.js';
 import type { BlockNode, InlineNode, RubyNode } from '../../ir/types.js';
 import { NS } from '../../xml/namespaces.js';
-import { childElements, getAttr, parseXml, textContent, type XmlElement, type XmlNode } from '../../xml/parser.js';
+import { childElements, firstChild, getAttr, parseXml, textContent, type XmlElement, type XmlNode } from '../../xml/parser.js';
 import { parseIntAttr, parseToggleAttr } from '../ooxml/units.js';
 import { wAttr, wChild } from '../ooxml/wml.js';
 import { parseCustomXmlItemProps } from './bibliography.js';
 import { storeItemGuidsMatch } from './modern.js';
 import type { ParsePropsOptions } from './styles.js';
+import {
+  parseRichTextBindingFragment,
+  parseSdtExtensions,
+  unescapeRichTextDataBinding,
+} from './wordExtensions.js';
 
 export type { ParsePropsOptions };
 
@@ -266,6 +271,17 @@ function setChildren(el: XmlElement, children: readonly XmlNode[]): void {
   (el as MutableEl).children = [...children];
 }
 
+/** Children of an unescaped rich-text WML fragment, ready to drop into `w:sdtContent`. */
+function richTextBindingChildren(fragment: XmlElement, inline: boolean): XmlNode[] {
+  const body = fragment.localName === 'document' ? firstChild(fragment, NS.w, 'body') : undefined;
+  const root = body ?? fragment;
+  if (root.localName === 'sdtContent') return [...root.children];
+  if (inline && root.localName === 'p') {
+    return root.children.filter((c): c is XmlElement => c.type === 'element' && c.ns === NS.w && c.localName === 'r');
+  }
+  return [root];
+}
+
 function ensureSdtContent(sdt: XmlElement): XmlElement {
   const existing = wChild(sdt, 'sdtContent');
   if (existing !== undefined) return existing;
@@ -289,7 +305,8 @@ export function applyCustomXmlDataBindings(root: XmlElement, archive: Archive): 
     const nextInsideParagraph = insideParagraph || (el.ns === NS.w && el.localName === 'p');
     if (el.ns === NS.w && el.localName === 'sdt') {
       const sdtPr = wChild(el, 'sdtPr');
-      const binding = parseSdtDataBinding(sdtPr);
+      const sdtExt = parseSdtExtensions(sdtPr);
+      const binding = sdtExt.dataBinding ?? parseSdtDataBinding(sdtPr);
       const content = wChild(el, 'sdtContent');
       if (
         binding?.storeItemID !== undefined &&
@@ -302,8 +319,26 @@ export function applyCustomXmlDataBindings(root: XmlElement, archive: Archive): 
           payload === undefined ? undefined : resolveDataBindingXpath(payload, binding.xpath, binding.prefixMappings);
         if (value !== undefined) {
           const slot = ensureSdtContent(el);
-          setChildren(slot, [wmlBoundText(value, nextInsideParagraph)]);
-          filled += 1;
+          const rich = sdtExt.dataBinding?.richText === true;
+          if (rich) {
+            const fragment = parseRichTextBindingFragment(unescapeRichTextDataBinding(value));
+            if (fragment !== undefined) {
+              const injected = richTextBindingChildren(fragment, nextInsideParagraph);
+              if (injected.length > 0) {
+                setChildren(slot, injected);
+                filled += 1;
+              } else {
+                setChildren(slot, [wmlBoundText(value, nextInsideParagraph)]);
+                filled += 1;
+              }
+            } else {
+              setChildren(slot, [wmlBoundText(value, nextInsideParagraph)]);
+              filled += 1;
+            }
+          } else {
+            setChildren(slot, [wmlBoundText(value, nextInsideParagraph)]);
+            filled += 1;
+          }
         }
       }
     }
