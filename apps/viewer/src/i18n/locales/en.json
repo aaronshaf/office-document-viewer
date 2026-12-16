@@ -70,6 +70,24 @@
     "unlock": "Unlock",
     "unlocking": "Unlocking…"
   },
+  "errors": {
+    "load": {
+      "emptyPath": "Enter a document path or URL.",
+      "invalidUrl": "\"{{value}}\" is not a valid URL or path.",
+      "unsupportedProtocol": "Only http(s) URLs and paths on this site can be opened.",
+      "unreachableSameSite": "Could not reach {{path}} on this site. Check that the server is running and try again.",
+      "unreachableCrossOrigin": "Your browser could not load {{host}}. Remote servers must allow cross-origin requests (CORS). Download the file and drop it here instead.",
+      "notFound": "No document was found at {{url}}.",
+      "httpStatus": "The server responded with HTTP {{status}} for {{url}}.",
+      "htmlResponse": "No document was found at {{url}} (the server returned an HTML page instead of a document).",
+      "invalidDocument": "\"{{name}}\" could not be opened. It is not a valid or supported document ({{reason}}).",
+      "corruptDocument": "\"{{name}}\" could not be opened. The file may be corrupt."
+    },
+    "password": {
+      "wrongPassword": "That password did not unlock this document. Check it and try again.",
+      "unreadable": "\"{{name}}\" was unlocked but could not be opened. It may be corrupt or unsupported."
+    }
+  },
   "viewer": {
     "menu": {
       "file": "File",

@@ -652,6 +652,11 @@ function readPageStart(page: PaginatedPage): PageStartKind | undefined {
   return value === 'soft' || value === 'hard' ? value : undefined;
 }
 
+function readEndnotesAppendix(page: PaginatedPage): boolean {
+  if (!('endnotesAppendix' in page)) return false;
+  return (page as PaginatedPage & { readonly endnotesAppendix?: unknown }).endnotesAppendix === true;
+}
+
 function firstBodyBlock(page: PaginatedPage): BlockNode | undefined {
   if (page.slices !== undefined) {
     for (const slice of page.slices) {
@@ -824,8 +829,13 @@ function renderPaginated(doc: PaginatedDocumentIR, ctx: RenderContext): string {
               (s) => s.columnFootnoteSplitIndex !== undefined && s.pageSetup.columns > 1,
             )
           : -1;
+      const endnoteAppendixEntries = readEndnotesAppendix(page)
+        ? Object.values(footnotes).filter((entry) => entry.kind === 'endnote')
+        : [];
       const bodyContentHtml = withBodyLineNumbers(ctx, () =>
-        page.slices !== undefined && page.slices.length > 0
+        endnoteAppendixEntries.length > 0
+          ? `<aside class="odv-endnotes" aria-label="Endnotes"><h2 class="odv-notes-heading">Endnotes</h2><ol>${renderFootnoteListItems(endnoteAppendixEntries, pageCtx, documentMarkers)}</ol></aside>`
+          : page.slices !== undefined && page.slices.length > 0
           ? page.slices
               .map((slice, idx) => {
                 if (idx === colFnSliceIdx && slice.columnFootnoteSplitIndex !== undefined) {
@@ -898,8 +908,9 @@ function renderPaginated(doc: PaginatedDocumentIR, ctx: RenderContext): string {
     .join('');
 
   const endnotes = Object.values(footnotes).filter((entry) => entry.kind === 'endnote');
+  const endnotesPaginatedOnPages = doc.pages.some((page) => readEndnotesAppendix(page));
   const endnotesHtml =
-    endnotes.length > 0
+    endnotes.length > 0 && !endnotesPaginatedOnPages
       ? `<aside class="odv-endnotes" aria-label="Endnotes"><h2 class="odv-notes-heading">Endnotes</h2><ol>${renderFootnoteListItems(endnotes, ctx, documentMarkers)}</ol></aside>`
       : '';
   return `<div class="odv-mode-paginated"${langAttr(doc.source.metadata.language)}>${pages}${endnotesHtml}</div>`;

@@ -24,7 +24,7 @@ import {
 } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, isAbsolute, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import {
   computeDocumentIntegrity,
@@ -149,8 +149,17 @@ export interface VisualParityOptions {
   readonly ssimDpi?: number;
   /** Cap the number of pages rasterized for SSIM per document (default 5). */
   readonly maxPages?: number;
+  /**
+   * Sample specific pages for SSIM (`first,mid,last` and/or 1-based page numbers).
+   * When set, rasterizes only these indices instead of `1..maxPages`.
+   */
+  readonly samplePages?: string;
+  /** Inject local `@fontsource` metric-twin `@font-face` rules into headless Chromium capture. */
+  readonly withMetricFonts?: boolean;
   /** Optional explicit list of corpus-relative labels or absolute paths to compare. */
   readonly files?: readonly string[];
+  /** Predefined corpus suite (`pdfjs` → committed Mozilla PDF.js parity fixtures). */
+  readonly suite?: 'pdfjs';
 }
 
 /** Default DPI for print/PDF visual SSIM (matches oracle page PNGs). */
@@ -158,11 +167,68 @@ export const VISUAL_SSIM_DPI = 96;
 /** Default max pages rasterized per document for SSIM comparison. */
 export const VISUAL_SSIM_MAX_PAGES = 5;
 
+/** Corpus-relative labels for every committed PDF under `corpus/pdfjs/`. */
+export function pdfjsSuiteLabels(): string[] {
+  const dir = join(corpusDir, 'pdfjs');
+  if (!existsSync(dir)) return [];
+  return readdirSync(dir)
+    .filter((name) => name.endsWith('.pdf'))
+    .sort()
+    .map((name) => `pdfjs/${name}`);
+}
+
 // ---------------------------------------------------------------------------
 // Pure helpers (unit-tested without LibreOffice)
 // ---------------------------------------------------------------------------
 
 /** Reads `Pages:` from `pdfinfo` output. Returns `null` when the line is missing or malformed. */
+/**
+ * Resolves 0-based sorted unique page indices in `[0, totalPages - 1]`.
+ * Supports `first`, `mid`, `last`, and explicit 1-based page numbers (clamped, deduped).
+ */
+export function selectSamplePageIndices(totalPages: number, spec: string): number[] {
+  if (!Number.isInteger(totalPages) || totalPages < 1) {
+    throw new Error(`totalPages must be a positive integer, got ${totalPages}`);
+  }
+  const maxIndex = totalPages - 1;
+  const tokens = spec
+    .split(',')
+    .map((s) => s.trim().toLowerCase())
+    .filter((s) => s.length > 0);
+  const indices = new Set<number>();
+  for (const token of tokens) {
+    if (token === 'first') {
+      indices.add(0);
+    } else if (token === 'mid') {
+      indices.add(Math.floor(maxIndex / 2));
+    } else if (token === 'last') {
+      indices.add(maxIndex);
+    } else {
+      const pageNum = Number(token);
+      if (!Number.isInteger(pageNum) || pageNum < 1) {
+        throw new Error(`Invalid sample page token "${token}" in spec "${spec}"`);
+      }
+      if (pageNum <= totalPages) {
+        indices.add(pageNum - 1);
+      }
+    }
+  }
+  return [...indices].sort((a, b) => a - b);
+}
+
+/** Chooses raster indices: explicit `pageIndices` win, else `0..min(total, maxPages)-1`. */
+export function resolveRasterPageIndices(
+  totalPages: number,
+  maxPages?: number,
+  pageIndices?: readonly number[],
+): number[] {
+  if (pageIndices !== undefined && pageIndices.length > 0) {
+    return pageIndices.filter((i) => i >= 0 && i < totalPages);
+  }
+  const limit = maxPages !== undefined ? Math.min(totalPages, maxPages) : totalPages;
+  return Array.from({ length: limit }, (_, i) => i);
+}
+
 export function parsePdfPageCount(pdfinfoOutput: string): number | null {
   const match = /^Pages:\s+(\d+)\s*$/m.exec(pdfinfoOutput);
   if (match === null) return null;
@@ -402,11 +468,21 @@ export function parseVisualParityArgv(argv: readonly string[]): VisualParityOpti
     ssimFloor?: number;
     ssimDpi?: number;
     maxPages?: number;
+    samplePages?: string;
+    withMetricFonts?: boolean;
     files?: readonly string[];
+    suite?: 'pdfjs';
   } = {};
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i];
-    if (arg === '--ssim-floor') {
+    if (arg === '--suite') {
+      const raw = argv[i + 1];
+      if (raw !== 'pdfjs') {
+        throw new Error('--suite must be "pdfjs"');
+      }
+      options.suite = 'pdfjs';
+      i += 1;
+    } else if (arg === '--ssim-floor') {
       const raw = argv[i + 1];
       if (raw === undefined) throw new Error('--ssim-floor requires a numeric argument in [0, 1]');
       const n = Number(raw);
@@ -431,6 +507,17 @@ export function parseVisualParityArgv(argv: readonly string[]): VisualParityOpti
       }
       options.maxPages = n;
       i += 1;
+    } else if (arg === '--sample-pages') {
+      const raw = argv[i + 1];
+      if (raw === undefined || raw.trim() === '') {
+        throw new Error('--sample-pages requires a comma-separated page spec (e.g. first,mid,last or 1,5,15)');
+      }
+      options.samplePages = raw.trim();
+      i += 1;
+    } else if (arg === '--with-metric-fonts') {
+      options.withMetricFonts = true;
+    } else if (arg === '--no-metric-fonts') {
+      options.withMetricFonts = false;
     } else if (arg === '--files') {
       const raw = argv[i + 1];
       if (raw === undefined || raw.trim() === '') {
@@ -444,6 +531,101 @@ export function parseVisualParityArgv(argv: readonly string[]): VisualParityOpti
     }
   }
   return options;
+}
+
+const METRIC_FONT_PACKAGES: readonly {
+  readonly pkg: string;
+  readonly family: string;
+  readonly weights: readonly (readonly [suffix: string, weight: number, style: 'normal' | 'italic'])[];
+}[] = [
+  {
+    pkg: 'carlito',
+    family: 'Carlito',
+    weights: [
+      ['latin-400-normal', 400, 'normal'],
+      ['latin-400-italic', 400, 'italic'],
+      ['latin-700-normal', 700, 'normal'],
+      ['latin-700-italic', 700, 'italic'],
+    ],
+  },
+  {
+    pkg: 'caladea',
+    family: 'Caladea',
+    weights: [
+      ['latin-400-normal', 400, 'normal'],
+      ['latin-400-italic', 400, 'italic'],
+      ['latin-700-normal', 700, 'normal'],
+      ['latin-700-italic', 700, 'italic'],
+    ],
+  },
+  {
+    pkg: 'tinos',
+    family: 'Tinos',
+    weights: [
+      ['latin-400-normal', 400, 'normal'],
+      ['latin-400-italic', 400, 'italic'],
+      ['latin-700-normal', 700, 'normal'],
+      ['latin-700-italic', 700, 'italic'],
+    ],
+  },
+  {
+    pkg: 'inter',
+    family: 'Inter',
+    weights: [
+      ['latin-400-normal', 400, 'normal'],
+      ['latin-400-italic', 400, 'italic'],
+      ['latin-700-normal', 700, 'normal'],
+      ['latin-700-italic', 700, 'italic'],
+    ],
+  },
+  {
+    pkg: 'eb-garamond',
+    family: 'EB Garamond',
+    weights: [
+      ['latin-400-normal', 400, 'normal'],
+      ['latin-400-italic', 400, 'italic'],
+      ['latin-700-normal', 700, 'normal'],
+      ['latin-700-italic', 700, 'italic'],
+    ],
+  },
+  {
+    pkg: 'stix-two-text',
+    family: 'STIX Two Text',
+    weights: [
+      ['latin-400-normal', 400, 'normal'],
+      ['latin-400-italic', 400, 'italic'],
+      ['latin-700-normal', 700, 'normal'],
+      ['latin-700-italic', 700, 'italic'],
+    ],
+  },
+  {
+    pkg: 'stix-two-math',
+    family: 'STIX Two Math',
+    weights: [['latin-400-normal', 400, 'normal']],
+  },
+];
+
+function viewerFontsourceRoot(): string {
+  return join(packageRoot, '../../apps/viewer/node_modules/@fontsource');
+}
+
+/**
+ * Builds `file://` `@font-face` rules for installed viewer `@fontsource` metric twins (fail-soft per file).
+ */
+export function buildMetricFontFaceCss(root: string = viewerFontsourceRoot()): string {
+  const rules: string[] = [];
+  for (const { pkg, family, weights } of METRIC_FONT_PACKAGES) {
+    for (const [fileStem, weight, style] of weights) {
+      const woff2 = join(root, pkg, 'files', `${pkg}-${fileStem}.woff2`);
+      if (!existsSync(woff2)) continue;
+      const url = pathToFileURL(woff2).href;
+      const escapedFamily = family.replace(/'/g, "\\'");
+      rules.push(
+        `@font-face{font-family:'${escapedFamily}';font-style:${style};font-weight:${weight};font-display:swap;src:url('${url}') format('woff2');}`,
+      );
+    }
+  }
+  return rules.join('\n');
 }
 
 function findHeadlessChromium(): string | null {
@@ -468,28 +650,46 @@ function findHeadlessChromium(): string | null {
   return null;
 }
 
-/** Reference PDF pages as PNG bytes via `pdftoppm` (up to `maxPages` when set); `undefined` when conversion fails. */
+/** Reference PDF pages as PNG bytes via `pdftoppm`; `undefined` when conversion fails. */
 export function libreOfficePdfPagePngs(
   pdfPath: string,
   dpi: number = VISUAL_SSIM_DPI,
   maxPages?: number,
+  pageIndices?: readonly number[],
 ): Uint8Array[] | undefined {
+  const pageCountOut = execFileSync('pdfinfo', [pdfPath], { encoding: 'utf8' });
+  const totalPages = parsePdfPageCount(pageCountOut) ?? 0;
+  const indices = resolveRasterPageIndices(totalPages > 0 ? totalPages : maxPages ?? 1, maxPages, pageIndices);
+  if (indices.length === 0) return [];
+
   const work = mkdtempSync(join(tmpdir(), 'odv-lo-png-'));
-  const prefix = join(work, 'page');
+  const pngs: Uint8Array[] = [];
   try {
-    const args = ['-png', '-cropbox', '-r', String(dpi)];
-    if (maxPages !== undefined && maxPages >= 1) {
-      args.push('-f', '1', '-l', String(maxPages));
+    for (const pageIndex of indices) {
+      const page1 = pageIndex + 1;
+      const prefix = join(work, `ref-p${page1}`);
+      execFileSync(
+        'pdftoppm',
+        [
+          '-png',
+          '-cropbox',
+          '-r',
+          String(dpi),
+          '-f',
+          String(page1),
+          '-l',
+          String(page1),
+          '-singlefile',
+          pdfPath,
+          prefix,
+        ],
+        { stdio: 'pipe', timeout: 120000 },
+      );
+      const pngPath = `${prefix}.png`;
+      if (!existsSync(pngPath)) return undefined;
+      pngs.push(new Uint8Array(readFileSync(pngPath)));
     }
-    args.push(pdfPath, prefix);
-    execFileSync('pdftoppm', args, {
-      stdio: 'pipe',
-      timeout: 120000,
-    });
-    const names = readdirSync(work)
-      .filter((f) => f.startsWith('page-') && f.endsWith('.png'))
-      .sort();
-    return names.map((name) => new Uint8Array(readFileSync(join(work, name))));
+    return pngs;
   } catch {
     return undefined;
   } finally {
@@ -506,11 +706,12 @@ function buildInlineAssetUrls(assets: Readonly<Record<string, { readonly mimeTyp
   return map;
 }
 
-function wrapPaginatedPrintHtml(doc: FlowDocumentIR, paginated: PaginatedDocumentIR): string {
+function wrapPaginatedPrintHtml(doc: FlowDocumentIR, paginated: PaginatedDocumentIR, metricFontCss = ''): string {
   const assetUrls = buildInlineAssetUrls(doc.assets);
   const { html } = renderDocumentToHtml(doc, { mode: 'paginated', paginated, theme: 'light', assetUrls });
   const css = getBaseStylesheet('light');
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"/><style>
+${metricFontCss}
 ${css}
 html,body{margin:0;padding:0;background:#fff;overflow:hidden;}
 .odv-root,.odv-mode-paginated,.odv-mode-page-sheet{margin:0 !important;padding:0 !important;gap:0 !important;background:#fff !important;align-items:flex-start !important;}
@@ -518,12 +719,13 @@ html,body{margin:0;padding:0;background:#fff;overflow:hidden;}
 </style></head><body><div class="odv-root" data-format="${doc.format}">${html}</div></body></html>`;
 }
 
-function wrapPdfSinglePageHtml(doc: PdfDocumentIR, pageIndex: number): string {
+function wrapPdfSinglePageHtml(doc: PdfDocumentIR, pageIndex: number, metricFontCss = ''): string {
   const single: PdfDocumentIR = { ...doc, pages: [doc.pages[pageIndex]!] };
   const assetUrls = buildInlineAssetUrls(doc.assets);
   const { html } = renderDocumentToHtml(single, { mode: 'page-sheet', theme: 'light', assetUrls });
   const css = getBaseStylesheet('light');
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"/><style>
+${metricFontCss}
 ${css}
 html,body{margin:0;padding:0;background:#fff;overflow:hidden;}
 .odv-root,.odv-mode-paginated,.odv-mode-page-sheet{margin:0 !important;padding:0 !important;gap:0 !important;background:#fff !important;align-items:flex-start !important;}
@@ -576,12 +778,13 @@ html,body{margin:0;padding:0;background:#fff;overflow:hidden;}
 </script></body></html>`;
 }
 
-function wrapSlideSingleHtml(doc: PresentationIR, slideIndex: number): string {
+function wrapSlideSingleHtml(doc: PresentationIR, slideIndex: number, metricFontCss = ''): string {
   const single: PresentationIR = { ...doc, slides: [doc.slides[slideIndex]!] };
   const assetUrls = buildInlineAssetUrls(doc.assets);
   const { html } = renderDocumentToHtml(single, { theme: 'light', assetUrls });
   const css = getBaseStylesheet('light');
   return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"/><style>
+${metricFontCss}
 ${css}
 html,body{margin:0;padding:0;background:#fff;overflow:hidden;}
 .odv-root,.odv-deck,.odv-slide-stage,.odv-slide-frame{margin:0 !important;padding:0 !important;gap:0 !important;background:#fff !important;width:100% !important;max-width:none !important;}
@@ -644,13 +847,18 @@ export function captureOdvPaginatedPagePngs(
   paginated: PaginatedDocumentIR,
   dpi: number = VISUAL_SSIM_DPI,
   maxPages?: number,
+  pageIndices?: readonly number[],
+  metricFontCss = '',
 ): Uint8Array[] | undefined {
-  const limit = maxPages !== undefined ? Math.min(paginated.pages.length, maxPages) : paginated.pages.length;
-  const items = paginated.pages.slice(0, limit).map((page) => ({
-    html: wrapPaginatedPrintHtml(doc, { source: paginated.source, pages: [page] }),
-    widthPt: page.pageSetup.widthPt,
-    heightPt: page.pageSetup.heightPt,
-  }));
+  const indices = resolveRasterPageIndices(paginated.pages.length, maxPages, pageIndices);
+  const items = indices.map((pageIndex) => {
+    const page = paginated.pages[pageIndex]!;
+    return {
+      html: wrapPaginatedPrintHtml(doc, { source: paginated.source, pages: [page] }, metricFontCss),
+      widthPt: page.pageSetup.widthPt,
+      heightPt: page.pageSetup.heightPt,
+    };
+  });
   return captureHtmlPages(items, dpi);
 }
 
@@ -659,13 +867,18 @@ export function captureOdvPdfPagePngs(
   doc: PdfDocumentIR,
   dpi: number = VISUAL_SSIM_DPI,
   maxPages?: number,
+  pageIndices?: readonly number[],
+  metricFontCss = '',
 ): Uint8Array[] | undefined {
-  const limit = maxPages !== undefined ? Math.min(doc.pages.length, maxPages) : doc.pages.length;
-  const items = doc.pages.slice(0, limit).map((page, index) => ({
-    html: wrapPdfSinglePageHtml(doc, index),
-    widthPt: page.widthPt,
-    heightPt: page.heightPt,
-  }));
+  const indices = resolveRasterPageIndices(doc.pages.length, maxPages, pageIndices);
+  const items = indices.map((index) => {
+    const page = doc.pages[index]!;
+    return {
+      html: wrapPdfSinglePageHtml(doc, index, metricFontCss),
+      widthPt: page.widthPt,
+      heightPt: page.heightPt,
+    };
+  });
   return captureHtmlPages(items, dpi);
 }
 
@@ -674,10 +887,12 @@ export function captureOdvSlidePngs(
   doc: PresentationIR,
   dpi: number = VISUAL_SSIM_DPI,
   maxPages?: number,
+  pageIndices?: readonly number[],
+  metricFontCss = '',
 ): Uint8Array[] | undefined {
-  const limit = maxPages !== undefined ? Math.min(doc.slides.length, maxPages) : doc.slides.length;
-  const items = doc.slides.slice(0, limit).map((_, index) => ({
-    html: wrapSlideSingleHtml(doc, index),
+  const indices = resolveRasterPageIndices(doc.slides.length, maxPages, pageIndices);
+  const items = indices.map((index) => ({
+    html: wrapSlideSingleHtml(doc, index, metricFontCss),
     widthPt: doc.slideWidthPt,
     heightPt: doc.slideHeightPt,
   }));
@@ -708,8 +923,21 @@ function firstPagePreview(pdfPath: string): string | undefined {
 // Runner
 // ---------------------------------------------------------------------------
 
+export interface VisualMeasureOptions {
+  readonly maxPages: number;
+  readonly samplePages?: string;
+  readonly withMetricFonts?: boolean;
+}
+
 /** Measures one document (DOCX, ODT, PDF, PPTX, or ODP). Never throws for a missing tool. */
-async function measureDocument(label: string, tools: VisualTools, ssimDpi: number, maxPages: number): Promise<VisualRow> {
+async function measureDocument(
+  label: string,
+  tools: VisualTools,
+  ssimDpi: number,
+  measure: VisualMeasureOptions,
+): Promise<VisualRow> {
+  const { maxPages, samplePages: samplePagesSpec } = measure;
+  const metricFontCss = measure.withMetricFonts === true ? buildMetricFontFaceCss() : '';
   const filePath = isAbsolute(label) ? label : join(corpusDir, label);
   const bytes = readFileSync(filePath);
   const ext = label.slice(label.lastIndexOf('.')).toLowerCase();
@@ -775,19 +1003,30 @@ async function measureDocument(label: string, tools: VisualTools, ssimDpi: numbe
   if (!tools.pdftoppm) notes.push('pdftoppm not installed: no page preview');
   if (doc.kind !== 'pdf' && pdf.cached) notes.push('LibreOffice PDF from cache');
 
+  const rasterTotal =
+    doc.kind === 'flow' && paginated !== undefined
+      ? Math.min(loPages, paginated.pages.length)
+      : doc.kind === 'pdf'
+        ? Math.min(loPages, doc.pages.length)
+        : doc.kind === 'presentation'
+          ? Math.min(loPages, doc.slides.length)
+          : loPages;
+  const pageIndices =
+    samplePagesSpec !== undefined ? selectSamplePageIndices(rasterTotal, samplePagesSpec) : undefined;
+
   let pageSsim: readonly number[] | undefined;
   let odvPreviewPngBase64: string | undefined;
   let diffPreviewPngBase64: string | undefined;
   if (tools.pdftoppm) {
-    const refPngs = libreOfficePdfPagePngs(pdf.pdfPath, ssimDpi, maxPages);
+    const refPngs = libreOfficePdfPagePngs(pdf.pdfPath, ssimDpi, maxPages, pageIndices);
     const odvPngs =
       refPngs !== undefined
         ? doc.kind === 'flow' && paginated !== undefined
-          ? captureOdvPaginatedPagePngs(doc, paginated, ssimDpi, maxPages)
+          ? captureOdvPaginatedPagePngs(doc, paginated, ssimDpi, maxPages, pageIndices, metricFontCss)
           : doc.kind === 'pdf'
-            ? captureOdvPdfPagePngs(doc, ssimDpi, maxPages)
+            ? captureOdvPdfPagePngs(doc, ssimDpi, maxPages, pageIndices, metricFontCss)
             : doc.kind === 'presentation'
-              ? captureOdvSlidePngs(doc, ssimDpi, maxPages)
+              ? captureOdvSlidePngs(doc, ssimDpi, maxPages, pageIndices, metricFontCss)
               : undefined
         : undefined;
     if (refPngs !== undefined && odvPngs !== undefined && refPngs.length > 0 && odvPngs.length > 0) {
@@ -827,6 +1066,9 @@ function aggregateRunSsim(rows: readonly VisualRow[]): { meanSsim?: number; minS
   return summary === undefined ? {} : summary;
 }
 
+/** Default metric-font injection: opt-in until a run proves mean SSIM gain without flagship regressions. */
+export const VISUAL_DEFAULT_WITH_METRIC_FONTS = false;
+
 export async function runVisualParity(
   labels: readonly string[] = VISUAL_DOCUMENTS,
   options: VisualParityOptions = {},
@@ -834,10 +1076,16 @@ export async function runVisualParity(
   const tools = probeTools();
   const ssimDpi = options.ssimDpi ?? VISUAL_SSIM_DPI;
   const maxPages = options.maxPages ?? VISUAL_SSIM_MAX_PAGES;
+  const withMetricFonts = options.withMetricFonts ?? VISUAL_DEFAULT_WITH_METRIC_FONTS;
+  const measure: VisualMeasureOptions = {
+    maxPages,
+    ...(options.samplePages !== undefined ? { samplePages: options.samplePages } : {}),
+    withMetricFonts,
+  };
   const targets = options.files ?? labels;
   const rows: VisualRow[] = [];
   for (const label of targets) {
-    rows.push(await measureDocument(label, tools, ssimDpi, maxPages));
+    rows.push(await measureDocument(label, tools, ssimDpi, measure));
   }
   const summary = summarizeVisual(rows);
   mkdirSync(cacheDir, { recursive: true });
@@ -874,7 +1122,8 @@ export function ssimFloorFailures(result: VisualDiffResult, floor: number): stri
 
 export async function main(argv: readonly string[] = process.argv.slice(2)): Promise<number> {
   const options = parseVisualParityArgv(argv);
-  const result = await runVisualParity(VISUAL_DOCUMENTS, options);
+  const defaultLabels = options.suite === 'pdfjs' ? pdfjsSuiteLabels() : [...VISUAL_DOCUMENTS];
+  const result = await runVisualParity(defaultLabels, options);
   for (const r of result.rows) {
     console.log(
       `VISUAL\t${r.label}\todvPages=${r.odvPages}\todvContentPages=${r.odvContentPages}\tloPages=${r.loPages ?? 'null'}\t` +

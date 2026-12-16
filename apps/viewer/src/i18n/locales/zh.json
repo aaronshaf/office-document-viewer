@@ -70,6 +70,24 @@
     "unlock": "解锁",
     "unlocking": "正在解锁…"
   },
+  "errors": {
+    "load": {
+      "emptyPath": "请输入文档路径或 URL。",
+      "invalidUrl": "“{{value}}”不是有效的 URL 或路径。",
+      "unsupportedProtocol": "只能打开 http(s) URL 以及本站点内的路径。",
+      "unreachableSameSite": "无法访问本站点上的 {{path}}。请检查服务器是否正在运行,然后重试。",
+      "unreachableCrossOrigin": "浏览器无法加载 {{host}}。远程服务器必须允许跨域请求(CORS)。请改为下载该文件并拖放到此处。",
+      "notFound": "在 {{url}} 未找到文档。",
+      "httpStatus": "服务器针对 {{url}} 返回了 HTTP {{status}}。",
+      "htmlResponse": "在 {{url}} 未找到文档(服务器返回的是 HTML 页面而不是文档)。",
+      "invalidDocument": "“{{name}}”无法打开。它不是有效或受支持的文档({{reason}})。",
+      "corruptDocument": "“{{name}}”无法打开。文件可能已损坏。"
+    },
+    "password": {
+      "wrongPassword": "该密码无法解锁此文档。请检查后重试。",
+      "unreadable": "“{{name}}”已解锁,但无法打开。它可能已损坏或不受支持。"
+    }
+  },
   "viewer": {
     "menu": {
       "file": "文件",

@@ -568,3 +568,67 @@ test.describe('text size controls', () => {
     await expect(popover.getByTestId('display-text-readout')).toHaveText('100%');
   });
 });
+
+test.describe('phone 390×844 landing, status and viewer', () => {
+  test('Landing renders cleanly in Spanish and RTL Arabic with zero horizontal overflow and no serious axe violations', async ({
+    page,
+  }) => {
+    test.skip(!isMobile(page), 'phone viewport only');
+    expect(page.viewportSize()).toEqual({ width: 390, height: 844 });
+
+    for (const code of ['es', 'ar'] as const) {
+      await page.goto('/');
+      await page.getByTestId('language-selector').selectOption(code);
+      await expect(page.locator('html')).toHaveAttribute('lang', code);
+      await expect(page.locator('html')).toHaveAttribute('dir', code === 'ar' ? 'rtl' : 'ltr');
+      await expect(page.getByTestId('language-selector')).toHaveValue(code);
+      // Sample names are document titles, so this check holds in every UI language.
+      await expect(page.getByRole('button', { name: /IEEE Transactions Two-Column/ })).toBeVisible();
+      await expectNoHorizontalPageOverflow(page);
+      await expectNoSeriousAxeViolations(page, `landing (${code}) at 390x844`);
+    }
+  });
+
+  test('StatusPage (/status) renders at 390×844 with zero horizontal overflow and no serious axe violations', async ({
+    page,
+  }) => {
+    test.skip(!isMobile(page), 'phone viewport only');
+    expect(page.viewportSize()).toEqual({ width: 390, height: 844 });
+
+    await page.goto('/status');
+    await expect(page.getByRole('heading', { name: 'Status' })).toBeVisible();
+    await expect(page.locator('table tbody tr').first()).not.toContainText('Loading report');
+    await expectNoHorizontalPageOverflow(page);
+    await expectNoSeriousAxeViolations(page, 'status page at 390x844');
+  });
+
+  test('Viewer on phone: More sheet → Display & Theme toggles theme, and Escape closes cleanly', async ({
+    page,
+  }) => {
+    test.skip(!isMobile(page), 'phone viewport only');
+    expect(page.viewportSize()).toEqual({ width: 390, height: 844 });
+    await openDocument(page, 'english-en.docx');
+
+    await page.getByTestId('mobile-more-button').click();
+    await expect(page.getByTestId('mobile-more-sheet')).toBeVisible();
+    await page.getByTestId('display-menu-button').click();
+
+    const popover = page.getByTestId('display-popover');
+    await expect(popover).toBeVisible();
+    await popover.getByTestId('theme-dark').click();
+    await expect(popover.getByTestId('theme-dark')).toHaveAttribute('aria-pressed', 'true');
+    await popover.getByTestId('theme-light').click();
+    await expect(popover.getByTestId('theme-light')).toHaveAttribute('aria-pressed', 'true');
+    await expectNoHorizontalPageOverflow(page);
+
+    await page.keyboard.press('Escape');
+    await expect(popover).toHaveCount(0);
+
+    // Reopen the More sheet and confirm Escape dismisses it too.
+    await page.getByTestId('mobile-more-button').click();
+    await expect(page.getByTestId('mobile-more-sheet')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('mobile-more-sheet')).toHaveCount(0);
+    await expectNoHorizontalPageOverflow(page);
+  });
+});

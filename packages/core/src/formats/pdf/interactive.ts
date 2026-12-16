@@ -3,7 +3,10 @@
  * signatures, page labels and the logical structure tree. Everything is cycle-safe and size-bounded; active content
  * (JavaScript, Launch, SubmitForm, ImportData, remote GoTo, non-allow-listed URIs) is never surfaced.
  */
-import type { PdfAnnotation, PdfOutlineItem, PdfRect, PdfSignatureInfo } from '../../ir/types.js';
+import type { PdfAnnotation, PdfImagePlacement, PdfOutlineItem, PdfPathOp, PdfRect, PdfSignatureInfo } from '../../ir/types.js';
+import type { AssetEntry } from '../../ir/types.js';
+import { ContentInterpreter, type InterpretShared } from './contentStream.js';
+import { OcgState } from './ocg.js';
 import { CMYK, GRAY, RGB, rgbToHex } from './colors.js';
 import { sanitizeHref } from '../../security/sanitize.js';
 import {
@@ -11,6 +14,7 @@ import {
   bytesToLatin1,
   isName,
   isRef,
+  isStream,
   isString,
   type PdfDict,
   type PdfObj,
@@ -25,6 +29,7 @@ import {
   isCombField,
   isUnsafePdfAction,
   isValidByteRange,
+  multiplyMatrix,
   resolveFormQuadding,
   type Matrix,
 } from './specHelpers.js';
@@ -339,10 +344,154 @@ function mkColor(reader: PdfReader, mk: PdfDict, key: string): string | undefine
 }
 
 const ANNOT_KINDS: Readonly<Record<string, PdfAnnotation['kind']>> = {
-  Link: 'link', Text: 'text', Highlight: 'highlight', Underline: 'underline', FreeText: 'freetext', Widget: 'widget',
+  Link: 'link',
+  Text: 'text',
+  Highlight: 'highlight',
+  Underline: 'underline',
+  StrikeOut: 'underline',
+  FreeText: 'freetext',
+  Widget: 'widget',
 };
 
-export function readAnnotation(nav: NavContext, base: Matrix, o: PdfObj, form: FormFields): PdfAnnotation | undefined {
+/** Visual annotation fields surfaced alongside {@link PdfAnnotation} (appearance streams, quads). */
+export interface PdfAnnotationVisual {
+  readonly subtype?: string;
+  readonly quadPoints?: readonly number[];
+  readonly appearancePaths?: readonly PdfPathOp[];
+  readonly appearanceImages?: readonly PdfImagePlacement[];
+  readonly appearanceAssets?: Readonly<Record<string, AssetEntry>>;
+  readonly appearanceOpacity?: number;
+}
+
+function annotComponents(reader: PdfReader, d: PdfDict, key: string): string | undefined {
+  const arr = reader.array(d.m.get(key));
+  if (arr === undefined) return undefined;
+  const c = reader.numbers(arr);
+  if (c.length !== arr.length) return undefined;
+  switch (c.length) {
+    case 1: return rgbToHex(GRAY.toRgb(c));
+    case 3: return rgbToHex(RGB.toRgb(c));
+    case 4: return rgbToHex(CMYK.toRgb(c));
+    default: return undefined;
+  }
+}
+
+function readQuadPoints(reader: PdfReader, d: PdfDict, base: Matrix): readonly number[] | undefined {
+  const qp = reader.numbers(d.m.get('QuadPoints'));
+  if (qp.length < 8) return undefined;
+  const out: number[] = [];
+  for (let i = 0; i + 1 < qp.length; i += 2) {
+    const x = qp[i] as number;
+    const y = qp[i + 1] as number;
+    out.push(
+      base[0] * x + base[2] * y + base[4],
+      base[1] * x + base[3] * y + base[5],
+    );
+  }
+  return out.map((n) => Math.round(n * 1000) / 1000);
+}
+
+function appearanceShared(reader: PdfReader, assets: Record<string, AssetEntry>): InterpretShared {
+  return {
+    reader,
+    ocg: new OcgState(reader, undefined),
+    assets,
+    fonts: new Map(),
+    fontCache: new WeakMap(),
+    imageIds: new Map(),
+  };
+}
+
+function interpretAnnotationAppearance(
+  reader: PdfReader,
+  base: Matrix,
+  d: PdfDict,
+  rect: number[],
+  assets?: Record<string, AssetEntry>,
+): { paths?: PdfPathOp[]; images?: PdfImagePlacement[]; assets?: Record<string, AssetEntry> } | undefined {
+  const ap = reader.dict(d.m.get('AP'));
+  if (ap === undefined) return undefined;
+  const nRaw = reader.resolve(ap.m.get('N') ?? null);
+  let form: import('./lexer.js').PdfStream | undefined;
+  if (isStream(nRaw)) {
+    form = nRaw;
+  } else {
+    const nDict = reader.dict(nRaw);
+    if (nDict === undefined) return undefined;
+    const asName = reader.name(d.m.get('AS'));
+    let streamObj: PdfObj | undefined = asName !== undefined ? nDict.m.get(asName) : undefined;
+    if (streamObj === undefined) {
+      for (const k of nDict.m.keys()) {
+        if (k !== 'Off') {
+          streamObj = nDict.m.get(k);
+          break;
+        }
+      }
+    }
+    const resolved = reader.resolve(streamObj ?? null);
+    form = isStream(resolved) ? resolved : undefined;
+  }
+  if (form === undefined) return undefined;
+  const [x0, y0, x1, y1] = rect as [number, number, number, number];
+  const matrix = reader.numbers(form.dict.m.get('Matrix'));
+  const formMat: Matrix = matrix.length === 6 ? (matrix as unknown as Matrix) : [1, 0, 0, 1, 0, 0];
+  const llx = Math.min(x0, x1);
+  const lly = Math.min(y0, y1);
+  const urx = Math.max(x0, x1);
+  const ury = Math.max(y0, y1);
+  // ISO 32000-1 §12.5.5: transform appearance /BBox by /Matrix, then scale/translate onto /Rect.
+  let mapMat: Matrix = [1, 0, 0, 1, llx, lly];
+  const bbox = reader.numbers(form.dict.m.get('BBox'));
+  if (bbox.length >= 4) {
+    const [bx0, by0, bx1, by1] = bbox as [number, number, number, number];
+    const corners: readonly (readonly [number, number])[] = [
+      [bx0, by0],
+      [bx1, by0],
+      [bx0, by1],
+      [bx1, by1],
+    ];
+    let tx0 = Number.POSITIVE_INFINITY;
+    let ty0 = Number.POSITIVE_INFINITY;
+    let tx1 = Number.NEGATIVE_INFINITY;
+    let ty1 = Number.NEGATIVE_INFINITY;
+    for (const [cx, cy] of corners) {
+      const tx = formMat[0] * cx + formMat[2] * cy + formMat[4];
+      const ty = formMat[1] * cx + formMat[3] * cy + formMat[5];
+      if (tx < tx0) tx0 = tx;
+      if (ty < ty0) ty0 = ty;
+      if (tx > tx1) tx1 = tx;
+      if (ty > ty1) ty1 = ty;
+    }
+    const bw = tx1 - tx0;
+    const bh = ty1 - ty0;
+    if (bw > 1e-6 && bh > 1e-6) {
+      const sx = (urx - llx) / bw;
+      const sy = (ury - lly) / bh;
+      mapMat = [sx, 0, 0, sy, llx - tx0 * sx, lly - ty0 * sy];
+    }
+  }
+  const annotCtm = multiplyMatrix(multiplyMatrix(formMat, mapMat), base);
+  const localAssets: Record<string, AssetEntry> = assets !== undefined ? { ...assets } : {};
+  const shared = appearanceShared(reader, localAssets);
+  const w = Math.abs(x1 - x0);
+  const h = Math.abs(y1 - y0);
+  const interp = new ContentInterpreter(shared, annotCtm, { widthPt: w, heightPt: h });
+  try {
+    const formRes = reader.dict(form.dict.m.get('Resources'));
+    interp.run(reader.decoded(form), formRes);
+    if (interp.out.paths.length === 0 && interp.out.images.length === 0) return undefined;
+    return {
+      ...(interp.out.paths.length > 0 ? { paths: interp.out.paths } : {}),
+      ...(interp.out.images.length > 0 ? { images: interp.out.images } : {}),
+      ...(Object.keys(localAssets).length > 0 ? { assets: localAssets } : {}),
+    };
+  } catch (e) {
+    reader.diag.info('PDF_ANNOT_AP_FAILED', 'pdf', `Appearance stream interpretation failed: ${e instanceof Error ? e.message : 'error'}`);
+    return undefined;
+  }
+}
+
+export function readAnnotation(nav: NavContext, base: Matrix, o: PdfObj, form: FormFields): (PdfAnnotation & PdfAnnotationVisual) | undefined {
   const r = nav.reader;
   const d = r.dict(o);
   if (d === undefined) {
@@ -455,9 +604,24 @@ export function readAnnotation(nav: NavContext, base: Matrix, o: PdfObj, form: F
       r.diag.warn('PDF_ORPHAN_WIDGET', 'pdf', 'A widget annotation is not part of the AcroForm field tree');
     }
   }
+  const pageBox = pageRect(base, rect[0] as number, rect[1] as number, rect[2] as number, rect[3] as number);
+  const strokeColor = annotComponents(r, d, 'C');
+  const interiorColor = annotComponents(r, d, 'IC');
+  const quadPoints = readQuadPoints(r, d, base);
+  const ca = r.num(d.m.get('CA'));
+  const appearance = interpretAnnotationAppearance(r, base, d, rect, undefined);
+  const borderArray = r.array(d.m.get('Border'));
+  const borderWidth = borderArray !== undefined && borderArray.length >= 3 ? r.num(borderArray[2]) : undefined;
+
+  let extraBorder = strokeColor;
+  let extraBg = interiorColor;
+  if (kind === 'widget' && extraBorder === undefined) extraBorder = widget.borderColor;
+  if (kind === 'widget' && extraBg === undefined) extraBg = widget.backgroundColor;
+  if (kind === 'link' && extraBorder === undefined && strokeColor !== undefined) extraBorder = strokeColor;
+
   return {
     kind,
-    rect: pageRect(base, rect[0] as number, rect[1] as number, rect[2] as number, rect[3] as number),
+    rect: pageBox,
     ...(href !== undefined ? { href } : {}),
     ...(targetPage !== undefined ? { targetPage } : {}),
     ...(contents !== undefined ? { contents } : {}),
@@ -466,7 +630,18 @@ export function readAnnotation(nav: NavContext, base: Matrix, o: PdfObj, form: F
     ...(flags !== undefined && annotFlagSet(flags, 2) ? { hidden: true } : {}),
     ...(flags !== undefined ? { printable: annotIsPrintable(flags) } : {}),
     ...(flags !== undefined && annotFlagSet(flags, 6) ? { noView: true } : {}),
+    ...(subtype !== '' && !ANNOT_KINDS[subtype] ? { subtype } : subtype !== '' ? { subtype } : {}),
+    ...(quadPoints !== undefined ? { quadPoints } : {}),
+    ...(appearance?.paths !== undefined ? { appearancePaths: appearance.paths } : {}),
+    ...(appearance?.images !== undefined ? { appearanceImages: appearance.images } : {}),
+    ...(appearance?.assets !== undefined ? { appearanceAssets: appearance.assets } : {}),
+    ...(ca !== undefined && ca < 1 ? { appearanceOpacity: ca } : {}),
     ...widget,
+    ...(kind !== 'widget' && extraBorder !== undefined ? { borderColor: extraBorder } : {}),
+    ...(kind !== 'widget' && extraBg !== undefined ? { backgroundColor: extraBg } : {}),
+    ...(kind === 'link' && borderWidth !== undefined && borderWidth > 0 && widget.borderColor === undefined && extraBorder !== undefined
+      ? { borderColor: extraBorder }
+      : {}),
   };
 }
 

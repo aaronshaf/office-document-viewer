@@ -1362,11 +1362,13 @@ function clauseParagraphBetweenBorder(assert: Assert): void {
 function clauseAutoSpacing(assert: Assert): void {
   const body =
     paragraph('Auto', '<w:spacing w:beforeAutospacing="1" w:afterAutospacing="1"/>') +
-    paragraph('Explicit', '<w:spacing w:before="40" w:beforeAutospacing="1" w:after="100" w:afterAutospacing="1"/>');
+    paragraph('AutoWins', '<w:spacing w:before="40" w:beforeAutospacing="1" w:after="100" w:afterAutospacing="1"/>') +
+    paragraph('Explicit', '<w:spacing w:before="40" w:beforeAutospacing="0" w:after="100" w:afterAutospacing="0"/>');
   const doc = parseFlow(buildDocxFixture(body));
-  const [autoP, explicitP] = paragraphsIn(bodyBlocks(doc));
-  assert('beforeAutospacing/afterAutospacing default to 12pt', near(autoP?.style.spaceBeforePt, 12) && near(autoP?.style.spaceAfterPt, 12));
-  assert('explicit w:before/w:after override autospacing', near(explicitP?.style.spaceBeforePt, 2) && near(explicitP?.style.spaceAfterPt, 5));
+  const [autoP, autoWinsP, explicitP] = paragraphsIn(bodyBlocks(doc));
+  assert('beforeAutospacing/afterAutospacing default to 14pt', near(autoP?.style.spaceBeforePt, 14) && near(autoP?.style.spaceAfterPt, 14));
+  assert('autospacing=1 ignores w:before/w:after on the same w:spacing (§17.3.1.33)', near(autoWinsP?.style.spaceBeforePt, 14) && near(autoWinsP?.style.spaceAfterPt, 14));
+  assert('explicit w:before/w:after apply when autospacing=0', near(explicitP?.style.spaceBeforePt, 2) && near(explicitP?.style.spaceAfterPt, 5));
   assertIrSound(doc, assert, 'autospacing');
 }
 

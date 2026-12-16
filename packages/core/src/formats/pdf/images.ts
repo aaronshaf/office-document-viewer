@@ -2,9 +2,12 @@
  * Image XObject extraction (ISO 32000 §8.9): JPEG payloads are preserved as-is; raw / Flate / LZW pixel data is
  * converted to a minimal valid PNG (8-bit gray, gray+alpha, RGB or RGBA) so any browser can paint it.
  */
+import { getLoadedWasmJpx, loadWasmJpxSync } from '@office-document-viewer/wasm-jpx';
+import { getLoadedWasmMedia, loadWasmMediaSync } from '@office-document-viewer/wasm-media';
 import { zlibSync } from 'fflate';
+import { packJbig2PdfAsset } from '../media/wasmMedia.js';
 import { GRAY, RGB, resolveColorSpace, type ColorSpace } from './colors.js';
-import { decodeStream } from './filters.js';
+import { decodeStream, type DecodedStream } from './filters.js';
 import { isName, type PdfDict, type PdfObj, type PdfStream } from './lexer.js';
 import { isColorKeyMasked } from './specHelpers.js';
 import type { PdfReader } from './xref.js';
@@ -67,7 +70,7 @@ export function encodePng(width: number, height: number, channels: 1 | 2 | 3 | 4
 // ---------------------------------------------------------------- decoding
 
 export interface ImageAsset {
-  readonly mimeType: 'image/png' | 'image/jpeg';
+  readonly mimeType: 'image/png' | 'image/jpeg' | 'image/x-jbig2' | 'image/jp2';
   readonly bytes: Uint8Array;
   readonly width: number;
   readonly height: number;
@@ -109,6 +112,80 @@ function decodeArray(reader: PdfReader, dict: PdfDict, n: number): number[] | un
   return d.length >= n * 2 ? d : undefined;
 }
 
+/** ISO 32000-1 §8.9.5.2: map a raw sample through `/Decode` (`D_min + x * (D_max - D_min) / (2^bpc - 1)`). */
+function mapDecodeSample(raw: number, maxVal: number, decode: readonly number[], c: number): number {
+  const t = raw / maxVal;
+  return (decode[c * 2] as number) + t * ((decode[c * 2 + 1] as number) - (decode[c * 2] as number));
+}
+
+function jbig2GlobalsBytes(reader: PdfReader, parms: PdfDict | undefined): Uint8Array | undefined {
+  if (parms === undefined) return undefined;
+  const gStream = reader.stream(parms.m.get('JBIG2Globals'));
+  if (gStream === undefined) return undefined;
+  const gDec = decodeStream(gStream, reader.resolver);
+  for (const w of gDec.warnings) reader.diag.warn('PDF_STREAM_DECODE', 'pdf', w);
+  return gDec.bytes.length > 0 ? gDec.bytes : undefined;
+}
+
+function decodeJbig2Asset(
+  reader: PdfReader,
+  dec: DecodedStream,
+  width: number,
+  height: number,
+): ImageAsset | undefined {
+  const globals = jbig2GlobalsBytes(reader, dec.codecParms);
+  const wasm = getLoadedWasmMedia() ?? loadWasmMediaSync();
+  const decodeFn = wasm?.decodeJbig2ToPng;
+  if (decodeFn !== undefined) {
+    try {
+      const png = decodeFn(dec.bytes, globals);
+      return { mimeType: 'image/png', bytes: png, width, height };
+    } catch (e) {
+      reader.diag.warn(
+        'PDF_IMAGE_CODEC',
+        'pdf',
+        `JBIG2Decode failed: ${e instanceof Error ? e.message : String(e)}`,
+      );
+      return undefined;
+    }
+  }
+  return {
+    mimeType: 'image/x-jbig2',
+    bytes: packJbig2PdfAsset(dec.bytes, globals),
+    width,
+    height,
+  };
+}
+
+function decodeJpxAsset(
+  reader: PdfReader,
+  dec: DecodedStream,
+  width: number,
+  height: number,
+): ImageAsset | undefined {
+  const wasm = getLoadedWasmJpx() ?? loadWasmJpxSync();
+  const decodeFn = wasm?.decodeJpxToPng;
+  if (decodeFn !== undefined) {
+    try {
+      const png = decodeFn(dec.bytes);
+      return { mimeType: 'image/png', bytes: png, width, height };
+    } catch (e) {
+      reader.diag.warn(
+        'PDF_IMAGE_CODEC',
+        'pdf',
+        `JPXDecode failed: ${e instanceof Error ? e.message : String(e)}`,
+      );
+      return undefined;
+    }
+  }
+  return {
+    mimeType: 'image/jp2',
+    bytes: dec.bytes,
+    width,
+    height,
+  };
+}
+
 function get(dict: PdfDict, ...keys: string[]): PdfObj | undefined {
   for (const k of keys) {
     const v = dict.m.get(k);
@@ -128,16 +205,15 @@ function alphaPlane(reader: PdfReader, mask: PdfStream, w: number, h: number, is
   if (![1, 2, 4, 8, 16].includes(bpc)) return undefined;
   const s = unpack(dec.bytes, mw, mh, 1, bpc);
   const decode = decodeArray(reader, mask.dict, 1);
-  const invert = decode !== undefined && (decode[0] as number) > (decode[1] as number);
   const out = new Uint8Array(w * h);
   for (let y = 0; y < h; y += 1) {
     const sy = Math.min(mh - 1, Math.floor((y * mh) / h));
     for (let x = 0; x < w; x += 1) {
       const sx = Math.min(mw - 1, Math.floor((x * mw) / w));
-      let v = s.get(sx, sy, 0) / s.maxVal;
-      if (isStencil) v = v >= 0.5 ? 0 : 1; // explicit mask: 1 = masked out
-      if (invert) v = 1 - v;
-      out[y * w + x] = Math.round(v * 255);
+      const raw = s.get(sx, sy, 0);
+      let v = decode !== undefined ? mapDecodeSample(raw, s.maxVal, decode, 0) : raw / s.maxVal;
+      if (isStencil) v = v >= 0.5 ? 0 : 1; // explicit mask stream: 0 = painted, 1 = masked out
+      out[y * w + x] = Math.round(Math.min(1, Math.max(0, v)) * 255);
     }
   }
   return out;
@@ -145,7 +221,7 @@ function alphaPlane(reader: PdfReader, mask: PdfStream, w: number, h: number, is
 
 /**
  * Converts an image XObject (or inline image) into a browser-displayable asset. Returns `undefined` for codecs that cannot be
- * displayed without a dedicated decoder (JPX / CCITT / JBIG2) and for oversized images.
+ * displayed without a dedicated decoder (JPX / CCITT) and for oversized images; `JBIG2Decode` uses WASM when loaded.
  */
 export function extractImage(
   reader: PdfReader,
@@ -162,6 +238,8 @@ export function extractImage(
   const dec = decodeStream(stream, reader.resolver);
   for (const w of dec.warnings) reader.diag.warn('PDF_STREAM_DECODE', 'pdf', w);
   if (dec.imageCodec === 'DCTDecode') return { mimeType: 'image/jpeg', bytes: dec.bytes, width, height };
+  if (dec.imageCodec === 'JBIG2Decode') return decodeJbig2Asset(reader, dec, width, height);
+  if (dec.imageCodec === 'JPXDecode') return decodeJpxAsset(reader, dec, width, height);
   if (dec.imageCodec !== undefined) {
     reader.diag.info('PDF_IMAGE_CODEC', 'pdf', `Image codec ${dec.imageCodec} is not displayable; placeholder omitted`);
     return undefined;
@@ -173,12 +251,13 @@ export function extractImage(
   if (isMask) {
     const s = unpack(dec.bytes, width, height, 1, 1);
     const decode = decodeArray(reader, d, 1);
-    const invert = decode !== undefined && (decode[0] as number) > (decode[1] as number);
     const [fr, fg, fb] = options.fillRgb ?? [0, 0, 0];
     const px = new Uint8Array(width * height * 4);
     for (let y = 0; y < height; y += 1) {
       for (let x = 0; x < width; x += 1) {
-        const paint = (s.get(x, y, 0) === 0) !== invert;
+        const raw = s.get(x, y, 0);
+        const v = decode !== undefined ? mapDecodeSample(raw, s.maxVal, decode, 0) : raw / s.maxVal;
+        const paint = v < 0.5;
         const o = (y * width + x) * 4;
         px[o] = fr;
         px[o + 1] = fg;
@@ -219,10 +298,9 @@ export function extractImage(
         if (colorKeyMatch && !isColorKeyMasked(raw, maskRange[c * 2] as number, maskRange[c * 2 + 1] as number)) {
           colorKeyMatch = false;
         }
-        if (indexed) comps[c] = decode !== undefined ? (decode[0] as number) + (raw * ((decode[1] as number) - (decode[0] as number))) / s.maxVal : raw;
+        if (indexed) comps[c] = decode !== undefined ? mapDecodeSample(raw, s.maxVal, decode, 0) : raw;
         else {
-          let v = raw / s.maxVal;
-          if (decode !== undefined) v = (decode[c * 2] as number) + v * ((decode[c * 2 + 1] as number) - (decode[c * 2] as number));
+          const v = decode !== undefined ? mapDecodeSample(raw, s.maxVal, decode, c) : raw / s.maxVal;
           comps[c] = cs.name === 'Lab' ? (c === 0 ? v * 100 : (v - 0.5) * 255) : v;
         }
       }

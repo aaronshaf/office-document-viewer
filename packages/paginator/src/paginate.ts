@@ -3,6 +3,7 @@ import {
   type BlockNode,
   type DocumentSection,
   type FlowDocumentIR,
+  type FootnoteEntry,
   type InlineNode,
   type PageSetup,
   type ParagraphBlock,
@@ -155,6 +156,8 @@ interface DraftPage {
   readonly pageStart?: 'soft' | 'hard';
   /** First content page of this section (`w:sectPr`), excluding odd/even blank verso sheets. */
   readonly sectionStart?: boolean;
+  /** End-of-document endnotes (§17.11.6), emitted on dedicated page(s). */
+  readonly endnotesAppendix?: boolean;
 }
 
 const PAGE_GEOMETRY_EPS_PT = 0.5;
@@ -1370,6 +1373,77 @@ function paginateSection(
   }
 }
 
+function collectEndnoteEntries(doc: FlowDocumentIR): readonly FootnoteEntry[] {
+  return Object.values(doc.footnotes)
+    .filter((entry) => entry.kind === 'endnote')
+    .sort((a, b) => a.id.localeCompare(b.id));
+}
+
+/**
+ * ECMA-376 Part 1 §17.11.6: endnotes follow the document body on a new page (single-column flow).
+ * No-op when the document has no endnotes.
+ */
+function paginateEndnotesAppendix(
+  doc: FlowDocumentIR,
+  measure: MeasureAdapter,
+  out: DraftPage[],
+  numbering: Numbering,
+  onDraftPushed?: () => void,
+): void {
+  const entries = collectEndnoteEntries(doc);
+  if (entries.length === 0) return;
+
+  const lastSection = doc.sections[doc.sections.length - 1];
+  if (lastSection === undefined) return;
+
+  const pageSetup: PageSetup = {
+    ...lastSection.pageSetup,
+    columns: 1,
+    continuous: false,
+  };
+  const contentBox = computeContentBox(pageSetup);
+  const contentH = contentBox.heightPt;
+  const widthPt = contentBox.widthPt;
+  const lineCtx = buildLineHeightCtx(pageSetup, doc, false);
+  const blocks: BlockNode[] = entries.flatMap((entry) => [...entry.blocks]);
+  if (blocks.length === 0) return;
+
+  const blockHeight = (block: BlockNode): number => {
+    if (block.kind === 'pageBreak') return 0;
+    return sane(measure.measureBlockHeightPt(block, widthPt, lineCtx));
+  };
+
+  let pageBlocks: BlockNode[] = [];
+  let used = 0;
+
+  const pushPage = (): void => {
+    if (pageBlocks.length === 0) return;
+    const pageNumber = numbering.next++;
+    out.push({
+      pageNumber,
+      sectionId: lastSection.id,
+      pageSetup,
+      blocks: [...pageBlocks],
+      footnoteIds: [],
+      pageStart: 'hard',
+      endnotesAppendix: true,
+    });
+    onDraftPushed?.();
+    pageBlocks = [];
+    used = 0;
+  };
+
+  for (const block of blocks) {
+    const h = blockHeight(block);
+    if (pageBlocks.length > 0 && used + h > contentH) {
+      pushPage();
+    }
+    pageBlocks.push(block);
+    used += h;
+  }
+  pushPage();
+}
+
 function runPaginate(
   doc: FlowDocumentIR,
   measure: MeasureAdapter,
@@ -1420,6 +1494,7 @@ function runPaginate(
       emitUpTo(drafts.length);
     }
   }
+  paginateEndnotesAppendix(doc, measure, drafts, numbering, onDraftPushed);
   emitUpTo(drafts.length);
 
   const totalPages = drafts.length;

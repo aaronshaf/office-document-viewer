@@ -163,6 +163,21 @@
       "confidence": "spec-stated"
     },
     {
+      "id": "wml.metafile.wmfAldusPlaceableAndMapMode",
+      "kind": "behavior",
+      "subject": ["WMF META_PLACEABLE", "0x9AC6CDD7", "MM_ANISOTROPIC", "MM_ISOTROPIC"],
+      "value": {
+        "placeable_header": "Aldus Placeable WMF files begin with a 22-byte header carrying 4-byte magic 0x9AC6CDD7 (LE), signed int16 bbox (left, top, right, bottom), and uint16 inch (logical units per inch, so twips = (hi - lo) * 1440 / inch)",
+        "mapping_modes": "SetMapMode MM_ANISOTROPIC (8) scales window extents (SetWindowOrg/SetWindowExt) into viewport extents (SetViewportOrg/SetViewportExt) independently along x and y, whereas MM_ISOTROPIC (7) preserves a uniform 1:1 aspect ratio"
+      },
+      "viewer_relevance": "parsing the Aldus Placeable bbox/inch header and distinguishing MM_ANISOTROPIC vs MM_ISOTROPIC prevents legacy embedded WMF diagrams in Office documents from rendering clipped or stretched",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §15.2.14 Image part (image/x-wmf)" },
+        { "spec": "MS-WMF", "ref": "§2.3.2.3 META_PLACEABLE header and §2.1.1.16 MapMode (MM_ISOTROPIC=7, MM_ANISOTROPIC=8)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
       "id": "wml.drawing.viewer",
       "kind": "behavior",
       "subject": "w:drawing",

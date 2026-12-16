@@ -7,7 +7,19 @@ const METRIC_TWIN_NAMES: Readonly<Record<string, string>> = {
   'times new roman': 'Liberation Serif',
   'courier new': 'Liberation Mono',
   georgia: 'Gelasio',
+  garamond: 'EB Garamond',
+  'eb garamond': 'EB Garamond',
+  aptos: 'Inter',
+  'aptos display': 'Inter',
+  'segoe ui': 'Inter',
+  'cambria math': 'STIX Two Math',
+  'stix two math': 'STIX Two Math',
+  'stix two text': 'STIX Two Text',
 };
+
+const APTOS_SANS_STACK = "'Aptos', 'Segoe UI', 'Inter', 'Noto Sans', 'Liberation Sans', system-ui, sans-serif";
+const PALATINO_STACK =
+  "'Palatino', 'Palatino Linotype', 'TeX Gyre Pagella', 'Crimson Pro', 'Liberation Serif', serif";
 
 const OFFICE_FONT_STACKS: Readonly<Record<string, string>> = {
   calibri: "'Calibri', 'Carlito', 'Liberation Sans', system-ui, sans-serif",
@@ -16,8 +28,18 @@ const OFFICE_FONT_STACKS: Readonly<Record<string, string>> = {
   'times new roman': "'Times New Roman', 'Liberation Serif', 'Tinos', Times, serif",
   'courier new': "'Courier New', 'Liberation Mono', 'Cousine', monospace",
   georgia: "'Georgia', 'Gelasio', 'Liberation Serif', serif",
-  'segoe ui': "'Aptos', 'Segoe UI', 'Inter', 'Liberation Sans', system-ui, sans-serif",
-  aptos: "'Aptos', 'Segoe UI', 'Inter', 'Liberation Sans', system-ui, sans-serif",
+  garamond: "'Garamond', 'EB Garamond', 'Liberation Serif', Georgia, serif",
+  'eb garamond': "'EB Garamond', 'Garamond', 'Liberation Serif', Georgia, serif",
+  'segoe ui': "'Segoe UI', 'Aptos', 'Inter', 'Noto Sans', 'Liberation Sans', system-ui, sans-serif",
+  aptos: APTOS_SANS_STACK,
+  'aptos display': "'Aptos Display', 'Aptos', 'Inter', 'Noto Sans', 'Liberation Sans', system-ui, sans-serif",
+  inter: "'Inter', 'Aptos', 'Segoe UI', 'Noto Sans', 'Liberation Sans', system-ui, sans-serif",
+  'noto sans': "'Noto Sans', 'Inter', 'Aptos', 'Segoe UI', 'Liberation Sans', system-ui, sans-serif",
+  'cambria math': "'Cambria Math', 'STIX Two Math', 'STIX Two Text', 'Cambria', 'Caladea', serif",
+  'stix two math': "'STIX Two Math', 'Cambria Math', 'STIX Two Text', serif",
+  'stix two text': "'STIX Two Text', 'Cambria', 'Caladea', 'Liberation Serif', serif",
+  palatino: PALATINO_STACK,
+  'palatino linotype': PALATINO_STACK,
   helvetica: "'Helvetica', 'Arial', 'Liberation Sans', sans-serif",
   times: "'Times', 'Times New Roman', 'Liberation Serif', serif",
   'times-roman': "'Times', 'Times New Roman', 'Liberation Serif', serif",

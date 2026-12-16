@@ -69,6 +69,7 @@ const TOOLING_PREFIXES: readonly string[] = ['.github/', '.githooks/'];
 
 const AREA_PREFIXES: readonly (readonly [string, Area])[] = [
   ['packages/wasm-media/', 'wasm'],
+  ['packages/wasm-jpx/', 'wasm'],
   ['packages/wasm-crypto/', 'wasm'],
   ['packages/wasm-shaper/', 'wasm'],
   ['packages/pdf-a11y/', 'core'],
@@ -159,7 +160,16 @@ const FACTS = step('facts', 'unit', 'office-format-facts Lean conformance (29 su
 const FACTS_LEDGER = unit('facts-ledger', 'tools/validation/tests/factsLedger.test.ts');
 const BUILD = step('build', 'build', 'build (all packages)', ['run', 'build']);
 const ORACLE = step('oracle', 'oracle', 'LibreOffice oracle', ['run', 'validate:oracle']);
+const ORACLE_PDFJS_PARITY: CheckStep = {
+  id: 'oracle:pdfjs-parity',
+  stage: 'oracle',
+  label: 'PDF.js visual parity',
+  command: 'bun',
+  args: ['tools/validation/src/visual/runPdfjsParity.ts'],
+};
 const E2E = step('e2e', 'e2e', 'viewer E2E (Playwright)', ['run', 'test:e2e']);
+
+const NIGHTLY_ORACLE_CHECKS: readonly CheckStep[] = [ORACLE, ORACLE_PDFJS_PARITY];
 
 function areaChecks(area: Area, mode: Mode): CheckStep[] {
   const nightly = mode === 'nightly';
@@ -178,7 +188,7 @@ function areaChecks(area: Area, mode: Mode): CheckStep[] {
         FACTS,
         FACTS_LEDGER,
         ...(postMerge ? [BUILD, E2E] : []),
-        ...(nightly ? [BUILD, ORACLE, E2E] : []),
+        ...(nightly ? [BUILD, ...NIGHTLY_ORACLE_CHECKS, E2E] : []),
       ];
     case 'core':
       return [
@@ -191,7 +201,7 @@ function areaChecks(area: Area, mode: Mode): CheckStep[] {
         ...(ciFast || postMerge ? [] : [spock('load_coordinator')]),
         COVERAGE,
         ...(postMerge ? [BUILD, E2E] : []),
-        ...(nightly ? [BUILD, ORACLE, E2E] : []),
+        ...(nightly ? [BUILD, ...NIGHTLY_ORACLE_CHECKS, E2E] : []),
       ];
     case 'paginator':
       return [
@@ -213,7 +223,7 @@ function areaChecks(area: Area, mode: Mode): CheckStep[] {
         tear(mode, 'assets'),
         ...(ciFast || postMerge ? [] : [spock('asset_registry')]),
         ...(postMerge ? [BUILD, E2E] : []),
-        ...(nightly ? [BUILD, ORACLE, E2E] : []),
+        ...(nightly ? [BUILD, ...NIGHTLY_ORACLE_CHECKS, E2E] : []),
       ];
     case 'viewer':
       if (nightly) return [BUILD, E2E];
@@ -232,7 +242,7 @@ function areaChecks(area: Area, mode: Mode): CheckStep[] {
         FACTS,
         FACTS_LEDGER,
         COVERAGE,
-        ...(nightly ? [ORACLE] : []),
+        ...(nightly ? [...NIGHTLY_ORACLE_CHECKS] : []),
       ];
   }
 }
@@ -256,7 +266,7 @@ export function fullSuite(mode: Mode): CheckStep[] {
     COVERAGE,
   ];
   if (postMerge) return [...checks, BUILD, E2E];
-  return nightly ? [...checks, BUILD, ORACLE, E2E] : checks;
+  return nightly ? [...checks, BUILD, ...NIGHTLY_ORACLE_CHECKS, E2E] : checks;
 }
 
 export function fullPlan(mode: Mode, reason: string): AffectedPlan {

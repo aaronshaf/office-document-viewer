@@ -70,6 +70,24 @@
     "unlock": "Déverrouiller",
     "unlocking": "Déverrouillage…"
   },
+  "errors": {
+    "load": {
+      "emptyPath": "Saisissez le chemin ou l’URL d’un document.",
+      "invalidUrl": "« {{value}} » n’est pas une URL ou un chemin valide.",
+      "unsupportedProtocol": "Seules les URL http(s) et les chemins de ce site peuvent être ouverts.",
+      "unreachableSameSite": "Impossible d’accéder à {{path}} sur ce site. Vérifiez que le serveur fonctionne, puis réessayez.",
+      "unreachableCrossOrigin": "Votre navigateur n’a pas pu charger {{host}}. Les serveurs distants doivent autoriser les requêtes multi-origines (CORS). Téléchargez le fichier et déposez-le ici à la place.",
+      "notFound": "Aucun document trouvé à {{url}}.",
+      "httpStatus": "Le serveur a répondu HTTP {{status}} pour {{url}}.",
+      "htmlResponse": "Aucun document trouvé à {{url}} (le serveur a renvoyé une page HTML au lieu d’un document).",
+      "invalidDocument": "« {{name}} » n’a pas pu être ouvert. Ce n’est pas un document valide ou pris en charge ({{reason}}).",
+      "corruptDocument": "« {{name}} » n’a pas pu être ouvert. Le fichier est peut-être corrompu."
+    },
+    "password": {
+      "wrongPassword": "Ce mot de passe ne déverrouille pas ce document. Vérifiez-le et réessayez.",
+      "unreadable": "« {{name}} » a été déverrouillé mais n’a pas pu être ouvert. Il est peut-être corrompu ou non pris en charge."
+    }
+  },
   "viewer": {
     "menu": {
       "file": "Fichier",

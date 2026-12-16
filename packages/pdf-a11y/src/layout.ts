@@ -16,6 +16,7 @@ import {
   joinTextSmart,
   normalizeLigatures,
   normalizeRtlSpanForPage,
+  restoreEmbeddedLtrRuns,
   sanitizeA11yText,
 } from './scripts.js';
 
@@ -309,6 +310,9 @@ function groupRows(items: readonly Item[]): Row[] {
 }
 
 const BARE_MARKER_RE = /^(?:[•●▪◦‣–—\-・]|\d{1,3}[.)]|\([a-z0-9]{1,4}\)|[a-z]\)|（[一二三四五六七八九十\d]+）|[①-⑳])$/;
+const TRAILING_PAGE_NUM_RE = /^(?:\d{1,4}|[ivxlcdm]{1,6})$/i;
+const DOT_LEADER_FRAGMENT_RE = /^\.{2,}\s*\d{0,4}$/;
+const DOT_LEADER_TAIL_RE = /(?:\.\s*){3,}\d*\s*$/;
 
 function gutterThreshold(a: Item, b: Item): number {
   return Math.max(14, 1.8 * Math.max(a.size, b.size));
@@ -329,6 +333,18 @@ function splitRowSegments(row: Row): Item[][] {
     }
     const gap = it.x0 - curX1;
     let split = gap >= gutterThreshold(prev, it);
+    if (split && (DOT_LEADER_FRAGMENT_RE.test(it.text.trim()) || DOT_LEADER_TAIL_RE.test(prev.text))) {
+      split = false;
+    }
+    // A page number that ends the row belongs to the TOC entry on its left.
+    // A number with more prose after it is the start of another column.
+    if (split && TRAILING_PAGE_NUM_RE.test(it.text.trim())) {
+      const rest = sorted.slice(sorted.indexOf(it));
+      const tailIsPageNumber = rest.every((s) => TRAILING_PAGE_NUM_RE.test(s.text.trim()));
+      // A column gutter is a few ems; a TOC page number sits much farther right.
+      const wideGap = it.x0 - curX1 >= 48;
+      if (tailIsPageNumber && wideGap && /\p{L}/u.test(current.map((i) => i.text).join(''))) split = false;
+    }
     if (!split && prev.artifact !== it.artifact && gap > 2) split = true;
     if (split && prev.mono && it.mono) split = false;
     if (split) {
@@ -363,8 +379,17 @@ function monoCharWidth(it: Item): number {
   return it.size * 0.6;
 }
 
+/** Positive gap between two spans, whichever is on the left. */
+function horizontalGap(a: Item, b: Item): number {
+  if (b.x0 >= a.x1 - 0.5) return b.x0 - a.x1;
+  if (a.x0 >= b.x1 - 0.5) return a.x0 - b.x1;
+  return 0;
+}
+
 function weldItems(sortedAsc: readonly Item[], rtl: boolean): string {
-  const ordered = rtl ? [...sortedAsc].reverse() : [...sortedAsc];
+  // RTL lines are stored visually left-to-right. Reverse into reading order, then
+  // put embedded numbers and Latin words back into their own left-to-right order.
+  const ordered = rtl ? restoreEmbeddedLtrRuns([...sortedAsc].reverse()) : [...sortedAsc];
   const first = ordered[0];
   if (first === undefined) return '';
   // Letter-spaced text drawn one glyph per span: infer the tracking so word gaps still show.
@@ -376,7 +401,7 @@ function weldItems(sortedAsc: readonly Item[], rtl: boolean): string {
       for (let i = 1; i < ordered.length; i++) {
         const a = ordered[i - 1] as Item;
         const b = ordered[i] as Item;
-        const gap = rtl ? a.x0 - b.x1 : b.x0 - a.x1;
+        const gap = horizontalGap(a, b);
         if (gap > 0) gaps.push(gap);
       }
       const g = median(gaps);
@@ -387,7 +412,7 @@ function weldItems(sortedAsc: readonly Item[], rtl: boolean): string {
   let prev = first;
   for (let i = 1; i < ordered.length; i++) {
     const it = ordered[i] as Item;
-    const gap = rtl ? prev.x0 - it.x1 : it.x0 - prev.x1;
+    const gap = horizontalGap(prev, it);
     if (prev.mono && it.mono && !/\s$/.test(out) && !/^\s/.test(it.text)) {
       const spaces = Math.max(0, Math.round(gap / monoCharWidth(prev)));
       out += ' '.repeat(spaces) + it.text;
@@ -627,6 +652,35 @@ type Band =
   | { readonly kind: 'span'; readonly items: Item[] }
   | { readonly kind: 'cols'; readonly left: Item[]; readonly right: Item[]; readonly rows: Row[] };
 
+/**
+ * True when one side of a candidate gutter is the same short label on most
+ * rows (a running head or "Figure" stub), not a column of prose.
+ */
+function sideIsRepeatedMarginLabel(rows: readonly Row[], mid: number, left: boolean): boolean {
+  const texts: string[] = [];
+  for (const row of rows) {
+    const side = row.items.filter((it) => (it.x0 + it.x1) / 2 < mid === left);
+    const text = side
+      .map((it) => it.text.trim())
+      .join(' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    if (text !== '') texts.push(text);
+  }
+  if (texts.length < 4) return false;
+  const short = texts.filter((t) => t.length <= 42);
+  if (short.length / texts.length < 0.7) return false;
+  const prefixes = new Map<string, number>();
+  for (const t of short) {
+    const prefix = t.slice(0, Math.min(10, t.length));
+    if (prefix.length < 4) continue;
+    prefixes.set(prefix, (prefixes.get(prefix) ?? 0) + 1);
+  }
+  let best = 0;
+  for (const n of prefixes.values()) best = Math.max(best, n);
+  return best >= 3 && best / short.length >= 0.55;
+}
+
 function tryCore(rows: readonly Row[], core: Core, ctx: CutContext, W: number): Band[] | undefined {
   const mid = (core.a + core.b) / 2;
   const w = Math.max(core.b - core.a, 3);
@@ -710,6 +764,38 @@ function tryCore(rows: readonly Row[], core: Core, ctx: CutContext, W: number): 
       const lw = Math.max(...left.map((i) => i.x1)) - Math.min(...left.map((i) => i.x0));
       const rw = Math.max(...right.map((i) => i.x1)) - Math.min(...right.map((i) => i.x0));
       ok = Math.min(lw, rw) >= 0.15 * W;
+    }
+    // A repeated short label in the margin (a running head stamped beside every
+    // TOC row) is not a text column, even when the gap looks like a gutter.
+    if (ok && (sideIsRepeatedMarginLabel(b.rows, mid, true) || sideIsRepeatedMarginLabel(b.rows, mid, false))) {
+      ok = false;
+    }
+    // A real gutter does not slice through a line. If two spans on one baseline
+    // nearly touch across the cut, the "columns" are one tracked or centered line.
+    if (ok) {
+      for (const r of b.rows) {
+        const sorted = [...r.items].sort((a, c) => a.x0 - c.x0);
+        for (let i = 1; i < sorted.length; i++) {
+          const a = sorted[i - 1];
+          const c = sorted[i];
+          if (a === undefined || c === undefined) continue;
+          const aLeft = (a.x0 + a.x1) / 2 < mid;
+          const cLeft = (c.x0 + c.x1) / 2 < mid;
+          if (aLeft === cLeft) continue;
+          if (c.x0 - a.x1 < Math.max(6, 0.55 * Math.max(a.size, c.size))) {
+            ok = false;
+            break;
+          }
+        }
+        if (!ok) break;
+      }
+    }
+    // TOC / dot-leader rows that span the gutter are one logical line, not two columns.
+    if (ok) {
+      const spanningTitle = b.rows.some((r) =>
+        r.items.some((it) => it.x0 < mid - margin && it.x1 > mid + margin && DOT_LEADER_TAIL_RE.test(it.text)),
+      );
+      if (spanningTitle) ok = false;
     }
     if (ok && core.wall) {
       // Wall-backed gutter: both sides must be clear of the wall.

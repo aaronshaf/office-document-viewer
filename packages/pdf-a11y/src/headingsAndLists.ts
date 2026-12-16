@@ -492,15 +492,43 @@ function sentenceEnd(text: string): boolean {
   return /[.!?:;。！？：；”"')\]]$/.test(text.trim());
 }
 
-function isListContinuation(prev: VisualLine, next: VisualLine, start: VisualLine): boolean {
+function isListContinuation(
+  prev: VisualLine,
+  next: VisualLine,
+  start: VisualLine,
+  looseRatio: number,
+): boolean {
   const dy = next.y - prev.y;
-  if (dy <= 0 || dy > 1.7 * next.size) return false;
+  const limit = Math.max(1.7, looseRatio);
+  if (dy <= 0 || dy > limit * next.size) return false;
   if (Math.abs(next.size - prev.size) > 1.2) return false;
   if (next.x0 > start.x0 + 0.5 * start.size) return true;
   if (Math.abs(next.x0 - start.x0) <= 0.5 * start.size) {
-    return !sentenceEnd(prev.text) && dy <= 1.35 * next.size;
+    return !sentenceEnd(prev.text) && dy <= Math.max(1.35, looseRatio) * next.size;
   }
   return false;
+}
+
+/**
+ * Median baseline-gap / font-size of same-size, same-indent neighbours.
+ * Single spacing sits near 1.15; double spacing near 2.0. Blank lines (ratio > 3)
+ * are excluded so they do not pull the median up.
+ */
+function dominantBaselineRatio(lines: readonly VisualLine[]): number {
+  const ratios: number[] = [];
+  for (let i = 1; i < lines.length; i++) {
+    const a = lines[i - 1];
+    const b = lines[i];
+    if (a === undefined || b === undefined || a.rotated || b.rotated) continue;
+    if (Math.abs(a.size - b.size) > 1.2) continue;
+    const dy = b.y - a.y;
+    if (dy <= 0.55 * b.size || dy > 2.85 * b.size) continue;
+    if (Math.abs(a.x0 - b.x0) > 1.6 * b.size) continue;
+    ratios.push(dy / b.size);
+  }
+  if (ratios.length < 3) return 1.15;
+  ratios.sort((x, y) => x - y);
+  return ratios[ratios.length >> 1] ?? 1.15;
 }
 
 export function buildDocumentSemanticBlocks(
@@ -561,6 +589,9 @@ export function buildDocumentSemanticBlocks(
       if (inf.codeGroup !== undefined || inf.list !== undefined || inf.authorLevel !== undefined) return;
       if (l.rotated || l.isMono) return;
       if (!/\p{L}/u.test(l.text) || isNonHeadingMetadata(l.text)) return;
+      const trimmed = l.text.trim();
+      // Terminal punctuation that landed at the start is a wrapped RTL sentence, not a title.
+      if (trimmed.length > 48 && /^[^\p{L}\p{N}]{0,4}[.!?。]/u.test(trimmed)) return;
       const bold = isLineAllBold(l);
       const big = l.size >= body * 1.12;
       const boldBody =
@@ -614,6 +645,8 @@ export function buildDocumentSemanticBlocks(
     const lines = pageLines[p] ?? [];
     const info = infos[p] as LineInfo[];
     const units: Unit[] = [];
+    const lineGap = dominantBaselineRatio(lines);
+    const looseGap = Math.min(2.55, Math.max(1.15, lineGap * 1.28));
     const isHeadingLine = (i: number): boolean => {
       const inf = info[i] as LineInfo | undefined;
       if (inf === undefined) return false;
@@ -665,7 +698,8 @@ export function buildDocumentSemanticBlocks(
             (TITLE_CONTINUATION_RE.test(a.text.trim()) ||
               // Two big adjacent lines only merge when they open the document (its title block).
               (headingUnitsSoFar === 0 && a.size >= 1.25 * body && b.size >= 1.25 * body));
-          if (!(sameTier || titleMerge) || !(dy > 0 && dy <= 1.45 * a.size || titleMerge)) break;
+          const headingGap = Math.max(1.45, looseGap) * Math.max(a.size, b.size);
+          if (!(sameTier || titleMerge) || !(dy > 0 && dy <= headingGap || titleMerge)) break;
           if (ai.authorLevel !== undefined) {
             const am = a.spans[a.spans.length - 1]?.mcid;
             const bm = b.spans[0]?.mcid;
@@ -695,7 +729,7 @@ export function buildDocumentSemanticBlocks(
           if (ni.codeGroup !== undefined || ni.list !== undefined || isHeadingLine(j + 1)) break;
           const prev = lines[j] as VisualLine;
           const next = lines[j + 1] as VisualLine;
-          if (next.rotated || !isListContinuation(prev, next, l)) break;
+          if (next.rotated || !isListContinuation(prev, next, l, looseGap)) break;
           grp.push(next);
           j++;
         }
@@ -715,11 +749,28 @@ export function buildDocumentSemanticBlocks(
         const next = lines[j + 1] as VisualLine;
         if (next.rotated !== prev.rotated) break;
         const dy = next.y - prev.y;
-        if (dy <= 0.2 * prev.size || dy > 1.6 * Math.max(prev.size, next.size)) break;
+        const alignedWrap =
+          Math.abs(next.x0 - grp[0]!.x0) <= 0.35 * next.size &&
+          !sentenceEnd(prev.text) &&
+          next.text.length < 64;
+        // Follow the page's own leading. Double-spaced body (ratio ≈ 2) still
+        // splits on a blank line (ratio ≳ 3) and on a short sentence-final line.
+        const maxParaGap =
+          Math.max(alignedWrap ? 1.95 : 1.6, looseGap) * Math.max(prev.size, next.size);
+        if (dy <= 0.2 * prev.size || dy > maxParaGap) break;
         if (Math.abs(next.size - prev.size) > 1.2) break;
         if (prev.role !== undefined && next.role !== undefined && prev.role !== next.role) break;
-        // First-line indent starts a new paragraph.
-        if (next.x0 - grp[0]!.x0 > 0.8 * next.size && next.x0 - prev.x0 > 0.8 * next.size) break;
+        // First-line indent starts a new paragraph. A deeper indent after a full
+        // line is a hanging indent (bibliography wrap), not a new paragraph.
+        const prevFull = prev.x1 >= maxX1 - 2.5 * prev.size;
+        const hangingIndent = next.x0 > grp[0]!.x0 + 0.8 * next.size && prevFull;
+        if (
+          !hangingIndent &&
+          next.x0 - grp[0]!.x0 > 0.8 * next.size &&
+          next.x0 - prev.x0 > 0.8 * next.size
+        ) {
+          break;
+        }
         // Short, sentence-final previous line ends the paragraph.
         if (sentenceEnd(prev.text) && prev.x1 < maxX1 - 4 * prev.size) break;
         grp.push(next);

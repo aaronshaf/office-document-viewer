@@ -8,6 +8,7 @@ import { emuToPt } from '../ooxml/units.js';
 import { parseColorChild, parseSolidFill, presetGeomToPath, resolveEffectiveLine, resolveFillRef } from '../pptx/shapes.js';
 import type { DocxContext } from './context.js';
 import { parseChartPartDetailed } from './chart.js';
+import { CHARTEX_NS, isChartExXml, parseChartExPartDetailed } from './chartEx.js';
 import { extractSmartArtParagraphs } from './smartart.js';
 import { hoistVmlTextboxFromPict, hoistWpsShapesFromDrawing } from './textbox.js';
 
@@ -205,14 +206,17 @@ function parseChartDrawing(chartRef: XmlElement, container: XmlElement | undefin
   const meta = container === undefined ? undefined : readDrawingMeta(container);
   const chartRels = readRelationships(ctx.archive, rel.partPath);
   const chartCtx: DocxContext = { ...ctx, partPath: rel.partPath, rels: chartRels };
-  const parsed = parseChartPartDetailed(xml, ctx.theme, {
+  const chartMeta = {
     partPath: rel.partPath,
     ...(meta?.widthPt !== undefined ? { widthPt: meta.widthPt } : {}),
     ...(meta?.heightPt !== undefined ? { heightPt: meta.heightPt } : {}),
     ...(meta !== undefined && meta.alt !== '' ? { alt: meta.alt } : {}),
     ...(meta?.title !== undefined && meta.title !== '' ? { title: meta.title } : {}),
-    resolveImage: (embedId) => loadImageAsset(chartCtx, embedId),
-  });
+    resolveImage: (embedId: string) => loadImageAsset(chartCtx, embedId),
+  };
+  // A `cx:chartSpace` part (MS-ODRAWXML ChartEx) is reached through the same `c:chart` / `cx:chart` r:id reference.
+  const chartEx = isChartExXml(xml);
+  const parsed = chartEx ? parseChartExPartDetailed(xml, ctx.theme, chartMeta) : parseChartPartDetailed(xml, ctx.theme, chartMeta);
   if (parsed === undefined) {
     ctx.diagnostics.warn('UNSUPPORTED_DRAWING', ctx.partPath, 'Unsupported drawing content (chart type)', 'w:drawing');
     return undefined;
@@ -229,7 +233,11 @@ function parseChartDrawing(chartRef: XmlElement, container: XmlElement | undefin
  */
 export function parseDrawing(drawing: XmlElement, ctx: DocxContext): ImageNode | ChartNode | undefined {
   const graphicData = findDescendant(drawing, NS.a, 'graphicData');
-  const chartRef = graphicData === undefined ? undefined : findDescendant(graphicData, NS.c, 'chart');
+  // `c:chart` (ECMA-376 §21.2.2.27) or the ChartEx `cx:chart` reference (MS-ODRAWXML §2.24.3.4) carries the part r:id.
+  const chartRef =
+    graphicData === undefined
+      ? undefined
+      : (findDescendant(graphicData, NS.c, 'chart') ?? findDescendant(graphicData, CHARTEX_NS, 'chart'));
   if (chartRef !== undefined) {
     const chartContainer = findDescendant(drawing, NS.wp, 'inline') ?? findDescendant(drawing, NS.wp, 'anchor');
     return parseChartDrawing(chartRef, chartContainer, ctx);
@@ -430,14 +438,26 @@ function shapeSvg(
   path: string,
   fill: SvgPaint | 'none',
   stroke?: { readonly color: string; readonly widthPt: number; readonly dashArray?: string },
+  flip?: { readonly flipX: boolean; readonly flipY: boolean },
 ): string {
   const pad = stroke === undefined ? 0 : stroke.widthPt / 2;
+  const pathEl =
+    `<path d="${path}" fill="${fill === 'none' ? 'none' : fill.fill}"${fill !== 'none' && fill.fillOpacity !== undefined ? ` fill-opacity="${svgNum(fill.fillOpacity)}"` : ''}` +
+    (stroke !== undefined ? ` stroke="${stroke.color}" stroke-width="${svgNum(stroke.widthPt)}"${stroke.dashArray !== undefined ? ` stroke-dasharray="${stroke.dashArray}"` : ''}` : '') +
+    '/>';
+  let body = pathEl;
+  if (flip !== undefined && (flip.flipX || flip.flipY)) {
+    const tx = flip.flipX ? widthPt : 0;
+    const ty = flip.flipY ? heightPt : 0;
+    const sx = flip.flipX ? -1 : 1;
+    const sy = flip.flipY ? -1 : 1;
+    body = `<g transform="translate(${svgNum(tx)} ${svgNum(ty)}) scale(${sx} ${sy})">${pathEl}</g>`;
+  }
   return (
     `<svg xmlns="http://www.w3.org/2000/svg" width="${svgNum(widthPt)}pt" height="${svgNum(heightPt)}pt" viewBox="${svgNum(-pad)} ${svgNum(-pad)} ${svgNum(widthPt + 2 * pad)} ${svgNum(heightPt + 2 * pad)}" preserveAspectRatio="none">` +
     (fill !== 'none' && fill.defs !== '' ? `<defs>${fill.defs}</defs>` : '') +
-    `<path d="${path}" fill="${fill === 'none' ? 'none' : fill.fill}"${fill !== 'none' && fill.fillOpacity !== undefined ? ` fill-opacity="${svgNum(fill.fillOpacity)}"` : ''}` +
-    (stroke !== undefined ? ` stroke="${stroke.color}" stroke-width="${svgNum(stroke.widthPt)}"${stroke.dashArray !== undefined ? ` stroke-dasharray="${stroke.dashArray}"` : ''}` : '') +
-    `/></svg>`
+    body +
+    '</svg>'
   );
 }
 
@@ -610,9 +630,72 @@ const vmlFlagOff = (v: string | undefined): boolean => v !== undefined && ['f', 
  * (plus `v:fill type="gradient"` with `color2`, top to bottom) and `stroked` / `strokecolor` / `strokeweight` are honoured;
  * `mso-left-percent` / `mso-top-percent` are tenths of a percent of the page.
  */
+/** Parse VML `coordorigin` / `coordsize` pair (`"ox,oy"` or `"ox oy"`). */
+function parseVmlCoordPair(raw: string | undefined, defX: number, defY: number): readonly [number, number] {
+  if (raw === undefined) return [defX, defY];
+  const parts = raw.trim().split(/[\s,]+/).map(Number);
+  const x = parts[0];
+  const y = parts[1];
+  return [
+    x !== undefined && Number.isFinite(x) ? x : defX,
+    y !== undefined && Number.isFinite(y) ? y : defY,
+  ];
+}
+
+/** Parse VML CSS `flip` style token (`x`, `y`, `xy`, `yx`, `x y`). */
+function parseVmlFlip(raw: string | undefined): { readonly flipX: boolean; readonly flipY: boolean } | undefined {
+  if (raw === undefined) return undefined;
+  const norm = raw.trim().toLowerCase().replace(/\s+/g, '');
+  if (norm === '') return undefined;
+  const flipX = norm.includes('x');
+  const flipY = norm.includes('y');
+  return flipX || flipY ? { flipX, flipY } : undefined;
+}
+
+/** Project a VML path (`m`, `l`, `x`, `e`) from `coordorigin`/`coordsize` into SVG box `(widthPt, heightPt)`. */
+function projectVmlPathToSvg(
+  vmlPath: string,
+  coordOrigin: readonly [number, number],
+  coordSize: readonly [number, number],
+  widthPt: number,
+  heightPt: number,
+): string | undefined {
+  const [ox, oy] = coordOrigin;
+  const [sx, sy] = coordSize;
+  if (Math.abs(sx) < 1e-6 || Math.abs(sy) < 1e-6) return undefined;
+  const px = (x: number): string => svgNum(((x - ox) * widthPt) / sx);
+  const py = (y: number): string => svgNum(((y - oy) * heightPt) / sy);
+  const tokens = vmlPath.match(/[a-zA-Z]+|-?\d+(?:\.\d+)?/g);
+  if (tokens === null || tokens.length === 0) return undefined;
+  const out: string[] = [];
+  let i = 0;
+  while (i < tokens.length) {
+    const cmd = tokens[i]!.toLowerCase();
+    i += 1;
+    if (cmd === 'm' || cmd === 'l') {
+      while (i + 1 < tokens.length && !/^[a-zA-Z]/.test(tokens[i]!)) {
+        const x = Number(tokens[i]!);
+        const y = Number(tokens[i + 1]!);
+        i += 2;
+        if (!Number.isFinite(x) || !Number.isFinite(y)) return undefined;
+        out.push(`${cmd === 'm' ? 'M' : 'L'}${px(x)} ${py(y)}`);
+      }
+    } else if (cmd === 'x') {
+      out.push('Z');
+    } else if (cmd === 'e') {
+      break;
+    } else {
+      return undefined;
+    }
+  }
+  return out.length > 0 ? out.join(' ') : undefined;
+}
+
 function parseVmlGeometryShape(pict: XmlElement, ctx: DocxContext): ImageNode | undefined {
   for (const shape of pict.children) {
-    if (shape.type !== 'element' || shape.ns !== NS.v || !['rect', 'roundrect', 'oval'].includes(shape.localName)) continue;
+    if (shape.type !== 'element' || shape.ns !== NS.v || !['rect', 'roundrect', 'oval', 'shape'].includes(shape.localName)) continue;
+    const vmlPathAttr = shape.localName === 'shape' ? (getAttr(shape, null, 'path') ?? getAttr(firstChild(shape, NS.v, 'path'), null, 'v')) : undefined;
+    if (shape.localName === 'shape' && vmlPathAttr === undefined) continue;
     const textbox = firstChild(shape, NS.v, 'textbox');
     const content = textbox === undefined ? undefined : firstChild(textbox, NS.w, 'txbxContent');
     if (content !== undefined && (textContent(content).trim() !== '' || findDescendant(content, NS.w, 'drawing') !== undefined || findDescendant(content, NS.w, 'pict') !== undefined || findDescendant(content, NS.w, 'tbl') !== undefined)) continue;
@@ -650,13 +733,24 @@ function parseVmlGeometryShape(pict: XmlElement, ctx: DocxContext): ImageNode | 
     if (fill === 'none' && stroke === undefined) continue;
 
     const path =
-      shape.localName === 'oval' ? presetGeomToPath('ellipse', widthPt, heightPt, undefined) : presetGeomToPath(shape.localName === 'roundrect' ? 'roundRect' : 'rect', widthPt, heightPt, undefined);
+      shape.localName === 'shape' && vmlPathAttr !== undefined
+        ? projectVmlPathToSvg(
+            vmlPathAttr,
+            parseVmlCoordPair(getAttr(shape, null, 'coordorigin'), 0, 0),
+            parseVmlCoordPair(getAttr(shape, null, 'coordsize'), 1000, 1000),
+            widthPt,
+            heightPt,
+          )
+        : shape.localName === 'oval'
+          ? presetGeomToPath('ellipse', widthPt, heightPt, undefined)
+          : presetGeomToPath(shape.localName === 'roundrect' ? 'roundRect' : 'rect', widthPt, heightPt, undefined);
     if (path === undefined) continue;
     const zIndex = Number(style.get('z-index'));
     const rotation = Number(style.get('rotation'));
+    const flip = parseVmlFlip(style.get('flip'));
     return anchoredSvgNode(
       ctx,
-      shapeSvg(widthPt, heightPt, path, fill, stroke),
+      shapeSvg(widthPt, heightPt, path, fill, stroke, flip),
       { widthPt, heightPt, horizontal, vertical, behindText: Number.isFinite(zIndex) && zIndex < 0 },
       Number.isFinite(rotation) && rotation !== 0 ? String(rotation * 60_000) : undefined,
     );

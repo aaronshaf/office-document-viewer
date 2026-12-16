@@ -1,4 +1,4 @@
-import type { ArrowMarkerKind, BlockNode, PresentationIR } from '@office-document-viewer/core';
+import type { ArrowMarkerKind, BlockNode, BoxSpacingPt, InlineNode, PresentationIR } from '@office-document-viewer/core';
 
 import { renderChartToSvg } from '../chart.js';
 import type { RenderContext } from './context.js';
@@ -85,6 +85,44 @@ function safeBackgroundPosition(raw: string | undefined): string | undefined {
  * PowerPoint start the first line at the frame's top inset; `fo:margin-top` / `a:spcBef` separate a
  * paragraph from the one before it), so the first line of a frame sits at the frame's top edge.
  */
+function maxRunFontPt(nodes: readonly InlineNode[]): number {
+  let max = 0;
+  for (const n of nodes) {
+    if ((n.kind === 'text' || n.kind === 'field') && n.style.fontSizePt !== undefined && n.style.fontSizePt > max) {
+      max = n.style.fontSizePt;
+    } else if (n.kind === 'hyperlink') {
+      max = Math.max(max, maxRunFontPt(n.children));
+    }
+  }
+  return max;
+}
+
+/**
+ * True when two CSS 1.5 line boxes of the frame's largest run would overflow the content box.
+ * ECMA-376 §21.1.2.2.5 omitted `a:lnSpc` is 100%; `a:spAutoFit` titles sized to that natural box
+ * clip under `.odv-root` 1.5× leading (54pt × 1.5 × 2 lines > ~131pt). Callers emit
+ * `line-height: normal` (unitless `1` plus `overflow: visible` dropped slide-1 SSIM).
+ */
+function pptxFrameNeedsNaturalLineHeight(
+  blocks: readonly BlockNode[],
+  heightPt: number,
+  insetsPt: BoxSpacingPt | undefined,
+  widthPt: number,
+): boolean {
+  let maxFont = 0;
+  for (const b of blocks) {
+    if (b.kind === 'paragraph') maxFont = Math.max(maxFont, maxRunFontPt(b.children));
+  }
+  // Display titles: 54pt `a:spAutoFit` (keyframes oval) or a full-bleed 40pt banner
+  // (keyframes running header, 720pt). 44pt placeholders at 612pt (poi-themes /
+  // poi-comments-deck) must keep root 1.5. A one-line 54pt box shorter than two ems
+  // (keyframes slide 2 body) must also keep 1.5 — tightening it dropped that page.
+  const display = maxFont >= 48 || (maxFont >= 40 && widthPt >= 700);
+  if (!display || !(heightPt > 48)) return false;
+  const contentH = Math.max(0, heightPt - (insetsPt?.top ?? 0) - (insetsPt?.bottom ?? 0));
+  return 2 * maxFont <= contentH && 2 * maxFont * 1.5 > contentH;
+}
+
 function dropLeadingSpaceBefore(blocks: readonly BlockNode[]): readonly BlockNode[] {
   const first = blocks[0];
   if (first === undefined || first.kind !== 'paragraph' || !((first.style.spaceBeforePt ?? 0) > 0)) {
@@ -235,6 +273,16 @@ function renderPresentation(doc: PresentationIR, ctx: RenderContext): string {
               // ODF 1.3 §20.204 `fo:line-height`: an omitted line spacing is `normal` (the font's natural
               // line height), not the viewer root's 1.5× reading lead.
               if (doc.format === 'odp') {
+                Object.assign(pos, { 'line-height': 'normal' });
+              } else if (
+                doc.format === 'pptx' &&
+                pptxFrameNeedsNaturalLineHeight(el.content.blocks, el.heightPt, el.content.insetsPt, el.widthPt)
+              ) {
+                // ECMA-376 §21.1.2.2.5: omitted `a:lnSpc` is 100%. Two CSS 1.5 line boxes of a
+                // display-size run overflow an `a:spAutoFit` title (54pt in ~138pt) and clip it.
+                // Independently-sized frames (comments-deck 44pt title in 150pt) keep root 1.5.
+                // `.odv-slide-element { overflow: hidden }` would still clip a 3-line wrap of 54pt
+                // in a 131pt box; the shape was sized to the natural 100% line box, so unclip.
                 Object.assign(pos, { 'line-height': 'normal' });
               }
               if (el.content.verticalAlign === 'middle') {

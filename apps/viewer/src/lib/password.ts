@@ -1,3 +1,5 @@
+import i18n from '../i18n';
+
 /** A document whose bytes are kept in memory while the user supplies a password. Nothing is uploaded. */
 export interface PendingEncryptedDocument {
   readonly bytes: Uint8Array;
@@ -12,8 +14,10 @@ export interface PasswordPromptState {
 
 export const INITIAL_PASSWORD_PROMPT: PasswordPromptState = { pending: null, error: null, busy: false };
 
-export const WRONG_PASSWORD_MESSAGE =
-  'That password did not unlock this document. Check it and try again.';
+/** Localized at call time so the message follows the active UI language. */
+export function wrongPasswordMessage(): string {
+  return i18n.t('errors.password.wrongPassword');
+}
 
 export function promptForPassword(pending: PendingEncryptedDocument): PasswordPromptState {
   return { pending, error: null, busy: false };
@@ -39,7 +43,7 @@ export function clearPrompt(): PasswordPromptState {
  */
 export function unlockErrorMessage(code: string | null, fileName: string): string {
   if (code === 'ENCRYPTED_DOCUMENT' || code === null) {
-    return WRONG_PASSWORD_MESSAGE;
+    return wrongPasswordMessage();
   }
-  return `"${fileName}" was unlocked but could not be opened. It may be corrupt or unsupported.`;
+  return i18n.t('errors.password.unreadable', { name: fileName });
 }

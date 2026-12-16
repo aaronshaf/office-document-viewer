@@ -64,12 +64,30 @@ const T_R30_ODF = 'packages/core/tests/facts-r30-odf-comprehensive.test.ts';
 const T_R30_RENDER = 'packages/renderer/tests/facts-r30-render.test.ts';
 const T_R31_OOXML = 'packages/core/tests/facts-r31-ooxml.test.ts';
 const T_R31_ODF = 'packages/core/tests/facts-r31-odf.test.ts';
+const T_WAVE4C = 'packages/renderer/tests/wave4c-docx-layout.test.ts';
+const T_FOOTNOTE_LAYOUT = 'packages/renderer/tests/toc-and-footnote-layout.test.ts';
+const T_CHART_RENDER_R5 = 'packages/renderer/tests/c3-r5-docx-chart-render.test.ts';
+const T_METAFILE_TS = 'packages/core/tests/unit/metafile-to-svg.test.ts';
+const T_WASM_MEDIA = 'packages/wasm-media/tests/wasm-media.test.ts';
+const T_WASM_WMF = 'packages/wasm-media/tests/wmf.test.ts';
+const T_VML_WATERMARK = 'packages/core/tests/oxpt-complicated-layout.test.ts';
+const T_VML_HOSTS = 'packages/core/tests/oracle-recall-fixes.test.ts';
+const T_VML_SHAPES = 'packages/core/tests/unit/docx-charts-textboxes-wave28.test.ts';
+const T_VML_PICTURES = 'packages/core/tests/unit/docx-charts-groups-smartart.test.ts';
 
 const DOCX = `${CORE}/formats/docx`;
 const ODF = `${CORE}/formats/odf`;
 const PPTX = `${CORE}/formats/pptx`;
 const OOXML = `${CORE}/formats/ooxml`;
 const PDF_OWNERS = [`${CORE}/formats/pdf/specHelpers.ts`, 'tools/validation/src/facts/viewerOracle.ts'] as const;
+const METAFILE_OWNERS = [
+  `${CORE}/formats/ooxml/metafileToSvg.ts`,
+  `${CORE}/formats/media/wasmMedia.ts`,
+  'packages/wasm-media/src/index.ts',
+  'packages/wasm-media/src/wmf.rs',
+  'packages/wasm-media/src/emfplus.rs',
+] as const;
+const VML_OWNERS = [`${DOCX}/drawing.ts`, `${DOCX}/textbox.ts`] as const;
 
 // ---------------------------------------------------------------------------
 // Per-fact-set defaults (all 101 vendored sets)
@@ -97,6 +115,14 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
   'dml-shapes-transforms.json': vectors('drawing-transforms', [`${PPTX}/shapes.ts`]),
   'dml-theme-colors.json': vectors('theme-colors', [`${OOXML}/theme.ts`]),
   'mce-compat.json': vectors('markup-compat', [`${OOXML}/mce.ts`]),
+  'metafile-wmf-emf.json': {
+    ownerFiles: METAFILE_OWNERS,
+    verificationKind: 'unit-test',
+    verifiedBy: [`${CONF}/drawings.json`, `${CONF}/vml-metafiles.json`, T_CONFORMANCE, T_METAFILE_TS, T_WASM_MEDIA, T_WASM_WMF],
+    implementationStatus: 'partial',
+    notes:
+      'Set-level roll-up. Per-fact rows in FACT_ID_OVERRIDES: WMF placeable and DIB replay and EMF header, stock handles and EMF+ comment framing are implemented; world transforms, the DC stack and clipping, EMF+ dual-mode and continuation reassembly are not.',
+  },
   'odf-charts.json': vectors('charts', [`${ODF}/chart.ts`]),
   'odf-colors-gradients.json': vectors('theme-colors', [`${ODF}/styles.ts`]),
   'odf-columns-bidi-sections.json': vectors('columns-bidi-sdt', [`${ODF}/odt.ts`]),
@@ -281,6 +307,14 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
   'pml-transitions-timing.json': vectors('presentation-transitions', [`${PPTX}/index.ts`]),
   'style-resolution.json': vectors('style-resolution', [`${DOCX}/styles.ts`, `${ODF}/styles.ts`]),
   'units-measures.json': vectors('units', [`${OOXML}/units.ts`, `${ODF}/units.ts`]),
+  'vml-shapes-drawings.json': {
+    ownerFiles: VML_OWNERS,
+    verificationKind: 'unit-test',
+    verifiedBy: [`${CONF}/vml-metafiles.json`, T_CONFORMANCE, T_VML_WATERMARK, T_VML_HOSTS, T_VML_SHAPES, T_VML_PICTURES],
+    implementationStatus: 'partial',
+    notes:
+      'Set-level roll-up. Per-fact rows in FACT_ID_OVERRIDES: watermark text paths, VML hosts and fill opacity are implemented; coordsize projection, custom v:path geometry, adjust handles and shadow/extrusion are not.',
+  },
   'wml-columns-bidi-sdt.json': vectors('columns-bidi-sdt', [`${DOCX}/sections.ts`]),
   'wml-decorations-borders.json': vectors('decorations-borders', [`${DOCX}/paragraph.ts`]),
   'wml-drawings-images.json': vectors('drawings', [`${DOCX}/drawing.ts`]),
@@ -1006,20 +1040,355 @@ export const FACT_ID_OVERRIDES: Readonly<Record<string, FactCoverageSpec>> = {
       'pptx/index.ts unwrapUncompressedEot reads Flags at offset 12 and the magic at 34; TTEMBED_SUBSET payloads pass through as SFNT, TTEMBED_XORENCRYPTDATA (0x10000000) payloads are XOR-0x50 decoded, and TTEMBED_TTCOMPRESSED (0x04) payloads are refused with a diagnostic (MTX decompression is not implemented, so they are never passed raw). Vectors eot-subset-0x01-raw-sfnt, eot-mtx-0x04-compressed and eot-xor-0x10000000 classify the real parser output on synthetic PPTX parts.',
   },
   'wml.tabs.hangingIndentImplicitStop': {
-    ownerFiles: [`${REND}/html/inlines.ts`],
-    verificationKind: 'conformance-vector',
-    verifiedBy: [`${CONF}/tabs-breaks.json`, T_CONFORMANCE],
-    implementationStatus: 'partial',
+    ownerFiles: [`${REND}/html/inlines.ts`, `${REND}/html/blocks.ts`],
+    verificationKind: 'unit-test',
+    verifiedBy: [`${CONF}/tabs-breaks.json`, T_CONFORMANCE, T_WAVE4C],
+    implementationStatus: 'implemented',
     notes:
-      'inlines.ts resolveTabLeaderHangingLayout emits the implicit hanging slot (row start = w:left - w:hanging, slot width = w:hanging, first tab lands at w:left) only for paragraphs on the leader layout path (a dot/hyphen/underscore leader or a right/center-aligned tab). Plain-tab hanging paragraphs get no slot and fall back to browser default tabs. Vector tab-hanging-indent-hits-left-stop covers the leader-path case only.',
+      'inlines.ts paragraphUsesHangingTabSlot and resolveTabLeaderHangingLayout emit the implicit hanging slot (row start = w:left - w:hanging, slot width = w:hanging, first tab lands at w:left) for plain tabs as well as leader and right/center tabs. blocks.ts passes that layout into the paragraph renderer. wave4c-docx-layout.test.ts asserts the odv-tab-hanging-prefix slot for a plain tab at w:left; tab-hanging-indent-hits-left-stop covers the leader path.',
   },
   'wml.footnotes.interNoteSpacing': {
     ownerFiles: [`${REND}/css.ts`],
     verificationKind: 'unit-test',
-    verifiedBy: ['packages/renderer/tests/toc-and-footnote-layout.test.ts'],
+    verifiedBy: [T_FOOTNOTE_LAYOUT, T_WAVE4C],
+    implementationStatus: 'implemented',
+    notes:
+      'css.ts sets margin: 0 on .odv-mode-reflow .odv-footnotes li and .odv-endnotes li, so reflow notes take their gap from each note paragraph w:spacing instead of a synthetic list margin (§17.11). Paginated notes (.odv-page-footnotes li) already use margin: 0. wave4c-docx-layout.test.ts asserts the reflow rule; toc-and-footnote-layout.test.ts covers paginated spacing.',
+  },
+  // --- Upstream #68 (+6 Lean vectors): ODF tile origin & master placeholders, PDF TJ & built-in encoding, WML/Chart parity ---
+  'dml.chart.pointSpaceCoordsAndLineMinZero': {
+    ownerFiles: [`${REND}/chart.ts`, 'tools/validation/src/facts/viewerOracle.ts'],
+    verificationKind: 'conformance-vector',
+    verifiedBy: [`${CONF}/charts.json`, T_CONFORMANCE, 'packages/renderer/tests/c3-r5-docx-chart-render.test.ts'],
     implementationStatus: 'partial',
     notes:
-      'Paginated footnotes (.odv-page-footnotes li) use margin: 0, so the bottom footnote zone gets no synthetic inter-note gap (asserted by toc-and-footnote-layout.test.ts). Reflow-mode .odv-footnotes li still applies margin: 0 0 0.65rem between notes, which the fact classes as an implicit gap; it does not change paginated page breaks.',
+      'chart.ts autoZeroBaseline anchors an all-positive value axis without c:min at zero unless (max - min) / max is at most 1/6. ' +
+      'Vectors line-axis-wide-span-anchors-zero and line-axis-narrow-span-no-zero render a c:lineChart through renderChartToSvg and check for the zero tick label. ' +
+      'The 1:1 point-space sizing of a:defRPr/@sz and a:ln/@w and the 10 pt default label size are not covered by any vector.',
+  },
+  'odf.color.bitmapTileRefPointOffsetFormula': {
+    ownerFiles: [`${ODF}/odp.ts`, `${REND}/html/slides.ts`],
+    verificationKind: 'conformance-vector',
+    verifiedBy: [
+      `${CONF}/page-layout.json`,
+      T_CONFORMANCE,
+      'packages/core/tests/c3-r6-odf-pptx-parity.test.ts',
+      'packages/renderer/tests/c3-r6-slides-render.test.ts',
+    ],
+    implementationStatus: 'implemented',
+    notes:
+      'odp.ts tiledBackgroundPosition computes origin = fraction * (slide - tile) + offsetRatio * tile from draw:fill-image-ref-point and -x/-y and stores it on the slide IR; ' +
+      'slides.ts resolveTileOrigin applies the same arithmetic when emitting CSS. Vector odf-tile-origin-center-plus-25pct parses an ODP with a centred bitmap tile and reads the origin back.',
+  },
+  'odf.impress.masterLayoutPlaceholdersAndStyleScope': {
+    ownerFiles: [`${ODF}/odp.ts`, `${ODF}/styles.ts`],
+    verificationKind: 'conformance-vector',
+    verifiedBy: [`${CONF}/page-layout.json`, T_CONFORMANCE],
+    implementationStatus: 'partial',
+    notes:
+      'odp.ts MASTER_LAYOUT_ONLY_CLASSES (title, outline, subtitle, notes, page, handout) keeps master frames off the slide. ' +
+      'Vector odf-master-outline-layout-only parses a master frame with presentation:class="outline" and checks that it is not painted. ' +
+      'Resolution of master automatic styles from styles.xml and the graphic default style for master field text are not covered by a vector.',
+  },
+  'pdf.layout.tjTrailingNumericAdjustment': {
+    ownerFiles: [`${CORE}/formats/pdf/contentStream.ts`, `${CORE}/formats/pdf/specHelpers.ts`],
+    verificationKind: 'unit-test',
+    verifiedBy: [T_CONFORMANCE],
+    implementationStatus: 'implemented',
+    notes:
+      'A trailing TJ displacement advances the text matrix only. factsConformance.test.ts parses "[(Hello) -250] TJ" and "(Hello) Tj" through parsePdf and checks that the "Hello" span width is identical.',
+  },
+  'pdf.encoding.implicitBuiltInAndFirstCodeWidth': {
+    ownerFiles: [`${CORE}/formats/pdf/fonts.ts`],
+    verificationKind: 'unit-test',
+    verifiedBy: [T_CONFORMANCE],
+    implementationStatus: 'implemented',
+    notes:
+      'A simple font without /Encoding maps code 0x27 to StandardEncoding quoteright (U+2019). With a duplicate glyph name in /Differences, the first code keeps its /Widths entry (500/1000 em for "A" rather than 700). ' +
+      'Both are probed through parsePdf in factsConformance.test.ts.',
+  },
+  'wml.p.spacingBeforeSectionStartVsSoftWrap': {
+    ownerFiles: ['packages/paginator/src/paginate.ts', 'packages/paginator/src/heuristicMeasure.ts'],
+    verificationKind: 'conformance-vector',
+    verifiedBy: [`${CONF}/page-layout.json`, T_CONFORMANCE],
+    implementationStatus: 'partial',
+    notes:
+      'paginate.ts drops top-of-page w:spacing/@w:before only after a soft overflow (suppressTopSpaceBefore = reason === overflow) and keeps it after a section break. ' +
+      'Vector wml-section-start-preserves-space-before calibrates a page with paginateDocument so that the next line fits only when the leading space is dropped. ' +
+      'The soft-wrap suppression side and w:pgNumType restarts are not probed.',
+  },
+  'wml.pBdr.outsetAndHeaderBehindDocLayering': {
+    ownerFiles: [`${REND}/html/blocks.ts`, `${CORE}/formats/docx/styles.ts`],
+    verificationKind: 'conformance-vector',
+    verifiedBy: [`${CONF}/page-layout.json`, T_CONFORMANCE],
+    implementationStatus: 'partial',
+    notes:
+      'blocks.ts paragraphBorderOutsetCss emits --odv-bdr-out-l/-r as w:space plus line width. ' +
+      'Vector wml-pbdr-outset-4pt-plus-1pt renders a bordered paragraph and reads the left outset back in eighth-points. ' +
+      'Header behindDoc z-order (for example a v:textpath watermark beneath body layers) is not covered by a vector.',
+  },
+  // --- Upstream #69-#71 (6d5f323, +15 Lean vectors): WMF Aldus/MapMode, ChartEx, line marker none, WMF/EMF/EMF+ and VML ---
+  'dml.chartex.chartSpaceAndTypes': {
+    ownerFiles: [`${DOCX}/chartEx.ts`, `${DOCX}/drawing.ts`],
+    verificationKind: 'conformance-vector',
+    verifiedBy: [`${CONF}/charts.json`, T_CONFORMANCE, 'packages/core/tests/c3-r4-docx-parity.test.ts'],
+    implementationStatus: 'partial',
+    notes:
+      'chartEx.ts parseChartExPartDetailed reads cx:chartSpace for boxWhisker, waterfall, funnel, treemap and sunburst (LAYOUT_KIND). Series with histogram, paretoLine or regionMap layoutIds are filtered out, so those charts are not drawn. Vector chartex-waterfall-layout-valid checks the parsed chart kind.',
+  },
+  'dml.chart.lineMarkerNoneSuppression': {
+    ownerFiles: [`${DOCX}/chart.ts`, `${REND}/chart.ts`],
+    verificationKind: 'conformance-vector',
+    verifiedBy: [`${CONF}/charts.json`, T_CONFORMANCE, T_CHART_RENDER_R5],
+    implementationStatus: 'implemented',
+    notes:
+      'chart.ts markerSymbolOf keeps c:marker/c:symbol val="none"; renderer chart.ts markerShape("none") paints nothing and the legend line swatch drops its dot. Vector line-marker-none-suppressed renders the same line chart with and without the marker and checks that nothing changes.',
+  },
+  'wml.metafile.wmfAldusPlaceableAndMapMode': {
+    ownerFiles: [`${DOCX}/drawing.ts`, `${CORE}/formats/ooxml/metafileToSvg.ts`, 'packages/wasm-media/src/wmf.rs'],
+    verificationKind: 'conformance-vector',
+    verifiedBy: [`${CONF}/drawings.json`, T_CONFORMANCE, T_METAFILE_TS, T_WASM_WMF],
+    implementationStatus: 'implemented',
+    notes:
+      'Aldus placeable bbox/inch set WMF extent (metafileToSvg.ts decodeWmf; wmf.rs ALDUS_KEY) and wmf.rs enforces META_SETMAPMODE (0x0103) MM_ISOTROPIC uniform scaling via Dc::axis_scales. Vectors wmf-placeable-magic-valid, wmf-extent-1440-inch-twips, and wmf-mapmode-7-isotropic pass.',
+  },
+  'metafile.wmf.placeableHeader': {
+    ownerFiles: METAFILE_OWNERS,
+    verificationKind: 'conformance-vector',
+    verifiedBy: [`${CONF}/drawings.json`, T_CONFORMANCE, T_METAFILE_TS],
+    implementationStatus: 'implemented',
+    notes:
+      'metafileToSvg.ts decodeWmf reads the 22-byte Aldus header (bbox, inch; inch defaults to 1440) and sizes the SVG at (right - left) / inch * 96 px. Vectors wmf-placeable-magic-valid (wasm isWmfBytes) and wmf-extent-1440-inch-twips (SVG width to twips) pass.',
+  },
+  'metafile.wmf.recordFramingAndEof': {
+    ownerFiles: METAFILE_OWNERS,
+    verificationKind: 'unit-test',
+    verifiedBy: [T_METAFILE_TS, T_WASM_WMF],
+    implementationStatus: 'implemented',
+    notes:
+      'Word-sized record walk until META_EOF in metafileToSvg.ts decodeWmf and wmf.rs decode_wmf_to_svg, with record-count caps. metafile-to-svg.test.ts covers the non-placeable WMF and record cap; wmf.test.ts covers truncated and malformed input.',
+  },
+  'metafile.wmf.mapModesAndWindowViewport': {
+    ownerFiles: [`${CORE}/formats/ooxml/metafileToSvg.ts`, 'packages/wasm-media/src/wmf.rs'],
+    verificationKind: 'conformance-vector',
+    verifiedBy: [`${CONF}/drawings.json`, T_CONFORMANCE],
+    implementationStatus: 'implemented',
+    notes:
+      'Window/viewport origin and extent map via wmf.rs Dc::axis_scales with META_SETMAPMODE (0x0103) MM_ISOTROPIC (7) uniform scaling vs MM_ANISOTROPIC (8) independent scaling. Vector wmf-mapmode-7-isotropic passes.',
+  },
+  'metafile.wmf.dibAndObjectTable': {
+    ownerFiles: METAFILE_OWNERS,
+    verificationKind: 'unit-test',
+    verifiedBy: [T_METAFILE_TS, T_WASM_WMF],
+    implementationStatus: 'implemented',
+    notes:
+      'META_STRETCHDIB is replayed as an inline PNG (wmf.rs dib_to_png, emit_dib) and uncompressed DIBs become BMP data URIs (metafileToSvg.ts). Pens, brushes and fonts occupy the lowest free WMF object slot. wmf.test.ts covers the synthetic Aldus and standard WMF with an inline DIB.',
+  },
+  'metafile.emf.headerAndSignature': {
+    ownerFiles: METAFILE_OWNERS,
+    verificationKind: 'conformance-vector',
+    verifiedBy: [`${CONF}/vml-metafiles.json`, T_CONFORMANCE],
+    implementationStatus: 'implemented',
+    notes:
+      'metafileToSvg.ts decodeEmf reads the frame (0.01 mm) and sizes the SVG at (right - left) / 100 / 25.4 * 96 px. wasm-media hasEmfPlusRecords checks the " EMF" signature at offset 40. Vectors emf-signature-valid and emf-frame-1inch-twips pass.',
+  },
+  'metafile.emf.recordFramingAndEof': {
+    ownerFiles: [`${CORE}/formats/ooxml/metafileToSvg.ts`],
+    verificationKind: 'unit-test',
+    verifiedBy: [T_METAFILE_TS],
+    implementationStatus: 'implemented',
+    notes:
+      'decodeEmf walks 4-byte-aligned records until EMR_EOF, drops a trailing record whose declared size runs past the buffer, and caps the record count. metafile-to-svg.test.ts asserts the trailing-record survival and the record cap.',
+  },
+  'metafile.emf.worldTransformModes': {
+    ownerFiles: [`${CORE}/formats/ooxml/metafileToSvg.ts`],
+    verificationKind: 'unit-test',
+    verifiedBy: [T_METAFILE_TS],
+    implementationStatus: 'unimplemented',
+    notes:
+      'handleEmfRecord has no EMR_SETWORLDTRANSFORM (35), EMR_MODIFYWORLDTRANSFORM (36) or EMR_SETMAPMODE (17). Only window origin and extent (9, 10) are applied, so transformed EMF content paints untransformed. metafile-to-svg.test.ts covers window extents only.',
+  },
+  'metafile.emf.dcStackAndClipping': {
+    ownerFiles: [`${CORE}/formats/ooxml/metafileToSvg.ts`],
+    verificationKind: 'unit-test',
+    verifiedBy: [T_METAFILE_TS],
+    implementationStatus: 'unimplemented',
+    notes:
+      'EMR_SAVEDC, RESTOREDC, BEGINPATH, ENDPATH, SELECTCLIPPATH, INTERSECTCLIPRECT and EXCLUDECLIPRECT are not handled, so the saved DC stack and clip regions are ignored and clipped content paints unclipped.',
+  },
+  'metafile.emf.stockObjectsAndHandles': {
+    ownerFiles: [`${CORE}/formats/ooxml/metafileToSvg.ts`],
+    verificationKind: 'conformance-vector',
+    verifiedBy: [`${CONF}/vml-metafiles.json`, T_CONFORMANCE, T_METAFILE_TS],
+    implementationStatus: 'implemented',
+    notes:
+      'emfSelect resolves ihObject >= 0x80000000 to emfStockObject (white, grey and black brushes) and other handles to the 1-based handle table (EMR_CREATEBRUSHINDIRECT, EMR_SELECTOBJECT). Vectors emf-stock-object-white-brush and emf-handle-table-slot-1 pass, and metafile-to-svg.test.ts supports stock objects.',
+  },
+  'metafile.emf.extTextOutAndAlignment': {
+    ownerFiles: [`${CORE}/formats/ooxml/metafileToSvg.ts`],
+    verificationKind: 'unit-test',
+    verifiedBy: [T_METAFILE_TS],
+    implementationStatus: 'partial',
+    notes:
+      'EMR_EXTTEXTOUTW (84) and EMR_SETTEXTALIGN (22) are replayed as SVG text; metafile-to-svg.test.ts replays EMF text. No vector checks the reference-point alignment or the dx spacing array.',
+  },
+  'metafile.emf.rasterAndAlphaBlend': {
+    ownerFiles: [`${CORE}/formats/ooxml/metafileToSvg.ts`],
+    verificationKind: 'unit-test',
+    verifiedBy: [T_METAFILE_TS],
+    implementationStatus: 'partial',
+    notes:
+      'EMR_STRETCHDIBITS (81) is replayed as an inline bitmap. EMR_BITBLT (76), EMR_SETDIBITSTODEVICE (80) and EMR_ALPHABLEND (114) are not in handleEmfRecord, so those raster operations paint nothing.',
+  },
+  'metafile.emfplus.commentContainerAndDualMode': {
+    ownerFiles: ['packages/wasm-media/src/emfplus.rs', `${CORE}/formats/media/wasmMedia.ts`],
+    verificationKind: 'conformance-vector',
+    verifiedBy: [`${CONF}/vml-metafiles.json`, T_CONFORMANCE, T_WASM_MEDIA],
+    implementationStatus: 'implemented',
+    notes:
+      'emfplus.rs decode_to_svg extracts EMR_COMMENT EMF+ blocks without double-painting GDI fallback records and reads EmfPlusHeader (0x4001) flags bit 0 (EmfPlusDual), emitting data-emfplus-dual="1". Vectors emfplus-comment-id-valid and emfplus-dual-mode-flag pass.',
+  },
+  'metafile.emfplus.objectTableAndTypes': {
+    ownerFiles: ['packages/wasm-media/src/emfplus.rs'],
+    verificationKind: 'conformance-vector',
+    verifiedBy: [`${CONF}/vml-metafiles.json`, T_CONFORMANCE, T_WASM_MEDIA],
+    implementationStatus: 'partial',
+    notes:
+      'Solid brush, pen, path and font objects are stored in emfplus.rs objs (256 slots, where the spec fixes 64). Continuation object records (flags bit 15) are discarded rather than reassembled. Vector emfplus-continuation-flag checks that a continuation object paints nothing.',
+  },
+  'metafile.emfplus.drawingAndUnits': {
+    ownerFiles: ['packages/wasm-media/src/emfplus.rs'],
+    verificationKind: 'unit-test',
+    verifiedBy: [T_WASM_MEDIA],
+    implementationStatus: 'partial',
+    notes:
+      'Transform records (0x402A-0x402C), FillRects, DrawRects, fill and draw ellipse and polygon, path and DrawString are replayed. No clip, page-transform or page-unit records are handled, so the document unit scale is not applied.',
+  },
+  'metafile.viewer.checklist': {
+    ownerFiles: METAFILE_OWNERS,
+    verificationKind: 'unit-test',
+    verifiedBy: [T_METAFILE_TS, T_WASM_MEDIA, T_WASM_WMF],
+    implementationStatus: 'partial',
+    notes:
+      'Roll-up of the rows above. Format detection, the WMF placeable and record walk, GDI object and stock handles, and EMF+ comment and object tables are implemented. World transforms, the DC stack and clipping, the EMF+ dual bit and continuation reassembly are not.',
+  },
+  'vml.root.namespacesAndHosts': {
+    ownerFiles: [`${CORE}/xml/namespaces.ts`, ...VML_OWNERS],
+    verificationKind: 'unit-test',
+    verifiedBy: [T_VML_HOSTS, T_VML_SHAPES],
+    implementationStatus: 'implemented',
+    notes:
+      'xml/namespaces.ts maps the v, o and w10 prefixes. w:pict hosts v:shape, v:rect, v:oval, v:roundrect, v:group and v:line (drawing.ts parseVmlPicture; textbox.ts hoistVmlTextboxFromPict). oracle-recall-fixes.test.ts covers hoisting from oval, group and line.',
+  },
+  'vml.shape.coordSpace': {
+    ownerFiles: VML_OWNERS,
+    verificationKind: 'conformance-vector',
+    verifiedBy: [`${CONF}/vml-metafiles.json`, T_CONFORMANCE],
+    implementationStatus: 'implemented',
+    notes:
+      'drawing.ts projectVmlPathToSvg projects v:shape coordorigin/coordsize path coordinates onto the CSS style width/height box. Vector vml-project-midpoint passes.',
+  },
+  'vml.shape.flipAndRotation': {
+    ownerFiles: VML_OWNERS,
+    verificationKind: 'conformance-vector',
+    verifiedBy: [`${CONF}/vml-metafiles.json`, T_CONFORMANCE, T_VML_WATERMARK],
+    implementationStatus: 'implemented',
+    notes:
+      'drawing.ts parseVmlFlip parses CSS style flip:x/y/xy/yx tokens into SVG scale(-1) transforms alongside shape/watermark rotation. Vector vml-flip-xy passes.',
+  },
+  'vml.shape.typeAndShapetypeRef': {
+    ownerFiles: VML_OWNERS,
+    verificationKind: 'unit-test',
+    verifiedBy: [T_VML_WATERMARK, T_VML_HOSTS],
+    implementationStatus: 'partial',
+    notes:
+      'Preset geometry is chosen by element name (rect, roundrect, oval; drawing.ts VML_DECORATIVE). v:shapetype definitions and type="#..." references are not resolved, so a shape that relies on a shapetype gets no geometry.',
+  },
+  'vml.path.commands': {
+    ownerFiles: VML_OWNERS,
+    verificationKind: 'unit-test',
+    verifiedBy: [T_VML_SHAPES],
+    implementationStatus: 'unimplemented',
+    notes:
+      'v:path is listed in VML_STYLING and ignored, so custom v:path, v:polyline and v:curve geometry is not painted. No vector or test asserts path geometry; the cited test covers only shape frame parsing.',
+  },
+  'vml.formulas.adjustHandles': {
+    ownerFiles: VML_OWNERS,
+    verificationKind: 'unit-test',
+    verifiedBy: [T_VML_SHAPES],
+    implementationStatus: 'unimplemented',
+    notes:
+      'v:formulas and v:handles are listed in VML_STYLING and ignored, so no formula is evaluated and no adjust value is applied. No vector or test covers them.',
+  },
+  'vml.fill.typesAndOpacity': {
+    ownerFiles: VML_OWNERS,
+    verificationKind: 'conformance-vector',
+    verifiedBy: [`${CONF}/vml-metafiles.json`, T_CONFORMANCE],
+    implementationStatus: 'partial',
+    notes:
+      'Solid fills, two-colour linear gradients at angle 0 and v:fill/@opacity (fraction, percent or 16.16 "f") are emitted as SVG fill-opacity (drawing.ts). Tile, frame, picture and angled gradients are skipped. Vector vml-fixed-65536-half passes.',
+  },
+  'vml.stroke.weightDashArrows': {
+    ownerFiles: VML_OWNERS,
+    verificationKind: 'unit-test',
+    verifiedBy: [T_VML_SHAPES],
+    implementationStatus: 'partial',
+    notes:
+      'strokecolor and strokeweight are applied (drawing.ts parseVmlGeometryShape, 0.75 pt default). dashstyle and arrowheads are not read anywhere under packages/core/src/formats/docx.',
+  },
+  'vml.shadow.andExtrusion': {
+    ownerFiles: VML_OWNERS,
+    verificationKind: 'unit-test',
+    verifiedBy: [T_VML_SHAPES],
+    implementationStatus: 'unimplemented',
+    notes:
+      'v:shadow and v:extrusion are listed in VML_STYLING and ignored, so shape shadows and 3-D extrusion are not painted. The cited test covers shape frame parsing only; no test asserts shadow output.',
+  },
+  'vml.imagedata.relAndCrop': {
+    ownerFiles: VML_OWNERS,
+    verificationKind: 'unit-test',
+    verifiedBy: [T_VML_PICTURES],
+    implementationStatus: 'partial',
+    notes:
+      'v:imagedata r:id and o:relid resolve to an image asset (drawing.ts parseVmlPicture). docx-charts-groups-smartart.test.ts covers the picture path. Crop attributes (cropleft, croptop, cropright, cropbottom) are not read.',
+  },
+  'vml.textpath.watermarks': {
+    ownerFiles: VML_OWNERS,
+    verificationKind: 'unit-test',
+    verifiedBy: [T_VML_WATERMARK, T_CONFORMANCE],
+    implementationStatus: 'implemented',
+    notes:
+      'parseVmlTextWatermark emits a rotated, behind-text watermark with fill-opacity, font-style and z-index layering (drawing.ts). oxpt-complicated-layout.test.ts asserts the watermark is placed below the body layer and rotated.',
+  },
+  'vml.textbox.insetAndFit': {
+    ownerFiles: VML_OWNERS,
+    verificationKind: 'unit-test',
+    verifiedBy: [T_VML_SHAPES, T_VML_HOSTS],
+    implementationStatus: 'partial',
+    notes:
+      'v:textbox insets are read into the frame margins (textbox.ts parseVmlFrame) and txbxContent is hoisted. mso-fit-shape-to-text is not read, so shapes keep their authored size.',
+  },
+  'vml.wrap.w10WrapAndAnchors': {
+    ownerFiles: VML_OWNERS,
+    verificationKind: 'unit-test',
+    verifiedBy: [T_VML_SHAPES, T_VML_WATERMARK],
+    implementationStatus: 'partial',
+    notes:
+      'mso-position-horizontal and mso-position-vertical anchors and z-index are mapped (drawing.ts vmlAnchorAxis). w10:wrap is not read; the w10 namespace is only recognised (run.ts, drawing.ts).',
+  },
+  ...safeIgnore(
+    'vml.excel.clientDataNotes',
+    VML_OWNERS,
+    [T_CONFORMANCE],
+    'x:ClientData (Excel note and form-control anchors) appears only in SpreadsheetML VML drawings. Spreadsheets are excluded from ODV scope (excludedSuites in UPSTREAM.json), so skipping it cannot change a Word or presentation render.',
+  ),
+  'vml.viewer.checklist': {
+    ownerFiles: VML_OWNERS,
+    verificationKind: 'unit-test',
+    verifiedBy: [T_VML_WATERMARK, T_VML_HOSTS, T_VML_SHAPES],
+    implementationStatus: 'partial',
+    notes:
+      'Roll-up of the rows above. Hosts, watermark text paths and fill opacity are implemented. Coordinate projection, flip, custom geometry, adjust handles, shadow and extrusion, and w10:wrap are not.',
   },
 };
 

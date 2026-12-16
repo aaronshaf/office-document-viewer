@@ -92,6 +92,7 @@ struct St {
     xf: Xf,
     out: String,
     seen: bool,
+    is_dual: bool,
 }
 
 fn hex(out: &mut String, c: u32) {
@@ -517,6 +518,7 @@ pub fn decode_to_svg(d: &[u8]) -> Result<Vec<u8>, MediaError> {
         xf: IDENT,
         out: String::new(),
         seen: false,
+        is_dual: false,
     };
     let mut count = 0usize;
     let mut p = 0usize;
@@ -551,6 +553,10 @@ pub fn decode_to_svg(d: &[u8]) -> Result<Vec<u8>, MediaError> {
                 let _ = st.record(ty, fl, body);
                 if ty == 0x4001 {
                     st.seen = true;
+                    // MS-EMFPLUS §2.3.7.2: EmfPlusHeader flags bit 0 = EmfPlusDual.
+                    if fl & 0x0001 != 0 {
+                        st.is_dual = true;
+                    }
                 }
                 q += sz;
             }
@@ -574,6 +580,9 @@ pub fn decode_to_svg(d: &[u8]) -> Result<Vec<u8>, MediaError> {
     num(&mut s, vw);
     s.push_str("\" height=\"");
     num(&mut s, vh);
+    if st.is_dual {
+        s.push_str("\" data-emfplus-dual=\"1");
+    }
     s.push_str("\">");
     s.push_str(&st.out);
     s.push_str("</svg>");

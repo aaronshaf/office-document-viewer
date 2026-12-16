@@ -190,6 +190,21 @@
       "confidence": "spec-stated"
     },
     {
+      "id": "odf.impress.masterLayoutPlaceholdersAndStyleScope",
+      "kind": "behavior",
+      "subject": ["style:master-page", "presentation:class", "styles.xml office:automatic-styles", "style:default-style[@style:family='graphic']"],
+      "value": {
+        "layout_only_placeholders": "master-page shapes with presentation:class in {'title', 'outline', 'subtitle', 'notes', 'page', 'handout'} are layout-only placeholder templates and are NEVER painted on slides",
+        "master_style_scope": "automatic styles referenced by shapes inside style:master-page resolve in styles.xml office:automatic-styles (not content.xml)",
+        "field_default_style": "style:default-style[@style:family='graphic'] supplies baseline formatting for master header, footer, date-time, and page-number fields"
+      },
+      "viewer_relevance": "suppressing layout-only master placeholders prevents ghost 'Click to add title' boxes from bleeding onto slides, and resolving master automatic styles in styles.xml preserves master background and field styling",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §10.2.10 style:master-page, §16.4 style:default-style, §19.389 presentation:class" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
       "id": "odf.impressMastersAnim.viewer",
       "kind": "invariant",
       "subject": "viewer checklist",

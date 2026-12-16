@@ -32,6 +32,7 @@ import {
   filterCustomShowSlides,
   halfPointsToPt,
   hasArrowMarker,
+  hasEmfPlusSignature,
   hasPdfXBoxConflict,
   isAutoFontSizeDa,
   isCfbfEncryptedContainer,
@@ -109,15 +110,21 @@ import {
   type ShowMode,
   type TableBlock,
 } from '@office-document-viewer/core';
-import { createHeuristicMeasureAdapter, paginateDocument } from '@office-document-viewer/paginator';
-import { renderDocumentToHtml } from '@office-document-viewer/renderer';
+import { computeContentBox, createHeuristicMeasureAdapter, paginateDocument } from '@office-document-viewer/paginator';
+import { renderChartToSvg, renderDocumentToHtml } from '@office-document-viewer/renderer';
 
 import { DiagnosticCollector } from '../../../../packages/core/src/diagnostics.js';
 import { glyphNameToUnicode } from '../../../../packages/core/src/formats/pdf/fonts.js';
 import { readStructTree } from '../../../../packages/core/src/formats/pdf/interactive.js';
 import { findPdfHeader, openPdf } from '../../../../packages/core/src/formats/pdf/xref.js';
 import { normalizeVisualRtlSpan } from '../../../../packages/pdf-a11y/src/scripts.js';
-import { loadWasmMediaSync, type WasmMediaModule } from '../../../../packages/wasm-media/src/index.js';
+import {
+  hasEmfPlusRecords,
+  isWmfBytes,
+  loadWasmMediaSync,
+  type WasmMediaModule,
+} from '../../../../packages/wasm-media/src/index.js';
+import { transcodeMetafileToSvg } from '../../../../packages/core/src/formats/ooxml/metafileToSvg.js';
 import { TINY_PNG } from '../synthetic/docxBuilder.js';
 import { VENDOR_DIR } from './syncFacts.js';
 
@@ -184,6 +191,7 @@ export const SUITE_FILES = [
   'tabs-breaks.json',
   'theme-colors.json',
   'units.json',
+  'vml-metafiles.json',
 ] as const;
 
 /** Discovers all conformance suite JSON files on disk in deterministic sorted order. */
@@ -195,6 +203,321 @@ export function discoverSuiteFiles(vendorDir: string = VENDOR_DIR): string[] {
 
 function numClose(a: number, b: number): boolean {
   return Math.abs(a - b) < 1e-9;
+}
+
+// ---------------------------------------------------------------------------
+// Metafile (WMF / EMF / EMF+), ChartEx, line-marker and VML probes (office-format-facts 6d5f323).
+// Each probe builds a minimal little-endian fixture, runs the real decoder / parser / renderer, and
+// reads the answer back from its output. No probe compares against the vector's expected value.
+// Behaviour the runtime does not implement throws `UNIMPLEMENTED: ...`, so the vector fails loudly.
+// ---------------------------------------------------------------------------
+
+function u16le(v: number): number[] {
+  return [v & 0xff, (v >>> 8) & 0xff];
+}
+
+function u32le(v: number): number[] {
+  return [v & 0xff, (v >>> 8) & 0xff, (v >>> 16) & 0xff, (v >>> 24) & 0xff];
+}
+
+function i16le(v: number): number[] {
+  return u16le(v & 0xffff);
+}
+
+function i32le(v: number): number[] {
+  return u32le(v >>> 0);
+}
+
+function bytesOf(parts: readonly (readonly number[])[]): Uint8Array {
+  return Uint8Array.from(parts.flat());
+}
+
+/** EMF header record (MS-EMF §2.3.4.2, 88 bytes) with bounds and frame (0.01 mm) as given and `" EMF"` at offset 40. */
+function emfHeaderBytes(
+  opts: {
+    bounds?: readonly [number, number, number, number];
+    frame?: readonly [number, number, number, number];
+    signature?: number;
+  } = {},
+): number[] {
+  const [bl, bt, br, bb] = opts.bounds ?? [0, 0, 0, 0];
+  const [fl, ft, fr, fb] = opts.frame ?? [0, 0, 0, 0];
+  return [
+    ...u32le(1),
+    ...u32le(88),
+    ...i32le(bl),
+    ...i32le(bt),
+    ...i32le(br),
+    ...i32le(bb),
+    ...i32le(fl),
+    ...i32le(ft),
+    ...i32le(fr),
+    ...i32le(fb),
+    ...u32le(opts.signature ?? 0x464d4520),
+    ...u32le(0x10000),
+    ...u32le(88),
+    ...u32le(1),
+    ...u16le(1),
+    ...u16le(0),
+    // nDescription, offDescription, nPalEntries, szlDevice (2×i32), szlMillimeters (2×i32): 28 bytes -> total 88.
+    ...u32le(0),
+    ...u32le(0),
+    ...u32le(0),
+    ...u32le(0),
+    ...u32le(0),
+    ...u32le(0),
+    ...u32le(0),
+  ];
+}
+
+function emfRecordBytes(type: number, body: readonly number[]): number[] {
+  return [...u32le(type), ...u32le(8 + body.length), ...body];
+}
+
+const EMF_EOF_RECORD = emfRecordBytes(14, [0, 0, 0, 0, 0, 0, 0, 0]);
+const EMF_PLUS_COMMENT_ID = 0x2b464d45;
+
+/** EMR_COMMENT carrying the `EMF+` identifier followed by the EMF+ records. */
+function emfPlusCommentBytes(records: readonly number[]): number[] {
+  return emfRecordBytes(70, [...u32le(4 + records.length), ...u32le(EMF_PLUS_COMMENT_ID), ...records]);
+}
+
+function emfPlusRecordBytes(type: number, flags: number, body: readonly number[]): number[] {
+  return [...u16le(type), ...u16le(flags), ...u32le(12 + body.length), ...u32le(body.length), ...body];
+}
+
+/** Standard WMF (MS-WMF §2.3.2) with a 9-word header, the given records and an EOF record. */
+function standardWmfBytes(records: readonly (readonly number[])[]): number[] {
+  const body = [...records.flat(), ...wmfRecordBytes(0, [])];
+  const words = 9 + body.length / 2;
+  return [...u16le(1), ...u16le(9), ...u16le(0x0300), ...u32le(words), ...u16le(0), ...u32le(8), ...u16le(0), ...body];
+}
+
+function wmfRecordBytes(func: number, params: readonly number[]): number[] {
+  return [...u32le(3 + params.length / 2), ...u16le(func), ...params];
+}
+
+/** Aldus placeable WMF (22-byte header with `magic` as given) followed by a standard WMF body. */
+function aldusWmfBytes(
+  magic: number,
+  bbox: readonly [number, number, number, number],
+  inch: number,
+  records: readonly (readonly number[])[],
+): Uint8Array {
+  const [l, t, r, b] = bbox;
+  const placeable = [...u32le(magic), ...u16le(0), ...i16le(l), ...i16le(t), ...i16le(r), ...i16le(b), ...u16le(inch), ...u32le(0), ...u16le(0)];
+  return bytesOf([placeable, standardWmfBytes(records)]);
+}
+
+function transcodeMetafileText(bytes: Uint8Array): string {
+  const out = transcodeMetafileToSvg(bytes);
+  if (out === undefined) throw new Error('transcodeMetafileToSvg rejected the fixture');
+  return new TextDecoder().decode(out);
+}
+
+function svgRootNumber(svg: string, attr: string): number {
+  const m = new RegExp(`<svg[^>]*\\s${attr}="([0-9.]+)"`).exec(svg);
+  if (m === null) throw new Error(`SVG root has no ${attr} attribute`);
+  return Number(m[1]);
+}
+
+/** Pixels at 96 dpi to twips (1 px = 15 twips). */
+function pxToTwips(px: number): number {
+  return Math.round(px * 15);
+}
+
+function probeEmfSignatureValid(signature: number): boolean {
+  return hasEmfPlusRecords(bytesOf([emfHeaderBytes({ signature }), emfPlusCommentBytes([]), EMF_EOF_RECORD]));
+}
+
+function probeEmfPlusCommentIdValid(identifier: number): boolean {
+  const comment = emfRecordBytes(70, [...u32le(4), ...u32le(identifier)]);
+  return hasEmfPlusSignature(bytesOf([emfHeaderBytes(), comment, EMF_EOF_RECORD]));
+}
+
+function probeEmfFrameTwips(lo: number, hi: number): number {
+  const rect = emfRecordBytes(43, [...i32le(0), ...i32le(0), ...i32le(100), ...i32le(100)]);
+  const svg = transcodeMetafileText(bytesOf([emfHeaderBytes({ frame: [lo, 0, hi, hi] }), rect, EMF_EOF_RECORD]));
+  return pxToTwips(svgRootNumber(svg, 'width'));
+}
+
+/** Fill colour of the first painted shape after selecting `ihObject` (handle slot 1 holds a red brush). */
+function probeEmfSelectedFill(ihObject: number): string {
+  const RED_COLORREF = 0x0000_00ff;
+  const bytes = bytesOf([
+    emfHeaderBytes({ bounds: [0, 0, 100, 100] }),
+    emfRecordBytes(39, [...u32le(1), ...u32le(0), ...u32le(RED_COLORREF), ...u32le(0)]),
+    emfRecordBytes(37, u32le(ihObject)),
+    emfRecordBytes(43, [...i32le(0), ...i32le(0), ...i32le(100), ...i32le(100)]),
+    EMF_EOF_RECORD,
+  ]);
+  const m = /<(?:rect|path|polygon)\b[^>]*\sfill="(#[0-9a-fA-F]{6})"/.exec(transcodeMetafileText(bytes));
+  if (m === null) throw new Error('decoded EMF painted no filled shape');
+  return m[1]!.toLowerCase();
+}
+
+/** A stock object resolves to a stock brush, so the handle-table red brush is not selected. */
+function probeEmfIsStock(ihObject: number): boolean {
+  return probeEmfSelectedFill(ihObject) !== '#ff0000';
+}
+
+/** Whether the EMF+ decoder paints a brush object referenced by an object record carrying `objectFlags`. */
+function probeEmfPlusContinuationIgnored(objectFlags: number): boolean {
+  const HEADER = emfPlusRecordBytes(0x4001, 0, [...u32le(0x0001dbc0), ...u32le(0)]);
+  const brush = emfPlusRecordBytes(0x4008, objectFlags | 0x0100, [...u32le(0x00010000), ...u32le(0), ...u32le(0xff00ff00)]);
+  const fillRects = emfPlusRecordBytes(0x400a, 0x4000, [...u32le(0), ...u32le(1), ...i16le(0), ...i16le(0), ...i16le(10), ...i16le(10)]);
+  const bytes = bytesOf([emfHeaderBytes({ bounds: [0, 0, 100, 100] }), emfPlusCommentBytes([...HEADER, ...brush, ...fillRects]), EMF_EOF_RECORD]);
+  const svg = requireWasmMedia().decodeEmfPlusToSvg(bytes);
+  return !/<rect\b/.test(svg);
+}
+
+function probeWmfExtentTwips(lo: number, hi: number, inch: number): number {
+  const rect = wmfRecordBytes(0x041b, [...i16le(1440), ...i16le(hi), ...i16le(0), ...i16le(lo)]);
+  const svg = transcodeMetafileText(aldusWmfBytes(0x9ac6cdd7, [lo, 0, hi, 1440], inch, [rect]));
+  return pxToTwips(svgRootNumber(svg, 'width'));
+}
+
+/** Whether a 100×100 logical rectangle keeps its aspect after SETWINDOWEXT 100×100 and SETVIEWPORTEXT 200×100. */
+function probeWmfAspectPreserved(mapMode: number): boolean {
+  const svg = requireWasmMedia().decodeWmfToSvg(
+    bytesOf([
+      standardWmfBytes([
+        wmfRecordBytes(0x0103, i16le(mapMode)),
+        wmfRecordBytes(0x020c, [...i16le(100), ...i16le(100)]),
+        wmfRecordBytes(0x020e, [...i16le(100), ...i16le(200)]),
+        wmfRecordBytes(0x041b, [...i16le(100), ...i16le(100), ...i16le(0), ...i16le(0)]),
+      ]),
+    ]),
+  );
+  const tag = /<rect\b[^>]*>/.exec(svg)?.[0];
+  const w = Number(/\swidth="([0-9.]+)"/.exec(tag ?? '')?.[1]);
+  const h = Number(/\sheight="([0-9.]+)"/.exec(tag ?? '')?.[1]);
+  if (!Number.isFinite(w) || !Number.isFinite(h) || h === 0) throw new Error('decoded WMF painted no rect');
+  return Math.abs(w / h - 1) < 1e-6;
+}
+
+/** VML `v:fill/@opacity` in 16.16 fixed point (`<n>f`) reaches the emitted `fill-opacity` of a real VML shape. */
+function probeVmlFixedOpacityPerMille(fixed: number): number {
+  const body =
+    '<w:p><w:r><w:pict><v:rect xmlns:v="urn:schemas-microsoft-com:vml" ' +
+    'style="position:absolute;margin-left:10pt;margin-top:10pt;width:100pt;height:50pt;' +
+    'mso-position-horizontal-relative:page;mso-position-horizontal:absolute;' +
+    'mso-position-vertical-relative:page;mso-position-vertical:absolute" fillcolor="#ff0000" stroked="f">' +
+    `<v:fill opacity="${fixed}f"/></v:rect></w:pict></w:r></w:p>`;
+  const doc = parseFlow(makeDocx(body));
+  const img = firstParagraph(doc).children.find((c) => c.kind === 'image');
+  if (img?.kind !== 'image') throw new Error('VML rect produced no image node');
+  const svg = new TextDecoder().decode(doc.assets[img.assetId]!.bytes);
+  const m = /fill-opacity="([0-9.]+)"/.exec(svg);
+  if (m === null) throw new Error('emitted VML shape has no fill-opacity');
+  return Math.round(Number(m[1]) * 1000);
+}
+
+/** VML `v:shape` `coordorigin`/`coordsize` projection through real DOCX VML parsing into SVG path coordinates. */
+function probeVmlProjectCoord(x: number, coordOrigin: number, coordSize: number, boxExtent: number): number {
+  const body =
+    '<w:p><w:r><w:pict><v:shape xmlns:v="urn:schemas-microsoft-com:vml" ' +
+    `coordorigin="${coordOrigin},0" coordsize="${coordSize},${coordSize}" path="m 0,0 l ${x},0 e" ` +
+    `style="position:absolute;margin-left:10pt;margin-top:10pt;width:${boxExtent}pt;height:${boxExtent}pt;` +
+    'mso-position-horizontal-relative:page;mso-position-horizontal:absolute;' +
+    'mso-position-vertical-relative:page;mso-position-vertical:absolute" stroked="t" filled="f"/>' +
+    '</w:pict></w:r></w:p>';
+  const doc = parseFlow(makeDocx(body));
+  const img = firstParagraph(doc).children.find((c) => c.kind === 'image');
+  if (img?.kind !== 'image') throw new Error('VML shape produced no image node');
+  const svg = new TextDecoder().decode(doc.assets[img.assetId]!.bytes);
+  const m = /\bL([0-9.-]+)\s+[0-9.-]+/.exec(svg);
+  if (m === null) throw new Error(`emitted VML shape path missing projected coordinate: ${svg}`);
+  return Math.round(Number(m[1]));
+}
+
+/** VML CSS `flip` style token parsed by real DOCX VML rendering into SVG scale(-1) transform. */
+function probeVmlFlip(flipToken: string): { readonly flipX: boolean; readonly flipY: boolean } {
+  const body =
+    '<w:p><w:r><w:pict><v:rect xmlns:v="urn:schemas-microsoft-com:vml" ' +
+    `style="position:absolute;margin-left:10pt;margin-top:10pt;width:100pt;height:50pt;flip:${flipToken};` +
+    'mso-position-horizontal-relative:page;mso-position-horizontal:absolute;' +
+    'mso-position-vertical-relative:page;mso-position-vertical:absolute" fillcolor="#ff0000" stroked="f"/>' +
+    '</w:pict></w:r></w:p>';
+  const doc = parseFlow(makeDocx(body));
+  const img = firstParagraph(doc).children.find((c) => c.kind === 'image');
+  if (img?.kind !== 'image') throw new Error('VML flipped rect produced no image node');
+  const svg = new TextDecoder().decode(doc.assets[img.assetId]!.bytes);
+  const m = /scale\((-?1)\s+(-?1)\)/.exec(svg);
+  return { flipX: m?.[1] === '-1', flipY: m?.[2] === '-1' };
+}
+
+/** EMF+ header (0x4001) `EmfPlusDual` bit (flags & 0x0001) decoded through real `wasm-media` `decodeEmfPlusToSvg`. */
+function probeEmfPlusDualFlag(headerFlags: number): boolean {
+  const header = emfPlusRecordBytes(0x4001, headerFlags, [...u32le(0x0001dbc0), ...u32le(0)]);
+  const bytes = bytesOf([emfHeaderBytes({ bounds: [0, 0, 100, 100] }), emfPlusCommentBytes(header), EMF_EOF_RECORD]);
+  const svg = requireWasmMedia().decodeEmfPlusToSvg(bytes);
+  return svg.includes('data-emfplus-dual="1"');
+}
+
+function evaluateVmlMetafiles(input: Record<string, unknown>): unknown {
+  if ('coordSize' in input) {
+    return {
+      projected: probeVmlProjectCoord(
+        Number(input.x),
+        Number(input.coordOrigin),
+        Number(input.coordSize),
+        Number(input.boxExtent),
+      ),
+    };
+  }
+  if ('vmlFlip' in input) {
+    return probeVmlFlip(String(input.vmlFlip));
+  }
+  if ('vmlFixed65536' in input) return { perMille: probeVmlFixedOpacityPerMille(Number(input.vmlFixed65536)) };
+  if ('emfSignature' in input) return { valid: probeEmfSignatureValid(Number(input.emfSignature)) };
+  if ('emfFrameLo' in input) return { twips: probeEmfFrameTwips(Number(input.emfFrameLo), Number(input.emfFrameHi)) };
+  if ('emfIhObject' in input) return { isStock: probeEmfIsStock(Number(input.emfIhObject)) };
+  if ('emfPlusCommentId' in input) return { valid: probeEmfPlusCommentIdValid(Number(input.emfPlusCommentId)) };
+  if ('emfPlusDualFlags' in input) {
+    return { isDual: probeEmfPlusDualFlag(Number(input.emfPlusDualFlags)) };
+  }
+  if ('emfPlusContFlags' in input) return { isContinuation: probeEmfPlusContinuationIgnored(Number(input.emfPlusContFlags)) };
+  throw new Error(`Unknown vml-metafiles vector shape: ${Object.keys(input).join(',')}`);
+}
+
+/** Standalone ChartEx part (`cx:chartSpace`) with one series of the given `layoutId`. */
+function chartExFixtureXml(layoutId: string): string {
+  return (
+    '<?xml version="1.0" encoding="UTF-8"?>' +
+    '<cx:chartSpace xmlns:cx="http://schemas.microsoft.com/office/drawing/2014/chartex">' +
+    '<cx:chartData><cx:data id="0">' +
+    '<cx:strDim type="cat"><cx:lvl ptCount="2"><cx:pt idx="0">Start</cx:pt><cx:pt idx="1">Delta</cx:pt></cx:lvl></cx:strDim>' +
+    '<cx:numDim type="val"><cx:lvl ptCount="2" formatCode="General"><cx:pt idx="0">100</cx:pt><cx:pt idx="1">-20</cx:pt></cx:lvl></cx:numDim>' +
+    '</cx:data></cx:chartData>' +
+    '<cx:chart><cx:plotArea><cx:plotAreaRegion>' +
+    `<cx:series layoutId="${xmlEsc(layoutId)}"><cx:dataId val="0"/></cx:series>` +
+    '</cx:plotAreaRegion></cx:plotArea></cx:chart>' +
+    '</cx:chartSpace>'
+  );
+}
+
+function probeChartExLayoutValid(layoutId: string): boolean {
+  const chart = firstParagraph(parseFlow(makeChartDocx(chartExFixtureXml(layoutId)))).children.find((c) => c.kind === 'chart');
+  return chart?.kind === 'chart' && chart.chartKind === layoutId;
+}
+
+/** Whether a line series paints a data marker for `symbol`, read as a difference against the same chart with `none`. */
+function probeLineMarkerPaints(symbol: string): boolean {
+  const C_NS = 'xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart"';
+  const render = (sym: string): string => {
+    const chartXml =
+      `<?xml version="1.0" encoding="UTF-8"?><c:chartSpace ${C_NS}><c:chart><c:plotArea>` +
+      '<c:lineChart><c:grouping val="standard"/><c:ser><c:idx val="0"/><c:order val="0"/>' +
+      `<c:marker><c:symbol val="${xmlEsc(sym)}"/><c:size val="7"/></c:marker>` +
+      '<c:val><c:numLit><c:ptCount val="3"/><c:pt idx="0"><c:v>10</c:v></c:pt><c:pt idx="1"><c:v>20</c:v></c:pt>' +
+      '<c:pt idx="2"><c:v>15</c:v></c:pt></c:numLit></c:val></c:ser></c:lineChart>' +
+      '</c:plotArea></c:chart></c:chartSpace>';
+    const chart = firstParagraph(parseFlow(makeChartDocx(chartXml))).children.find((c) => c.kind === 'chart');
+    if (chart?.kind !== 'chart') throw new Error('Expected ChartNode');
+    return renderChartToSvg(chart);
+  };
+  return render(symbol) !== render('none');
 }
 
 /** Key-order-independent structural equality matching `office-format-facts/harness/typescript`. */
@@ -918,6 +1241,207 @@ function trmAnisotropicApplies(sxMilli: number, syMilli: number): boolean {
   return span.horizontalScale !== undefined;
 }
 
+// ---------------------------------------------------------------------------------------------
+// Layout vectors executed through the real parsers, paginator, renderer and chart renderer.
+// Inputs are encoded as documents/packages; expected values are read back from the IR or output.
+// ---------------------------------------------------------------------------------------------
+
+const ODF_PACKAGE_NS =
+  'xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" ' +
+  'xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" ' +
+  'xmlns:style="urn:oasis:names:tc:opendocument:xmlns:style:1.0" ' +
+  'xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" ' +
+  'xmlns:fo="urn:oasis:names:tc:opendocument:xmlns:xsl-fo-compatible:1.0" ' +
+  'xmlns:xlink="http://www.w3.org/1999/xlink" ' +
+  'xmlns:presentation="urn:oasis:names:tc:opendocument:xmlns:presentation:1.0" ' +
+  'xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0"';
+
+/** Flat ODP package: `styles.xml` carries the master styles and `content.xml` carries the slides. */
+function makeOdpPackage(opts: { presentationInner: string; contentAutoStyles?: string; stylesXml: string }): Uint8Array {
+  return zipSync({
+    mimetype: strToU8('application/vnd.oasis.opendocument.presentation'),
+    'META-INF/manifest.xml': strToU8(
+      '<?xml version="1.0" encoding="UTF-8"?>' +
+        '<manifest:manifest xmlns:manifest="urn:oasis:names:tc:opendocument:xmlns:manifest:1.0" manifest:version="1.3">' +
+        '<manifest:file-entry manifest:full-path="/" manifest:media-type="application/vnd.oasis.opendocument.presentation"/>' +
+        '<manifest:file-entry manifest:full-path="content.xml" manifest:media-type="text/xml"/>' +
+        '<manifest:file-entry manifest:full-path="styles.xml" manifest:media-type="text/xml"/>' +
+        '</manifest:manifest>',
+    ),
+    'content.xml': strToU8(
+      '<?xml version="1.0" encoding="UTF-8"?>' +
+        `<office:document-content ${ODF_PACKAGE_NS} office:version="1.3">` +
+        `<office:automatic-styles>${opts.contentAutoStyles ?? ''}</office:automatic-styles>` +
+        `<office:body><office:presentation>${opts.presentationInner}</office:presentation></office:body>` +
+        '</office:document-content>',
+    ),
+    'styles.xml': strToU8(
+      `<?xml version="1.0" encoding="UTF-8"?><office:document-styles ${ODF_PACKAGE_NS} office:version="1.3">${opts.stylesXml}</office:document-styles>`,
+    ),
+  });
+}
+
+/** Page layout of `widthPt` x `heightPt` plus a `Default` master page that holds `masterInner`. */
+function odpMasterStylesXml(widthPt: number, heightPt: number, masterInner = '', officeStylesInner = ''): string {
+  return (
+    `<office:styles>${officeStylesInner}</office:styles>` +
+    '<office:automatic-styles><style:page-layout style:name="PL1"><style:page-layout-properties ' +
+    `fo:page-width="${widthPt}pt" fo:page-height="${heightPt}pt"/></style:page-layout></office:automatic-styles>` +
+    '<office:master-styles><style:master-page style:name="Default" style:page-layout-name="PL1">' +
+    `${masterInner}</style:master-page></office:master-styles>`
+  );
+}
+
+/**
+ * `odf.color.bitmapTileRefPointOffsetFormula`: the vector's milli-units map 1:1 onto points, so the slide
+ * is `containerMilli` pt square. The bitmap tile is anchored by `draw:fill-image-ref-point(-x)` in
+ * `packages/core` (`tiledBackgroundPosition`), and the origin it stores on the slide IR is read back.
+ */
+function evaluateOdfTileOrigin(input: Record<string, unknown>): { originMilli: number } {
+  const containerPt = Number(input.containerMilli);
+  const tilePt = Number(input.tileMilli);
+  const refFrac = Number(input.refFracPct);
+  const offsetPct = Number(input.offsetPct);
+  const refPoint = refFrac === 0 ? 'top-left' : refFrac === 100 ? 'bottom-right' : 'center';
+  const tileB64 = Buffer.from(TINY_PNG).toString('base64');
+  const contentAutoStyles =
+    '<style:style style:name="dpBg" style:family="drawing-page"><style:drawing-page-properties draw:fill="bitmap" ' +
+    'draw:fill-image-name="bgTile" style:repeat="repeat" ' +
+    `draw:fill-image-ref-point="${refPoint}" draw:fill-image-ref-point-x="${offsetPct}%" draw:fill-image-ref-point-y="0%" ` +
+    `draw:fill-image-width="${tilePt}pt" draw:fill-image-height="${tilePt}pt"/></style:style>`;
+  const fillImage =
+    `<draw:fill-image draw:name="bgTile"><office:binary-data>${tileB64}</office:binary-data></draw:fill-image>`;
+  const doc = parsePresentationDoc(
+    makeOdpPackage({
+      presentationInner: '<draw:page draw:name="s1" draw:style-name="dpBg" draw:master-page-name="Default"/>',
+      contentAutoStyles,
+      stylesXml: odpMasterStylesXml(containerPt, containerPt, '', fillImage),
+    }),
+  );
+  const origin = doc.slides[0]?.backgroundImagePosition;
+  if (origin === undefined) throw new Error('Slide background tile origin was not resolved');
+  return { originMilli: Number.parseFloat(origin.split(/\s+/)[0] ?? 'NaN') };
+}
+
+/**
+ * `odf.impress.masterLayoutPlaceholdersAndStyleScope`: a master-page frame whose `presentation:class` is
+ * layout-only must not be painted on the slide that uses that master.
+ */
+function evaluateOdfMasterLayoutOnly(presClass: string): { layoutOnly: boolean } {
+  const marker = 'MASTER_PLACEHOLDER_TEXT';
+  const masterInner =
+    `<draw:frame presentation:class="${xmlEsc(presClass)}" svg:x="1cm" svg:y="1cm" svg:width="20cm" svg:height="5cm">` +
+    `<draw:text-box><text:p>${marker}</text:p></draw:text-box></draw:frame>`;
+  const doc = parsePresentationDoc(
+    makeOdpPackage({
+      presentationInner: '<draw:page draw:name="s1" draw:master-page-name="Default"/>',
+      stylesXml: odpMasterStylesXml(720, 405, masterInner),
+    }),
+  );
+  const painted = JSON.stringify(doc.slides[0]?.elements ?? []).includes(marker);
+  return { layoutOnly: !painted };
+}
+
+const WML_SECTION_MARGIN_PT = 72;
+
+function wmlSectPrXml(heightTwips: number): string {
+  return (
+    `<w:sectPr><w:pgSz w:w="11906" w:h="${heightTwips}"/>` +
+    '<w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440" w:header="708" w:footer="708" w:gutter="0"/></w:sectPr>'
+  );
+}
+
+function wmlTextPara(text: string, beforeTwips: number, keepLines = false): string {
+  const keep = keepLines ? '<w:keepLines/>' : '';
+  return `<w:p><w:pPr>${keep}<w:spacing w:before="${beforeTwips}" w:after="0"/></w:pPr><w:r><w:t>${text}</w:t></w:r></w:p>`;
+}
+
+/** Multi-line filler (kept on one page by `w:keepLines`) so the page content box is taller than its 72 pt minimum. */
+const WML_FILL_TEXT = 'FILL '.repeat(40).trim();
+
+/**
+ * `wml.p.spacingBeforeSectionStartVsSoftWrap` (section-start branch): `w:spacing/@w:before` on the first
+ * paragraph of a new section is kept at the top of its page, so it consumes page height. The page height is
+ * calibrated so that the following line only fits if that leading space is dropped. Paginated with
+ * `paginateDocument`, the line is pushed to a new page exactly when the leading space is kept.
+ */
+function evaluateWmlSectionStartSpacing(input: Record<string, unknown>): { preserved: boolean } {
+  if (input.isDocPage1 !== false || input.isSectionStart !== true || input.isSoftWrap !== false) {
+    throw new Error(`Unhandled section-start spacing input: ${JSON.stringify(input)}`);
+  }
+  const leadingPt = 30;
+  const adapter = createHeuristicMeasureAdapter();
+  const tallTwips = 16838 * 2;
+  const calibration = parseFlow(
+    makeDocx(
+      `<w:p><w:pPr>${wmlSectPrXml(tallTwips)}</w:pPr><w:r><w:t>S0</w:t></w:r></w:p>` +
+        wmlTextPara('TOP', 0) +
+        wmlTextPara(WML_FILL_TEXT, 0, true),
+      {},
+      wmlSectPrXml(tallTwips),
+    ),
+  );
+  const calibSection = calibration.sections[1]!;
+  const contentWidthPt = computeContentBox(calibSection.pageSetup).widthPt;
+  const [topBlock, fillBlock] = calibSection.blocks;
+  const topPt = adapter.measureBlockHeightPt(topBlock!, contentWidthPt);
+  const fillPt = adapter.measureBlockHeightPt(fillBlock!, contentWidthPt);
+  const contentHeightPt = topPt + fillPt + leadingPt / 2;
+  const pageHeightTwips = Math.round((contentHeightPt + 2 * WML_SECTION_MARGIN_PT) * 20);
+
+  const doc = parseFlow(
+    makeDocx(
+      `<w:p><w:pPr>${wmlSectPrXml(pageHeightTwips)}</w:pPr><w:r><w:t>S0</w:t></w:r></w:p>` +
+        wmlTextPara('TOP', leadingPt * 20) +
+        wmlTextPara(WML_FILL_TEXT, 0, true),
+      {},
+      wmlSectPrXml(pageHeightTwips),
+    ),
+  );
+  const paginated = paginateDocument(doc, adapter);
+  const pageOf = (needle: string): number =>
+    paginated.pages.findIndex((p) => extractBlocksText(p.blocks).includes(needle));
+  const topPage = pageOf('TOP');
+  const fillPage = pageOf('FILL');
+  if (topPage < 0 || fillPage < 0) throw new Error('Section-start probe lost content during pagination');
+  return { preserved: fillPage !== topPage };
+}
+
+/**
+ * `wml.pBdr.outsetAndHeaderBehindDocLayering` (outset branch): the renderer places a `w:pBdr` edge outside the
+ * text column by `w:space + line width`; the emitted `--odv-bdr-out-l` is read back and expressed in eighths.
+ */
+function evaluateWmlPBdrOutset(spacePt: number, szEighthPt: number): { outsetEighthPt: number } {
+  const bdr =
+    `<w:pBdr><w:left w:val="single" w:sz="${szEighthPt}" w:space="${spacePt}" w:color="000000"/></w:pBdr>`;
+  const doc = parseFlow(makeDocx(`<w:p><w:pPr>${bdr}</w:pPr><w:r><w:t>BORDERED</w:t></w:r></w:p>`));
+  const { html } = renderDocumentToHtml(doc);
+  const m = /--odv-bdr-out-l: ([\d.]+)pt/.exec(html);
+  if (m === null) throw new Error('Renderer emitted no paragraph border outset');
+  return { outsetEighthPt: Math.round(Number(m[1]) * 8) };
+}
+
+/**
+ * `dml.chart.pointSpaceCoordsAndLineMinZero` (line-axis branch): an all-positive line chart without
+ * `c:scaling/c:min` anchors its value axis at zero unless the data span is under one sixth of its maximum.
+ * The chart is rendered with `renderChartToSvg` and the zero tick label is checked in the output.
+ */
+function evaluateChartLineAxisAnchor(lineDataMin: number, lineDataMax: number): { anchorsZero: boolean } {
+  const C_NS = 'xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart"';
+  const chartXml =
+    `<?xml version="1.0" encoding="UTF-8"?><c:chartSpace ${C_NS}><c:chart><c:plotArea>` +
+    '<c:lineChart><c:grouping val="standard"/><c:ser><c:idx val="0"/><c:order val="0"/>' +
+    '<c:val><c:numLit><c:ptCount val="2"/>' +
+    `<c:pt idx="0"><c:v>${lineDataMin}</c:v></c:pt><c:pt idx="1"><c:v>${lineDataMax}</c:v></c:pt>` +
+    '</c:numLit></c:val></c:ser></c:lineChart>' +
+    '</c:plotArea></c:chart></c:chartSpace>';
+  const doc = parseFlow(makeChartDocx(chartXml));
+  const chart = firstParagraph(doc).children.find((c) => c.kind === 'chart');
+  if (chart?.kind !== 'chart') throw new Error('Expected ChartNode');
+  const svg = renderChartToSvg(chart);
+  return { anchorsZero: />0<\/text>/.test(svg) };
+}
+
 function evaluatePageLayout(input: Record<string, unknown>): unknown {
   if ('widthTwips' in input) {
     const w = Number(input.widthTwips);
@@ -1110,6 +1634,19 @@ function evaluatePageLayout(input: Record<string, unknown>): unknown {
       throw new Error(`Header vector must select exactly one shape: ${JSON.stringify(input)}`);
     }
     return { flowPts: hdrOverflowFlowPt(Boolean(input.hdrIsFloating), Number(input.hdrContentPts)) };
+  }
+
+  if ('containerMilli' in input && 'tileMilli' in input && 'refFracPct' in input && 'offsetPct' in input) {
+    return evaluateOdfTileOrigin(input);
+  }
+  if ('odfMasterPresClass' in input) {
+    return evaluateOdfMasterLayoutOnly(String(input.odfMasterPresClass));
+  }
+  if ('isDocPage1' in input && 'isSectionStart' in input && 'isSoftWrap' in input) {
+    return evaluateWmlSectionStartSpacing(input);
+  }
+  if ('pBdrSpacePt' in input && 'pBdrSzEighthPt' in input) {
+    return evaluateWmlPBdrOutset(Number(input.pBdrSpacePt), Number(input.pBdrSzEighthPt));
   }
 
   throw new Error(`Unhandled page-layout input: ${JSON.stringify(input)}`);
@@ -1453,6 +1990,15 @@ function graphicXml(srcRectXml = ''): string {
 }
 
 function evaluateDrawings(input: Record<string, unknown>): unknown {
+  if ('wmfMagic' in input) {
+    return { valid: isWmfBytes(aldusWmfBytes(Number(input.wmfMagic), [0, 0, 1440, 1440], 1440, [])) };
+  }
+  if ('wmfInch' in input) {
+    return { twips: probeWmfExtentTwips(Number(input.wmfLo), Number(input.wmfHi), Number(input.wmfInch)) };
+  }
+  if ('wmfMapMode' in input) {
+    return { isotropic: probeWmfAspectPreserved(Number(input.wmfMapMode)) };
+  }
   if ('emu' in input) {
     const emu = Number(input.emu);
     const dpi = Number(input.dpi);
@@ -2852,6 +3398,17 @@ function makeChartDocx(chartXml: string): Uint8Array {
 function evaluateCharts(input: Record<string, unknown>): unknown {
   const C_NS = 'xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart"';
 
+  if ('chartExLayoutId' in input) {
+    return { valid: probeChartExLayoutValid(String(input.chartExLayoutId)) };
+  }
+  if ('lineMarkerSymbol' in input) {
+    return { paintsMarker: probeLineMarkerPaints(String(input.lineMarkerSymbol)) };
+  }
+
+  if ('lineDataMin' in input && 'lineDataMax' in input) {
+    return evaluateChartLineAxisAnchor(Number(input.lineDataMin), Number(input.lineDataMax));
+  }
+
   if ('cachedVal' in input && 'isLit' in input && 'litVal' in input) {
     const isLit = Boolean(input.isLit);
     const cachedVal = String(input.cachedVal);
@@ -4239,6 +4796,21 @@ function buildMinimalPdfForOracle(objects: Record<number, string>, root = 1): Ui
   return Uint8Array.from(raw, (ch) => ch.charCodeAt(0) & 0xff);
 }
 
+/**
+ * One-page PDF whose content stream and `/F1` font dictionary are supplied as text, for real `parsePdf` probes
+ * of the PDF facts that have no Lean vector (`pdf.layout.tjTrailingNumericAdjustment`,
+ * `pdf.encoding.implicitBuiltInAndFirstCodeWidth`).
+ */
+export function pdfFactProbeDocument(content: string, fontDict: string): Uint8Array {
+  return buildMinimalPdfForOracle({
+    1: '<< /Type /Catalog /Pages 2 0 R >>',
+    2: '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    3: '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>',
+    4: `<< /Length ${content.length} >>\nstream\n${content}\nendstream`,
+    5: fontDict,
+  });
+}
+
 function buildMinimalSfntForOracle(macStyle: number, os2WeightClass: number, os2FsSelection: number): Uint8Array {
   const buf = new Uint8Array(176);
   const dv = new DataView(buf.buffer);
@@ -5266,6 +5838,8 @@ export const odvViewerOracle: ViewerOracle = {
         return evaluateSecurityPackaging(input);
       case 'theme-colors':
         return evaluateThemeColors(input);
+      case 'vml-metafiles':
+        return evaluateVmlMetafiles(input);
       default:
         throw new Error(`Unknown conformance suite: ${suite}`);
     }

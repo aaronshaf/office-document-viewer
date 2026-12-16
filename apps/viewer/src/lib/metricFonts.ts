@@ -6,14 +6,28 @@ import type {
   PresentationIR,
 } from '@office-document-viewer/core';
 
-export type MetricTwinId = 'carlito' | 'caladea' | 'tinos' | 'arimo' | 'cousine' | 'gelasio';
+export type MetricTwinId =
+  | 'arimo'
+  | 'caladea'
+  | 'carlito'
+  | 'cousine'
+  | 'eb-garamond'
+  | 'gelasio'
+  | 'inter'
+  | 'stix-two-math'
+  | 'stix-two-text'
+  | 'tinos';
 
 const METRIC_TWIN_IDS: readonly MetricTwinId[] = [
   'arimo',
   'caladea',
   'carlito',
   'cousine',
+  'eb-garamond',
   'gelasio',
+  'inter',
+  'stix-two-math',
+  'stix-two-text',
   'tinos',
 ] as const;
 
@@ -52,6 +66,22 @@ function mapFamilyToMetricTwin(normalized: string): MetricTwinId | null {
     case 'georgia':
     case 'gelasio':
       return 'gelasio';
+    case 'garamond':
+    case 'eb garamond':
+    case 'eb-garamond':
+      return 'eb-garamond';
+    case 'aptos':
+    case 'aptos display':
+    case 'segoe ui':
+    case 'inter':
+      return 'inter';
+    case 'cambria math':
+    case 'stix two math':
+    case 'stix-two-math':
+      return 'stix-two-math';
+    case 'stix two text':
+    case 'stix-two-text':
+      return 'stix-two-text';
     default:
       return null;
   }
@@ -225,6 +255,33 @@ async function defaultMetricFontLoader(id: MetricTwinId): Promise<void> {
         import('@fontsource/gelasio/latin-700.css'),
         import('@fontsource/gelasio/latin-700-italic.css'),
       ]);
+      break;
+    case 'inter':
+      await Promise.all([
+        import('@fontsource/inter/latin-400.css'),
+        import('@fontsource/inter/latin-400-italic.css'),
+        import('@fontsource/inter/latin-700.css'),
+        import('@fontsource/inter/latin-700-italic.css'),
+      ]);
+      break;
+    case 'eb-garamond':
+      await Promise.all([
+        import('@fontsource/eb-garamond/latin-400.css'),
+        import('@fontsource/eb-garamond/latin-400-italic.css'),
+        import('@fontsource/eb-garamond/latin-700.css'),
+        import('@fontsource/eb-garamond/latin-700-italic.css'),
+      ]);
+      break;
+    case 'stix-two-text':
+      await Promise.all([
+        import('@fontsource/stix-two-text/latin-400.css'),
+        import('@fontsource/stix-two-text/latin-400-italic.css'),
+        import('@fontsource/stix-two-text/latin-700.css'),
+        import('@fontsource/stix-two-text/latin-700-italic.css'),
+      ]);
+      break;
+    case 'stix-two-math':
+      await import('@fontsource/stix-two-math/latin-400.css');
       break;
     default: {
       const _exhaustive: never = id;

@@ -304,6 +304,21 @@ function collectTabsInNodes(
   return out;
 }
 
+/** Hanging-indent paragraphs whose first tab lands on the implicit w:left stop (§17.3.1.38), with or without dot leaders. */
+function paragraphUsesHangingTabSlot(paragraph: ParagraphBlock): boolean {
+  const firstPt = paragraph.style.firstLineIndentPt;
+  const hangingPt = firstPt !== undefined && firstPt < 0 ? -firstPt : 0;
+  if (hangingPt <= 0) {
+    return false;
+  }
+  const tabs = collectTabsInNodes(paragraph.children);
+  if (tabs.length === 0) {
+    return false;
+  }
+  const indentLeftPt = paragraph.style.indentLeftPt ?? 0;
+  return firstTabIsHangingStop(tabs[0]!, paragraph.style.tabStops?.[0], indentLeftPt, hangingPt);
+}
+
 function paragraphHasTabLeader(paragraph: ParagraphBlock): boolean {
   const tabs = collectTabsInNodes(paragraph.children);
   if (tabs.length === 0) {
@@ -430,14 +445,16 @@ function resolveTabLeaderHangingLayout(paragraph: ParagraphBlock): {
   readonly paragraphStyle: ParagraphBlock['style'];
   readonly hangingTabLeaderPt?: number;
 } {
-  if (!paragraphHasTabLeader(paragraph)) {
+  const hasTabLeader = paragraphHasTabLeader(paragraph);
+  const hasHangingSlot = paragraphUsesHangingTabSlot(paragraph);
+  if (!hasTabLeader && !hasHangingSlot) {
     return { paragraphStyle: paragraph.style };
   }
   const firstPt = paragraph.style.firstLineIndentPt;
   const hangingPt = firstPt !== undefined && firstPt < 0 ? -firstPt : 0;
   const tabs = collectTabsInNodes(paragraph.children);
   const stops = paragraph.style.tabStops;
-  if (hangingPt <= 0 || tabs.length < 2) {
+  if (hangingPt <= 0 || tabs.length < 1) {
     return { paragraphStyle: paragraph.style };
   }
   const indentLeftPt = paragraph.style.indentLeftPt ?? 0;
@@ -445,7 +462,7 @@ function resolveTabLeaderHangingLayout(paragraph: ParagraphBlock): {
     return { paragraphStyle: paragraph.style };
   }
   const leaderIdx = findLeaderTabIndex(tabs, stops);
-  if (leaderIdx <= 0) {
+  if (hasTabLeader && leaderIdx <= 0) {
     return { paragraphStyle: paragraph.style };
   }
 
@@ -886,6 +903,7 @@ function renderInlineNode(node: InlineNode, ctx: RenderContext): string {
 export {
   extractPlainText,
   paragraphHasTabLeader,
+  paragraphUsesHangingTabSlot,
   resolveFieldText,
   resolveTabLeaderHangingLayout,
   renderInlineNode,

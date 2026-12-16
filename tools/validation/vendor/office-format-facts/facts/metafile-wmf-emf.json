@@ -1,0 +1,266 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "metafile-wmf-emf",
+  "facts": [
+    {
+      "id": "metafile.wmf.placeableHeader",
+      "kind": "unit",
+      "subject": "META_PLACEABLE",
+      "value": {
+        "byte_length": 22,
+        "key_le": "0x9AC6CDD7",
+        "bbox": "signed int16 (left, top, right, bottom) in logical metafile units",
+        "inch": "uint16 logical units per inch",
+        "twips_conversion": "twips = (hi - lo) * 1440 / inch",
+        "checksum": "16-bit XOR over the first 10 uint16 words of the header"
+      },
+      "viewer_relevance": "read META_PLACEABLE before META_HEADER when present to determine natural aspect ratio and physical extent in twips",
+      "provenance": [
+        { "spec": "MS-WMF", "ref": "§2.3.2.3 META_PLACEABLE" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "metafile.wmf.recordFramingAndEof",
+      "kind": "content-model",
+      "subject": ["META_HEADER", "WMF Record", "META_EOF"],
+      "value": {
+        "header_precedence": "META_HEADER follows optional META_PLACEABLE and precedes all drawing records",
+        "record_header_bytes": 6,
+        "record_header_fields": {
+          "Size": "uint32 record length measured in 16-bit uint16 words (minimum 3)",
+          "Function": "uint16 record opcode"
+        },
+        "eof_opcode": "0x0000 (META_EOF) terminates the record stream"
+      },
+      "provenance": [
+        { "spec": "MS-WMF", "ref": "§2.3.2.2 META_HEADER, §2.3 Record Framing, META_EOF" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "metafile.wmf.mapModesAndWindowViewport",
+      "kind": "mapping",
+      "subject": ["MapMode", "META_SETMAPMODE", "META_SETWINDOWORG", "META_SETWINDOWEXT", "META_SETVIEWPORTORG", "META_SETVIEWPORTEXT"],
+      "value": {
+        "modes": {
+          "1": "MM_TEXT (device pixels, +y downward)",
+          "2": "MM_LOMETRIC (0.1 mm, +y upward)",
+          "3": "MM_HIMETRIC (0.01 mm, +y upward)",
+          "4": "MM_LOENGLISH (0.01 in, +y upward)",
+          "5": "MM_HIENGLISH (0.001 in, +y upward)",
+          "6": "MM_TWIPS (1/1440 in, +y upward)",
+          "7": "MM_ISOTROPIC (uniform aspect-preserving scaling via window/viewport extents)",
+          "8": "MM_ANISOTROPIC (independent x/y scaling via window/viewport extents)"
+        },
+        "window_viewport": "META_SETWINDOWORG / META_SETWINDOWEXT and META_SETVIEWPORTORG / META_SETVIEWPORTEXT map logical coordinates onto device space"
+      },
+      "provenance": [
+        { "spec": "MS-WMF", "ref": "§2.1.1.16 MapMode, §2.3.5 State Records" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "metafile.wmf.dibAndObjectTable",
+      "kind": "behavior",
+      "subject": ["META_DIBSTRETCHBLT", "META_STRETCHDIB", "META_CREATE*", "META_DELETEOBJECT"],
+      "value": {
+        "raster_records": ["META_DIBSTRETCHBLT", "META_STRETCHDIB"],
+        "raster_payload": "device-independent bitmap (BITMAPINFOHEADER, optional palette, pixel bits) plus source and destination rectangles",
+        "object_table_allocation": "META_CREATE* records assign the newly created GDI object to the lowest-numbered free 0-based slot",
+        "object_table_free": "META_DELETEOBJECT frees a slot index for reuse by subsequent META_CREATE* records"
+      },
+      "provenance": [
+        { "spec": "MS-WMF", "ref": "§2.3.1 Bitmap Records, §2.3.4 Object Records" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "metafile.emf.headerAndSignature",
+      "kind": "unit",
+      "subject": "EMR_HEADER",
+      "value": {
+        "record_type": "0x00000001",
+        "signature_le": "0x464D4520 (ASCII \" EMF\")",
+        "bounds_and_frame": {
+          "rclBounds": "inclusive-inclusive bounding rectangle in device pixels",
+          "rclFrame": "bounding rectangle in 0.01 mm hi-metric units (1 mm = 56.6929 twips; 2540 units per inch)"
+        },
+        "metrics": ["szlDevice", "szlMillimeters", "nRecords", "nBytes", "nHandles"],
+        "extensions": {
+          "Extension1": "adds cbPixelFormat and offPixelFormat when header size covers it",
+          "Extension2": "adds szlMicrometers (device size in micrometers) when header size covers it"
+        }
+      },
+      "provenance": [
+        { "spec": "MS-EMF", "ref": "§2.3.4.2 EMR_HEADER" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "metafile.emf.recordFramingAndEof",
+      "kind": "content-model",
+      "subject": ["EMF Record", "EMR_EOF"],
+      "value": {
+        "record_header_bytes": 8,
+        "record_header_fields": {
+          "Type": "uint32 record type identifier",
+          "Size": "uint32 byte length (must be a multiple of 4 and >= 8)"
+        },
+        "eof_type": "0x0000000E (EMR_EOF) terminates the EMF record stream"
+      },
+      "provenance": [
+        { "spec": "MS-EMF", "ref": "§2.3 EMF Records, §2.3.4.1 EMR_EOF" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "metafile.emf.worldTransformModes",
+      "kind": "mapping",
+      "subject": ["EMR_SETWORLDTRANSFORM", "EMR_MODIFYWORLDTRANSFORM", "XFORM"],
+      "value": {
+        "xform_fields": ["eM11", "eM12", "eM21", "eM22", "eDx", "eDy"],
+        "xform_encoding": "2x3 affine matrix of six IEEE 754 float32 values",
+        "modify_modes": {
+          "1": "MWT_IDENTITY (reset world transform to identity)",
+          "2": "MWT_LEFTMULTIPLY (new = supplied * current)",
+          "3": "MWT_RIGHTMULTIPLY (new = current * supplied)"
+        }
+      },
+      "provenance": [
+        { "spec": "MS-EMF", "ref": "§2.3.12 Transform Records" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "metafile.emf.dcStackAndClipping",
+      "kind": "behavior",
+      "subject": ["EMR_SAVEDC", "EMR_RESTOREDC", "EMR_BEGINPATH", "EMR_ENDPATH", "EMR_SELECTCLIPPATH", "EMR_INTERSECTCLIPRECT", "EMR_EXCLUDECLIPRECT"],
+      "value": {
+        "dc_stack": "EMR_SAVEDC pushes DC graphics state; EMR_RESTOREDC uses negative iRelative to pop relative saved frames (e.g. -1 restores most recent)",
+        "path_clipping": "EMR_BEGINPATH and EMR_ENDPATH bracket path construction before EMR_SELECTCLIPPATH applies the path to the clip region",
+        "rect_clipping": "EMR_INTERSECTCLIPRECT and EMR_EXCLUDECLIPRECT intersect or subtract a logical rectangle from the current clip region"
+      },
+      "provenance": [
+        { "spec": "MS-EMF", "ref": "§2.3.11 State Record Types, §2.3.2 Clipping, §2.3.10 Path Bracket" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "metafile.emf.stockObjectsAndHandles",
+      "kind": "mapping",
+      "subject": ["EMR_SELECTOBJECT", "StockObject", "ihObject"],
+      "value": {
+        "stock_object_bit": "bit 31 set (ihObject >= 0x80000000) selects a built-in GDI stock object",
+        "stock_object_range": "0x80000000 (WHITE_BRUSH) through 0x80000011 (DEFAULT_GUI_FONT)",
+        "handle_table_index": "ihObject < 0x80000000 indexes the explicit 1-based metafile handle table (slot 0 is reserved for the metafile DC)"
+      },
+      "provenance": [
+        { "spec": "MS-EMF", "ref": "§2.1.31 StockObject, §2.3.8.5 EMR_SELECTOBJECT" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "metafile.emf.extTextOutAndAlignment",
+      "kind": "attributes",
+      "subject": ["EMR_EXTTEXTOUTW", "EMR_EXTTEXTOUTA", "EMR_SETTEXTALIGN"],
+      "value": {
+        "text_records": ["EMR_EXTTEXTOUTW (UTF-16LE)", "EMR_EXTTEXTOUTA (8-bit codepage)"],
+        "eto_options": {
+          "ETO_OPAQUE": "0x02 fills the bounding box with the current background color",
+          "ETO_CLIPPED": "0x04 clips glyphs to the bounding rectangle"
+        },
+        "dx_array": "optional per-character horizontal advance array overriding default glyph widths",
+        "text_align_flags": {
+          "vertical": ["TA_TOP", "TA_BOTTOM", "TA_BASELINE"],
+          "horizontal": ["TA_LEFT", "TA_CENTER", "TA_RIGHT"],
+          "cursor": "TA_UPDATECP updates current position instead of using explicit coordinates"
+        }
+      },
+      "provenance": [
+        { "spec": "MS-EMF", "ref": "§2.3.5.7 EMR_EXTTEXTOUTW/A, §2.3.11 EMR_SETTEXTALIGN" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "metafile.emf.rasterAndAlphaBlend",
+      "kind": "behavior",
+      "subject": ["EMR_STRETCHDIBITS", "EMR_BITBLT", "EMR_ALPHABLEND"],
+      "value": {
+        "dib_blits": "EMR_STRETCHDIBITS and EMR_BITBLT transfer source bitmap pixels onto destination rectangles using ternary raster operation codes",
+        "alpha_blend": "EMR_ALPHABLEND composites source and destination using AC_SRC_OVER with constant SrcConstantAlpha and optional AC_SRC_ALPHA premultiplied per-pixel alpha"
+      },
+      "provenance": [
+        { "spec": "MS-EMF", "ref": "§2.3.1 Bitmap Record Types" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "metafile.emfplus.commentContainerAndDualMode",
+      "kind": "packaging",
+      "subject": ["EMR_COMMENT", "EmfPlusHeader", "EmfPlusFlags"],
+      "value": {
+        "emr_comment_type": "0x00000046",
+        "comment_identifier": "0x2B464D45 (ASCII \"EMF+\") identifies embedded EMF+ payload chunks inside EMR_COMMENT",
+        "dual_mode_flag": "EmfPlusHeader EmfPlusFlags bit 0 distinguishes EMF+ Dual (carries equivalent GDI EMF fallback records) from EMF+ Only"
+      },
+      "viewer_relevance": "when EmfPlusFlags bit 0 (EMF+ Dual) is set and EMF+ records are rendered, skip the redundant GDI EMF fallback records to avoid double drawing",
+      "provenance": [
+        { "spec": "MS-EMFPLUS", "ref": "§2.2.1.1 EmfPlusHeader, §2.3.7.1 EMF+ Comment Embedding" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "metafile.emfplus.objectTableAndTypes",
+      "kind": "content-model",
+      "subject": "EmfPlusObject",
+      "value": {
+        "table_slots": "64-slot indexed object table (indices 0..63)",
+        "object_types": ["Brush", "Pen", "Path", "Region", "Image", "Font", "StringFormat", "ImageAttributes", "CustomLineCap"],
+        "continuation_flag": "Flags bit 15 (0x8000) indicates a large object payload split across consecutive EmfPlusObject continuation records"
+      },
+      "provenance": [
+        { "spec": "MS-EMFPLUS", "ref": "§2.3.5.1 EmfPlusObject" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "metafile.emfplus.drawingAndUnits",
+      "kind": "unit",
+      "subject": ["EmfPlusARGB", "UnitType", "EmfPlusFillPath", "EmfPlusDrawPath", "EmfPlusDrawString", "EmfPlusDrawImagePoints"],
+      "value": {
+        "color": "32-bit ARGB packed integer (alpha in most-significant byte)",
+        "unit_types": {
+          "0": "UnitWorld",
+          "1": "UnitDisplay",
+          "2": "UnitPixel",
+          "3": "UnitPoint",
+          "4": "UnitInch",
+          "5": "UnitDocument",
+          "6": "UnitMillimeter"
+        },
+        "draw_ops": ["EmfPlusFillPath", "EmfPlusDrawPath", "EmfPlusDrawString", "EmfPlusDrawImagePoints"]
+      },
+      "provenance": [
+        { "spec": "MS-EMFPLUS", "ref": "§2.1.1.33 UnitType, §2.2.2.1 EmfPlusARGB, §2.3.4 Drawing Records" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "metafile.viewer.checklist",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "detect WMF META_PLACEABLE (0x9AC6CDD7), EMF EMR_HEADER (0x464D4520), or embedded EMF+ EMR_COMMENT (0x2B464D45), choosing EMF+ over GDI fallback when EMF+ Dual bit 0 is set",
+        "walk word-sized WMF records or 4-byte-aligned EMF records until META_EOF/EMR_EOF while maintaining DC stack, world/window-viewport transforms, and clip paths",
+        "resolve WMF lowest-free object slots, EMF 1-based handles vs >= 0x80000000 stock objects, and EMF+ 64-slot objects before painting paths, text, DIBs, and alpha-blended rasters"
+      ],
+      "provenance": [
+        { "spec": "MS-WMF", "ref": "§2.3.2" },
+        { "spec": "MS-EMF", "ref": "§2.3" },
+        { "spec": "MS-EMFPLUS", "ref": "§2.3" }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

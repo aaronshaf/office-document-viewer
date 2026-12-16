@@ -176,6 +176,54 @@ export function normalizeRtlSpanForPage(text: string, pageIsVisual: boolean): st
   return visual ? normalizeVisualRtlSpan(text) : text;
 }
 
+const EMBEDDED_LTR_RE = /[\p{Script=Latin}\p{Nd}]/u;
+/** Separators that stay inside a number or Latin token (`16/4/2014`, `102.3`, `09:30`). */
+const EMBEDDED_LTR_SEP_RE = /^[.,/:]+$/;
+
+/**
+ * Restores embedded LTR runs after a visual right-to-left span reversal.
+ *
+ * LibreOffice paints an RTL line by reversing run order while keeping each
+ * number or Latin word internally left-to-right. A blanket span reversal then
+ * flips `102` `.` `3` into `3.102` and `16/4/2014` into `2014/4/16`. Neutral
+ * operators (`=`, `$`) stay where the reversal put them, because they are not
+ * part of the numeric token.
+ */
+export function restoreEmbeddedLtrRuns<T extends { readonly text: string }>(rtlReversed: readonly T[]): T[] {
+  const strongLtr = (t: T): boolean => EMBEDDED_LTR_RE.test(t.text) && detectDirection(t.text) !== 'rtl';
+  const sep = (t: T): boolean => EMBEDDED_LTR_SEP_RE.test(t.text.trim());
+  const out: T[] = [];
+  let i = 0;
+  while (i < rtlReversed.length) {
+    const cur = rtlReversed[i];
+    if (cur === undefined || !strongLtr(cur)) {
+      if (cur !== undefined) out.push(cur);
+      i++;
+      continue;
+    }
+    let j = i + 1;
+    while (j < rtlReversed.length) {
+      const it = rtlReversed[j];
+      if (it === undefined) break;
+      if (strongLtr(it)) {
+        j++;
+        continue;
+      }
+      const nxt = rtlReversed[j + 1];
+      if (sep(it) && nxt !== undefined && strongLtr(nxt)) {
+        j++;
+        continue;
+      }
+      break;
+    }
+    const run = rtlReversed.slice(i, j);
+    if (run.length > 1) out.push(...[...run].reverse());
+    else out.push(run[0] as T);
+    i = j;
+  }
+  return out;
+}
+
 /** True when the first code point of `ch` is CJK ideograph / kana / hangul / CJK punctuation / full-width form. */
 export function isCjkChar(ch: string): boolean {
   if (ch === '') return false;

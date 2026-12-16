@@ -12,7 +12,7 @@ const repoRoot = join(here, '../../..');
 const ids = (checks: readonly CheckStep[]): string[] => checks.map((check) => check.id);
 
 const PRECOMMIT_ALL_IDS = ['typecheck:all', 'unit:all', 'spec', 'facts', 'tear:all', 'spock:all', 'coverage'];
-const NIGHTLY_ALL_IDS = [...PRECOMMIT_ALL_IDS, 'build', 'oracle', 'e2e'];
+const NIGHTLY_ALL_IDS = [...PRECOMMIT_ALL_IDS, 'build', 'oracle', 'oracle:pdfjs-parity', 'e2e'];
 
 describe('planAffectedChecks: docs and research', () => {
   it.each<Mode>(['precommit', 'nightly'])('research-only change runs nothing (%s)', (mode) => {
@@ -148,6 +148,7 @@ describe('planAffectedChecks: packages/pdf-a11y', () => {
       'coverage',
       'build',
       'oracle',
+      'oracle:pdfjs-parity',
       'e2e',
     ]);
   });
@@ -182,6 +183,7 @@ describe('planAffectedChecks: packages/core', () => {
       'coverage',
       'build',
       'oracle',
+      'oracle:pdfjs-parity',
       'e2e',
     ]);
     expect(plan.checks.find((check) => check.id === 'tear:coordinator')?.args).toContain('500');
@@ -206,7 +208,7 @@ describe('planAffectedChecks: tools/validation', () => {
 
   it('validation changes add the oracle in nightly', () => {
     const plan = planAffectedChecks(['tools/validation/src/ci/runAffected.ts'], 'nightly');
-    expect(ids(plan.checks)).toEqual(['typecheck:validation', 'unit:validation', 'spec', 'facts', 'unit:facts-ledger', 'coverage', 'oracle']);
+    expect(ids(plan.checks)).toEqual(['typecheck:validation', 'unit:validation', 'spec', 'facts', 'unit:facts-ledger', 'coverage', 'oracle', 'oracle:pdfjs-parity']);
   });
 
   it('nested academic corpus documents map to the validation area (precommit: coverage)', () => {
@@ -221,7 +223,7 @@ describe('planAffectedChecks: tools/validation', () => {
       ['tools/validation/corpus/academic/pandoc-lecture-speaker-notes.pptx', 'tools/validation/corpus/academic/SOURCES.md'],
       'nightly',
     );
-    expect(ids(plan.checks)).toEqual(['typecheck:validation', 'unit:validation', 'spec', 'facts', 'unit:facts-ledger', 'coverage', 'oracle']);
+    expect(ids(plan.checks)).toEqual(['typecheck:validation', 'unit:validation', 'spec', 'facts', 'unit:facts-ledger', 'coverage', 'oracle', 'oracle:pdfjs-parity']);
     expect(plan.skipped).not.toContain('oracle');
   });
 });

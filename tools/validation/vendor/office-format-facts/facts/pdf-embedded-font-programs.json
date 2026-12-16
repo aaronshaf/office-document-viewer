@@ -170,7 +170,7 @@
       "viewer_relevance": "inspecting embedded SFNT head.macStyle and OS/2 style tables recovers bold/italic weight and slant for fallback font substitution when /BaseFont and /FontDescriptor omit style flags",
       "provenance": [
         { "spec": "ISO-32000-1", "ref": "§9.6.2 Type 1 and TrueType Fonts, §9.8.1 Font Descriptors" },
-        { "spec": "observation", "ref": "ISO/IEC 14496-22 SFNT head table (macStyle bits 0–1) and OS/2 table (usWeightClass, fsSelection)" }
+        { "spec": "ISO-14496-22", "ref": "SFNT head table (macStyle bits 0–1) and OS/2 table (usWeightClass, fsSelection)" }
       ],
       "confidence": "spec-stated"
     },

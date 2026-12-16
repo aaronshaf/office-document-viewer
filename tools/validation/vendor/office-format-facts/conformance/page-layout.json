@@ -20,6 +20,10 @@
     {"id":"odf-header-dynamic-spacing-false","input":{"marginTop":1134,"minHeight":284,"contentHeight":400,"gap":284,"dynamicSpacing":false},"expected":{"bodyOffsetTwips":1818}},
     {"id":"wml-soft-overflow-empty-absorbed","input":{"isSoftBreak":true,"isEmpty":true,"hasSpace":false,"hasPageBreakBefore":false},"expected":{"absorbed":true}},
     {"id":"hdr-floating-frame-zero-flow","input":{"hdrIsFloating":true,"hdrTrailingEmptyAfterTable":false,"hdrContentPts":48},"expected":{"flowPts":0}},
-    {"id":"hdr-trailing-empty-after-tbl-zero-flow","input":{"hdrIsFloating":false,"hdrTrailingEmptyAfterTable":true,"hdrContentPts":12},"expected":{"flowPts":0}}
+    {"id":"hdr-trailing-empty-after-tbl-zero-flow","input":{"hdrIsFloating":false,"hdrTrailingEmptyAfterTable":true,"hdrContentPts":12},"expected":{"flowPts":0}},
+    {"id":"odf-tile-origin-center-plus-25pct","input":{"containerMilli":1000,"tileMilli":200,"refFracPct":50,"offsetPct":25},"expected":{"originMilli":450}},
+    {"id":"odf-master-outline-layout-only","input":{"odfMasterPresClass":"outline"},"expected":{"layoutOnly":true}},
+    {"id":"wml-section-start-preserves-space-before","input":{"isDocPage1":false,"isSectionStart":true,"isSoftWrap":false},"expected":{"preserved":true}},
+    {"id":"wml-pbdr-outset-4pt-plus-1pt","input":{"pBdrSpacePt":4,"pBdrSzEighthPt":8},"expected":{"outsetEighthPt":40}}
   ]
 }

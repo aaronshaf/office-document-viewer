@@ -305,7 +305,21 @@ export interface RubyNode {
   readonly annotation: string;
 }
 
-export type ChartKind = 'column' | 'bar' | 'line' | 'pie' | 'doughnut' | 'area' | 'scatter' | 'radar' | 'bubble';
+export type ChartKind =
+  | 'column'
+  | 'bar'
+  | 'line'
+  | 'pie'
+  | 'doughnut'
+  | 'area'
+  | 'scatter'
+  | 'radar'
+  | 'bubble'
+  | 'boxWhisker'
+  | 'waterfall'
+  | 'funnel'
+  | 'treemap'
+  | 'sunburst';
 
 /** DrawingML run styling from chart `c:txPr` (title, axes, legend). */
 export interface ChartTextStyle {
@@ -331,6 +345,10 @@ export interface ChartSeries {
   readonly errorBars?: readonly number[];
   /** Zero-based category indices that were explicitly blank/missing in the source chart data. */
   readonly blankIndices?: readonly number[];
+  /** Data marker symbol (`c:marker/c:symbol/@val`); `'none'` suppresses point dots on line/scatter charts. */
+  readonly markerSymbol?: 'none' | 'circle' | 'square' | 'diamond' | 'triangle' | 'x' | 'plus' | 'dash' | 'dot' | 'auto';
+  /** Raw per-observation category labels (used by ChartEx `boxWhisker` where multiple values share one category). */
+  readonly observationCategories?: readonly string[];
 }
 
 /** A native OOXML chart (`c:chartSpace`) reduced to its cached data. */
@@ -879,12 +897,38 @@ export interface PdfLinearGradient {
   readonly stops: readonly PdfGradientStop[];
 }
 
+/** A PDF Type 3 radial shading mapped to top-down page coordinates (ISO 32000-1 §8.7.4.5.5). */
+export interface PdfRadialGradient {
+  readonly fx: number;
+  readonly fy: number;
+  readonly fr: number;
+  readonly cx: number;
+  readonly cy: number;
+  readonly r: number;
+  readonly stops: readonly PdfGradientStop[];
+}
+
+/** A PDF Type 1 tiling pattern cell mapped to top-down page coordinates (ISO 32000-1 §8.7.3). */
+export interface PdfTilingPattern {
+  readonly widthPt: number;
+  readonly heightPt: number;
+  readonly xStepPt: number;
+  readonly yStepPt: number;
+  readonly offsetXPt?: number;
+  readonly offsetYPt?: number;
+  readonly paths: readonly PdfPathOp[];
+}
+
 /** A painted path as an SVG `d` string in top-down page points. */
 export interface PdfPathOp {
   readonly d: string;
   readonly fill?: string;
   /** Optional axial linear gradient fill from PDF `sh` Type 2 shading (ISO 32000-1 §8.7.4.5.4). */
   readonly fillGradient?: PdfLinearGradient;
+  /** Optional radial gradient fill from PDF `sh` Type 3 shading (ISO 32000-1 §8.7.4.5.5). */
+  readonly fillRadialGradient?: PdfRadialGradient;
+  /** Optional Type 1 tiling pattern fill from PDF `/Pattern` color space (ISO 32000-1 §8.7.3). */
+  readonly fillPattern?: PdfTilingPattern;
   readonly stroke?: string;
   readonly strokeWidthPt?: number;
   readonly lineCap?: 'butt' | 'round' | 'square';
@@ -898,6 +942,10 @@ export interface PdfPathOp {
   readonly ocgId?: string;
   /** Optional active rectangular clip region [x0, y0, x1, y1] in top-down page points (ISO 32000-1 §8.5.4). */
   readonly clipRect?: readonly [number, number, number, number];
+  /** Optional non-rectangular SVG clip path `d` in top-down page points (ISO 32000-1 §8.5.4 `W` / `W*`). */
+  readonly clipPathD?: string;
+  /** Optional clip path fill rule (`nonzero` for `W`, `evenodd` for `W*`). */
+  readonly clipRule?: 'nonzero' | 'evenodd';
 }
 
 export interface PdfImagePlacement {

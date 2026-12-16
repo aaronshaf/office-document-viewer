@@ -11,6 +11,9 @@
     {"id":"odf-wrap-biggest-side-text","input":{"odfWrapMode":"biggest"},"expected":{"allowsSideText":true}},
     {"id":"wml-anchor-behind-doc","input":{"behindDoc":true},"expected":{"layer":"behind-text"}},
     {"id":"odf-frame-fallback-ole","input":{"hasObj":false,"hasOle":true,"hasImage":true},"expected":{"kind":"object-ole"}},
-    {"id":"odf-frame-fallback-image","input":{"hasObj":false,"hasOle":false,"hasImage":true},"expected":{"kind":"image"}}
+    {"id":"odf-frame-fallback-image","input":{"hasObj":false,"hasOle":false,"hasImage":true},"expected":{"kind":"image"}},
+    {"id":"wmf-placeable-magic-valid","input":{"wmfMagic":2596720087},"expected":{"valid":true}},
+    {"id":"wmf-extent-1440-inch-twips","input":{"wmfLo":0,"wmfHi":2880,"wmfInch":1440},"expected":{"twips":2880}},
+    {"id":"wmf-mapmode-7-isotropic","input":{"wmfMapMode":7},"expected":{"isotropic":true}}
   ]
 }

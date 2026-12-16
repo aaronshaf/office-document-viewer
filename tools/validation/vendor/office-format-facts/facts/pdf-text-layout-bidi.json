@@ -209,6 +209,18 @@
         { "spec": "observation", "ref": "IRS Form W-9 anisotropic Tm scaling operators" }
       ],
       "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.layout.tjTrailingNumericAdjustment",
+      "kind": "behavior",
+      "subject": ["TJ trailing numeric adjustment", "T_m"],
+      "value": "a trailing numeric displacement at the end of a TJ array (e.g. '[(Hello) -250] TJ') advances the text matrix T_m only and MUST NOT inflate the preceding text span's visual advance width or stretch its inter-glyph spacing",
+      "viewer_relevance": "folding trailing TJ displacements into the preceding HTML/SVG textLength stretches the last word and causes widespread width mismatches",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.4.3 Text-Showing Operators, Table 109 (TJ)" },
+        { "spec": "observation", "ref": "pdfjs-canvas-vectors.pdf trailing TJ numeric adjustments" }
+      ],
+      "confidence": "spec-stated"
     }
   ]
 }

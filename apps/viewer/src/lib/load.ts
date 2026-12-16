@@ -7,6 +7,7 @@ import {
   type OfficeDocumentIR,
   type ParseProgressEvent,
 } from '@office-document-viewer/core';
+import i18n from '../i18n';
 import type { ParseWorkerProgressMessage, ParseWorkerRequest, ParseWorkerResponse } from './parseWorker';
 
 export type { ParseProgressEvent };
@@ -84,7 +85,7 @@ export function describeSource(source: DocumentSource): string {
 export function resolveRemoteUrl(raw: string): URL {
   const value = raw.trim();
   if (value === '') {
-    throw new FriendlyLoadError('Enter a document path or URL.');
+    throw new FriendlyLoadError(i18n.t('errors.load.emptyPath'));
   }
 
   const base = import.meta.env.BASE_URL ?? '/';
@@ -97,11 +98,11 @@ export function resolveRemoteUrl(raw: string): URL {
   try {
     url = new URL(normalized, window.location.href);
   } catch {
-    throw new FriendlyLoadError(`"${value}" is not a valid URL or path.`);
+    throw new FriendlyLoadError(i18n.t('errors.load.invalidUrl', { value }));
   }
 
   if (url.protocol !== 'http:' && url.protocol !== 'https:') {
-    throw new FriendlyLoadError('Only http(s) URLs and paths on this site can be opened.');
+    throw new FriendlyLoadError(i18n.t('errors.load.unsupportedProtocol'));
   }
   return url;
 }
@@ -152,25 +153,23 @@ async function fetchBytes(
     }
     throw new FriendlyLoadError(
       sameOrigin
-        ? `Could not reach ${url.pathname} on this site. Check that the server is running and try again.`
-        : `Your browser could not load ${url.host}. Remote servers must allow cross-origin requests (CORS). Download the file and drop it here instead.`,
+        ? i18n.t('errors.load.unreachableSameSite', { path: url.pathname })
+        : i18n.t('errors.load.unreachableCrossOrigin', { host: url.host }),
     );
   }
 
   if (!response.ok) {
     if (response.status === 404) {
-      throw new FriendlyLoadError(`No document was found at ${url.href}.`);
+      throw new FriendlyLoadError(i18n.t('errors.load.notFound', { url: url.href }));
     }
     throw new FriendlyLoadError(
-      `The server responded with HTTP ${response.status} for ${url.href}.`,
+      i18n.t('errors.load.httpStatus', { status: response.status, url: url.href }),
     );
   }
 
   const contentType = response.headers.get('content-type')?.toLowerCase() ?? '';
   if (contentType.includes('text/html')) {
-    throw new FriendlyLoadError(
-      `No document was found at ${url.href} (the server returned an HTML page instead of a document).`,
-    );
+    throw new FriendlyLoadError(i18n.t('errors.load.htmlResponse', { url: url.href }));
   }
 
   return readResponseBytes(response, onProgress);
@@ -389,10 +388,10 @@ async function decode(
     }
     if (error instanceof DocumentParseError) {
       throw new FriendlyLoadError(
-        `"${name}" could not be opened. It is not a valid or supported document (${error.message}).`,
+        i18n.t('errors.load.invalidDocument', { name, reason: error.message }),
       );
     }
-    throw new FriendlyLoadError(`"${name}" could not be opened. The file may be corrupt.`);
+    throw new FriendlyLoadError(i18n.t('errors.load.corruptDocument', { name }));
   }
 }
 

@@ -70,6 +70,24 @@
     "unlock": "Desbloquear",
     "unlocking": "Desbloqueando…"
   },
+  "errors": {
+    "load": {
+      "emptyPath": "Introduce la ruta o la URL de un documento.",
+      "invalidUrl": "\"{{value}}\" no es una URL o ruta válida.",
+      "unsupportedProtocol": "Solo se pueden abrir URL http(s) y rutas de este sitio.",
+      "unreachableSameSite": "No se pudo acceder a {{path}} en este sitio. Comprueba que el servidor esté en funcionamiento e inténtalo de nuevo.",
+      "unreachableCrossOrigin": "Tu navegador no pudo cargar {{host}}. Los servidores remotos deben permitir solicitudes de origen cruzado (CORS). Descarga el archivo y arrástralo aquí en su lugar.",
+      "notFound": "No se encontró ningún documento en {{url}}.",
+      "httpStatus": "El servidor respondió con HTTP {{status}} para {{url}}.",
+      "htmlResponse": "No se encontró ningún documento en {{url}} (el servidor devolvió una página HTML en lugar de un documento).",
+      "invalidDocument": "\"{{name}}\" no se pudo abrir. No es un documento válido o compatible ({{reason}}).",
+      "corruptDocument": "\"{{name}}\" no se pudo abrir. Es posible que el archivo esté dañado."
+    },
+    "password": {
+      "wrongPassword": "Esa contraseña no desbloquea este documento. Revísala e inténtalo de nuevo.",
+      "unreadable": "\"{{name}}\" se desbloqueó, pero no se pudo abrir. Es posible que esté dañado o no sea compatible."
+    }
+  },
   "viewer": {
     "menu": {
       "file": "Archivo",

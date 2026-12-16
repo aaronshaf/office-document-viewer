@@ -49,11 +49,12 @@ describe('wasmSizeBudget', () => {
     expect(brotliFail.some((m) => m.includes('brotli wasm'))).toBe(true);
   });
 
-  it('gates crypto, media, and optional shaper islands with distinct budgets', () => {
+  it('gates crypto, media, jpx, and optional shaper islands with distinct budgets', () => {
     expect(WASM_REL_PATH).toBe('packages/wasm-crypto/wasm/odv_wasm_crypto.wasm');
-    expect(WASM_ISLAND_BUDGETS.map((i) => i.id)).toEqual(['crypto', 'media', 'shaper']);
+    expect(WASM_ISLAND_BUDGETS.map((i) => i.id)).toEqual(['crypto', 'media', 'jpx', 'shaper']);
     const crypto = WASM_ISLAND_BUDGETS.find((i) => i.id === 'crypto')!;
     const media = WASM_ISLAND_BUDGETS.find((i) => i.id === 'media')!;
+    const jpx = WASM_ISLAND_BUDGETS.find((i) => i.id === 'jpx')!;
     const shaper = WASM_ISLAND_BUDGETS.find((i) => i.id === 'shaper')!;
     expect(crypto.rawBudgetBytes).toBe(256 * 1024);
     expect(crypto.brotliBudgetBytes).toBe(100 * 1024);
@@ -61,6 +62,9 @@ describe('wasmSizeBudget', () => {
     expect(media.rawBudgetBytes).toBe(300 * 1024);
     expect(media.brotliBudgetBytes).toBe(120 * 1024);
     expect(media.optional).toBe(false);
+    expect(jpx.rawBudgetBytes).toBe(120 * 1024);
+    expect(jpx.brotliBudgetBytes).toBe(45 * 1024);
+    expect(jpx.optional).toBe(false);
     expect(shaper.rawBudgetBytes).toBe(640 * 1024);
     expect(shaper.brotliBudgetBytes).toBe(180 * 1024);
     expect(shaper.optional).toBe(true);
@@ -79,7 +83,7 @@ describe('wasmSizeBudget', () => {
 
   it('checkAllWasmSizeBudgets measures present islands and skips missing optional shaper', () => {
     const report = checkAllWasmSizeBudgets(repoRoot);
-    expect(report.islands).toHaveLength(3);
+    expect(report.islands).toHaveLength(4);
     const byId = Object.fromEntries(report.islands.map((i) => [i.id, i]));
     expect(byId.crypto?.ok).toBe(true);
     expect(byId.crypto?.skipped).toBe(false);
@@ -87,6 +91,9 @@ describe('wasmSizeBudget', () => {
     expect(byId.media?.ok).toBe(true);
     expect(byId.media?.skipped).toBe(false);
     expect(byId.media?.rawBytes).toBeGreaterThan(0);
+    expect(byId.jpx?.ok).toBe(true);
+    expect(byId.jpx?.skipped).toBe(false);
+    expect(byId.jpx?.rawBytes).toBeGreaterThan(0);
     const shaperOnDisk = existsSync(join(repoRoot, 'packages/wasm-shaper/wasm/odv_wasm_shaper.wasm'));
     expect(byId.shaper?.skipped).toBe(!shaperOnDisk);
     if (shaperOnDisk) {

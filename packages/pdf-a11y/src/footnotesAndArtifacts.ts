@@ -129,9 +129,26 @@ function parseLeadingMarker(line: VisualLine, bodySize: number): LeadingMarker |
       return { marker: t, rest: text.slice(t.length).replace(/^[\s.)\]]+/, '') };
     }
   }
+  const footnoteKw = /^(\d{0,3})\s*footnote\s*(\d{1,3})\s*[:.)]?\s*(.*)$/is.exec(text.trim());
+  if (footnoteKw?.[2] !== undefined) {
+    return { marker: footnoteKw[2], rest: (footnoteKw[3] ?? '').trim() };
+  }
+  const colonNote = /^(\d{1,3})\s*:\s*(.{8,})/s.exec(text);
+  if (colonNote?.[1] !== undefined && colonNote[2] !== undefined) {
+    return { marker: colonNote[1], rest: colonNote[2] };
+  }
   const m = /^(\d{1,3}|[†‡§¶*]+)(?:[.)\]]?\s+|(?<=[†‡§¶*])(?=\S))(.*)$/s.exec(text);
   if (m && m[1] !== undefined && (m[2] ?? '').length > 0) return { marker: m[1], rest: m[2] ?? '' };
   return undefined;
+}
+
+/** Step-down footnote candidates must read like notes, not short list labels or body fragments. */
+function stepDownFootnoteRestOk(rest: string, viaRule: boolean, marker?: string): boolean {
+  const t = rest.trim();
+  if (/^footnote\b/i.test(t) || /^note\b/i.test(t)) return true;
+  if (viaRule) return t.length >= 12;
+  if (marker !== undefined && marker !== '' && t.length >= 12) return true;
+  return t.length >= 28;
 }
 
 // ---------------------------------------------------------------------------
@@ -142,6 +159,23 @@ interface RuleZone {
   readonly top: number;
   readonly x0: number;
   readonly x1: number;
+}
+
+/** True when both ends of a horizontal rule meet a vertical stroke — a box edge, not a footnote rule. */
+function horizontalRuleIsBoxEdge(page: PdfA11yPageInput, x0: number, x1: number, y: number): boolean {
+  const meets = (x: number): boolean => {
+    for (const g of page.graphics ?? []) {
+      const w = g.bbox.x1 - g.bbox.x0;
+      const h = g.bbox.y1 - g.bbox.y0;
+      const vertical = g.kind === 'v-line' || (g.kind === 'rect' && w <= 2.5 && h >= 8);
+      if (!vertical) continue;
+      const vx = (g.bbox.x0 + g.bbox.x1) / 2;
+      if (Math.abs(vx - x) > 3.5) continue;
+      if (y >= g.bbox.y0 - 2.5 && y <= g.bbox.y1 + 2.5) return true;
+    }
+    return false;
+  };
+  return meets(x0) && meets(x1);
 }
 
 function findRuleZones(page: PdfA11yPageInput, lines: readonly VisualLine[]): RuleZone[] {
@@ -159,6 +193,7 @@ function findRuleZones(page: PdfA11yPageInput, lines: readonly VisualLine[]): Ru
     if (!isRule) continue;
     const cy = (g.bbox.y0 + g.bbox.y1) / 2;
     if (!(cy > 0.55 * H)) continue;
+    if (horizontalRuleIsBoxEdge(page, g.bbox.x0, g.bbox.x1, cy)) continue;
     // Column width: widest line above the rule that starts at the rule's left edge.
     let colW = 0;
     for (const l of body) {
@@ -167,7 +202,7 @@ function findRuleZones(page: PdfA11yPageInput, lines: readonly VisualLine[]): Ru
     if (colW === 0) colW = contentW;
     if (colW <= 0) continue;
     const ratio = w / colW;
-    if (ratio < 0.12 || ratio > 0.48) continue;
+    if (ratio < 0.08 || ratio > 0.55) continue;
     zones.push({ top: g.bbox.y1 - 0.5, x0: g.bbox.x0 - 8, x1: g.bbox.x0 + colW + 12 });
   }
   return zones;
@@ -181,23 +216,55 @@ interface FootnoteDraft {
   viaRule: boolean;
 }
 
+/** Upper-band dominant size — footnote bands must not shrink the body reference used for step-down tests. */
+function upperBandBodySize(lines: readonly VisualLine[], H: number, fallback: number): number {
+  const weights = new Map<number, number>();
+  for (const l of lines) {
+    if (l.rotated || l.y > 0.65 * H) continue;
+    const n = l.text.replace(/\s+/g, '').length;
+    if (n === 0) continue;
+    const bucket = Math.round(l.size * 2) / 2;
+    weights.set(bucket, (weights.get(bucket) ?? 0) + n);
+  }
+  if (weights.size === 0) return fallback;
+  const entries = [...weights.entries()].sort((a, b) => a[0] - b[0]);
+  let total = 0;
+  for (const [, w] of entries) total += w;
+  let acc = 0;
+  for (const [size, w] of entries) {
+    acc += w;
+    if (acc >= total / 2) return size;
+  }
+  return entries[entries.length - 1]?.[0] ?? fallback;
+}
+
 function detectFootnotes(
   page: PdfA11yPageInput,
   lines: readonly VisualLine[],
   bodySize: number,
 ): { drafts: FootnoteDraft[]; zoneLines: Set<VisualLine> } {
   const H = page.heightPt;
+  const bandBody = Math.max(bodySize, upperBandBodySize(lines, H, bodySize));
   const zones = findRuleZones(page, lines);
   const inRuleZone = (l: VisualLine): boolean =>
     zones.some((z) => l.y > z.top && l.x0 >= z.x0 && l.x1 <= z.x1);
-  const stepDown = (l: VisualLine): boolean => !l.rotated && l.y > 0.55 * H && l.size <= 0.9 * bodySize;
-  const eligible = (l: VisualLine): boolean => !l.rotated && (inRuleZone(l) || stepDown(l));
+  const stepDown = (l: VisualLine): boolean => !l.rotated && l.y > 0.72 * H && l.size <= 0.92 * bandBody;
+  const footnoteBand = (l: VisualLine): boolean =>
+    !l.rotated &&
+    l.y > 0.62 * H &&
+    l.size <= 0.92 * bandBody &&
+    /^(?:\d{0,3}\s*)?footnote\s*\d/i.test(l.text.trim());
+  // Same-size notes ("3Footnote 3: …") sit on the body face; the keyword is the evidence.
+  const explicitNote = (l: VisualLine): boolean =>
+    !l.rotated && l.y > 0.68 * H && /^\d{0,3}\s*footnote\b/i.test(l.text.trim());
+  const eligible = (l: VisualLine): boolean =>
+    !l.rotated && (inRuleZone(l) || stepDown(l) || footnoteBand(l) || explicitNote(l));
 
   // In-page reference marks, from body (non-footnote-eligible) lines only.
   const refs = new Map<string, NoteRefCandidate[]>();
   for (const l of lines) {
     if (eligible(l)) continue;
-    for (const c of findNoteRefCandidates(l, bodySize)) {
+    for (const c of findNoteRefCandidates(l, bandBody)) {
       const list = refs.get(c.marker);
       if (list) list.push(c);
       else refs.set(c.marker, [c]);
@@ -214,19 +281,27 @@ function detectFootnotes(
       continue;
     }
     const viaRule = inRuleZone(l);
-    const lead = parseLeadingMarker(l, bodySize);
+    const lead = parseLeadingMarker(l, bandBody);
     const refMatch = lead !== undefined && (refs.get(lead.marker)?.length ?? 0) > 0;
     const standalonePageNo = isPageNumberText(l.text) && (l.y <= 0.08 * H || l.y >= 0.92 * H);
     if (standalonePageNo) {
       current = undefined;
       continue;
     }
-    if (lead !== undefined && (viaRule || (stepDown(l) && refMatch))) {
+    const stepDownOk =
+      stepDown(l) &&
+      refMatch &&
+      stepDownFootnoteRestOk(lead?.rest ?? l.text, viaRule, lead?.marker);
+    if (lead !== undefined && (viaRule || stepDownOk || explicitNote(l))) {
       current = {
         marker: lead.marker,
         lines: [l],
         rest: lead.rest,
-        rule: viaRule ? 'footnote-zone:rule' : 'footnote-zone:step-down',
+        rule: viaRule
+          ? 'footnote-zone:rule'
+          : explicitNote(l) && !stepDown(l)
+            ? 'footnote-zone:keyword'
+            : 'footnote-zone:step-down',
         viaRule,
       };
       drafts.push(current);
@@ -240,8 +315,39 @@ function detectFootnotes(
     ) {
       current.lines.push(l);
       zoneLines.add(l);
-    } else if (viaRule && l.size <= 0.95 * bodySize) {
-      current = { marker: '', lines: [l], rest: l.text, rule: 'footnote-zone:rule', viaRule: true };
+    } else if (viaRule && l.size <= 0.95 * bandBody) {
+      const leadOnly = parseLeadingMarker(l, bandBody);
+      const rest = leadOnly?.rest ?? l.text;
+      // A line far below the rule with no marker is a footer, not another note.
+      const nearRule = zones.some(
+        (z) => l.y > z.top && l.y - z.top <= 3.2 * Math.max(l.size, 1) && l.x0 >= z.x0 && l.x1 <= z.x1,
+      );
+      if ((nearRule || leadOnly !== undefined) && (rest.trim().length >= 10 || leadOnly !== undefined)) {
+        current = {
+          marker: leadOnly?.marker ?? '',
+          lines: [l],
+          rest,
+          rule: 'footnote-zone:rule',
+          viaRule: true,
+        };
+        drafts.push(current);
+        zoneLines.add(l);
+      } else {
+        current = undefined;
+      }
+    } else if (
+      stepDown(l) &&
+      l.size <= 0.88 * bandBody &&
+      /^footnote\s*\d/i.test(l.text.trim())
+    ) {
+      const kw = /^footnote\s*(\d{1,3})\s*[:.)]?\s*(.*)$/is.exec(l.text.trim());
+      current = {
+        marker: kw?.[1] ?? '',
+        lines: [l],
+        rest: (kw?.[2] ?? l.text).trim(),
+        rule: 'footnote-zone:step-down-keyword',
+        viaRule: false,
+      };
       drafts.push(current);
       zoneLines.add(l);
     } else {

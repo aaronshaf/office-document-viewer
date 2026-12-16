@@ -8,7 +8,7 @@ import { childElements, getAttr, textContent, type XmlElement } from '../../xml/
 import { parseToggleAttr } from '../ooxml/units.js';
 import { clampAutofitFontScale, clampPresentationOutlineLevel } from '../ooxml/formControls.js';
 import { emuToPt } from '../ooxml/units.js';
-import { parseColorChild, parseFillColor, type ColorMap } from './shapes.js';
+import { parseColorChild, parseEffectLst, parseFillColor, parseGradientFill, parseSolidFill, type ColorMap } from './shapes.js';
 import type { Theme } from '../ooxml/theme.js';
 
 export interface TextParseContext {
@@ -116,14 +116,35 @@ function parseRunProps(rPr: XmlElement | undefined, ctx: TextParseContext): RunS
   }
   const color = parseFillColor(rPr, ctx.theme, ctx.colorMap);
   if (color !== undefined) style.color = color;
+  const textFillGradient = parseGradientFill(rPr, ctx.theme, ctx.colorMap);
+  if (textFillGradient !== undefined) style.textFillGradient = textFillGradient;
   // ECMA-376 CT_TextCharacterProperties: `a:ln` is an outline; `a:effectLst/a:outerShdw` is a shadow.
-  // IR `textEffect` is a single slot: outline wins over shadow (same precedence as OOXML `w:outline` / `w:shadow`).
+  // IR `textEffect` is a single slot: a *solid* line fill is `outline` (same precedence as `w:outline` /
+  // `w:shadow`). A gradient `a:ln` still has a paint — `parseFillColor` takes the last `a:gs` stop —
+  // but must not occupy the slot as `outline`, or Chromium `-webkit-text-stroke: currentColor` would
+  // stroke with the run fill. Store that stop on `textOutlineColor` and keep `shadow` when `a:outerShdw`
+  // is present.
   const ln = childElements(rPr, NS.a, 'ln')[0];
-  const hasOutline = ln !== undefined && childElements(ln, NS.a, 'noFill')[0] === undefined;
+  const hasLnPaint = ln !== undefined && childElements(ln, NS.a, 'noFill')[0] === undefined;
+  const solidOutline = hasLnPaint ? parseSolidFill(ln, ctx.theme, ctx.colorMap) : undefined;
+  const outlineColor = hasLnPaint ? (solidOutline ?? parseFillColor(ln, ctx.theme, ctx.colorMap)) : undefined;
+  const lnW = ln === undefined ? Number.NaN : Number(getAttr(ln, null, 'w'));
+  const outlineWidthPt = Number.isFinite(lnW) && lnW > 0 ? emuToPt(lnW) : undefined;
   const effectLst = childElements(rPr, NS.a, 'effectLst')[0];
-  const hasShadow = effectLst !== undefined && childElements(effectLst, NS.a, 'outerShdw')[0] !== undefined;
-  if (hasOutline) style.textEffect = 'outline';
-  else if (hasShadow) style.textEffect = 'shadow';
+  const textShadowCss = parseEffectLst(rPr, ctx.theme, ctx.colorMap);
+  const hasShadow =
+    textShadowCss !== undefined ||
+    (effectLst !== undefined && childElements(effectLst, NS.a, 'outerShdw')[0] !== undefined);
+  if (solidOutline !== undefined) {
+    style.textEffect = 'outline';
+  } else if (hasShadow) {
+    style.textEffect = 'shadow';
+  }
+  if (outlineColor !== undefined) {
+    style.textOutlineColor = outlineColor;
+    if (outlineWidthPt !== undefined) style.textOutlineWidthPt = outlineWidthPt;
+  }
+  if (textShadowCss !== undefined) style.textShadowCss = textShadowCss;
   const latin = childElements(rPr, NS.a, 'latin')[0];
   const face = resolveDmlTypeface(getAttr(latin, null, 'typeface'), ctx.theme);
   if (face !== undefined) {

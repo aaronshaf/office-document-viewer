@@ -70,6 +70,24 @@
     "unlock": "Entsperren",
     "unlocking": "Wird entsperrt…"
   },
+  "errors": {
+    "load": {
+      "emptyPath": "Geben Sie einen Dokumentpfad oder eine URL ein.",
+      "invalidUrl": "\"{{value}}\" ist keine gültige URL oder kein gültiger Pfad.",
+      "unsupportedProtocol": "Nur http(s)-URLs und Pfade auf dieser Website können geöffnet werden.",
+      "unreachableSameSite": "{{path}} auf dieser Website konnte nicht erreicht werden. Prüfen Sie, ob der Server läuft, und versuchen Sie es erneut.",
+      "unreachableCrossOrigin": "Ihr Browser konnte {{host}} nicht laden. Remote-Server müssen websiteübergreifende Anfragen (CORS) erlauben. Laden Sie die Datei stattdessen herunter und legen Sie sie hier ab.",
+      "notFound": "Unter {{url}} wurde kein Dokument gefunden.",
+      "httpStatus": "Der Server antwortete mit HTTP {{status}} für {{url}}.",
+      "htmlResponse": "Unter {{url}} wurde kein Dokument gefunden (der Server hat stattdessen eine HTML-Seite zurückgegeben).",
+      "invalidDocument": "\"{{name}}\" konnte nicht geöffnet werden. Es ist kein gültiges oder unterstütztes Dokument ({{reason}}).",
+      "corruptDocument": "\"{{name}}\" konnte nicht geöffnet werden. Die Datei ist möglicherweise beschädigt."
+    },
+    "password": {
+      "wrongPassword": "Mit diesem Passwort lässt sich dieses Dokument nicht entsperren. Prüfen Sie es und versuchen Sie es erneut.",
+      "unreadable": "\"{{name}}\" wurde entsperrt, konnte aber nicht geöffnet werden. Die Datei ist möglicherweise beschädigt oder nicht unterstützt."
+    }
+  },
   "viewer": {
     "menu": {
       "file": "Datei",

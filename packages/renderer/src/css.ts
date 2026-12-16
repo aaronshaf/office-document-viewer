@@ -1003,6 +1003,13 @@ export function getBaseStylesheet(theme: OdvTheme = 'light'): string {
   transition: background-color 200ms ease;
 }
 
+/* §17.11: inter-note gap comes from each note paragraph's w:spacing, not synthetic list margins (reflow mode). */
+.odv-mode-reflow .odv-footnotes li,
+.odv-mode-reflow .odv-endnotes li {
+  margin: 0;
+  padding: 0;
+}
+
 .odv-footnotes li:target,
 .odv-endnotes li:target {
   background: color-mix(in srgb, var(--odv-fn-color, #1a56db) 10%, transparent);
@@ -1329,6 +1336,13 @@ a.odv-fn-backref:not(.odv-fn-marker):focus-visible {
 .odv-image-float-left {
   float: left;
   margin: 0.25rem 1rem 0.5rem 0;
+}
+
+.odv-mode-paginated .odv-section-body .odv-image-float-left,
+.odv-mode-paginated .odv-section-body .odv-image-float-right {
+  break-inside: avoid;
+  page-break-inside: avoid;
+  -webkit-column-break-inside: avoid;
 }
 
 .odv-image-float-right {

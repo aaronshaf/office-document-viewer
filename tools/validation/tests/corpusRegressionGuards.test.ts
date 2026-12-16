@@ -99,7 +99,7 @@ describe('Regression guards: status dashboard & vendored Apache-2.0 facts', () =
     expect(report.facts.unmappedFacts).toBe(0);
     expect(report.facts.vectorsPassed).toBe(report.facts.vectorsTotal);
     expect(report.pdfA11yBenchmark.allPuaClean).toBe(true);
-    expect(report.pdfA11yBenchmark.meanBodyPreservation).toBeGreaterThanOrEqual(0.89);
+    expect(report.pdfA11yBenchmark.meanBodyPreservation).toBeGreaterThanOrEqual(0.93);
 
     const byFormat = new Map<string, number[]>();
     for (const d of report.documents) {
@@ -116,8 +116,8 @@ describe('Regression guards: status dashboard & vendored Apache-2.0 facts', () =
       }
     }
     const avg = (arr: number[]): number => arr.reduce((a, b) => a + b, 0) / arr.length;
-    expect(avg(byFormat.get('pdf') ?? [])).toBeGreaterThanOrEqual(0.90);
-    expect(avg(byFormat.get('pptx') ?? [])).toBeGreaterThanOrEqual(0.88);
+    expect(avg(byFormat.get('pdf') ?? [])).toBeGreaterThanOrEqual(0.91);
+    expect(avg(byFormat.get('pptx') ?? [])).toBeGreaterThanOrEqual(0.895);
     expect(avg(byFormat.get('odp') ?? [])).toBeGreaterThanOrEqual(0.90);
     expect(avg(byFormat.get('odt') ?? [])).toBeGreaterThanOrEqual(0.81);
     expect(avg(byFormat.get('docx') ?? [])).toBeGreaterThanOrEqual(0.76);

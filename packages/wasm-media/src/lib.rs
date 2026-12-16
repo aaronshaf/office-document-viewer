@@ -7,9 +7,12 @@
 
 pub mod emfplus;
 pub mod font;
+pub mod jbig2;
+pub mod jpx;
 pub mod png;
 pub mod tiff;
 pub mod type1;
+pub mod wmf;
 
 use std::cell::RefCell;
 
@@ -184,6 +187,44 @@ pub unsafe extern "C" fn type1_glyph_info_json(in_ptr: *const u8, in_len: usize)
         unsafe { slice(in_ptr, in_len) },
         type1::type1_glyph_info_json,
     )
+}
+
+/// Convert a WMF metafile at `in_ptr` to safe SVG; returns UTF-8 length (or a negative error).
+///
+/// # Safety
+/// `in_ptr` must be valid for reads of `in_len` bytes.
+#[no_mangle]
+// SAFETY: exported unsafe fn; callers must uphold the `# Safety` contract above.
+pub unsafe extern "C" fn decode_wmf_to_svg(in_ptr: *const u8, in_len: usize) -> i32 {
+    // SAFETY: forwarded caller contract.
+    run_code(unsafe { slice(in_ptr, in_len) }, |b| {
+        wmf::decode_wmf_to_svg(b).map(String::into_bytes)
+    })
+}
+
+/// Decode a JBIG2 stream (or `JB2E` envelope with globals) at `in_ptr` to PNG; returns PNG length (or a negative error).
+///
+/// # Safety
+/// `in_ptr` must be valid for reads of `in_len` bytes.
+#[no_mangle]
+// SAFETY: exported unsafe fn; callers must uphold the `# Safety` contract above.
+pub unsafe extern "C" fn decode_jbig2_to_png(in_ptr: *const u8, in_len: usize) -> i32 {
+    // SAFETY: forwarded caller contract.
+    run(
+        unsafe { slice(in_ptr, in_len) },
+        jbig2::decode_envelope_to_png,
+    )
+}
+
+/// Probe a JP2 / J2K stream at `in_ptr` and emit JSON header metadata; returns UTF-8 length (or a negative error).
+///
+/// # Safety
+/// `in_ptr` must be valid for reads of `in_len` bytes.
+#[no_mangle]
+// SAFETY: exported unsafe fn; callers must uphold the `# Safety` contract above.
+pub unsafe extern "C" fn probe_jpx_header_json(in_ptr: *const u8, in_len: usize) -> i32 {
+    // SAFETY: forwarded caller contract.
+    run(unsafe { slice(in_ptr, in_len) }, jpx::probe_header_json)
 }
 
 /// Convert a `T12O` envelope (Type 1 font + cmap + widths) into an `OTTO` font; returns its length (or a negative error).

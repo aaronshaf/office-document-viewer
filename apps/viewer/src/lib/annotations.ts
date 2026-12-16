@@ -2,14 +2,14 @@ import type { BlockNode, InlineNode, OfficeDocumentIR } from '@office-document-v
 
 export type AnnotationColor = 'amber' | 'sage' | 'rose' | 'sky';
 
+/** Colour ids only. Visible names are localized in the UI via `viewer.colors.*`. */
 export const ANNOTATION_COLORS: readonly {
   readonly id: AnnotationColor;
-  readonly label: string;
 }[] = [
-  { id: 'amber', label: 'Amber' },
-  { id: 'sage', label: 'Sage' },
-  { id: 'rose', label: 'Rose' },
-  { id: 'sky', label: 'Sky' },
+  { id: 'amber' },
+  { id: 'sage' },
+  { id: 'rose' },
+  { id: 'sky' },
 ] as const;
 
 export const QUICK_REACTIONS = ['👍', '❤️', '😄', '🎉', '🤔', '👀'] as const;

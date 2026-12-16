@@ -10,6 +10,7 @@ import {
   comparePagePngSets,
   parseVisualParityArgv,
   probeTools,
+  selectSamplePageIndices,
   ssimFloorFailures,
   summarizeVisual,
   visualInvariantFailures,
@@ -171,15 +172,34 @@ describe('visual diff SSIM wiring helpers', () => {
     expect(scores).toEqual([1, 1]);
   });
 
-  it('parseVisualParityArgv reads --ssim-floor, --dpi, --max-pages, and --files', () => {
+  it('parseVisualParityArgv reads --ssim-floor, --dpi, --max-pages, --sample-pages, metric fonts, and --files', () => {
     expect(parseVisualParityArgv(['--ssim-floor', '0.92'])).toEqual({ ssimFloor: 0.92 });
     expect(parseVisualParityArgv(['--dpi', '120', '--max-pages', '3', '--files', 'a.odt,b.pdf'])).toEqual({
       ssimDpi: 120,
       maxPages: 3,
       files: ['a.odt', 'b.pdf'],
     });
+    expect(parseVisualParityArgv(['--sample-pages', 'first,mid,last', '--with-metric-fonts'])).toEqual({
+      samplePages: 'first,mid,last',
+      withMetricFonts: true,
+    });
+    expect(parseVisualParityArgv(['--no-metric-fonts'])).toEqual({ withMetricFonts: false });
     expect(parseVisualParityArgv([])).toEqual({});
     expect(() => parseVisualParityArgv(['--ssim-floor', '1.2'])).toThrow(/\[0, 1\]/);
+  });
+
+  it.each([
+    { totalPages: 1, expected: [0] },
+    { totalPages: 2, expected: [0, 1] },
+    { totalPages: 3, expected: [0, 1, 2] },
+    { totalPages: 30, expected: [0, 14, 29] },
+  ])('selectSamplePageIndices first,mid,last on $totalPages pages', ({ totalPages, expected }) => {
+    expect(selectSamplePageIndices(totalPages, 'first,mid,last')).toEqual(expected);
+  });
+
+  it('selectSamplePageIndices parses 1-based explicit pages, clamps invalid, and dedupes', () => {
+    expect(selectSamplePageIndices(12, '1,10,999')).toEqual([0, 9]);
+    expect(selectSamplePageIndices(5, '3,3,1')).toEqual([0, 2]);
   });
 
   it('VISUAL_DOCUMENTS covers DOCX, ODT, PDF, PPTX, and ODP fixtures', () => {

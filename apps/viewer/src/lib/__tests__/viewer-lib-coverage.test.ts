@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import i18n from '../../i18n';
 import type {
   BlockNode,
   InlineNode,
@@ -21,6 +22,10 @@ import {
 } from '../load';
 import { buildPdfOutline, pdfPageDomId } from '../outline';
 import { pdfToMarkdown } from '../pdfExport';
+
+beforeAll(async () => {
+  await i18n.changeLanguage('en');
+});
 
 interface FakeCell {
   readonly textContent: string | null;

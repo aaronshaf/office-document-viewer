@@ -1,0 +1,16 @@
+{
+  "suite": "vml-metafiles",
+  "source": "formal/lean reference model",
+  "cases": [
+    {"id":"vml-project-midpoint","input":{"x":500,"coordOrigin":0,"coordSize":1000,"boxExtent":200},"expected":{"projected":100}},
+    {"id":"vml-fixed-65536-half","input":{"vmlFixed65536":32768},"expected":{"perMille":500}},
+    {"id":"vml-flip-xy","input":{"vmlFlip":"xy"},"expected":{"flipX":true,"flipY":true}},
+    {"id":"emf-signature-valid","input":{"emfSignature":1179469088},"expected":{"valid":true}},
+    {"id":"emf-frame-1inch-twips","input":{"emfFrameLo":0,"emfFrameHi":2540},"expected":{"twips":1440}},
+    {"id":"emf-stock-object-white-brush","input":{"emfIhObject":2147483648},"expected":{"isStock":true}},
+    {"id":"emf-handle-table-slot-1","input":{"emfIhObject":1},"expected":{"isStock":false}},
+    {"id":"emfplus-comment-id-valid","input":{"emfPlusCommentId":726027589},"expected":{"valid":true}},
+    {"id":"emfplus-dual-mode-flag","input":{"emfPlusDualFlags":1},"expected":{"isDual":true}},
+    {"id":"emfplus-continuation-flag","input":{"emfPlusContFlags":32768},"expected":{"isContinuation":true}}
+  ]
+}

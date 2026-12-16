@@ -3,7 +3,8 @@
  */
 import { isStream, type PdfDict, type PdfObj, type PdfStream } from './lexer.js';
 import { resolveColorSpace, rgbToHex, type ColorSpace } from './colors.js';
-import type { PdfGradientStop, PdfLinearGradient } from '../../ir/types.js';
+import type { PdfGradientStop, PdfLinearGradient, PdfRadialGradient } from '../../ir/types.js';
+import type { Matrix } from './specHelpers.js';
 import type { PdfReader } from './xref.js';
 
 const clamp01 = (v: number): number => (v < 0 ? 0 : v > 1 ? 1 : v);
@@ -179,6 +180,78 @@ export interface AxialShadingPaint {
   readonly gradient: PdfLinearGradient;
 }
 
+export interface RadialShadingPaint {
+  readonly gradient: PdfRadialGradient;
+}
+
+function readExtend(reader: PdfReader, shading: PdfDict): readonly [boolean, boolean] {
+  const ext = reader.array(shading.m.get('Extend'));
+  if (ext === undefined || ext.length < 2) return [false, false];
+  return [reader.resolve(ext[0]) === true, reader.resolve(ext[1]) === true];
+}
+
+function readBackgroundHex(reader: PdfReader, shading: PdfDict, colorSpace: ColorSpace): string | undefined {
+  const bg = nums(reader, shading.m.get('Background'));
+  if (bg.length === 0) return undefined;
+  return rgbToHex(colorSpace.toRgb(bg));
+}
+
+function dedupeStops(stops: PdfGradientStop[]): PdfGradientStop[] {
+  const deduped: PdfGradientStop[] = [];
+  for (const s of stops) {
+    const last = deduped[deduped.length - 1];
+    if (last !== undefined && last.color === s.color && last.offset === s.offset) continue;
+    if (last !== undefined && last.color === s.color) continue;
+    deduped.push(s);
+  }
+  return deduped;
+}
+
+/** Samples a 1-in function into gradient color stops (ISO 32000-1 §7.10). */
+export function sampleShadingFunctionStops(
+  reader: PdfReader,
+  shading: PdfDict,
+  colorSpace: ColorSpace,
+  useBackground: boolean,
+): PdfGradientStop[] | undefined {
+  const domain = nums(reader, shading.m.get('Domain'));
+  const d0 = domain[0] ?? 0;
+  const d1 = domain[1] ?? 1;
+  const [extend0, extend1] = readExtend(reader, shading);
+  const background = useBackground ? readBackgroundHex(reader, shading, colorSpace) : undefined;
+  const fnObj = shading.m.get('Function');
+  const sampleTs = [0, 0.0625, 0.125, 0.1875, 0.25, 0.3125, 0.375, 0.4375, 0.5, 0.5625, 0.625, 0.6875, 0.75, 0.8125, 0.875, 0.9375, 1];
+  const samples: PdfGradientStop[] = [];
+  for (const frac of sampleTs) {
+    const t = d0 + frac * (d1 - d0);
+    const comps = evaluateFunction(reader, fnObj, t, 0);
+    if (comps === undefined) continue;
+    const rgb = colorSpace.toRgb(comps);
+    samples.push({ offset: frac, color: rgbToHex(rgb) });
+  }
+  if (samples.length === 0) return undefined;
+  const out = dedupeStops(samples);
+  if (!extend0 && background !== undefined && out[0] !== undefined) {
+    out.unshift({ offset: 0, color: background });
+  }
+  if (!extend1 && background !== undefined) {
+    out.push({ offset: 1, color: background });
+  }
+  return out;
+}
+
+const r3 = (n: number): number => Math.round(n * 1000) / 1000;
+
+/** Transforms a radius in shading space through an affine map (ISO 32000-1 §8.7.4.5.5). */
+export function transformShadingRadius(m: Matrix, x: number, y: number, r: number): number {
+  if (r === 0) return 0;
+  const x0 = m[0] * x + m[2] * y + m[4];
+  const y0 = m[1] * x + m[3] * y + m[5];
+  const x1 = m[0] * (x + r) + m[2] * y + m[4];
+  const y1 = m[1] * (x + r) + m[3] * y + m[5];
+  return Math.hypot(x1 - x0, y1 - y0);
+}
+
 /** Samples a Type 2 axial shading into a linear-gradient IR structure. */
 export function sampleAxialShadingType2(
   reader: PdfReader,
@@ -188,37 +261,50 @@ export function sampleAxialShadingType2(
   y1: number,
   x2: number,
   y2: number,
+  useBackground: boolean,
 ): AxialShadingPaint | undefined {
   const coords = nums(reader, shading.m.get('Coords'));
   if (coords.length < 4) return undefined;
-  const domain = nums(reader, shading.m.get('Domain'));
-  const d0 = domain[0] ?? 0;
-  const d1 = domain[1] ?? 1;
-  const fnObj = shading.m.get('Function');
-  const samples: PdfGradientStop[] = [];
-  const sampleTs = [0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875, 1];
-  for (const frac of sampleTs) {
-    const t = d0 + frac * (d1 - d0);
-    const comps = evaluateFunction(reader, fnObj, t, 0);
-    if (comps === undefined) continue;
-    const rgb = colorSpace.toRgb(comps);
-    samples.push({ offset: frac, color: rgbToHex(rgb) });
-  }
-  if (samples.length === 0) return undefined;
-  const deduped: PdfGradientStop[] = [];
-  for (const s of samples) {
-    const last = deduped[deduped.length - 1];
-    if (last !== undefined && last.color === s.color && last.offset === s.offset) continue;
-    if (last !== undefined && last.color === s.color) continue;
-    deduped.push(s);
-  }
+  const stops = sampleShadingFunctionStops(reader, shading, colorSpace, useBackground);
+  if (stops === undefined || stops.length === 0) return undefined;
   return {
     gradient: {
-      x1: Math.round(x1 * 1000) / 1000,
-      y1: Math.round(y1 * 1000) / 1000,
-      x2: Math.round(x2 * 1000) / 1000,
-      y2: Math.round(y2 * 1000) / 1000,
-      stops: deduped,
+      x1: r3(x1),
+      y1: r3(y1),
+      x2: r3(x2),
+      y2: r3(y2),
+      stops,
+    },
+  };
+}
+
+/** Samples a Type 3 radial shading into a radial-gradient IR structure. */
+export function sampleRadialShadingType3(
+  reader: PdfReader,
+  shading: PdfDict,
+  colorSpace: ColorSpace,
+  mapPoint: (x: number, y: number) => readonly [number, number],
+  mapRadius: (x: number, y: number, r: number) => number,
+  useBackground: boolean,
+): RadialShadingPaint | undefined {
+  const coords = nums(reader, shading.m.get('Coords'));
+  if (coords.length < 6) return undefined;
+  const [x0, y0, r0, x1, y1, r1] = coords as [number, number, number, number, number, number];
+  const [fx, fy] = mapPoint(x0, y0);
+  const [cx, cy] = mapPoint(x1, y1);
+  const fr = mapRadius(x0, y0, r0);
+  const r = mapRadius(x1, y1, r1);
+  const stops = sampleShadingFunctionStops(reader, shading, colorSpace, useBackground);
+  if (stops === undefined || stops.length === 0) return undefined;
+  return {
+    gradient: {
+      fx: r3(fx),
+      fy: r3(fy),
+      fr: r3(fr),
+      cx: r3(cx),
+      cy: r3(cy),
+      r: r3(r),
+      stops,
     },
   };
 }

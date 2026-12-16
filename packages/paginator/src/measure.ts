@@ -15,6 +15,9 @@ export interface MeasureLine {
 /**
  * Resolves one paragraph line box height (pt) from ECMA-376 §17.3.1.16 `w:spacing` / ODF `style:line-height`.
  * `auto` / omitted rule: `w:line` is a multiple of font-metrics single spacing (`naturalFontLineFactor`), not CSS 1.0.
+ * That factor is OpenType OS/2 `(usWinAscent + usWinDescent) / unitsPerEm` (or USE_TYPO_METRICS): Garamond /
+ * EB Garamond stay 1.15, Aptos / Inter / Segoe UI stay 1.2, and LibreOffice's Aptos→Noto Sans substitute is 1.362
+ * only when the IR family is already `Noto Sans` — never remap Aptos itself or flagship page counts drift.
  */
 export function lineHeightPt(
   paragraph: ParagraphBlock,

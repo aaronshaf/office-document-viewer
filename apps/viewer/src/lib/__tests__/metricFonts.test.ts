@@ -58,6 +58,31 @@ describe('detectMetricTwinFamilies', () => {
     });
     expect(detectMetricTwinFamilies(doc)).toEqual([]);
   });
+
+  it('maps Garamond, Aptos/Segoe UI, and Cambria Math to open metric twins', () => {
+    const doc = flowDoc({
+      fonts: [
+        { name: 'Garamond' },
+        { name: 'Aptos' },
+        { name: 'Segoe UI' },
+        { name: 'Cambria Math' },
+        { name: 'STIX Two Text' },
+      ],
+    });
+    expect(detectMetricTwinFamilies(doc)).toEqual([
+      'eb-garamond',
+      'inter',
+      'stix-two-math',
+      'stix-two-text',
+    ]);
+  });
+
+  it('maps Aptos Display and EB Garamond alt names onto the same twins', () => {
+    const doc = flowDoc({
+      fonts: [{ name: 'ThesisBody', altNames: ['EB Garamond', 'Aptos Display'] }],
+    });
+    expect(detectMetricTwinFamilies(doc)).toEqual(['eb-garamond', 'inter']);
+  });
 });
 
 describe('ensureMetricFontsForDocument', () => {
@@ -76,5 +101,16 @@ describe('ensureMetricFontsForDocument', () => {
     await ensureMetricFontsForDocument(doc, loader);
     expect(loader).toHaveBeenCalledTimes(1);
     expect(loader).toHaveBeenCalledWith('carlito');
+  });
+
+  it('loads Inter and EB Garamond once each when both Aptos and Garamond are present', async () => {
+    resetMetricFontLoadCacheForTests();
+    const loader = vi.fn(async (_id: MetricTwinId) => undefined);
+    const doc = flowDoc({ fonts: [{ name: 'Aptos' }, { name: 'Garamond' }] });
+    const loaded = await ensureMetricFontsForDocument(doc, loader);
+    expect(loaded).toEqual(['eb-garamond', 'inter']);
+    expect(loader).toHaveBeenCalledTimes(2);
+    expect(loader).toHaveBeenCalledWith('inter');
+    expect(loader).toHaveBeenCalledWith('eb-garamond');
   });
 });

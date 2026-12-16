@@ -117,6 +117,10 @@ function runStyleCss(
   if (style.textEffect === 'shadow') {
     parts.push('text-shadow: 0.75pt 0.75pt 1.5pt rgba(0, 0, 0, 0.35)');
   } else if (style.textEffect === 'outline') {
+    // Solid `a:ln` sets `textEffect: outline`. Gradient/missing line paints stay off this branch
+    // so we never emit `-webkit-text-stroke: currentColor` for them. Painting `textOutlineColor`
+    // dropped poi-keyframes-shapes.pptx (0.816 → 0.800); keep the IR field until a stroke recipe
+    // beats that SSIM.
     parts.push('-webkit-text-stroke: 0.4pt currentColor');
   } else if (style.textEffect === 'emboss') {
     parts.push('text-shadow: -0.5pt -0.5pt 0 rgba(255, 255, 255, 0.6), 0.5pt 0.5pt 0 rgba(0, 0, 0, 0.35)');

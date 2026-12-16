@@ -23,6 +23,10 @@
     {"id":"chart-rounded-corners-default-false","input":{"roundedCorners":null},"expected":{"enabled":false}},
     {"id":"axis-numfmt-overrides-cache-when-unlinked","input":{"cacheFormatCode":"m/d/yyyy","axisFormatCode":"yyyy-mm","sourceLinked":false},"expected":{"formatCode":"yyyy-mm"}},
     {"id":"axis-numfmt-keeps-cache-when-linked","input":{"cacheFormatCode":"m/d/yyyy","axisFormatCode":"yyyy-mm","sourceLinked":true},"expected":{"formatCode":"m/d/yyyy"}},
-    {"id":"format-code-m-disambiguation","input":{"followsH":true,"precedesS":false},"expected":{"isMinutes":true}}
+    {"id":"format-code-m-disambiguation","input":{"followsH":true,"precedesS":false},"expected":{"isMinutes":true}},
+    {"id":"line-axis-wide-span-anchors-zero","input":{"lineDataMin":20,"lineDataMax":100},"expected":{"anchorsZero":true}},
+    {"id":"line-axis-narrow-span-no-zero","input":{"lineDataMin":95,"lineDataMax":100},"expected":{"anchorsZero":false}},
+    {"id":"chartex-waterfall-layout-valid","input":{"chartExLayoutId":"waterfall"},"expected":{"valid":true}},
+    {"id":"line-marker-none-suppressed","input":{"lineMarkerSymbol":"none"},"expected":{"paintsMarker":false}}
   ]
 }

@@ -1,7 +1,7 @@
 /**
  * Content-stream interpreter (ISO 32000 §8–§9). Produces top-down page-point geometry: positioned text spans,
  * SVG-path painting operations and image placements. Form XObjects are interpreted recursively (depth ≤ 16).
- * Clipping, Type 2 axial shadings (`sh`), patterns and Type 3 glyph procedures: only Type 2 axial `sh` and PatternType 1 paints are rendered; others are diagnostics.
+ * Clipping, Type 2/3 shadings (`sh`), PatternType 1/2 paints, tiling patterns, and Type 3 glyph procedures.
  */
 import type { AssetEntry, PdfImagePlacement, PdfPathOp, PdfTextSpan } from '../../ir/types.js';
 import { CMYK, GRAY, PATTERN, RGB, resolveColorSpace, rgbToHex, type ColorSpace } from './colors.js';
@@ -21,12 +21,24 @@ import {
   type PdfStream,
 } from './lexer.js';
 import type { OcgState } from './ocg.js';
-import { classifyTjAdjustment, isDelimitedInlineImageEi, isValidBlendMode, lineCapName, lineJoinName, multiplyMatrix, type Matrix } from './specHelpers.js';
+import {
+  classifyTjAdjustment,
+  isDelimitedInlineImageEi,
+  isValidBlendMode,
+  lineCapName,
+  lineJoinName,
+  multiplyMatrix,
+  shadingUsesBackground,
+  type Matrix,
+} from './specHelpers.js';
 import {
   resolveShadingDict,
   sampleAxialShadingType2,
+  sampleRadialShadingType3,
   shadingColorSpace,
+  transformShadingRadius,
 } from './shading.js';
+import type { PdfLinearGradient, PdfRadialGradient } from '../../ir/types.js';
 import type { PdfReader } from './xref.js';
 
 export const MAX_FORM_DEPTH = 16;
@@ -140,11 +152,15 @@ interface PatternPaint {
 interface GState {
   ctm: Matrix;
   clipRect?: ClipRect;
+  clipPathD?: string;
+  clipRule?: 'nonzero' | 'evenodd';
   fillCs: ColorSpace;
   strokeCs: ColorSpace;
   fill: string;
   stroke: string;
   fillPattern?: PatternPaint | undefined;
+  fillGradient?: PdfLinearGradient | undefined;
+  fillRadialGradient?: PdfRadialGradient | undefined;
   lineWidth: number;
   cap: number;
   join: number;
@@ -259,6 +275,8 @@ export class ContentInterpreter {
   private patternBaseCtm: Matrix;
   private readonly activeForms = new Set<number>();
   private readonly activePatterns = new Set<PdfStream>();
+  /** Depth of `paintPatternTiles` recursion; tile paths must not inherit transient `clipRect`. */
+  private patternTileDepth = 0;
   private readonly warned = new Set<string>();
   private readonly pageWidthPt: number;
   private readonly pageHeightPt: number;
@@ -381,26 +399,92 @@ export class ContentInterpreter {
     return resolveColorSpace(this.shared.reader, raw !== undefined ? raw : { t: 'name', v: nm }, (n) => this.resource(resources, 'ColorSpace', n));
   }
 
+  private shadingPaintMatrix(patMat: Matrix): Matrix {
+    return multiplyMatrix(this.gs.ctm, patMat);
+  }
+
+  private resolvePatternType2Shading(
+    patDict: PdfDict,
+    resources: PdfDict | undefined,
+    useBackground: boolean,
+  ): { linear?: PdfLinearGradient; radial?: PdfRadialGradient } | undefined {
+    const reader = this.shared.reader;
+    const shading = resolveShadingDict(reader, patDict.m.get('Shading'));
+    if (shading === undefined) return undefined;
+    const patMatArr = reader.numbers(patDict.m.get('Matrix'));
+    const patMat: Matrix = patMatArr.length === 6 ? (patMatArr as unknown as Matrix) : [1, 0, 0, 1, 0, 0];
+    const m = this.shadingPaintMatrix(patMat);
+    const mapPoint = (x: number, y: number): readonly [number, number] => [
+      m[0] * x + m[2] * y + m[4],
+      m[1] * x + m[3] * y + m[5],
+    ];
+    const mapRadius = (x: number, y: number, r: number): number => transformShadingRadius(m, x, y, r);
+    const cs = shadingColorSpace(reader, shading, (n) => this.resource(resources, 'ColorSpace', n));
+    const st = reader.num(shading.m.get('ShadingType'));
+    if (st === 2) {
+      const coords = reader.numbers(shading.m.get('Coords'));
+      if (coords.length < 4) return undefined;
+      const [x0, y0, x1, y1] = coords as [number, number, number, number];
+      const p0 = mapPoint(x0, y0);
+      const p1 = mapPoint(x1, y1);
+      const axial = sampleAxialShadingType2(reader, shading, cs, p0[0], p0[1], p1[0], p1[1], useBackground);
+      if (axial === undefined) return undefined;
+      return { linear: axial.gradient };
+    }
+    if (st === 3) {
+      const radial = sampleRadialShadingType3(reader, shading, cs, mapPoint, mapRadius, useBackground);
+      if (radial === undefined) return undefined;
+      return { radial: radial.gradient };
+    }
+    return undefined;
+  }
+
   private setColor(stroke: boolean, comps: number[], patternName: string | undefined, resources: PdfDict | undefined): void {
     const cs = stroke ? this.gs.strokeCs : this.gs.fillCs;
     let hex: string;
     if (patternName !== undefined || cs === PATTERN) {
       if (!stroke && patternName !== undefined) {
         const patObj = this.shared.reader.resolve(this.resource(resources, 'Pattern', patternName) ?? null);
-        if (isStream(patObj) && this.shared.reader.num(patObj.dict.m.get('PatternType')) === 1) {
-          this.gs.fillPattern = {
-            stream: patObj,
-            ...(comps.length > 0 ? { uncoloredComps: comps } : {}),
-          };
-          this.gs.fill = rgbToHex(PATTERN.toRgb([]));
-          return;
+        const patDict = isStream(patObj) ? patObj.dict : this.shared.reader.dict(patObj);
+        if (patDict !== undefined) {
+          const ptype = this.shared.reader.num(patDict.m.get('PatternType'));
+          if (ptype === 1 && isStream(patObj)) {
+            delete this.gs.fillGradient;
+            delete this.gs.fillRadialGradient;
+            this.gs.fillPattern = {
+              stream: patObj,
+              ...(comps.length > 0 ? { uncoloredComps: comps } : {}),
+            };
+            this.gs.fill = rgbToHex(PATTERN.toRgb([]));
+            return;
+          }
+          if (ptype === 2) {
+            const painted = this.resolvePatternType2Shading(patDict, resources, true);
+            delete this.gs.fillPattern;
+            if (painted?.linear !== undefined) this.gs.fillGradient = painted.linear;
+            else delete this.gs.fillGradient;
+            if (painted?.radial !== undefined) this.gs.fillRadialGradient = painted.radial;
+            else delete this.gs.fillRadialGradient;
+            if (painted?.linear !== undefined || painted?.radial !== undefined) {
+              this.gs.fill = rgbToHex(PATTERN.toRgb([]));
+              return;
+            }
+          }
         }
       }
-      if (!stroke) this.gs.fillPattern = undefined;
+      if (!stroke) {
+        delete this.gs.fillPattern;
+        delete this.gs.fillGradient;
+        delete this.gs.fillRadialGradient;
+      }
       this.warnOnce('PDF_PATTERN_UNSUPPORTED', 'Pattern paint is approximated by a neutral grey', 'info');
       hex = rgbToHex(PATTERN.toRgb([]));
     } else {
-      if (!stroke) this.gs.fillPattern = undefined;
+      if (!stroke) {
+        delete this.gs.fillPattern;
+        delete this.gs.fillGradient;
+        delete this.gs.fillRadialGradient;
+      }
       hex = rgbToHex(cs.toRgb(comps));
     }
     if (stroke) this.gs.stroke = hex;
@@ -413,9 +497,31 @@ export class ContentInterpreter {
       this.gs.stroke = cs === PATTERN ? rgbToHex(PATTERN.toRgb([])) : rgbToHex(cs.toRgb(cs.initial));
     } else {
       this.gs.fillCs = cs;
-      this.gs.fillPattern = undefined;
+      delete this.gs.fillPattern;
+      delete this.gs.fillGradient;
+      delete this.gs.fillRadialGradient;
       this.gs.fill = cs === PATTERN ? rgbToHex(PATTERN.toRgb([])) : rgbToHex(cs.toRgb(cs.initial));
     }
+  }
+
+  private clipAttrs(g: GState): {
+    clipRect?: readonly [number, number, number, number];
+    clipPathD?: string;
+    clipRule?: 'nonzero' | 'evenodd';
+  } {
+    const out: {
+      clipRect?: readonly [number, number, number, number];
+      clipPathD?: string;
+      clipRule?: 'nonzero' | 'evenodd';
+    } = {};
+    if (g.clipRect !== undefined && g.clipRect.x1 > g.clipRect.x0 + 1e-4 && g.clipRect.y1 > g.clipRect.y0 + 1e-4) {
+      out.clipRect = [r3(g.clipRect.x0), r3(g.clipRect.y0), r3(g.clipRect.x1), r3(g.clipRect.y1)];
+    }
+    if (g.clipPathD !== undefined && g.clipPathD !== '') {
+      out.clipPathD = g.clipPathD;
+      out.clipRule = g.clipRule ?? 'nonzero';
+    }
+    return out;
   }
 
   private pt(x: number, y: number): [number, number] {
@@ -495,7 +601,7 @@ export class ContentInterpreter {
       case 'b': this.closePath(); this.paint(true, true, false, false, resources, depth); return;
       case 'b*': this.closePath(); this.paint(true, true, true, false, resources, depth); return;
       case 'n': {
-        this.applyPendingClip(this.pathXs, this.pathYs, this.pathHasCurve);
+        this.applyPendingClip(this.pathXs, this.pathYs, this.pathHasCurve, this.path.join(''));
         this.resetPath();
         return;
       }
@@ -679,13 +785,18 @@ export class ContentInterpreter {
     this.segs = 0;
   }
 
-  private applyPendingClip(xs: readonly number[], ys: readonly number[], hasCurve: boolean): void {
+  private applyPendingClip(xs: readonly number[], ys: readonly number[], hasCurve: boolean, pathD: string): void {
     if (this.pendingClip === null) return;
+    const rule = this.pendingClip;
     this.pendingClip = null;
-    if (hasCurve) return;
-    const rect = isAxisAlignedRect(xs, ys);
+    const rect = !hasCurve ? isAxisAlignedRect(xs, ys) : undefined;
     if (rect !== undefined) {
       this.gs.clipRect = intersectClipRect(this.gs.clipRect, rect);
+      return;
+    }
+    if (pathD !== '') {
+      this.gs.clipPathD = pathD;
+      this.gs.clipRule = rule;
     }
   }
 
@@ -732,31 +843,49 @@ export class ContentInterpreter {
       reader.diag.warn('PDF_SHADING_MISSING', 'pdf', `Shading /${name} is missing from resources`);
       return;
     }
-    if (reader.num(shading.m.get('ShadingType')) !== 2) {
-      this.warnOnce('PDF_SHADING_UNSUPPORTED', 'Shading types other than axial (Type 2) are not rendered', 'info');
+    const g = this.gs;
+    const cs = shadingColorSpace(reader, shading, (n) => this.resource(resources, 'ColorSpace', n));
+    const mapPoint = (x: number, y: number): readonly [number, number] => this.pt(x, y);
+    const mapRadius = (x: number, y: number, r: number): number => transformShadingRadius(g.ctm, x, y, r);
+    const useBg = shadingUsesBackground(false);
+    const st = reader.num(shading.m.get('ShadingType'));
+    let fillGradient: PdfLinearGradient | undefined;
+    let fillRadialGradient: PdfRadialGradient | undefined;
+    if (st === 2) {
+      const coords = reader.numbers(shading.m.get('Coords'));
+      if (coords.length < 4) return;
+      const [x0, y0, x1, y1] = coords as [number, number, number, number];
+      const p0 = mapPoint(x0, y0);
+      const p1 = mapPoint(x1, y1);
+      const sampled = sampleAxialShadingType2(reader, shading, cs, p0[0], p0[1], p1[0], p1[1], useBg);
+      if (sampled === undefined) return;
+      fillGradient = sampled.gradient;
+    } else if (st === 3) {
+      const sampled = sampleRadialShadingType3(reader, shading, cs, mapPoint, mapRadius, useBg);
+      if (sampled === undefined) return;
+      fillRadialGradient = sampled.gradient;
+    } else {
+      this.warnOnce('PDF_SHADING_UNSUPPORTED', 'Shading types other than axial (Type 2) and radial (Type 3) are not rendered', 'info');
       return;
     }
-    const coords = reader.numbers(shading.m.get('Coords'));
-    if (coords.length < 4) return;
-    const [x0, y0, x1, y1] = coords as [number, number, number, number];
-    const p0 = this.pt(x0, y0);
-    const p1 = this.pt(x1, y1);
-    const cs = shadingColorSpace(reader, shading, (n) => this.resource(resources, 'ColorSpace', n));
-    const sampled = sampleAxialShadingType2(reader, shading, cs, p0[0], p0[1], p1[0], p1[1]);
-    if (sampled === undefined) return;
-    const g = this.gs;
     const clip = g.clipRect ?? { x0: 0, y0: 0, x1: this.pageWidthPt, y1: this.pageHeightPt };
     if (clip.x1 <= clip.x0 + 1e-4 || clip.y1 <= clip.y0 + 1e-4) return;
-    const d = `M${f(clip.x0)} ${f(clip.y0)}L${f(clip.x1)} ${f(clip.y0)}L${f(clip.x1)} ${f(clip.y1)}L${f(clip.x0)} ${f(clip.y1)}Z`;
+    let d: string;
+    if (g.clipPathD !== undefined && g.clipPathD !== '') {
+      d = g.clipPathD;
+    } else {
+      d = `M${f(clip.x0)} ${f(clip.y0)}L${f(clip.x1)} ${f(clip.y0)}L${f(clip.x1)} ${f(clip.y1)}L${f(clip.x0)} ${f(clip.y1)}Z`;
+    }
     const oc = this.currentOc();
     const op: PdfPathOp & { _z?: number } = {
       d,
-      fillGradient: sampled.gradient,
-      fillRule: 'nonzero',
+      ...(fillGradient !== undefined ? { fillGradient } : {}),
+      ...(fillRadialGradient !== undefined ? { fillRadialGradient } : {}),
+      fillRule: g.clipRule ?? 'nonzero',
       ...(g.ca < 1 ? { fillOpacity: g.ca } : {}),
       ...(g.bm !== 'Normal' ? { blendMode: g.bm } : {}),
       ...(oc.id !== undefined ? { ocgId: oc.id } : {}),
-      clipRect: [r3(clip.x0), r3(clip.y0), r3(clip.x1), r3(clip.y1)],
+      ...this.clipAttrs(g),
       _z: this.paintSeq++,
     };
     if (this.out.paths.length >= MAX_PATHS) {
@@ -820,10 +949,15 @@ export class ContentInterpreter {
         }
         if (
           !axisAlignedFillClamped
+          && g.clipPathD === undefined
           && (minX < clip.x0 - 1e-3 || maxX > clip.x1 + 1e-3 || minY < clip.y0 - 1e-3 || maxY > clip.y1 + 1e-3)
         ) {
           pathClipRect = [r3(clip.x0), r3(clip.y0), r3(clip.x1), r3(clip.y1)];
         }
+      }
+      const inheritedClip = this.clipAttrs(g);
+      if (g.clipPathD !== undefined && inheritedClip.clipPathD !== undefined) {
+        pathClipRect = undefined;
       }
       if (fill && g.fillPattern !== undefined && xs.length > 0 && ys.length > 0) {
         const pathBox: ClipRect = {
@@ -841,7 +975,14 @@ export class ContentInterpreter {
       const oc = this.currentOc();
       const op: PdfPathOp & { _z?: number } = {
         d,
-        ...(effFill ? { fill: g.fill, fillRule: evenOdd ? 'evenodd' as const : 'nonzero' as const } : {}),
+        ...(effFill
+          ? {
+              ...(g.fillGradient !== undefined ? { fillGradient: g.fillGradient } : {}),
+              ...(g.fillRadialGradient !== undefined ? { fillRadialGradient: g.fillRadialGradient } : {}),
+              ...((g.fillGradient === undefined && g.fillRadialGradient === undefined) ? { fill: g.fill } : {}),
+              fillRule: evenOdd ? 'evenodd' as const : 'nonzero' as const,
+            }
+          : {}),
         ...(stroke
           ? {
               stroke: g.stroke,
@@ -856,12 +997,13 @@ export class ContentInterpreter {
         ...(stroke && g.CA < 1 ? { strokeOpacity: g.CA } : {}),
         ...(g.bm !== 'Normal' ? { blendMode: g.bm } : {}),
         ...(oc.id !== undefined ? { ocgId: oc.id } : {}),
-        ...(pathClipRect !== undefined ? { clipRect: pathClipRect } : {}),
+        ...(pathClipRect !== undefined ? { clipRect: pathClipRect } : (this.patternTileDepth === 0 && inheritedClip.clipRect !== undefined ? { clipRect: inheritedClip.clipRect } : {})),
+        ...(this.patternTileDepth === 0 && inheritedClip.clipPathD !== undefined ? { clipPathD: inheritedClip.clipPathD, clipRule: inheritedClip.clipRule } : {}),
         _z: this.paintSeq++,
       };
       this.out.paths.push(op);
     } finally {
-      this.applyPendingClip(xs, ys, hasCurve);
+      this.applyPendingClip(xs, ys, hasCurve, d);
     }
   }
 
@@ -921,6 +1063,7 @@ export class ContentInterpreter {
     const savedMarked = this.marked.length;
     const savedBase = this.patternBaseCtm;
     this.activePatterns.add(pattern.stream);
+    this.patternTileDepth += 1;
     try {
       for (let iy = iy0; iy <= iy1; iy += 1) {
         for (let ix = ix0; ix <= ix1; ix += 1) {
@@ -961,6 +1104,7 @@ export class ContentInterpreter {
       }
       return true;
     } finally {
+      this.patternTileDepth -= 1;
       this.activePatterns.delete(pattern.stream);
       this.gs = savedGs;
       this.stack = savedStack;
@@ -1004,12 +1148,48 @@ export class ContentInterpreter {
     return this.cachedFont(raw);
   }
 
-  private showText(items: readonly PdfObj[], _resources: PdfDict | undefined): void {
+  private paintType3Glyph(code: number, font: PdfFont, resources: PdfDict | undefined): number {
+    const t3 = font.type3;
+    if (t3 === undefined) return font.spaceWidth;
+    const procName = t3.procName(code);
+    if (procName === undefined) return font.spaceWidth;
+    const proc = t3.procStream(procName);
+    if (proc === undefined) return font.spaceWidth;
+    const reader = this.shared.reader;
+    const savedGs = clone(this.gs);
+    const savedStack = this.stack;
+    const savedTm = this.tm;
+    const savedTlm = this.tlm;
+    const savedMarked = this.marked.length;
+    const fm = t3.fontMatrix;
+    const glyphCtm = multiplyMatrix(this.gs.ctm, multiplyMatrix(this.tm, fm));
+    this.stack = [];
+    this.gs = clone(this.gs);
+    this.gs.ctm = glyphCtm;
+    const patRes = t3.resources ?? resources;
+    try {
+      this.run(reader.decoded(proc), patRes, 0);
+    } finally {
+      this.gs = savedGs;
+      this.stack = savedStack;
+      this.tm = savedTm;
+      this.tlm = savedTlm;
+      this.marked.length = savedMarked;
+    }
+    const widths = t3.widths;
+    if (widths !== undefined && code >= t3.firstChar && code - t3.firstChar < widths.length) {
+      return (widths[code - t3.firstChar] as number) * t3.widthScale;
+    }
+    return font.spaceWidth;
+  }
+
+  private showText(items: readonly PdfObj[], resources: PdfDict | undefined): void {
     const g = this.gs;
     let start = multiplyMatrix(this.tm, g.ctm);
     let text = '';
     let adv = 0; // text-space advance accumulated for the span
     let trackEm = 0;
+    let type3Painted = false;
     // ISO 32000-1 §9.3.3 (`Tw`) / §9.4.3 (`TJ`) justified-line word spacing: ASCII spaces in `text`, and the summed
     // text-space advance they occupy beyond the font's nominal space width (so `pushSpan` can emit one CSS word-spacing).
     const spaces: SpaceStats = { count: 0, delta: 0, glyphAdv: 0, tjSpaceAdv: 0 };
@@ -1079,23 +1259,73 @@ export class ContentInterpreter {
         continue;
       }
       if (typeof item !== 'object' || item === null || Array.isArray(item) || item.t !== 'str') continue;
+      if (g.font.type3 !== undefined) {
+        const pathsBefore = this.out.paths.length;
+        const imagesBefore = this.out.images.length;
+        const decoded = g.font.decode(item.b);
+        for (const glyph of decoded) text += glyph.text;
+        for (let bi = 0; bi < item.b.length; bi += 1) {
+          const code = item.b[bi] as number;
+          const w = this.paintType3Glyph(code, g.font, resources);
+          const tx = ((w / 1000) * g.fontSize + g.Tc) * g.Th;
+          adv += tx;
+          const advance = g.font.vertical
+            ? ([1, 0, 0, 1, 0, -tx] as const)
+            : ([1, 0, 0, 1, tx, 0] as const);
+          this.tm = multiplyMatrix(advance, this.tm);
+        }
+        if (this.out.paths.length > pathsBefore || this.out.images.length > imagesBefore) {
+          type3Painted = true;
+        }
+        continue;
+      }
       for (const glyph of g.font.decode(item.b)) {
         text += glyph.text;
         const tx = ((glyph.width / 1000) * g.fontSize + g.Tc + (glyph.isSpace ? g.Tw : 0)) * g.Th;
+        const ty = glyph.verticalAdvance !== undefined
+          ? ((glyph.verticalAdvance / 1000) * g.fontSize) * g.Th
+          : g.font.vertical
+            ? tx
+            : 0;
         spaces.glyphAdv += (glyph.width / 1000) * g.fontSize * g.Th;
         if (glyph.isSpace && glyph.text === ' ') {
           spaces.count += 1;
           spaces.delta += (((glyph.width - g.font.spaceWidth) / 1000) * g.fontSize + g.Tw) * g.Th;
         }
-        adv += tx;
-        this.tm = multiplyMatrix([1, 0, 0, 1, tx, 0], this.tm);
+        adv += g.font.vertical ? ty : tx;
+        const advance = g.font.vertical
+          ? ([1, 0, 0, 1, tx, -ty] as const)
+          : ([1, 0, 0, 1, tx, 0] as const);
+        this.tm = multiplyMatrix(advance, this.tm);
       }
     }
-    this.pushSpan(start, text, adv, trackEm, spaces);
+    this.pushSpan(start, text, adv, trackEm, spaces, type3Painted);
   }
 
-  private pushSpan(start: Matrix, text: string, adv: number, trackEm: number, spaces: SpaceStats): void {
+  private addTextClipBounds(start: Matrix, adv: number): void {
     const g = this.gs;
+    const x = start[2] * g.Ts + start[4];
+    const y = start[3] * g.Ts + start[5];
+    const sy = Math.hypot(start[2], start[3]);
+    const sx = Math.hypot(start[0], start[1]);
+    const size = g.fontSize * sy;
+    const width = Math.abs(adv) * sx;
+    const ascent = size * 0.88;
+    const descent = size * 0.12;
+    const x0 = Math.min(x, x + width);
+    const x1 = Math.max(x, x + width);
+    const y0 = y - ascent;
+    const y1 = y + descent;
+    const rect: ClipRect = { x0, y0, x1, y1 };
+    this.gs.clipRect = intersectClipRect(this.gs.clipRect, rect);
+  }
+
+  private pushSpan(start: Matrix, text: string, adv: number, trackEm: number, spaces: SpaceStats, forceInvisible = false): void {
+    const g = this.gs;
+    if (g.Tr === 7) {
+      if (text.trim() !== '') this.addTextClipBounds(start, adv);
+      return;
+    }
     if (text.trim() === '' || this.out.spans.length >= MAX_SPANS) {
       if (this.out.spans.length >= MAX_SPANS) this.warnOnce('PDF_SPAN_LIMIT', 'Text span limit reached; further text ignored');
       return;
@@ -1125,7 +1355,7 @@ export class ContentInterpreter {
     if (Math.abs(rot) < 0.01) rot = 0;
     const oc = this.currentOc();
     const mc = this.currentMcid();
-    const invisible = g.Tr === 3 || g.Tr === 7;
+    const invisible = forceInvisible || g.Tr === 3 || g.Tr === 7;
     const strokeOnly = g.Tr === 1 || g.Tr === 5;
     const fillAndStroke = g.Tr === 2 || g.Tr === 6;
     const span: PdfTextSpan = {

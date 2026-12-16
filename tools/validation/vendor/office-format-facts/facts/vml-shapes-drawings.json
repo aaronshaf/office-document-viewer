@@ -1,0 +1,257 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "vml-shapes-drawings",
+  "facts": [
+    {
+      "id": "vml.root.namespacesAndHosts",
+      "kind": "namespace",
+      "subject": ["v:", "o:", "w10:", "x:", "w:pict", "mc:Fallback", "xl/drawings/vmlDrawingN.vml"],
+      "value": {
+        "prefixes": {
+          "v": "core shape, path, fill, and stroke vocabulary",
+          "o": "Office extras (preset ids, relationship aliases, extrusion)",
+          "w10": "Word wrap and page-anchor helpers",
+          "x": "Excel object and comment metadata"
+        },
+        "hosts": {
+          "w:pict": "Word run-level VML picture wrapper",
+          "mc:Fallback": "legacy branch when a DrawingML mc:Choice is not selected",
+          "excel_part": "worksheet legacyDrawing relationship targeting xl/drawings/vmlDrawingN.vml"
+        }
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 4 §19.1 VML, §9.2 w:pict host" },
+        { "spec": "MS-OE376", "ref": "Part 4 VML host prefixes o:, w10:, x:" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "vml.shape.coordSpace",
+      "kind": "attributes",
+      "subject": ["v:shape", "v:shapetype", "v:group"],
+      "value": {
+        "coordorigin_default": "0,0",
+        "coordsize_default": "1000,1000",
+        "style_properties": ["position:absolute", "left", "top", "width", "height", "margin-left", "margin-top", "z-index", "rotation", "flip"],
+        "mapping": "local path units map through (coordorigin, coordsize) onto the style width/height box"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 4 §19.1.2.19 v:shape, §19.1.2.20 v:shapetype, §19.1.2.7 v:group" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "vml.shape.flipAndRotation",
+      "kind": "behavior",
+      "subject": ["v:shape/@style", "flip", "rotation"],
+      "value": {
+        "flip_tokens": ["x", "y", "xy"],
+        "flip_effect": "flip:x mirrors on the vertical axis, flip:y on the horizontal axis, flip:xy both",
+        "rotation": "style rotation is clockwise degrees about the shape center"
+      },
+      "viewer_relevance": "apply flip tokens before clockwise rotation when composing the local-to-layout transform",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 4 §19.1.2.19 v:shape style (flip, rotation)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "vml.shape.typeAndShapetypeRef",
+      "kind": "mapping",
+      "subject": ["v:shape/@type", "v:shapetype/@id", "o:spt"],
+      "value": {
+        "type_ref": "v:shape/@type is a fragment such as #_x0000_t75 naming a v:shapetype/@id template",
+        "preset": "v:shapetype/@o:spt holds the Office preset integer (75 is the picture-frame template)"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 4 §19.1.2.19 v:shape/@type, §19.1.2.20 v:shapetype/@id" },
+        { "spec": "MS-OE376", "ref": "Part 4 VML o:spt preset identifiers" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "vml.path.commands",
+      "kind": "value-space",
+      "subject": "v:path/@v",
+      "value": {
+        "absolute": {
+          "m": "move pen",
+          "l": "line",
+          "c": "cubic bezier (two controls + end)",
+          "ae": "centered ellipse arc by start/sweep angles",
+          "al": "ellipse arc-to by angles",
+          "at": "bounding-box arc-to",
+          "wa": "clockwise bounding-box arc",
+          "wr": "clockwise bounding-box arc-to",
+          "qx": "quadratic via an x-aligned control",
+          "qy": "quadratic via a y-aligned control",
+          "qb": "quadratic with an explicit control"
+        },
+        "relative": {
+          "t": "move by delta",
+          "r": "line by delta",
+          "v": "cubic bezier by deltas"
+        },
+        "flags": {
+          "x": "close subpath",
+          "e": "end path",
+          "nf": "suppress fill on the following subpath",
+          "ns": "suppress stroke on the following subpath"
+        }
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 4 §19.1.2.14 v:path/@v" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "vml.formulas.adjustHandles",
+      "kind": "content-model",
+      "subject": ["v:shape/@adj", "v:formulas/v:f/@eqn", "v:handles"],
+      "value": {
+        "adj": "comma-separated adjust numbers on v:shape/@adj, addressed as #0..#N inside formulas",
+        "eqn_refs": "#N reads adjust N; @N reads the result of a prior v:f in document order",
+        "operators": ["val", "sum", "prod", "mid", "abs", "min", "max", "if", "mod", "atan2", "sin", "cos", "sqrt", "sumangle"],
+        "handles": "v:handles/v:h map on-canvas grips onto adj slots"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 4 §19.1.2.19 v:shape/@adj, §19.1.2.6 v:formulas, §19.1.2.4 v:f/@eqn, §19.1.2.8 v:handles" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "vml.fill.typesAndOpacity",
+      "kind": "attributes",
+      "subject": "v:fill",
+      "value": {
+        "type": ["solid", "gradient", "gradientRadial", "tile", "frame", "pattern"],
+        "colors": ["@color", "@color2"],
+        "opacity": "unit interval, percent, or 16.16 fixed-point with an f suffix (65536f = opaque)",
+        "gradient": ["@angle", "@method"]
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 4 §19.1.2.5 v:fill" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "vml.stroke.weightDashArrows",
+      "kind": "attributes",
+      "subject": "v:stroke",
+      "value": {
+        "weight_default": "0.75pt",
+        "attrs": ["@color", "@dashstyle", "@endcap", "@joinstyle", "@startarrow", "@endarrow", "@linestyle"]
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 4 §19.1.2.21 v:stroke" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "vml.shadow.andExtrusion",
+      "kind": "content-model",
+      "subject": ["v:shadow", "o:extrusion"],
+      "value": {
+        "shadow_attrs": ["@on", "@type", "@color", "@offset", "@opacity"],
+        "extrusion": "o:extrusion adds a 3-D extrusion (on, type, viewpoint, depth) beside the 2-D drop shadow"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 4 §19.1.2.18 v:shadow" },
+        { "spec": "MS-OE376", "ref": "Part 4 VML o:extrusion" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "vml.imagedata.relAndCrop",
+      "kind": "attributes",
+      "subject": "v:imagedata",
+      "value": {
+        "rel": ["@r:id", "@o:relid"],
+        "crop_attrs": ["croptop", "cropbottom", "cropleft", "cropright"],
+        "crop_units": "unit interval in [0..1], percent, or f 1/65536 fixed-point",
+        "adjust": ["gain", "blacklevel", "grayscale", "bilevel"]
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 4 §19.1.2.11 v:imagedata" },
+        { "spec": "MS-OE376", "ref": "Part 4 VML o:relid image relationship alias" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "vml.textpath.watermarks",
+      "kind": "behavior",
+      "subject": "v:textpath",
+      "value": {
+        "attrs": ["@string", "@fitpath", "@fitshape", "@trim", "@style"],
+        "style": "@style carries CSS-like font family and size",
+        "hosts": "Word header watermarks and legacy WordArt stretch the @string along the shape path"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 4 §19.1.2.23 v:textpath" },
+        { "spec": "MS-OE376", "ref": "Part 4 VML WordArt and header watermark textpath" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "vml.textbox.insetAndFit",
+      "kind": "attributes",
+      "subject": ["v:textbox", "w:txbxContent"],
+      "value": {
+        "inset_default": "0.1in,0.05in,0.1in,0.05in",
+        "inset_order": ["left", "top", "right", "bottom"],
+        "fit": "style mso-fit-shape-to-text:t grows the shape to the nested text",
+        "word_host": "Word stores block markup inside nested w:txbxContent"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 4 §19.1.2.22 v:textbox" },
+        { "spec": "MS-OE376", "ref": "Part 4 VML mso-fit-shape-to-text and w:txbxContent" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "vml.wrap.w10WrapAndAnchors",
+      "kind": "attributes",
+      "subject": ["w10:wrap", "@type", "@side", "@anchorx", "@anchory"],
+      "value": {
+        "type": ["none", "topAndBottom", "square", "tight", "through"],
+        "side": "@side chooses which text edges may wrap",
+        "anchorx": ["margin", "page", "text"],
+        "anchory": ["margin", "page", "text"]
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 4 §9.2 WordprocessingML VML w10:wrap" },
+        { "spec": "MS-OE376", "ref": "Part 4 VML w10:wrap anchors" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "vml.excel.clientDataNotes",
+      "kind": "content-model",
+      "subject": ["x:ClientData", "x:Anchor", "x:Row", "x:Column", "x:Visible"],
+      "value": {
+        "object_type": "Note",
+        "anchor_tuple": ["colL", "dxL", "rowT", "dyT", "colR", "dxR", "rowB", "dyB"],
+        "cell": "x:Row and x:Column are 0-based cell indices; x:Visible shows the balloon"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 4 §19.1 VML in SpreadsheetML drawings" },
+        { "spec": "MS-OE376", "ref": "Part 4 VML x:ClientData ObjectType=Note" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "vml.viewer.checklist",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "map coordorigin/coordsize into the style box, applying flip tokens before clockwise rotation",
+        "resolve v:shape/@type against v:shapetype/@id, then evaluate @adj and v:f/@eqn into v:path/@v",
+        "paint fill/stroke/shadow, resolve imagedata rels and crop, then honor w10:wrap or Excel Note anchors"
+      ],
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 4 §19.1" }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

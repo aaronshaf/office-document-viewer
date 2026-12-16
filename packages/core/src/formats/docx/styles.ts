@@ -619,8 +619,8 @@ export function parseRunProps(rPr: XmlElement | undefined, theme: Theme | undefi
   return out;
 }
 
-/** §17.3.1.33 `beforeAutospacing` / `afterAutospacing`: the standard HTML-style auto spacing (12 pt). */
-const AUTO_SPACING_PT = 12;
+/** §17.3.1.33 `beforeAutospacing` / `afterAutospacing`: HTML-style auto spacing (280 twips = 14 pt in Word/LibreOffice). */
+const AUTO_SPACING_PT = 14;
 
 function isOnAttr(v: string | undefined): boolean {
   const t = v?.trim().toLowerCase();
@@ -711,10 +711,12 @@ export function parseParagraphProps(pPr: XmlElement | undefined, theme: Theme | 
     const after = parseIntAttr(spacing, 'after');
     const line = parseIntAttr(spacing, 'line');
     const rule = wAttr(spacing, 'lineRule');
-    if (before !== undefined) out.spaceBeforePt = twipsToPt(before);
-    else if (isOnAttr(wAttr(spacing, 'beforeAutospacing'))) out.spaceBeforePt = AUTO_SPACING_PT;
-    if (after !== undefined) out.spaceAfterPt = twipsToPt(after);
-    else if (isOnAttr(wAttr(spacing, 'afterAutospacing'))) out.spaceAfterPt = AUTO_SPACING_PT;
+    // ECMA-376 Part 1 §17.3.1.33: when beforeAutospacing / afterAutospacing is enabled,
+    // any w:before / w:beforeLines (or w:after / w:afterLines) on the same w:spacing element is ignored.
+    if (isOnAttr(wAttr(spacing, 'beforeAutospacing'))) out.spaceBeforePt = AUTO_SPACING_PT;
+    else if (before !== undefined) out.spaceBeforePt = twipsToPt(before);
+    if (isOnAttr(wAttr(spacing, 'afterAutospacing'))) out.spaceAfterPt = AUTO_SPACING_PT;
+    else if (after !== undefined) out.spaceAfterPt = twipsToPt(after);
     if (line !== undefined && line > 0) {
       if (rule === 'exact' || rule === 'atLeast') {
         out.lineHeightRule = rule;

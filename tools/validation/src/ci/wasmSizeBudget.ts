@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '../../../..');
 
 export interface WasmIslandBudget {
-  readonly id: 'crypto' | 'media' | 'shaper';
+  readonly id: 'crypto' | 'media' | 'jpx' | 'shaper';
   readonly relPath: string;
   readonly rawBudgetBytes: number;
   readonly brotliBudgetBytes: number;
@@ -29,6 +29,13 @@ export const WASM_ISLAND_BUDGETS: readonly WasmIslandBudget[] = [
     relPath: 'packages/wasm-media/wasm/odv_wasm_media.wasm',
     rawBudgetBytes: 300 * 1024,
     brotliBudgetBytes: 120 * 1024,
+    optional: false,
+  },
+  {
+    id: 'jpx',
+    relPath: 'packages/wasm-jpx/wasm/odv_wasm_jpx.wasm',
+    rawBudgetBytes: 120 * 1024,
+    brotliBudgetBytes: 45 * 1024,
     optional: false,
   },
   {

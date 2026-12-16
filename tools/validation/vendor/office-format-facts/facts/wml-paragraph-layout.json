@@ -333,6 +333,18 @@
         { "spec": "observation", "ref": "Word and LibreOffice Writer trailing empty paragraph absorption across soft page breaks" }
       ],
       "confidence": "observed-in-LibreOffice"
+    },
+    {
+      "id": "wml.p.spacingBeforeSectionStartVsSoftWrap",
+      "kind": "behavior",
+      "subject": ["w:spacing/@w:before", "w:sectPr", "w:pgNumType/@w:start", "w:pageBreakBefore"],
+      "value": "in WordprocessingML, w:spacing/@w:before is preserved on the first content page of a new w:sectPr section (even when pageNumber != 1, and without confusing a restarted w:pgNumType/@w:start='1' section with document Page 1), while suppressed on soft wrap-continuation pages and in-section w:pageBreakBefore continuations in LibreOffice Writer",
+      "viewer_relevance": "keying top-of-page spacing suppression on displayed pageNumber == 1 breaks chapter headings after page-number restarts and suppresses section-opening top spacing",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.1.33 w:spacing, §17.6.12 w:pgNumType, §17.6.17 w:sectPr" },
+        { "spec": "observation", "ref": "Word and LibreOffice Writer section-start vs soft-wrap w:before preservation" }
+      ],
+      "confidence": "observed-in-LibreOffice"
     }
   ]
 }

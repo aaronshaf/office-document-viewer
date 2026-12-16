@@ -23,6 +23,9 @@ interface WasmExports {
   readonly free_last_output: () => void;
   readonly decode_tiff_to_png: (ptr: number, len: number) => number;
   readonly decode_emfplus_to_svg: (ptr: number, len: number) => number;
+  readonly decode_wmf_to_svg: (ptr: number, len: number) => number;
+  readonly decode_jbig2_to_png: (ptr: number, len: number) => number;
+  readonly probe_jpx_header_json: (ptr: number, len: number) => number;
   readonly wrap_cff_to_otf: (ptr: number, len: number) => number;
   readonly unwrap_eot_to_ttf: (ptr: number, len: number) => number;
   readonly cff_glyph_names_json: (ptr: number, len: number) => number;
@@ -84,12 +87,31 @@ export interface WrapType1ToOtfMeta {
   readonly spaceWidth?: number;
 }
 
+/** Header metadata probed from a JP2 container or raw J2K JPEG2000 codestream. */
+export interface JpxHeader {
+  readonly width: number;
+  readonly height: number;
+  readonly components: number;
+  readonly bitDepth: number;
+  readonly signed: boolean;
+  readonly reversible: boolean | null;
+  readonly mct: boolean | null;
+  readonly codestreamOffset: number;
+  readonly isJp2Container: boolean;
+}
+
 export interface WasmMediaModule {
   readonly memory: WebAssembly.Memory;
   /** Decode the first image of a baseline TIFF to PNG bytes. */
   decodeTiffToPng(bytes: Uint8Array): Uint8Array;
   /** Convert the EMF+ records embedded in an EMF file to a safe SVG string. */
   decodeEmfPlusToSvg(bytes: Uint8Array): string;
+  /** Convert an Aldus Placeable or standard WMF metafile to a safe SVG string. */
+  decodeWmfToSvg(bytes: Uint8Array): string;
+  /** Decode a JBIG2 stream (plus optional PDF `JBIG2Globals`) into an 8-bit grayscale PNG. */
+  decodeJbig2ToPng(bytes: Uint8Array, globals?: Uint8Array): Uint8Array;
+  /** Probe JP2 / J2K codestream header metadata without decoding wavelets. */
+  probeJpxHeader(bytes: Uint8Array): JpxHeader;
   /** Decode the glyph names (or CIDs) of every GID in a raw CFF v1 font. */
   extractCffCharset(cffBytes: Uint8Array): CffCharset;
   /** Wrap a raw CFF v1 stream into an OTS-valid OpenType (`OTTO`) font loadable via `FontFace`. */
@@ -121,6 +143,40 @@ export function isTiffBytes(bytes: Uint8Array): boolean {
   if (bytes.length < 8) return false;
   const [a, b, c, d] = [bytes[0]!, bytes[1]!, bytes[2]!, bytes[3]!];
   return (a === 0x49 && b === 0x49 && c === 0x2a && d === 0) || (a === 0x4d && b === 0x4d && c === 0 && d === 0x2a);
+}
+
+/** Cheap pure-JS check for an Aldus Placeable (`0x9AC6CDD7`) or standard (`mtType=1|2, mtHeaderSize>=9`) WMF header. */
+export function isWmfBytes(bytes: Uint8Array): boolean {
+  if (bytes.length < 18) return false;
+  const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  let off = 0;
+  if (v.getUint32(0, true) === 0x9ac6cdd7) {
+    if (bytes.length < 40) return false;
+    off = 22;
+  }
+  const mtType = v.getUint16(off, true);
+  const mtHdr = v.getUint16(off + 2, true);
+  const mtVer = v.getUint16(off + 4, true);
+  return (mtType === 1 || mtType === 2) && mtHdr >= 9 && (mtVer === 0x0100 || mtVer === 0x0300);
+}
+
+/** Cheap pure-JS check for a JP2 box signature or raw J2K `SOC+SIZ` marker. */
+export function isJpxBytes(bytes: Uint8Array): boolean {
+  if (bytes.length >= 12) {
+    if (
+      bytes[0] === 0x00 &&
+      bytes[1] === 0x00 &&
+      bytes[2] === 0x00 &&
+      bytes[3] === 0x0c &&
+      bytes[4] === 0x6a &&
+      bytes[5] === 0x50 &&
+      bytes[6] === 0x20 &&
+      bytes[7] === 0x20
+    ) {
+      return true;
+    }
+  }
+  return bytes.length >= 4 && bytes[0] === 0xff && bytes[1] === 0x4f && bytes[2] === 0xff && bytes[3] === 0x51;
 }
 
 /** Cheap pure-JS check: EMF header followed by an `EMR_COMMENT` carrying the `EMF+` identifier. */
@@ -225,6 +281,18 @@ function buildType1Envelope(
   return out;
 }
 
+/** Serialise JBIG2 stream + optional `JBIG2Globals` into the `JB2E` envelope. */
+function buildJbig2Envelope(bytes: Uint8Array, globals?: Uint8Array): Uint8Array {
+  if (bytes.length === 0) throw new WasmMediaError('INVALID_ARGS', 'empty input');
+  const g = globals ?? new Uint8Array(0);
+  const out = new Uint8Array(8 + g.length + bytes.length);
+  out.set([0x4a, 0x42, 0x32, 0x45]); // "JB2E"
+  new DataView(out.buffer).setUint32(4, g.length, true);
+  out.set(g, 8);
+  out.set(bytes, 8 + g.length);
+  return out;
+}
+
 /** Run a Type 1 engine call; corrupt, unsupported or oversized fonts yield `null` instead of throwing. */
 function orNull<T>(fn: () => T): T | null {
   try {
@@ -256,6 +324,9 @@ function createModule(ex: WasmExports): WasmMediaModule {
     memory: ex.memory,
     decodeTiffToPng: (bytes) => run(bytes, ex.decode_tiff_to_png),
     decodeEmfPlusToSvg: (bytes) => new TextDecoder().decode(run(bytes, ex.decode_emfplus_to_svg)),
+    decodeWmfToSvg: (bytes) => new TextDecoder().decode(run(bytes, ex.decode_wmf_to_svg)),
+    decodeJbig2ToPng: (bytes, globals) => run(buildJbig2Envelope(bytes, globals), ex.decode_jbig2_to_png),
+    probeJpxHeader: (bytes) => JSON.parse(new TextDecoder().decode(run(bytes, ex.probe_jpx_header_json))) as JpxHeader,
     extractCffCharset: (cffBytes) => {
       const json = JSON.parse(new TextDecoder().decode(run(cffBytes, ex.cff_glyph_names_json))) as {
         cid: boolean;
@@ -312,6 +383,9 @@ function fromInstance(instance: WebAssembly.Instance): WasmMediaModule {
     !ex.memory ||
     typeof ex.alloc !== 'function' ||
     typeof ex.decode_tiff_to_png !== 'function' ||
+    typeof ex.decode_wmf_to_svg !== 'function' ||
+    typeof ex.decode_jbig2_to_png !== 'function' ||
+    typeof ex.probe_jpx_header_json !== 'function' ||
     typeof ex.wrap_cff_to_otf !== 'function' ||
     typeof ex.unwrap_eot_to_ttf !== 'function' ||
     typeof ex.cff_glyph_names_json !== 'function' ||
@@ -386,6 +460,29 @@ export function loadWasmMediaSync(): WasmMediaModule | undefined {
   } catch {
     return undefined;
   }
+}
+
+function requireLoadedOrSync(): WasmMediaModule {
+  const mod = getLoadedWasmMedia() ?? loadWasmMediaSync();
+  if (!mod) {
+    throw new WasmMediaError('WASM_LOAD_FAILED', 'wasm media module not loaded; call loadWasmMedia() first');
+  }
+  return mod;
+}
+
+/** Convert an Aldus Placeable or standard WMF metafile to a safe SVG string. */
+export function decodeWmfToSvg(bytes: Uint8Array): string {
+  return requireLoadedOrSync().decodeWmfToSvg(bytes);
+}
+
+/** Decode a JBIG2 stream (plus optional PDF `JBIG2Globals`) into an 8-bit grayscale PNG. */
+export function decodeJbig2ToPng(bytes: Uint8Array, globals?: Uint8Array): Uint8Array {
+  return requireLoadedOrSync().decodeJbig2ToPng(bytes, globals);
+}
+
+/** Probe JP2 / J2K codestream header metadata without decoding wavelets. */
+export function probeJpxHeader(bytes: Uint8Array): JpxHeader {
+  return requireLoadedOrSync().probeJpxHeader(bytes);
 }
 
 /**

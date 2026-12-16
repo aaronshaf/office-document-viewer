@@ -70,6 +70,24 @@
     "unlock": "ロック解除",
     "unlocking": "ロック解除中…"
   },
+  "errors": {
+    "load": {
+      "emptyPath": "ドキュメントのパスまたは URL を入力してください。",
+      "invalidUrl": "「{{value}}」は有効な URL またはパスではありません。",
+      "unsupportedProtocol": "開けるのは http(s) の URL と、このサイト内のパスのみです。",
+      "unreachableSameSite": "このサイトの {{path}} に接続できませんでした。サーバーが起動しているか確認して、もう一度お試しください。",
+      "unreachableCrossOrigin": "ブラウザで {{host}} を読み込めませんでした。リモートサーバーはクロスオリジンリクエスト(CORS)を許可する必要があります。代わりにファイルをダウンロードしてここにドロップしてください。",
+      "notFound": "{{url}} にドキュメントが見つかりません。",
+      "httpStatus": "サーバーが {{url}} に対して HTTP {{status}} を返しました。",
+      "htmlResponse": "{{url}} にドキュメントが見つかりません(サーバーはドキュメントではなく HTML ページを返しました)。",
+      "invalidDocument": "「{{name}}」を開けませんでした。有効でサポートされたドキュメントではありません({{reason}})。",
+      "corruptDocument": "「{{name}}」を開けませんでした。ファイルが破損している可能性があります。"
+    },
+    "password": {
+      "wrongPassword": "このパスワードではドキュメントのロックを解除できません。確認してもう一度お試しください。",
+      "unreadable": "「{{name}}」のロックは解除されましたが、開けませんでした。破損しているか、サポートされていない可能性があります。"
+    }
+  },
   "viewer": {
     "menu": {
       "file": "ファイル",

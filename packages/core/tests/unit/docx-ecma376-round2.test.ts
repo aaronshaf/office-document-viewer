@@ -202,14 +202,15 @@ describe('Round 2: spacing beforeAutospacing / afterAutospacing', () => {
   const spacing = (attrs: string): string => `<w:spacing ${attrs}/>`;
   const style = (attrs: string) => paragraphs(parse({ body: para('x', spacing(attrs)) }))[0]?.style;
 
-  it('defaults to 12pt when auto spacing is on and the explicit value is absent', () => {
-    expect(style('w:beforeAutospacing="1" w:afterAutospacing="1"')).toMatchObject({ spaceBeforePt: 12, spaceAfterPt: 12 });
-    expect(style('w:beforeAutospacing="true"')).toMatchObject({ spaceBeforePt: 12, spaceAfterPt: 0 });
-    expect(style('w:afterAutospacing="on"')).toMatchObject({ spaceBeforePt: 0, spaceAfterPt: 12 });
+  it('defaults to 14pt (280 twips) when auto spacing is on and the explicit value is absent', () => {
+    expect(style('w:beforeAutospacing="1" w:afterAutospacing="1"')).toMatchObject({ spaceBeforePt: 14, spaceAfterPt: 14 });
+    expect(style('w:beforeAutospacing="true"')).toMatchObject({ spaceBeforePt: 14, spaceAfterPt: 0 });
+    expect(style('w:afterAutospacing="on"')).toMatchObject({ spaceBeforePt: 0, spaceAfterPt: 14 });
   });
 
-  it('keeps explicit w:before / w:after over auto spacing', () => {
-    expect(style('w:before="40" w:beforeAutospacing="1" w:after="100" w:afterAutospacing="1"')).toMatchObject({ spaceBeforePt: 2, spaceAfterPt: 5 });
+  it('ignores w:before / w:after on the same w:spacing when autospacing is on (§17.3.1.33)', () => {
+    expect(style('w:before="40" w:beforeAutospacing="1" w:after="100" w:afterAutospacing="1"')).toMatchObject({ spaceBeforePt: 14, spaceAfterPt: 14 });
+    expect(style('w:before="40" w:beforeAutospacing="0" w:after="100" w:afterAutospacing="0"')).toMatchObject({ spaceBeforePt: 2, spaceAfterPt: 5 });
   });
 
   it('ignores auto spacing when off', () => {
@@ -219,7 +220,7 @@ describe('Round 2: spacing beforeAutospacing / afterAutospacing', () => {
   it('applies through paragraph styles and is overridable by direct formatting', () => {
     const styles = `<w:style w:type="paragraph" w:styleId="Web"><w:name w:val="Web"/><w:pPr>${spacing('w:beforeAutospacing="1" w:afterAutospacing="1"')}</w:pPr></w:style>`;
     const [a, b] = paragraphs(parse({ styles, body: para('a', '<w:pStyle w:val="Web"/>') + para('b', `<w:pStyle w:val="Web"/>${spacing('w:before="0" w:after="60"')}`) }));
-    expect(a?.style).toMatchObject({ spaceBeforePt: 12, spaceAfterPt: 12 });
+    expect(a?.style).toMatchObject({ spaceBeforePt: 14, spaceAfterPt: 14 });
     expect(b?.style).toMatchObject({ spaceBeforePt: 0, spaceAfterPt: 3 });
   });
 });

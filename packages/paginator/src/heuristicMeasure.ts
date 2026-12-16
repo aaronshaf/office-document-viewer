@@ -39,7 +39,11 @@ type FontClass = 'serif' | 'sans' | 'mono';
 function classifyFont(fontFamily: string | undefined): FontClass {
   if (fontFamily === undefined) return 'sans';
   if (/mono|courier|consolas|menlo/i.test(fontFamily)) return 'mono';
-  if (/times|garamond|georgia|cambria|century|palatino|baskerville|serif|nimbusrom/i.test(fontFamily)) {
+  if (
+    /times|garamond|georgia|cambria|century|palatino|baskerville|serif|nimbusrom|stix|crimson|pagella/i.test(
+      fontFamily,
+    )
+  ) {
     return 'serif';
   }
   return 'sans';

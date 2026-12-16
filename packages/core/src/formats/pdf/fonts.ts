@@ -5,7 +5,7 @@
  * `/ToUnicode` always takes precedence over `/Encoding` (§9.10.2).
  */
 import { getLoadedWasmMedia, loadWasmMediaSync, type WasmMediaModule } from '@office-document-viewer/wasm-media';
-import { isDict, isName, isRef, PdfLexer, pdfDocByteToChar, isString, isKeyword, type PdfDict, type PdfObj } from './lexer.js';
+import { isDict, isName, isRef, isStream, PdfLexer, pdfDocByteToChar, isString, isKeyword, type PdfDict, type PdfObj, type PdfStream } from './lexer.js';
 import type { PdfReader } from './xref.js';
 import {
   decodeSymbolicByte,
@@ -30,8 +30,20 @@ export interface DecodedGlyph {
   readonly text: string;
   /** Advance in thousandths of text space (before size / spacing). */
   readonly width: number;
+  /** Downward advance in thousandths of text space when `vertical` writing mode is active (`/W2`, §9.4.4). */
+  readonly verticalAdvance?: number;
   /** `true` for the single-byte code 32 (word spacing applies). */
   readonly isSpace: boolean;
+}
+
+export interface Type3FontHandle {
+  readonly fontMatrix: readonly [number, number, number, number, number, number];
+  readonly resources?: PdfDict;
+  readonly firstChar: number;
+  readonly widths?: readonly number[];
+  readonly widthScale: number;
+  readonly procName: (code: number) => string | undefined;
+  readonly procStream: (name: string) => PdfStream | undefined;
 }
 
 export interface PdfFont {
@@ -42,6 +54,8 @@ export interface PdfFont {
   readonly italic: boolean;
   readonly embedded: boolean;
   readonly vertical: boolean;
+  /** Type 3 `/CharProcs` vector glyph runner (ISO 32000-1 §9.6.4). */
+  readonly type3?: Type3FontHandle;
   /** Glyph-metric class used for fallback widths and generic-family hints (fixed-pitch inferred from `/Flags` or `/Widths` uniformity). */
   readonly metrics: 'mono' | 'serif' | 'sans';
   /** Advance of the space glyph in thousandths of an em (drives `TJ` regime classification). */
@@ -1347,9 +1361,35 @@ export function resolveFont(
   const widths = widthsArr?.map((w) => reader.num(w) ?? 0);
   const missing = desc !== undefined ? (reader.num(desc.m.get('MissingWidth')) ?? 0) : 0;
   let widthScale = 1;
+  let type3: Type3FontHandle | undefined;
   if (subtype === 'Type3') {
-    const fm = reader.numbers(dict.m.get('FontMatrix'));
+    const fmArr = reader.numbers(dict.m.get('FontMatrix'));
+    const fm = fmArr.length === 6 ? fmArr as unknown as Type3FontHandle['fontMatrix'] : [0.001, 0, 0, 0.001, 0, 0] as const;
     widthScale = ((fm[0] ?? 0.001) * 1000) / 1;
+    const charProcs = reader.dict(dict.m.get('CharProcs'));
+    const encNames = explicitGlyphNames ?? glyphNames;
+    const procByCode = new Map<number, string>();
+    if (encNames !== undefined) {
+      for (let code = 0; code < encNames.length && code < 256; code += 1) {
+        const gn = encNames[code];
+        if (gn !== undefined && gn !== '') procByCode.set(code, gn);
+      }
+    }
+    const res = reader.dict(dict.m.get('Resources'));
+    type3 = {
+      fontMatrix: fm,
+      ...(res !== undefined ? { resources: res } : {}),
+      firstChar: first,
+      ...(widths !== undefined ? { widths } : {}),
+      widthScale,
+      procName: (code) => procByCode.get(code),
+      procStream: (name) => {
+        if (charProcs === undefined) return undefined;
+        const raw = charProcs.m.get(name);
+        const obj = reader.resolve(raw ?? null);
+        return isStream(obj) ? obj : undefined;
+      },
+    };
   }
 
   // pdfTeX emits /Flags 4 (Symbolic only) for subsetted Type 1 fonts, omitting FixedPitch (bit 0). A uniform /Widths
@@ -1529,6 +1569,7 @@ export function resolveFont(
     metrics,
     spaceWidth,
     ...(embeddedAssetId !== undefined ? { embeddedAssetId } : {}),
+    ...(type3 !== undefined ? { type3 } : {}),
     decode(bytes) {
       const out: DecodedGlyph[] = [];
       for (const code of bytes) {
@@ -1585,6 +1626,36 @@ function buildType0(
   }
   const encName = reader.name(dict.m.get('Encoding'));
   const vertical = encName !== undefined && /-V$/.test(encName);
+  let vDw2: number | undefined;
+  let vW2: ReadonlyMap<number, [number, number]> | undefined;
+  if (vertical && cid !== undefined) {
+    const dw2 = reader.num(cid.m.get('DW2'));
+    if (dw2 !== undefined) vDw2 = dw2;
+    const w2 = reader.array(cid.m.get('W2'));
+    if (w2 !== undefined && w2.length > 0) {
+      const map = new Map<number, [number, number]>();
+      for (let i = 0; i < w2.length && map.size < 100_000; ) {
+        const c1 = reader.num(w2[i]);
+        const second = reader.resolve(w2[i + 1] ?? null);
+        if (c1 === undefined) break;
+        if (Array.isArray(second)) {
+          second.forEach((pair, k) => {
+            const arr = reader.numbers(pair as PdfObj);
+            if (arr.length >= 2) map.set(c1 + k, [arr[0] as number, arr[1] as number]);
+          });
+          i += 2;
+        } else {
+          const c2 = reader.num(second);
+          const pair = reader.numbers(w2[i + 2] as PdfObj);
+          if (c2 !== undefined && pair.length >= 2) {
+            for (let c = c1; c <= Math.min(c2, c1 + 65535); c += 1) map.set(c, [pair[0] as number, pair[1] as number]);
+          }
+          i += 3;
+        }
+      }
+      if (map.size > 0) vW2 = map;
+    }
+  }
 
   const spaceWidth = ((): number => {
     const sp = wmap.get(32);
@@ -1710,7 +1781,15 @@ function buildType0(
         } else len = Math.min(2, remaining);
         const code = hexToCode(bytes.subarray(i, i + len));
         const text = toUnicode?.lookup(code, len) ?? (code >= 0x20 ? String.fromCodePoint(Math.min(code, 0x10ffff)) : '');
-        out.push({ text, width: wmap.get(code) ?? dw, isSpace: len === 1 && code === 32 });
+        const vx = wmap.get(code) ?? dw;
+        const w2pair = vertical ? vW2?.get(code) : undefined;
+        const vy = vertical ? (w2pair?.[1] ?? vDw2 ?? dw) : undefined;
+        out.push({
+          text,
+          width: vx,
+          ...(vy !== undefined ? { verticalAdvance: vy } : {}),
+          isSpace: len === 1 && code === 32,
+        });
         i += len;
       }
       return out;

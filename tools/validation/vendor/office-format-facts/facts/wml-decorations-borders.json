@@ -189,6 +189,20 @@
       "confidence": "spec-stated"
     },
     {
+      "id": "wml.pBdr.outsetAndHeaderBehindDocLayering",
+      "kind": "behavior",
+      "subject": ["w:pBdr/@w:space", "wp:anchor/@behindDoc", "v:textpath"],
+      "value": {
+        "pBdr_outset": "paragraph borders (w:pBdr) outset outward from the paragraph content box by w:space + lineWidth (where lineWidth = w:sz / 8 pt)",
+        "header_behindDoc_zOrder": "header-anchored behindDoc objects (such as VML v:textpath fitshape watermarks) paint strictly beneath body-anchored behindDoc layers"
+      },
+      "viewer_relevance": "inset paragraph borders shrink text width and clip glyphs, while painting header watermarks above body behindDoc shapes obscures page backgrounds",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.1.24 w:pBdr, §20.4.2.3 wp:anchor" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
       "id": "wml.decorations.viewer",
       "kind": "invariant",
       "subject": "viewer checklist",

@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
   INITIAL_PASSWORD_PROMPT,
-  WRONG_PASSWORD_MESSAGE,
   beginUnlock,
   clearPrompt,
   promptForPassword,
   unlockErrorMessage,
   unlockFailed,
+  wrongPasswordMessage,
 } from '../password';
 
 describe('password prompt state', () => {
@@ -16,8 +16,8 @@ describe('password prompt state', () => {
     let state = promptForPassword(pending);
     state = beginUnlock(state);
     expect(state.busy).toBe(true);
-    state = unlockFailed(state, WRONG_PASSWORD_MESSAGE);
-    expect(state).toEqual({ pending, error: WRONG_PASSWORD_MESSAGE, busy: false });
+    state = unlockFailed(state, wrongPasswordMessage());
+    expect(state).toEqual({ pending, error: wrongPasswordMessage(), busy: false });
     state = beginUnlock(state);
     expect(state.error).toBeNull();
     expect(state.pending).toBe(pending);
@@ -34,8 +34,8 @@ describe('password prompt state', () => {
   });
 
   it('classifies unlock failures', () => {
-    expect(unlockErrorMessage('ENCRYPTED_DOCUMENT', 'a.docx')).toBe(WRONG_PASSWORD_MESSAGE);
-    expect(unlockErrorMessage(null, 'a.docx')).toBe(WRONG_PASSWORD_MESSAGE);
+    expect(unlockErrorMessage('ENCRYPTED_DOCUMENT', 'a.docx')).toBe(wrongPasswordMessage());
+    expect(unlockErrorMessage(null, 'a.docx')).toBe(wrongPasswordMessage());
     expect(unlockErrorMessage('INVALID_ZIP', 'a.docx')).toContain('could not be opened');
   });
 });

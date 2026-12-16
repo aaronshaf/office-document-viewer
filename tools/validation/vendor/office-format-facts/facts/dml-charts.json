@@ -344,6 +344,47 @@
       "confidence": "spec-stated"
     },
     {
+      "id": "dml.chart.pointSpaceCoordsAndLineMinZero",
+      "kind": "behavior",
+      "subject": ["wp:extent", "a:ext", "a:defRPr/@sz", "a:ln/@w", "c:lineChart c:valAx"],
+      "value": {
+        "point_space_1to1": "authored chart a:defRPr/@sz (1/100 pt) and a:ln/@w (EMU / 12700 pt) map 1:1 in the chart's physical point extent (not scaled down into a capped pixel viewBox), and unstyled chart labels default to 10pt",
+        "line_axis_min_zero": "on all-positive line charts with omitted c:scaling/c:min, the value axis anchors at 0 unless the data span (max - min) is narrower than 1/6 of max"
+      },
+      "viewer_relevance": "rendering charts in physical point coordinates keeps axis typography and stroke weights crisp, and anchoring all-positive line axes at 0 matches Excel/LibreOffice auto-scaling",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §20.4.2.7 wp:extent, §21.2.2.97 c:lineChart, §21.2.2.226 c:valAx" },
+        { "spec": "observation", "ref": "Excel and LibreOffice chart point-space sizing and line-chart auto-min threshold" }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "dml.chartex.chartSpaceAndTypes",
+      "kind": "content-model",
+      "subject": ["cx:chartSpace", "cx:data", "cx:strDim", "cx:numDim", "cx:series/@layoutId"],
+      "value": {
+        "prefix": "cx (2014 Office ChartEx XML namespace)",
+        "layout_ids": ["boxWhisker", "waterfall", "funnel", "treemap", "sunburst", "histogram", "paretoLine", "regionMap"],
+        "data_model": "cx:chartData/cx:data stores series values in typed cx:strDim (category/hierarchy string levels) and cx:numDim (numeric measurements), typically hosted inside mc:AlternateContent beside a legacy fallback"
+      },
+      "viewer_relevance": "supporting cx:chartSpace renders modern Excel/Word waterfall, funnel, treemap, sunburst, and box-and-whisker charts directly instead of falling back to static placeholders",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.19 ChartEx (cx:chartSpace, cx:chartData, cx:strDim, cx:numDim, cx:series/@layoutId)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.chart.lineMarkerNoneSuppression",
+      "kind": "behavior",
+      "subject": ["c:lineChart", "c:marker/c:symbol='none'"],
+      "value": "on c:lineChart and c:scatterChart series, setting c:marker/c:symbol/@val='none' suppresses both plotted data-point marker shapes and the marker glyph inside the series legend entry, painting only the connecting line stroke (unless a:ln carries a:noFill)",
+      "viewer_relevance": "drawing default circle markers on series with c:symbol='none' clutters line charts and legend keys",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §21.2.2.106 c:marker, §21.2.2.208 c:symbol, §21.2.3.27 ST_MarkerStyle" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
       "id": "dml.charts.viewer",
       "kind": "invariant",
       "subject": "viewer checklist",

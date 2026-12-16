@@ -219,6 +219,17 @@
         { "spec": "observation", "ref": "InDesign PDF exports emitting <FFFD> in /ToUnicode alongside stylistic-alternate /Differences glyph names" }
       ],
       "confidence": "spec-stated"
+    },
+    {
+      "id": "pdf.encoding.implicitBuiltInAndFirstCodeWidth",
+      "kind": "behavior",
+      "subject": ["simple font omitted /Encoding", "/Widths duplicate glyph name"],
+      "value": "simple fonts omitting /Encoding use their font program's built-in encoding (StandardEncoding for non-symbolic Type 1 or embedded program encoding); when multiple single-byte codes map to the same glyph name, the first code's /Widths entry takes precedence",
+      "viewer_relevance": "overwriting an earlier code's width when a duplicate glyph name appears later in /Encoding corrupts advance widths for the primary codepoint",
+      "provenance": [
+        { "spec": "ISO-32000-1", "ref": "§9.6.6.1 Encodings for Simple Fonts, §9.6.6.2 Encodings for Type 1 Fonts" }
+      ],
+      "confidence": "spec-stated"
     }
   ]
 }

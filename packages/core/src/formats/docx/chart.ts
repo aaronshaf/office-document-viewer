@@ -4,6 +4,7 @@ import { childElements, findDescendant, getAttr, parseXml, textContent, type Xml
 import type { Theme } from '../ooxml/theme.js';
 import { parseSolidFill } from '../pptx/shapes.js';
 import { formatChartCategoryValue } from './chartNumberFormat.js';
+import { isChartExXml, parseChartExPartDetailed } from './chartEx.js';
 
 /** Caps guarding against hostile `c:pt idx` values that would force huge sparse arrays. */
 const MAX_POINTS = 10_000;
@@ -142,6 +143,34 @@ function seriesPaintsNothing(ser: XmlElement): boolean {
   const lineHidden = ln !== undefined && childElements(ln, NS.a, 'noFill').length > 0;
   const symbol = getAttr(cChild(cChild(ser, 'marker'), 'symbol'), null, 'val');
   return lineHidden && symbol === 'none';
+}
+
+const MARKER_SYMBOLS: ReadonlySet<string> = new Set(['none', 'circle', 'square', 'diamond', 'triangle', 'x', 'plus', 'dash', 'dot', 'auto']);
+
+/**
+ * `c:marker/c:symbol/@val` (§21.2.2.32 / ST_MarkerStyle §21.2.3.28) of a series. `star` and `picture` have no IR
+ * counterpart and read as `undefined`, so the renderer keeps its default dot.
+ * Without a series-level marker the chart-group `c:marker val="0"` (§21.2.2.97, "show marker" = false) hides the dots.
+ */
+function markerSymbolOf(ser: XmlElement, group: XmlElement): ChartSeries['markerSymbol'] {
+  const raw = getAttr(cChild(cChild(ser, 'marker'), 'symbol'), null, 'val')?.trim();
+  if (raw !== undefined && MARKER_SYMBOLS.has(raw)) return raw as ChartSeries['markerSymbol'];
+  const groupMarker = cChild(group, 'marker');
+  if (cChild(ser, 'marker') === undefined && groupMarker !== undefined && !chartBool(groupMarker)) return 'none';
+  return undefined;
+}
+
+/**
+ * `c:radarStyle/@val` (§21.2.2.146): `filled` radar polygons carry no marker symbol (IR: `markerSymbol` stays unset, which
+ * the renderer paints as a translucent fill); `standard` / `marker` radars are line-only, so each series gets an explicit
+ * symbol (`none` for `standard`, the authored symbol or `auto` for `marker`).
+ */
+function radarMarkerSymbolOf(ser: XmlElement, group: XmlElement): ChartSeries['markerSymbol'] {
+  const style = getAttr(cChild(group, 'radarStyle'), null, 'val')?.trim();
+  if (style === 'filled') return undefined;
+  const explicit = markerSymbolOf(ser, group);
+  if (explicit !== undefined) return explicit;
+  return style === 'marker' ? 'auto' : 'none';
 }
 
 function readNumbers(holder: XmlElement | undefined): number[] {
@@ -480,6 +509,8 @@ function errorBarsOf(ser: XmlElement, values: readonly number[]): number[] | und
  * (typed by the second distinct chart type).
  */
 export function parseChartPartDetailed(xml: string, theme: Theme | undefined, meta: ChartMeta): ParsedChart | undefined {
+  // `cx:chartSpace` (MS-ODRAWXML chartex: boxWhisker, waterfall, funnel, treemap, sunburst, ...) has its own part grammar.
+  if (isChartExXml(xml)) return parseChartExPartDetailed(xml, theme, meta);
   let root: XmlElement;
   try {
     root = parseXml(xml, meta.partPath);
@@ -571,6 +602,8 @@ export function parseChartPartDetailed(xml: string, theme: Theme | undefined, me
       const errorBars = errorBarsOf(ser, values);
       const pointColors = pointColorsOf(ser, theme);
       const pointLabels = pointLabelsOf(ser);
+      const markerSymbol =
+        kind === 'radar' ? radarMarkerSymbolOf(ser, el) : kind === 'line' ? markerSymbolOf(ser, el) : undefined;
       target.push({
         name: seriesName(ser, index),
         values,
@@ -581,6 +614,7 @@ export function parseChartPartDetailed(xml: string, theme: Theme | undefined, me
         ...(pointColors !== undefined ? { pointColors } : {}),
         ...(pointLabels !== undefined ? { pointLabels } : {}),
         ...(dispBlanksAs !== undefined && numeric.blanks.length > 0 ? { blankIndices: numeric.blanks } : {}),
+        ...(markerSymbol !== undefined ? { markerSymbol } : {}),
       });
     }
     if (isExtendedKind && !addedAnyForGroup && kinds.length > prevKindsLen) {

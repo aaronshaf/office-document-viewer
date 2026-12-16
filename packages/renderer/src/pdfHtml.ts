@@ -8,6 +8,8 @@ import {
   type PdfInferredFigure,
   type PdfPage,
   type PdfLinearGradient,
+  type PdfRadialGradient,
+  type PdfTilingPattern,
   type PdfPathOp,
   type ParagraphBlock,
   type PdfTextSpan,
@@ -267,7 +269,13 @@ function spanColor(
   return paint;
 }
 
-function renderPath(path: PdfPathOp, clipId?: string, fillGradientId?: string): string | undefined {
+function renderPath(
+  path: PdfPathOp,
+  clipId?: string,
+  fillGradientId?: string,
+  fillRadialGradientId?: string,
+  fillPatternId?: string,
+): string | undefined {
   const d = sanitizeSvgPathD(path.d);
   if (d === undefined) {
     return undefined;
@@ -275,7 +283,11 @@ function renderPath(path: PdfPathOp, clipId?: string, fillGradientId?: string): 
   const fill = safePaintColor(path.fill);
   const stroke = safePaintColor(path.stroke);
   const attrs: string[] = [`d="${escapeAttr(d)}"`];
-  if (fillGradientId !== undefined) {
+  if (fillPatternId !== undefined) {
+    attrs.push(`fill="url(#${escapeAttr(fillPatternId)})"`);
+  } else if (fillRadialGradientId !== undefined) {
+    attrs.push(`fill="url(#${escapeAttr(fillRadialGradientId)})"`);
+  } else if (fillGradientId !== undefined) {
     attrs.push(`fill="url(#${escapeAttr(fillGradientId)})"`);
   } else if (fill !== undefined) {
     attrs.push(`fill="${escapeAttr(fill)}"`);
@@ -379,6 +391,26 @@ function renderLinearGradientDef(
   return `<linearGradient id="${escapeAttr(id)}" gradientUnits="userSpaceOnUse" x1="${escapeAttr(String(grad.x1))}" y1="${escapeAttr(String(grad.y1))}" x2="${escapeAttr(String(grad.x2))}" y2="${escapeAttr(String(grad.y2))}">${stops}</linearGradient>`;
 }
 
+function renderRadialGradientDef(id: string, grad: PdfRadialGradient): string {
+  const stops = grad.stops
+    .map(
+      (s) =>
+        `<stop offset="${escapeAttr(String(s.offset))}" stop-color="${escapeAttr(s.color)}"/>`,
+    )
+    .join('');
+  return `<radialGradient id="${escapeAttr(id)}" gradientUnits="userSpaceOnUse" cx="${escapeAttr(String(grad.cx))}" cy="${escapeAttr(String(grad.cy))}" r="${escapeAttr(String(grad.r))}" fx="${escapeAttr(String(grad.fx))}" fy="${escapeAttr(String(grad.fy))}" fr="${escapeAttr(String(grad.fr))}">${stops}</radialGradient>`;
+}
+
+function renderTilingPatternDef(id: string, pat: PdfTilingPattern): string {
+  const inner = pat.paths
+    .map((p) => renderPath(p))
+    .filter((fragment): fragment is string => fragment !== undefined)
+    .join('');
+  const x = finiteNumber(pat.offsetXPt) ?? 0;
+  const y = finiteNumber(pat.offsetYPt) ?? 0;
+  return `<pattern id="${escapeAttr(id)}" patternUnits="userSpaceOnUse" width="${escapeAttr(String(pat.xStepPt))}" height="${escapeAttr(String(pat.yStepPt))}" x="${escapeAttr(String(x))}" y="${escapeAttr(String(y))}"><svg viewBox="0 0 ${escapeAttr(String(pat.widthPt))} ${escapeAttr(String(pat.heightPt))}" width="${escapeAttr(String(pat.widthPt))}" height="${escapeAttr(String(pat.heightPt))}">${inner}</svg></pattern>`;
+}
+
 function renderSvgPaths(
   paths: readonly PdfPathOp[],
   page: PdfPage,
@@ -392,10 +424,27 @@ function renderSvgPaths(
   const defsParts: string[] = [];
   let clipIndex = 0;
   let gradIndex = 0;
+  let radialIndex = 0;
+  let patternIndex = 0;
   const gradientIdByPath = new Map<PdfPathOp, string>();
+  const radialIdByPath = new Map<PdfPathOp, string>();
+  const patternIdByPath = new Map<PdfPathOp, string>();
   for (const p of paths) {
+    if (p.clipPathD !== undefined) {
+      const d = sanitizeSvgPathD(p.clipPathD);
+      if (d === undefined) continue;
+      const rule = p.clipRule ?? 'nonzero';
+      const key = `path:${d}|${rule}`;
+      if (clipIdByKey.has(key)) continue;
+      const id = `odv-pcp-${page.pageNumber}-${groupKey}${clipIndex}`;
+      clipIndex += 1;
+      clipIdByKey.set(key, id);
+      defsParts.push(
+        `<clipPath id="${escapeAttr(id)}" clipPathUnits="userSpaceOnUse"><path d="${escapeAttr(d)}" clip-rule="${escapeAttr(rule)}"/></clipPath>`,
+      );
+    }
     if (!isValidClipRect(p.clipRect)) continue;
-    const key = p.clipRect.join(',');
+    const key = `rect:${p.clipRect.join(',')}`;
     if (clipIdByKey.has(key)) continue;
     const id = `odv-pc-${page.pageNumber}-${groupKey}${clipIndex}`;
     clipIndex += 1;
@@ -412,12 +461,37 @@ function renderSvgPaths(
     gradientIdByPath.set(p, gid);
     defsParts.push(renderLinearGradientDef(gid, p.fillGradient));
   }
+  for (const p of paths) {
+    if (p.fillRadialGradient === undefined || radialIdByPath.has(p)) continue;
+    const gid = `odv-prg-${page.pageNumber}-${groupKey}${radialIndex}`;
+    radialIndex += 1;
+    radialIdByPath.set(p, gid);
+    defsParts.push(renderRadialGradientDef(gid, p.fillRadialGradient));
+  }
+  for (const p of paths) {
+    if (p.fillPattern === undefined || patternIdByPath.has(p)) continue;
+    const pid = `odv-pp-${page.pageNumber}-${groupKey}${patternIndex}`;
+    patternIndex += 1;
+    patternIdByPath.set(p, pid);
+    defsParts.push(renderTilingPatternDef(pid, p.fillPattern));
+  }
   const inner = paths
     .map((p) => {
-      const key = isValidClipRect(p.clipRect) ? p.clipRect.join(',') : undefined;
-      const clipId = key !== undefined ? clipIdByKey.get(key) : undefined;
+      let clipId: string | undefined;
+      if (p.clipPathD !== undefined) {
+        const d = sanitizeSvgPathD(p.clipPathD);
+        const rule = p.clipRule ?? 'nonzero';
+        if (d !== undefined) {
+          clipId = clipIdByKey.get(`path:${d}|${rule}`);
+        }
+      }
+      if (clipId === undefined && isValidClipRect(p.clipRect)) {
+        clipId = clipIdByKey.get(`rect:${p.clipRect.join(',')}`);
+      }
       const fillGradId = p.fillGradient !== undefined ? gradientIdByPath.get(p) : undefined;
-      return renderPath(p, clipId, fillGradId);
+      const fillRadialId = p.fillRadialGradient !== undefined ? radialIdByPath.get(p) : undefined;
+      const fillPatId = p.fillPattern !== undefined ? patternIdByPath.get(p) : undefined;
+      return renderPath(p, clipId, fillGradId, fillRadialId, fillPatId);
     })
     .filter((fragment): fragment is string => fragment !== undefined)
     .join('');
@@ -871,8 +945,92 @@ function rectBoxStyle(rect: PdfInferredFigure['rect']): string {
   return `left: ${pt(left)}; top: ${pt(top)}; width: ${pt(width)}; height: ${pt(height)};`;
 }
 
+type PdfAnnotationVisual = PdfAnnotation & {
+  readonly subtype?: string;
+  readonly quadPoints?: readonly number[];
+  readonly appearancePaths?: readonly PdfPathOp[];
+  readonly appearanceImages?: readonly PdfImagePlacement[];
+  readonly appearanceAssets?: Readonly<Record<string, import('@office-document-viewer/core').AssetEntry>>;
+  readonly appearanceOpacity?: number;
+};
+
 function annotBoxStyle(annot: PdfAnnotation): string {
   return rectBoxStyle(annot.rect);
+}
+
+function assetDataUrl(asset: PdfDocumentIR['assets'][string]): string {
+  const b64 =
+    typeof Buffer !== 'undefined'
+      ? Buffer.from(asset.bytes).toString('base64')
+      : btoa(String.fromCharCode(...asset.bytes));
+  return `data:${asset.mimeType};base64,${b64}`;
+}
+
+function renderAnnotAppearanceContent(
+  annot: PdfAnnotationVisual,
+  docAssets: PdfDocumentIR['assets'],
+  assetUrls?: ReadonlyMap<string, string>,
+): string {
+  const paths = annot.appearancePaths ?? [];
+  const images = annot.appearanceImages ?? [];
+  if (paths.length === 0 && images.length === 0) return '';
+  const mergedAssets = { ...docAssets, ...(annot.appearanceAssets ?? {}) };
+  const opAttr =
+    annot.appearanceOpacity !== undefined && annot.appearanceOpacity < 1
+      ? ` opacity="${escapeAttr(String(annot.appearanceOpacity))}"`
+      : '';
+  const ox = annot.rect.x0;
+  const oy = annot.rect.y0;
+  const aw = Math.max(0.01, annot.rect.x1 - ox);
+  const ah = Math.max(0.01, annot.rect.y1 - oy);
+  const pathInner = paths
+    .map((p) => renderPath(p))
+    .filter((fragment): fragment is string => fragment !== undefined)
+    .join('');
+  const wrappedPaths = pathInner !== '' ? `<g transform="translate(${escapeAttr(String(-ox))} ${escapeAttr(String(-oy))})">${pathInner}</g>` : '';
+  const imageInner = images
+    .map((img) => {
+      const src = assetUrls?.get(img.assetId) ?? (mergedAssets[img.assetId] !== undefined ? assetDataUrl(mergedAssets[img.assetId]!) : undefined);
+      if (src === undefined) return '';
+      return `<image href="${escapeAttr(src)}" x="${escapeAttr(String(img.xPt - ox))}" y="${escapeAttr(String(img.yPt - oy))}" width="${escapeAttr(String(img.widthPt))}" height="${escapeAttr(String(img.heightPt))}"/>`;
+    })
+    .join('');
+  if (wrappedPaths === '' && imageInner === '') return '';
+  return `<svg class="odv-pdf-annot-ap" width="100%" height="100%" viewBox="0 0 ${escapeAttr(String(aw))} ${escapeAttr(String(ah))}" preserveAspectRatio="none" overflow="visible" aria-hidden="true"${opAttr}>${wrappedPaths}${imageInner}</svg>`;
+}
+
+function renderMarkupQuads(annot: PdfAnnotationVisual, className: string, fallbackOpacity = 0.35): string {
+  const qp = annot.quadPoints;
+  if (qp === undefined || qp.length < 8) {
+    const box = annotBoxStyle(annot);
+    const fill = safePaintColor(annot.backgroundColor) ?? '#ffff00';
+    return `<span class="odv-pdf-annot ${className}" style="${escapeAttr(box)} background: ${escapeAttr(fill)}; opacity: ${fallbackOpacity};"></span>`;
+  }
+  const fill = safePaintColor(annot.backgroundColor) ?? '#ffff00';
+  const polys: string[] = [];
+  for (let i = 0; i + 7 < qp.length; i += 8) {
+    const pts: Array<[number, number]> = [
+      [qp[i] as number, qp[i + 1] as number],
+      [qp[i + 2] as number, qp[i + 3] as number],
+      [qp[i + 4] as number, qp[i + 5] as number],
+      [qp[i + 6] as number, qp[i + 7] as number],
+    ];
+    const xs = pts.map((p) => p[0]);
+    const ys = pts.map((p) => p[1]);
+    const left = Math.min(...xs);
+    const top = Math.min(...ys);
+    const w = Math.max(...xs) - left;
+    const h = Math.max(...ys) - top;
+    const local = pts
+      .map(([x, y]) => `${String(x - left)} ${String(y - top)}`)
+      .join(' ');
+    const vw = Math.max(0.01, w);
+    const vh = Math.max(0.01, h);
+    polys.push(
+      `<span class="odv-pdf-annot ${className}" style="left: ${pt(left)}; top: ${pt(top)}; width: ${pt(w)}; height: ${pt(h)};"><svg width="100%" height="100%" viewBox="0 0 ${escapeAttr(String(vw))} ${escapeAttr(String(vh))}" preserveAspectRatio="none" overflow="visible" aria-hidden="true"><polygon points="${escapeAttr(local)}" fill="${escapeAttr(fill)}" opacity="${fallbackOpacity}"/></svg></span>`,
+    );
+  }
+  return polys.join('');
 }
 
 /**
@@ -1019,22 +1177,38 @@ function renderEditableWidget(annot: PdfAnnotation): string {
   return `<input type="${inputType}" class="odv-pdf-annot odv-pdf-annot-widget odv-pdf-field-control odv-pdf-field-input" data-field-editable="true"${keyAttr}${nameAttr}${typeAttr}${passwordAttr}${maxLenAttr} value="${escapeAttr(rawValue)}" aria-label="${escapeAttr(label)}"${a11yAttr} autocomplete="off" style="${escapeAttr(widgetStyle)}" />`;
 }
 
-function renderAnnotation(annot: PdfAnnotation): string {
-  if (annot.hidden === true || annot.noView === true || isEditableWidget(annot)) {
+function renderAnnotation(
+  annot: PdfAnnotation,
+  docAssets: PdfDocumentIR['assets'],
+  assetUrls?: ReadonlyMap<string, string>,
+): string {
+  const a = annot as PdfAnnotationVisual;
+  if (a.hidden === true || a.noView === true || isEditableWidget(a)) {
     return '';
   }
-  const box = annotBoxStyle(annot);
-  if (annot.kind === 'link') {
-    if (annot.href !== undefined) {
-      const href = safeHref(annot.href);
-      if (href === undefined) {
-        return '';
-      }
-      const label = annot.contents ?? annot.href;
-      return `<a class="odv-pdf-annot odv-pdf-annot-link" href="${escapeAttr(href)}" target="_blank" rel="noopener noreferrer" style="${escapeAttr(box)}" aria-label="${escapeAttr(label)}"></a>`;
+  const apSvg = renderAnnotAppearanceContent(a, docAssets, assetUrls);
+  const box = annotBoxStyle(a);
+  if (a.kind === 'link') {
+    const linkStyles = [box];
+    const borderCol = safePaintColor(a.borderColor);
+    if (borderCol !== undefined && borderCol !== 'none') {
+      linkStyles.push(`border: 1pt solid ${borderCol}`);
+      linkStyles.push('box-sizing: border-box');
     }
-    if (annot.targetPage !== undefined) {
-      return `<a class="odv-pdf-annot odv-pdf-annot-link" href="#odv-pdf-page-${annot.targetPage}" style="${escapeAttr(box)}" aria-label="Go to page ${annot.targetPage}"></a>`;
+    const style = `${linkStyles.map((s) => s.replace(/;\s*$/, '')).join('; ')};`;
+    if (a.href !== undefined) {
+      const href = safeHref(a.href);
+      if (href === undefined) {
+        return `<span class="odv-pdf-annot odv-pdf-annot-link odv-pdf-annot-link-blocked" style="${escapeAttr(style)}">${apSvg}</span>`;
+      }
+      const label = a.contents ?? a.href;
+      return `<a class="odv-pdf-annot odv-pdf-annot-link" href="${escapeAttr(href)}" target="_blank" rel="noopener noreferrer" style="${escapeAttr(style)}" aria-label="${escapeAttr(label)}">${apSvg}</a>`;
+    }
+    if (a.targetPage !== undefined) {
+      return `<a class="odv-pdf-annot odv-pdf-annot-link" href="#odv-pdf-page-${a.targetPage}" style="${escapeAttr(style)}" aria-label="Go to page ${a.targetPage}">${apSvg}</a>`;
+    }
+    if (borderCol !== undefined) {
+      return `<span class="odv-pdf-annot odv-pdf-annot-link" style="${escapeAttr(style)}">${apSvg}</span>`;
     }
     return '';
   }
@@ -1092,16 +1266,42 @@ function renderAnnotation(annot: PdfAnnotation): string {
     const passwordAttr = annot.password === true ? ' data-field-password="true"' : '';
     return `<span class="odv-pdf-annot odv-pdf-annot-widget${multilineClass}"${nameAttr}${typeAttr}${emptyAttr}${passwordAttr} style="${escapeAttr(widgetStyle)}">${escapeHtml(displayValue)}</span>`;
   }
-  if (annot.kind === 'text' || annot.kind === 'freetext' || annot.kind === 'highlight') {
-    const noteClass =
-      annot.kind === 'highlight' ? 'odv-pdf-annot-highlight' : 'odv-pdf-annot-note';
-    return `<span class="odv-pdf-annot ${noteClass}" title="${escapeAttr(annot.contents ?? '')}" style="${escapeAttr(box)}"></span>`;
+  if (a.kind === 'highlight') {
+    return renderMarkupQuads(a, 'odv-pdf-annot-highlight', 0.4);
+  }
+  if (a.kind === 'underline') {
+    return renderMarkupQuads(a, 'odv-pdf-annot-underline', 0.85);
+  }
+  if (a.kind === 'text' || a.kind === 'freetext') {
+    const noteClass = 'odv-pdf-annot-note';
+  const noteStyle = `${box} pointer-events: auto;`;
+    return `<span class="odv-pdf-annot ${noteClass}" title="${escapeAttr(a.contents ?? '')}" style="${escapeAttr(noteStyle)}">${apSvg || '&#128221;'}</span>`;
+  }
+  if (apSvg !== '') {
+    const stampClass =
+      a.subtype === 'Stamp' ? 'odv-pdf-annot-stamp' : 'odv-pdf-annot-appearance';
+    return `<span class="odv-pdf-annot ${stampClass}" style="${escapeAttr(`${box} overflow: visible;`)}">${apSvg}</span>`;
+  }
+  if (a.subtype === 'Stamp') {
+    const stampStyles = [box, 'box-sizing: border-box'];
+    const borderCol = safePaintColor(a.borderColor);
+    if (borderCol !== undefined) stampStyles.push(`border: 2pt solid ${borderCol}`);
+    const bg = safePaintColor(a.backgroundColor);
+    if (bg !== undefined) stampStyles.push(`background: ${bg}`);
+    return `<span class="odv-pdf-annot odv-pdf-annot-stamp" style="${escapeAttr(`${stampStyles.join('; ')};`)}"></span>`;
   }
   return '';
 }
 
-function renderAnnotsLayer(page: PdfPage): string {
-  const inner = page.annotations.map(renderAnnotation).filter((html) => html.length > 0).join('');
+function renderAnnotsLayer(
+  page: PdfPage,
+  docAssets: PdfDocumentIR['assets'],
+  assetUrls?: ReadonlyMap<string, string>,
+): string {
+  const inner = page.annotations
+    .map((a) => renderAnnotation(a, docAssets, assetUrls))
+    .filter((html) => html.length > 0)
+    .join('');
   if (inner === '') {
     return '';
   }
@@ -1175,7 +1375,7 @@ function renderFixedPage(
   return (
     pageSectionOpen(page, doc.pages.length, a11ySourceAttr(doc)) +
     renderGraphicsLayers(page, assetUrls, visibility) +
-    renderAnnotsLayer(page) +
+    renderAnnotsLayer(page, doc.assets, assetUrls) +
     renderTextLayer(page, options, doc, visibility) +
     renderFormLayer(page) +
     renderPagesFigureLandmarks(page) +

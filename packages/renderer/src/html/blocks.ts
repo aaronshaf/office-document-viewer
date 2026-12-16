@@ -23,6 +23,7 @@ import {
   allocateHeadingId,
   extractPlainText,
   paragraphHasTabLeader,
+  paragraphUsesHangingTabSlot,
   renderParagraphInlines,
   resolveTabLeaderHangingLayout,
 } from './inlines.js';
@@ -42,7 +43,7 @@ function isDropCapFrameParagraph(block: BlockNode): block is ParagraphBlock {
 
 function paragraphClassAttr(paragraph: ParagraphBlock): string {
   const classes = ['odv-paragraph'];
-  if (paragraphHasTabLeader(paragraph)) {
+  if (paragraphHasTabLeader(paragraph) || paragraphUsesHangingTabSlot(paragraph)) {
     classes.push('odv-has-tab-leader');
   }
   if (paragraph.style.dropCapLines !== undefined && paragraph.style.dropCapLines > 0) {
@@ -514,6 +515,29 @@ function markerCustomPropertyCss(style: NonNullable<ParagraphBlock['list']>['mar
   return props.join('; ');
 }
 
+/**
+ * True when a list paragraph's only visible content is a native chart (ignoring whitespace-only text).
+ * ECMA-376 §17.9.7 / §17.3.1.12: the numbering label is followed by a tab to the text indent; an inline object that
+ * cannot fit on that first line (a 432 pt chart beside an 18 pt marker in a 451 pt column) is moved to the next
+ * line while the label stays behind, exactly as Word and LibreOffice lay it out.
+ */
+function isChartOnlyListParagraph(p: ParagraphBlock): boolean {
+  let sawChart = false;
+  for (const child of p.children) {
+    if (child.kind === 'chart') {
+      sawChart = true;
+    } else if (child.kind === 'text') {
+      if (child.text.trim().length > 0) return false;
+    } else if (child.kind !== 'break') {
+      return false;
+    }
+  }
+  return sawChart;
+}
+
+/** Row CSS addition letting an unfit chart wrap beneath its bullet instead of baseline-aligning the marker at its bottom edge. */
+const CHART_ONLY_ROW_CSS = 'flex-wrap: wrap; align-items: flex-start';
+
 function renderListItem(node: ListTreeNode, ctx: RenderContext): string {
   const liBody = renderParagraphInlines(node.paragraph, ctx);
   const markerText = node.paragraph.list?.markerText;
@@ -521,7 +545,11 @@ function renderListItem(node: ListTreeNode, ctx: RenderContext): string {
   const className = paragraphClassAttr(node.paragraph);
 
   if (markerText !== undefined && markerText.length > 0) {
-    const { rowCss, liCss, markerMinWidthPt, contentStyle } = customListRowLayout(node.paragraph);
+    const layoutParts = customListRowLayout(node.paragraph);
+    const { liCss, markerMinWidthPt, contentStyle } = layoutParts;
+    const rowCss = isChartOnlyListParagraph(node.paragraph)
+      ? [layoutParts.rowCss, CHART_ONLY_ROW_CSS].filter(Boolean).join('; ')
+      : layoutParts.rowCss;
     const layout = paragraphStyleCss(contentStyle, node.paragraph.pagination, ctx, node.paragraph);
     const bodyHtml =
       layout.css || layout.dataAttrs || layout.classSuffix

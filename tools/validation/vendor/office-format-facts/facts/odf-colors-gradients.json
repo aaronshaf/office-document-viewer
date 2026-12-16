@@ -158,6 +158,21 @@
         { "spec": "OASIS-ODF-1.4", "edition": "1.4", "ref": "Part 3 §19.166 draw:fill-image-width, §19.165 draw:fill-image-height, §20.125 draw:fill-image-ref-point, §20.341 style:repeat" }
       ],
       "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.color.bitmapTileRefPointOffsetFormula",
+      "kind": "behavior",
+      "subject": ["draw:fill-image-ref-point", "draw:fill-image-ref-point-x", "draw:fill-image-ref-point-y"],
+      "value": {
+        "axis_formula": "origin = anchorFraction * (boxSpan - tileSpan) + shiftRatio * tileSpan",
+        "anchor_fractions": "0.0 for top/left, 0.5 for center, 1.0 for bottom/right",
+        "shift_ratio": "percentage offset from -x / -y scaled against tileSpan"
+      },
+      "viewer_relevance": "anchoring centered or offset slide bitmap backgrounds with the exact (slide - tile) * fraction + offsetRatio * tile formula matches LibreOffice Impress tile phase",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "edition": "1.4", "ref": "Part 3 §20.125 draw:fill-image-ref-point, §20.126 draw:fill-image-ref-point-x, §20.127 draw:fill-image-ref-point-y" }
+      ],
+      "confidence": "spec-stated"
     }
   ]
 }
