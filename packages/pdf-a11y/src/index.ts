@@ -23,7 +23,14 @@ export {
   type LineRoleAssignment,
 } from './model/lineRoleInference.js';
 export {
+  combineRoles,
+  hybridThresholdsFromMeta,
+  isHeadingRole,
+  type HybridThresholds,
+} from './model/hybrid.js';
+export {
   buildTextKeyPageCounts,
+  computeDocLineStats,
   computeLineFeatures,
   staticLineFeatureNames,
   type LineFeatureVector,

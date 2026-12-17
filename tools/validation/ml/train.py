@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -24,6 +25,7 @@ from dataset import (
     load_dataset,
     rows_to_matrix,
 )
+from hybrid import combine, default_thresholds, tune_thresholds
 from model_status import build_model_status, git_rev, write_model_status_file
 from odv_gbdt import (
     export_from_booster,
@@ -43,6 +45,8 @@ DEFAULT_WEIGHT_POWER = 0.5
 # Set from --weight-power in main(); train_booster reads it so tuning/pruning/fixture retrains stay consistent.
 ACTIVE_WEIGHT_POWER = DEFAULT_WEIGHT_POWER
 SEED = 42
+DEFAULT_EXCLUDE_FEATURES = r"^outline_"
+SCHEMA_VERSION = 2  # label-set v2 (adds `code`), doc-level features, meta.hybrid thresholds
 
 DEFAULT_PARAMS: dict[str, Any] = {
     "objective": "multiclass",
@@ -109,6 +113,35 @@ def heading_any_f1(y_true: np.ndarray, y_pred: np.ndarray) -> dict[str, float]:
     rec = tp / t.sum() if t.sum() else 0.0
     f1 = 2 * prec * rec / (prec + rec) if prec + rec else 0.0
     return {"precision": prec, "recall": rec, "f1": f1, "support": int(t.sum())}
+
+
+def merge_code_into_other(rows: list[dict[str, Any]]) -> int:
+    """Ablation: reproduce the iteration-1 label set (`code` lines were `other`)."""
+    n = 0
+    for row in rows:
+        feats = row["features"]
+        if row["label"] == "code":
+            row["label"] = "other"
+            n += 1
+        if row["heuristic"] == "code":
+            row["heuristic"] = "other"
+        if feats.get("heur_code") == 1:
+            feats["heur_other"] = 1
+            feats["heur_code"] = 0
+    return n
+
+
+def hybrid_report(
+    y: np.ndarray,
+    heur: np.ndarray,
+    proba: np.ndarray,
+    thr: dict[str, Any],
+) -> dict[str, Any]:
+    pred = combine(heur, proba, thr)
+    m = per_class_metrics(y, pred)
+    m["headingAnyLevel"] = heading_any_f1(y, pred)
+    m["changedVsHeuristic"] = int((pred != heur).sum())
+    return m
 
 
 def label_counts(rows: list[dict[str, Any]]) -> dict[str, int]:
@@ -409,10 +442,41 @@ def round_metrics(obj: Any, ndigits: int = 6) -> Any:
     return obj
 
 
+def emit_hybrid_fixture(
+    exported: dict[str, Any],
+    rows: list[dict[str, Any]],
+    thr: dict[str, Any],
+    fixtures_dir: Path,
+    limit: int = 40,
+) -> None:
+    """Cases that pin the TS `combineRoles` to the python `combine` (probabilities rounded to 6 digits first)."""
+    rng = np.random.default_rng(SEED)
+    idx = np.sort(rng.choice(len(rows), size=min(len(rows), 400), replace=False))
+    proba = np.round(predict_proba_rows(exported, [rows[i] for i in idx]), 6)
+    heur = np.array([CLASSES.index(rows[i]["heuristic"]) for i in idx], dtype=np.int32)
+    out = combine(heur, proba, thr)
+    # Prefer cases where the policy actually changed the heuristic, plus some where it did not.
+    changed = [k for k in range(len(idx)) if out[k] != heur[k]]
+    kept = [k for k in range(len(idx)) if out[k] == heur[k]]
+    pick = changed[: limit // 2] + kept[: limit - min(len(changed), limit // 2)]
+    cases = [
+        {
+            "heuristic": CLASSES[int(heur[k])],
+            "probs": [float(v) for v in proba[k]],
+            "expected": CLASSES[int(out[k])],
+        }
+        for k in pick
+    ]
+    (fixtures_dir / "hybrid-fixture.json").write_text(
+        json.dumps({"thresholds": thr, "cases": cases}, indent=1) + "\n", encoding="utf-8"
+    )
+
+
 def emit_fixtures(
     exported: dict[str, Any],
     rows: list[dict[str, Any]],
     fixtures_dir: Path,
+    hybrid_thresholds: dict[str, Any] | None = None,
 ) -> None:
     fixtures_dir.mkdir(parents=True, exist_ok=True)
     model_path = fixtures_dir / "parity-model.json"
@@ -435,6 +499,8 @@ def emit_fixtures(
     fixture_path = fixtures_dir / "parity-fixture.json"
     fixture_path.write_text(json.dumps(fixture, indent=2) + "\n", encoding="utf-8")
     print(f"fixtures: {model_path} ({size} bytes), {fixture_path} ({len(fixture)} rows)")
+    if hybrid_thresholds is not None:
+        emit_hybrid_fixture(exported, rows, hybrid_thresholds, fixtures_dir)
 
 
 def parse_args() -> argparse.Namespace:
@@ -453,6 +519,19 @@ def parse_args() -> argparse.Namespace:
         type=float,
         default=DEFAULT_WEIGHT_POWER,
         help="class-weight exponent: 1 = fully balanced, 0 = unweighted (default 0.5)",
+    )
+    p.add_argument(
+        "--exclude-features",
+        default=DEFAULT_EXCLUDE_FEATURES,
+        help=(
+            "regex of feature names to drop before training (default drops outline_*: the round-trip PDFs' "
+            "bookmarks are generated from the GT heading styles, so they would leak labels). Also used for ablations."
+        ),
+    )
+    p.add_argument(
+        "--merge-code-into-other",
+        action="store_true",
+        help="ablation: fold the v2 `code` class back into `other` (labels, heuristic column, heur_code one-hot)",
     )
     p.add_argument("--emit-fixtures", type=Path, help="write parity-model.json and parity-fixture.json here")
     p.add_argument("--max-export-bytes", type=int, default=MAX_EXPORT_BYTES)
@@ -473,6 +552,13 @@ def main() -> None:
     args.work_dir.mkdir(parents=True, exist_ok=True)
 
     rows, splits, feature_names = load_dataset(args.data)
+    if args.merge_code_into_other:
+        print(f"ablation: merged {merge_code_into_other(rows)} code lines into other")
+    exclude_re = re.compile(args.exclude_features) if args.exclude_features else None
+    if exclude_re is not None:
+        dropped = [n for n in feature_names if exclude_re.search(n)]
+        feature_names = [n for n in feature_names if not exclude_re.search(n)]
+        print(f"excluded {len(dropped)} features by /{args.exclude_features}/: {dropped}")
     print(f"loaded {len(rows)} rows, {len(feature_names)} features from {args.data}")
     print(f"features: {feature_names}")
     split_label_counts = {s: label_counts(splits[s]) for s in ("train", "val", "test")}
@@ -560,6 +646,23 @@ def main() -> None:
             }
         )
 
+    # Hybrid thresholds: tuned on VAL only, evaluated on TEST.
+    val_proba = np.asarray(booster.predict(xs["val"], num_iteration=n_iter), dtype=np.float64)
+    hyb_thr = tune_thresholds(ys["val"], hs["val"], val_proba)
+    hyb_val = hybrid_report(ys["val"], hs["val"], val_proba, hyb_thr)
+    test_proba = np.asarray(booster.predict(x_test, num_iteration=n_iter), dtype=np.float64)
+    hyb_test = hybrid_report(y_test, h_test, test_proba, hyb_thr)
+    heur_val = per_class_metrics(ys["val"], hs["val"])
+    print(f"hybrid thresholds (tuned on val): {hyb_thr}")
+    print(
+        f"hybrid: val macro-F1 {hyb_val['macroF1']:.3f} (heuristic {heur_val['macroF1']:.3f}), "
+        f"test macro-F1 {hyb_test['macroF1']:.3f} (model {model_m['macroF1']:.3f}, heuristic {heur_m['macroF1']:.3f}); "
+        f"test heading F1 hybrid {hyb_test['headingAnyLevel']['f1']:.3f} model {head_model['f1']:.3f} heuristic {head_heur['f1']:.3f}"
+    )
+    exported["meta"]["schemaVersion"] = SCHEMA_VERSION
+    exported["meta"]["hybrid"] = {"version": 1, **hyb_thr}
+    exported["meta"]["metrics"]["hybridMacroF1"] = round(hyb_test["macroF1"], 6)
+
     export_path = args.out / "odv-gbdt-v1.json"
     written = save_model(exported, export_path)
     booster.save_model(str(args.out / "model.txt"))
@@ -604,7 +707,14 @@ def main() -> None:
         "unmatchedLines": n_unmatched,
         "model": round_metrics(model_m),
         "heuristic": round_metrics(heur_m),
-        "headingAnyLevel": round_metrics({"model": head_model, "heuristic": head_heur}),
+        "headingAnyLevel": round_metrics(
+            {"model": head_model, "heuristic": head_heur, "hybrid": hyb_test["headingAnyLevel"]}
+        ),
+        "hybrid": round_metrics(
+            {"thresholds": hyb_thr, "val": hyb_val, "test": hyb_test, "valHeuristicMacroF1": heur_val["macroF1"]}
+        ),
+        "excludedFeatures": args.exclude_features,
+        "mergedCodeIntoOther": bool(args.merge_code_into_other),
         "confusionMatrix": {"labels": CLASSES, "matrix": cm},
         "featureImportance": {k: round(v, 6) for k, v in importance.items()},
         "export": {
@@ -669,7 +779,7 @@ def main() -> None:
             )
             if not tiny_parity["ok"]:
                 raise SystemExit(1)
-        emit_fixtures(fixture_model, test_rows, args.emit_fixtures)
+        emit_fixtures(fixture_model, test_rows, args.emit_fixtures, hyb_thr)
 
 
 if __name__ == "__main__":

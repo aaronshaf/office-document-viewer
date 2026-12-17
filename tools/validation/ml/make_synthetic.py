@@ -52,6 +52,7 @@ PRIOR = np.array(
         0.05,  # table_cell
         0.02,  # formula
         0.02,  # other
+        0.02,  # code
     ],
     dtype=np.float64,
 )
@@ -86,6 +87,7 @@ TEXT_SNIPPETS = {
     "table_cell": ["12.4", "Accuracy", "n=128", "0.91"],
     "formula": ["E = mc^2", "P(y|x) = softmax(Wx + b)", "F1 = 2PR / (P+R)"],
     "other": ["TODO", "??? ", "[placeholder]"],
+    "code": ["def f(x): return x", "for i in range(10):", "}"],
 }
 
 
@@ -158,6 +160,9 @@ def sample_features(rng: np.random.Generator, label: str) -> dict[str, float]:
         font_size, is_italic, char_count = 11.5 + rng.normal(0, 0.5), 1.0, float(rng.integers(6, 40))
         punct_ratio, is_centered = float(rng.uniform(0.25, 0.7)), 1.0
         digit_ratio = float(rng.uniform(0.1, 0.45))
+    elif label == "code":
+        font_size, char_count = 9.5 + rng.normal(0, 0.3), float(rng.integers(8, 70))
+        punct_ratio, indent = float(rng.uniform(0.15, 0.45)), float(rng.uniform(0.02, 0.1))
     elif label == "other":
         font_size, char_count = 11.0 + rng.normal(0, 1.5), float(rng.integers(1, 16))
         punct_ratio, is_all_caps = float(rng.uniform(0.2, 0.8)), 1.0 if rng.random() < 0.3 else 0.0

@@ -6,7 +6,13 @@ import { inferPageFigures, inferStandaloneImageFigures, type FigureCaptionInput 
 import { partitionArtifactsAndFootnotes } from '../footnotesAndArtifacts.js';
 import { computeDocumentBodySize, extractOrderedLines, lineBBox, type VisualLine } from '../layout.js';
 import { detectTablesOnPage, stitchCrossPageTables } from '../tables.js';
-import type { PdfA11yBlockNode, PdfA11yDocumentInput, PdfA11yOptions, PdfA11yPageInput } from '../types.js';
+import type {
+  PdfA11yBlockNode,
+  PdfA11yDocumentInput,
+  PdfA11yOptions,
+  PdfA11yOutlineEntry,
+  PdfA11yPageInput,
+} from '../types.js';
 import { headingLevelToLineRole, type LineRoleLabel } from './lineRoleLabels.js';
 
 const FIGURE_CAPTION_LINE_RE =
@@ -25,6 +31,8 @@ export interface DocumentLineRoleAnalysis {
   readonly headingTiers: readonly { readonly size: number; readonly bold: boolean; readonly level: number }[];
   readonly tableSpanIds: ReadonlySet<string>;
   readonly pages: readonly PdfA11yPageInput[];
+  /** Author bookmarks (`/Outlines`) when the input carries them (absent for stripped round-trip PDFs). */
+  readonly outline?: readonly PdfA11yOutlineEntry[];
 }
 
 function spanIdsOfLine(line: VisualLine): string[] {
@@ -43,7 +51,7 @@ function blockKindToRole(block: PdfA11yBlockNode): { label: LineRoleLabel; confi
     case 'list':
       return { label: 'list_item', confidence: conf };
     case 'code-block':
-      return { label: 'other', confidence: conf };
+      return { label: 'code', confidence: conf };
     case 'paragraph':
       return { label: 'body', confidence: conf };
     case 'footnote':
@@ -201,5 +209,6 @@ export function analyzeDocumentLineRoles(
     headingTiers: sem.headingTiers,
     tableSpanIds,
     pages: doc.pages,
+    ...(doc.outline !== undefined && doc.outline.length > 0 ? { outline: doc.outline } : {}),
   };
 }

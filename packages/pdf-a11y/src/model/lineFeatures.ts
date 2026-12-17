@@ -18,6 +18,36 @@ const BULLET_START_RE = /^(?:[•●▪◦‣▸►○■□–—\-*+]\s+|[・�
 const ORDERED_START_RE =
   /^(?:(?:\d{1,3}[.)]|\([a-z0-9]{1,4}\)|[a-z][.)]|[ivxlcdm]{2,}[.)]|[ivxlcdm][.)]\s+|\([ivxlcdm]{1,6}\))\s+|（[一二三四五六七八九十\d]+）\s*)/;
 
+/**
+ * Document-level / tier-relative features (iteration 2). Computed once per document by
+ * {@link computeDocLineStats}; the same code runs at dump time and at inference.
+ *
+ * `outline_*` come from the PDF's own bookmarks. The benchmark strips them from round-trip PDFs (LibreOffice
+ * generates bookmarks from the very heading styles the ground truth is built from), so they are constant in
+ * training data and the trainer excludes them (`--exclude-features`, default `^outline_`).
+ */
+export const DOC_FEATURE_NAMES: readonly string[] = [
+  'doc_bodySizePt',
+  'doc_pageCount',
+  'doc_minSizeRatio',
+  'doc_secondSizeRatio',
+  'doc_sizeTierCount',
+  'doc_headingTierCount',
+  'doc_columnCount',
+  'doc_numberedShare',
+  'doc_page1AboveBodyFrac',
+  'doc_isFirstPage',
+  'sizeTierRank',
+  'sizeTierRankFromBottom',
+  'headingTierRank',
+  'headingTierRankFromBottom',
+  'headingTierRankFrac',
+  'sizeRatioToLargestHeadingTier',
+  'outline_docHasOutline',
+  'outline_matchesEntry',
+  'outline_entryLevel',
+];
+
 export function staticLineFeatureNames(): readonly string[] {
   const base = [
     'fontSizeRatioToBody',
@@ -53,6 +83,12 @@ export function staticLineFeatureNames(): readonly string[] {
     'next_fontSizeRatioToBody',
     'next_isBold',
     'next_spaceAboveRatio',
+    // label-set v2: monospace cues (code class)
+    'monoFraction',
+    'isMonoLine',
+    'prev_isMono',
+    'next_isMono',
+    ...DOC_FEATURE_NAMES,
   ];
   const heur = LINE_ROLE_LABELS.map((l) => `heur_${l}`);
   return [...base, ...heur];
@@ -118,6 +154,155 @@ function isSuperscriptStart(line: VisualLine): boolean {
   return first.fontSizePt < baseSize * 0.82 && rest.some((s) => s.fontSizePt >= baseSize * 0.9);
 }
 
+
+const HEADING_CANDIDATE_MAX_WORDS = 16;
+const SIZE_TIER_MIN_CHAR_SHARE = 0.01;
+
+interface HeadingTierKey {
+  readonly size: number;
+  readonly bold: boolean;
+}
+
+export interface DocLineStats {
+  /** Ascending distinct rounded font sizes carrying >= 1% of the document's characters. */
+  readonly sizeTiers: readonly number[];
+  /** Heading-candidate tiers (short, non-sentence lines that are larger than body or all-bold), largest first. */
+  readonly headingTiers: readonly HeadingTierKey[];
+  readonly pageCount: number;
+  readonly columnCount: number;
+  readonly numberedShare: number;
+  readonly page1AboveBodyFrac: number | null;
+  readonly bodySize: number;
+  readonly outlineByKey: ReadonlyMap<string, { readonly level: number; readonly pageNumber?: number }>;
+  readonly hasOutline: boolean;
+}
+
+const docStatsCache = new WeakMap<DocumentLineRoleAnalysis, DocLineStats>();
+
+function compactKey(text: string): string {
+  return sanitizeA11yText(text).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+}
+
+function nearestTierIndex(tiers: readonly number[], size: number): number {
+  let best = -1;
+  let bestD = Infinity;
+  tiers.forEach((t, i) => {
+    const d = Math.abs(t - size);
+    if (d < bestD) {
+      bestD = d;
+      best = i;
+    }
+  });
+  return best;
+}
+
+function headingKey(size: number, bold: boolean): string {
+  return `${roundSize(size)}|${bold ? 1 : 0}`;
+}
+
+function isHeadingCandidateLine(line: VisualLine, body: number, inTable: boolean): boolean {
+  if (inTable || line.isMono || line.rotated) return false;
+  const text = line.text.trim();
+  if (text.length < 2) return false;
+  if (wordCount(text) > HEADING_CANDIDATE_MAX_WORDS) return false;
+  if (/[.!?。,;]$/.test(text)) return false;
+  const bold = isLineAllBold(line);
+  return line.size >= body * 1.08 || bold;
+}
+
+export function computeDocLineStats(analysis: DocumentLineRoleAnalysis): DocLineStats {
+  const cached = docStatsCache.get(analysis);
+  if (cached !== undefined) return cached;
+  const body = analysis.bodySizePt > 0 ? analysis.bodySizePt : 11;
+
+  const charsBySize = new Map<number, number>();
+  let totalChars = 0;
+  let lineTotal = 0;
+  let numbered = 0;
+  const headingSet = new Map<string, HeadingTierKey>();
+  let twoColPages = 0;
+  let pagesWithText = 0;
+
+  analysis.pageLines.forEach((lines, p) => {
+    const page = analysis.pages[p];
+    const pageW = page !== undefined && page.widthPt > 0 ? page.widthPt : 612;
+    let left = 0;
+    let right = 0;
+    for (const line of lines) {
+      const trimmed = line.text.trim();
+      if (trimmed === '') continue;
+      const n = trimmed.length;
+      const rs = roundSize(line.size);
+      charsBySize.set(rs, (charsBySize.get(rs) ?? 0) + n);
+      totalChars += n;
+      lineTotal += 1;
+      if (ORDERED_START_RE.test(trimmed) || headingNumberDepth(trimmed) !== undefined) numbered += 1;
+      const inTable = line.spans.some((s) => analysis.tableSpanIds.has(s.id));
+      if (isHeadingCandidateLine(line, body, inTable)) {
+        const bold = isLineAllBold(line);
+        headingSet.set(headingKey(line.size, bold), { size: roundSize(line.size), bold });
+      }
+      const w = line.x1 - line.x0;
+      if (wordCount(trimmed) >= 4 && w < pageW * 0.55) {
+        if (line.x0 < pageW * 0.4) left += 1;
+        else if (line.x0 >= pageW * 0.45) right += 1;
+      }
+    }
+    if (left + right >= 6) {
+      pagesWithText += 1;
+      if (Math.min(left, right) / (left + right) >= 0.25) twoColPages += 1;
+    }
+  });
+
+  const sizeTiers = [...charsBySize.entries()]
+    .filter(([, c]) => totalChars > 0 && c / totalChars >= SIZE_TIER_MIN_CHAR_SHARE)
+    .map(([s]) => s)
+    .sort((a, b) => a - b);
+
+  const headingTiers = [...headingSet.values()].sort((a, b) => b.size - a.size || Number(b.bold) - Number(a.bold));
+
+  const first = analysis.pageLines[0] ?? [];
+  let firstAbove = 0;
+  let firstCount = 0;
+  for (const l of first) {
+    if (l.text.trim() === '') continue;
+    firstCount += 1;
+    if (l.size > body * 1.15) firstAbove += 1;
+  }
+
+  const outlineByKey = new Map<string, { level: number; pageNumber?: number }>();
+  for (const e of analysis.outline ?? []) {
+    const k = compactKey(e.title);
+    if (k === '' || outlineByKey.has(k)) continue;
+    outlineByKey.set(k, { level: e.level, ...(e.pageNumber !== undefined ? { pageNumber: e.pageNumber } : {}) });
+  }
+
+  const stats: DocLineStats = {
+    sizeTiers,
+    headingTiers,
+    pageCount: analysis.pageLines.length,
+    columnCount: pagesWithText > 0 && twoColPages / pagesWithText >= 0.4 ? 2 : 1,
+    numberedShare: lineTotal > 0 ? numbered / lineTotal : 0,
+    page1AboveBodyFrac: firstCount > 0 ? firstAbove / firstCount : null,
+    bodySize: body,
+    outlineByKey,
+    hasOutline: outlineByKey.size > 0,
+  };
+  docStatsCache.set(analysis, stats);
+  return stats;
+}
+
+function monoShare(line: VisualLine): number {
+  let chars = 0;
+  let mono = 0;
+  for (const s of line.spans) {
+    const n = s.text.replace(/\s+/g, '').length;
+    chars += n;
+    if (s.isMono === true) mono += n;
+  }
+  return chars > 0 ? mono / chars : 0;
+}
+
 export interface ComputeLineFeaturesInput {
   readonly analysis: DocumentLineRoleAnalysis;
   readonly pageIndex: number;
@@ -170,6 +355,13 @@ export function computeLineFeatures(input: ComputeLineFeaturesInput): LineFeatur
   const repeatCount = textKeyCounts.get(textKey) ?? 1;
   const sameTextOnOtherPages = repeatCount > 1 ? 1 : 0;
 
+  const stats = computeDocLineStats(analysis);
+  const sizeIdx = nearestTierIndex(stats.sizeTiers, roundSize(line.size));
+  const hKey = headingKey(line.size, bold === 1);
+  const hIdx = stats.headingTiers.findIndex((t) => headingKey(t.size, t.bold) === hKey);
+  const largestHeading = stats.headingTiers[0];
+  const outlineHit = stats.outlineByKey.get(compactKey(trimmed));
+
   const feats: LineFeatureVector = {
     fontSizeRatioToBody,
     fontSizePt,
@@ -206,6 +398,29 @@ export function computeLineFeatures(input: ComputeLineFeaturesInput): LineFeatur
     next_isBold: next === undefined ? null : isLineAllBold(next) ? 1 : 0,
     next_spaceAboveRatio:
       next === undefined ? null : spaceBelowPx === null ? null : spaceBelowPx / body,
+    monoFraction: monoShare(line),
+    isMonoLine: line.isMono ? 1 : 0,
+    prev_isMono: prev === undefined ? null : prev.isMono ? 1 : 0,
+    next_isMono: next === undefined ? null : next.isMono ? 1 : 0,
+    doc_bodySizePt: body,
+    doc_pageCount: stats.pageCount,
+    doc_minSizeRatio: stats.sizeTiers.length > 0 ? stats.sizeTiers[0]! / body : null,
+    doc_secondSizeRatio: stats.sizeTiers.length > 1 ? stats.sizeTiers[1]! / body : null,
+    doc_sizeTierCount: stats.sizeTiers.length,
+    doc_headingTierCount: stats.headingTiers.length,
+    doc_columnCount: stats.columnCount,
+    doc_numberedShare: stats.numberedShare,
+    doc_page1AboveBodyFrac: stats.page1AboveBodyFrac,
+    doc_isFirstPage: pageIndex === 0 ? 1 : 0,
+    sizeTierRank: sizeIdx < 0 ? null : stats.sizeTiers.length - sizeIdx,
+    sizeTierRankFromBottom: sizeIdx < 0 ? null : sizeIdx + 1,
+    headingTierRank: hIdx < 0 ? null : hIdx + 1,
+    headingTierRankFromBottom: hIdx < 0 ? null : stats.headingTiers.length - hIdx,
+    headingTierRankFrac: hIdx < 0 ? null : (hIdx + 1) / stats.headingTiers.length,
+    sizeRatioToLargestHeadingTier: largestHeading === undefined ? null : line.size / largestHeading.size,
+    outline_docHasOutline: stats.hasOutline ? 1 : 0,
+    outline_matchesEntry: outlineHit !== undefined ? 1 : 0,
+    outline_entryLevel: outlineHit?.level ?? null,
   };
 
   for (const label of LINE_ROLE_LABELS) {

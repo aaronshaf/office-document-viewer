@@ -14,6 +14,8 @@ export const LINE_ROLE_LABELS = [
   'table_cell',
   'formula',
   'other',
+  /** Added in label-set v2: monospace / code-block lines. Must stay LAST (class ids are positional). */
+  'code',
 ] as const;
 
 export type LineRoleLabel = (typeof LINE_ROLE_LABELS)[number];

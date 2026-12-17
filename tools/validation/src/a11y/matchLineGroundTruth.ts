@@ -134,7 +134,7 @@ function buildGtBlocks(gt: A11yGroundTruth, titleMode: TitleMode = defaultTitleM
         pushTable();
         break;
       case 'code':
-        push(block.text, 'other');
+        push(block.text, 'code');
         break;
       case 'paragraph': {
         const compact = compactText(block.text);

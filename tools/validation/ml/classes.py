@@ -15,6 +15,8 @@ CLASSES: list[str] = [
     "table_cell",
     "formula",
     "other",
+    # label-set v2 (appended: class ids are positional and must match lineRoleLabels.ts)
+    "code",
 ]
 
 CLASS_TO_INDEX: dict[str, int] = {name: i for i, name in enumerate(CLASSES)}

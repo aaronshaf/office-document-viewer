@@ -98,6 +98,31 @@ class ModelStatusTests(unittest.TestCase):
             dup = merge_history(out, status)
             self.assertEqual(len(dup), 2)
 
+    def test_hybrid_fields_flow_into_status_and_history(self) -> None:
+        pc = {"body": {"precision": 0.9, "recall": 0.8, "f1": 0.85, "support": 5}}
+        metrics = {
+            "trainedAt": "2026-12-18T10:00:00Z",
+            "model": {"macroF1": 0.6, "perClass": pc},
+            "heuristic": {"macroF1": 0.5, "perClass": pc},
+            "headingAnyLevel": {"model": {"f1": 0.4}, "heuristic": {"f1": 0.5}, "hybrid": {"f1": 0.55}},
+            "hybrid": {
+                "test": {
+                    "macroF1": 0.62,
+                    "perClass": {"body": {"f1": 0.87}},
+                    "headingAnyLevel": {"f1": 0.55},
+                }
+            },
+            "export": {"bytes": 10, "numTrees": 3},
+            "parity": {"ok": True, "maxAbsDiff": 0.0, "nRows": 1, "numIteration": 1},
+        }
+        status = build_model_status(metrics, export_path=None)
+        self.assertEqual(status["metrics"]["macroF1"]["hybrid"], 0.62)
+        self.assertEqual(status["levelAgnosticHeadingF1"]["hybrid"], 0.55)
+        self.assertEqual(status["metrics"]["perClass"][0]["f1Hybrid"], 0.87)
+        entry = history_entry_from_status(status)
+        self.assertEqual(entry["macroF1Hybrid"], 0.62)
+        self.assertEqual(entry["headingF1Hybrid"], 0.55)
+
 
 if __name__ == "__main__":
     unittest.main()

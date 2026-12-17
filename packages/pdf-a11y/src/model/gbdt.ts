@@ -31,6 +31,10 @@ export interface GbdtMeta {
   readonly numTrees: number;
   readonly initScore?: readonly number[];
   readonly metrics?: Readonly<Record<string, unknown>>;
+  /** Label-set / feature-schema version (2 = `code` class + document-level features). */
+  readonly schemaVersion?: number;
+  /** Tuned hybrid-policy thresholds (see `hybrid.ts`). */
+  readonly hybrid?: Readonly<Record<string, unknown>>;
 }
 
 /** The exported JSON document (`format: "odv-gbdt-v1"`). */

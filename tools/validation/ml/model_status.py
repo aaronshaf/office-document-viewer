@@ -72,6 +72,8 @@ def history_entry_from_status(status: dict[str, Any]) -> dict[str, Any]:
         "macroF1Heuristic": macro.get("heuristic"),
         "headingF1Model": heading.get("model"),
         "headingF1Heuristic": heading.get("heuristic"),
+        "macroF1Hybrid": macro.get("hybrid"),
+        "headingF1Hybrid": heading.get("hybrid"),
     }
 
 
@@ -101,24 +103,30 @@ def merge_history(
     return merged[:limit]
 
 
-def per_class_rows(model_m: dict[str, Any], heur_m: dict[str, Any]) -> list[dict[str, Any]]:
+def per_class_rows(
+    model_m: dict[str, Any],
+    heur_m: dict[str, Any],
+    hybrid_m: dict[str, Any] | None = None,
+) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
     model_pc = model_m.get("perClass") or {}
     heur_pc = heur_m.get("perClass") or {}
+    hybrid_pc = (hybrid_m or {}).get("perClass") or {}
     for label in CLASSES:
         m = model_pc.get(label) or {}
         h = heur_pc.get(label) or {}
         n = int(m.get("support") or h.get("support") or 0)
-        rows.append(
-            {
-                "label": label,
-                "n": n,
-                "f1Model": float(m.get("f1") or 0.0),
-                "f1Heuristic": float(h.get("f1") or 0.0),
-                "precision": float(m.get("precision") or 0.0),
-                "recall": float(m.get("recall") or 0.0),
-            }
-        )
+        row = {
+            "label": label,
+            "n": n,
+            "f1Model": float(m.get("f1") or 0.0),
+            "f1Heuristic": float(h.get("f1") or 0.0),
+            "precision": float(m.get("precision") or 0.0),
+            "recall": float(m.get("recall") or 0.0),
+        }
+        if hybrid_m is not None:
+            row["f1Hybrid"] = float((hybrid_pc.get(label) or {}).get("f1") or 0.0)
+        rows.append(row)
     return rows
 
 
@@ -164,6 +172,8 @@ def build_model_status(
     heading_any = metrics.get("headingAnyLevel") or {}
     heading_model = (heading_any.get("model") or {}).get("f1")
     heading_heur = (heading_any.get("heuristic") or {}).get("f1")
+    hybrid_test = (metrics.get("hybrid") or {}).get("test")
+    heading_hybrid = ((hybrid_test or {}).get("headingAnyLevel") or {}).get("f1")
 
     status: dict[str, Any] = {
         "modelVersion": model_version_from(trained_at, export_path, export_bytes),
@@ -174,12 +184,14 @@ def build_model_status(
             "macroF1": {
                 "model": float(model_m.get("macroF1") or 0.0),
                 "heuristic": float(heur_m.get("macroF1") or 0.0),
+                **({"hybrid": float(hybrid_test.get("macroF1") or 0.0)} if hybrid_test else {}),
             },
-            "perClass": per_class_rows(model_m, heur_m),
+            "perClass": per_class_rows(model_m, heur_m, hybrid_test),
         },
         "levelAgnosticHeadingF1": {
             "model": float(heading_model) if heading_model is not None else None,
             "heuristic": float(heading_heur) if heading_heur is not None else None,
+            **({"hybrid": float(heading_hybrid)} if heading_hybrid is not None else {}),
         },
         "export": {
             "bytes": export_bytes,
