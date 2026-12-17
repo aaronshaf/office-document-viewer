@@ -375,22 +375,56 @@ function jsonPayload(result: PdfA11yBenchResult): unknown {
 }
 
 async function runFeatureDump(outPath: string, argv: readonly string[]): Promise<number> {
+  const setArg = argv.find((a) => a.startsWith('--set='))?.slice('--set='.length) ?? 'roundtrip';
+  if (setArg !== 'roundtrip' && setArg !== 'core' && setArg !== 'external' && setArg !== 'synth') {
+    console.error(`--set must be roundtrip|core|external|synth (got ${setArg})`);
+    return 1;
+  }
+  const maxDocsArg = argv.find((a) => a.startsWith('--max-docs='))?.slice('--max-docs='.length);
+  const maxDocs = maxDocsArg !== undefined ? Number.parseInt(maxDocsArg, 10) : Number.POSITIVE_INFINITY;
+  const inferFn = await loadInferFn();
+
+  if (setArg === 'external' || setArg === 'synth') {
+    const dirEq = argv.find((a) => a.startsWith('--gt-dir='))?.slice('--gt-dir='.length);
+    const dirFlag = argv.indexOf('--gt-dir');
+    const gtDir = dirEq ?? (dirFlag >= 0 ? argv[dirFlag + 1] : undefined);
+    if (gtDir === undefined || gtDir === '') {
+      console.error('--set=external requires --gt-dir=<dir with pdf/ and gt/>');
+      return 1;
+    }
+    const { collectExternalGtCandidates } = await import('./externalGtCorpus.js');
+    const candidates = collectExternalGtCandidates(gtDir).slice(0, maxDocs);
+    if (candidates.length === 0) {
+      console.error(`no {pdf, gt} pairs in ${gtDir}`);
+      return 1;
+    }
+    const result = await dumpMlLineFeatures(
+      (_bytes, _ext) => {
+        throw new Error('external/synth dump does not convert office sources');
+      },
+      { outPath, inferFn, candidates },
+    );
+    console.log(`Wrote ${result.rows} rows from ${result.docs.length} docs to ${result.jsonlPath}`);
+    console.log(`Schema: ${result.schemaPath}`);
+    console.log(`Report: ${result.reportPath}`);
+    const totalLines = result.docs.reduce((s, d) => s + d.lines, 0);
+    const totalUnmatched = result.docs.reduce((s, d) => s + d.unmatched, 0);
+    console.log(
+      `Unmatched lines: ${totalUnmatched}/${totalLines} (${((100 * totalUnmatched) / Math.max(1, totalLines)).toFixed(2)}%)`,
+    );
+    console.log(`Label counts: ${JSON.stringify(result.labelCounts)}`);
+    for (const err of result.errors) console.error(err);
+    return result.rows === 0 ? 1 : 0;
+  }
+
   const soffice = sofficeVersion();
   if (soffice === null) {
     console.error('soffice not installed; cannot convert round-trip sources');
     return 1;
   }
-  const setArg = argv.find((a) => a.startsWith('--set='))?.slice('--set='.length) ?? 'roundtrip';
-  if (setArg !== 'roundtrip' && setArg !== 'core') {
-    console.error(`--set must be roundtrip|core (got ${setArg})`);
-    return 1;
-  }
-  const maxDocsArg = argv.find((a) => a.startsWith('--max-docs='))?.slice('--max-docs='.length);
-  const maxDocs = maxDocsArg !== undefined ? Number.parseInt(maxDocsArg, 10) : Number.POSITIVE_INFINITY;
 
   // Lazy import: runExternalPdfA11y imports this module.
   const ext = await import('./runExternalPdfA11y.js');
-  const inferFn = await loadInferFn();
   const candidates =
     setArg === 'core'
       ? undefined

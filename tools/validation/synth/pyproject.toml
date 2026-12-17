@@ -1,0 +1,10 @@
+[project]
+name = "odv-synth"
+version = "1.0.0"
+description = "Synthetic PDF generator with exact line-role ground truth"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+
+[tool.uv]
+package = false

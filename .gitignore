@@ -56,3 +56,8 @@ tools/validation/corpus/*.key
 tools/validation/ml/.venv/
 tools/validation/ml/__pycache__/
 tools/validation/ml/*.pyc
+
+# Synthetic generator (PDFs/HTML/GT JSON live in ~/odv-ml-work/synth)
+tools/validation/synth/.venv/
+tools/validation/synth/**/__pycache__/
+tools/validation/synth/.pytest_cache/
