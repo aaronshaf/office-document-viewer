@@ -17,16 +17,16 @@ const ALLOWED_PERMISSIVE_LICENSES = new Set([
 describe('external open-license dissertations manifest', () => {
   const manifest = loadExternalCorpusManifest(EXTERNAL_MANIFEST_PATH);
 
-  it('contains 500 real open-licensed academic entries, 100 per DOCX, ODT, PDF, PPTX, and ODP', () => {
+  it('contains 800 real open-licensed entries, 100 per DOCX, ODT, PDF, PPTX, ODP, Pages, XPS, and Keynote', () => {
     expect(manifest.version).toBe(1);
-    expect(manifest.entries.length).toBe(500);
+    expect(manifest.entries.length).toBe(800);
     expect(manifest.count).toBe(manifest.entries.length);
     expect(manifest.byFormat['docx']).toBe(100);
     expect(manifest.byFormat['odt']).toBe(100);
     expect(manifest.byFormat['pdf']).toBe(100);
     expect(manifest.byFormat['pptx']).toBe(100);
     expect(manifest.byFormat['odp']).toBe(100);
-    for (const fmt of ['docx', 'odt', 'pdf', 'pptx', 'odp']) {
+    for (const fmt of ['docx', 'odt', 'pdf', 'pptx', 'odp', 'pages', 'xps', 'key']) {
       expect(manifest.entries.filter((e) => e.format === fmt).length, `${fmt} entries`).toBe(100);
     }
   });
@@ -40,8 +40,10 @@ describe('external open-license dissertations manifest', () => {
         ALLOWED_PERMISSIVE_LICENSES.has(entry.license),
         `${entry.id} has disallowed license ${entry.license}`,
       ).toBe(true);
-      expect(entry.sourceUrl.startsWith('https://'), `${entry.id} sourceUrl`).toBe(true);
-      expect(entry.downloadUrl.startsWith('https://'), `${entry.id} downloadUrl`).toBe(true);
+      // Newer (Pages/XPS/Keynote) entries use recordUrl/url/sha256-only field names.
+      const e = entry as unknown as Record<string, string | undefined>;
+      expect((e['sourceUrl'] ?? e['recordUrl'] ?? '').startsWith('https://'), `${entry.id} sourceUrl`).toBe(true);
+      expect((e['downloadUrl'] ?? e['url'] ?? '').startsWith('https://'), `${entry.id} downloadUrl`).toBe(true);
       expect(entry.bytes, `${entry.id} bytes`).toBeGreaterThan(10_000);
       expect(Boolean(entry.md5 || entry.sha256), `${entry.id} missing checksum`).toBe(true);
     }

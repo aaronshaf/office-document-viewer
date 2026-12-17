@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-17T06:20:42.256Z",
+  "generatedAt": "2026-12-17T13:10:18.933Z",
   "dpi": 110,
   "maxPagesMeasuredPerDoc": 2,
   "referenceTools": {
@@ -17,18 +17,18 @@
     "minSsim": 0.1241
   },
   "facts": {
-    "upstreamCommit": "c45ffa98e65a9cf14ddce35bf60c723ce715f6cb",
+    "upstreamCommit": "a02b60b921261b1c81bd0b5b66290346226fa5ed",
     "suitesTotal": 51,
     "vectorsPassed": 589,
     "vectorsTotal": 589,
-    "factSetsTotal": 165,
-    "factsMapped": 2387,
-    "factsTotal": 2387,
+    "factSetsTotal": 186,
+    "factsMapped": 2818,
+    "factsTotal": 2818,
     "unmappedFacts": 0,
     "byStatus": {
-      "implemented": 1599,
-      "partial": 723,
-      "unimplemented": 65
+      "implemented": 1680,
+      "partial": 1013,
+      "unimplemented": 125
     },
     "suites": [
       {
@@ -428,7 +428,7 @@
     {"file":"pdfjs-cmyk-jpeg.pdf","title":"DeviceCMYK JPEG Color Space Conversion","format":"PDF","odvPages":1,"refPages":1,"pageDelta":0,"pageMatch":true,"meanSsim":0.9288,"pageSsim":[0.9288],"openable":true},
     {"file":"poi-keyframes-shapes.pptx","title":"28-Slide Vector & Shape Deck (1,149 Els)","format":"PPTX","odvPages":28,"refPages":28,"pageDelta":0,"pageMatch":true,"meanSsim":0.8333,"pageSsim":[0.826,0.8405],"openable":true},
     {"file":"poi-placeholder-colors.pptx","title":"Master & Layout Placeholder Colors","format":"PPTX","odvPages":1,"refPages":1,"pageDelta":0,"pageMatch":true,"meanSsim":0.9971,"pageSsim":[0.9971],"openable":true},
-    {"file":"lo-odp-tile-background.odp","title":"ODP Tiled Bitmap Background & Shapes","format":"ODP","odvPages":1,"refPages":1,"pageDelta":0,"pageMatch":true,"meanSsim":0.9133,"pageSsim":[0.9133],"openable":true},
+    {"file":"lo-odp-tile-background.odp","title":"ODP Tiled Bitmap Background & Shapes","format":"ODP","odvPages":1,"refPages":1,"pageDelta":0,"pageMatch":true,"meanSsim":0.9134,"pageSsim":[0.9134],"openable":true},
     {"file":"lo-slides-table-fill.odp","title":"ODP Slide Table Cell Fills & Borders","format":"ODP","odvPages":1,"refPages":1,"pageDelta":0,"pageMatch":true,"meanSsim":0.9746,"pageSsim":[0.9746],"openable":true},
     {"file":"lo-odt-floating-wrap.odt","title":"ODT Floating Header Wrap","format":"ODT","odvPages":1,"refPages":1,"pageDelta":0,"pageMatch":true,"meanSsim":0.8181,"pageSsim":[0.8181],"openable":true},
     {"file":"lo-odt-contextual-sections.odt","title":"ODT Contextual Spacing & Sections","format":"ODT","odvPages":2,"refPages":2,"pageDelta":0,"pageMatch":true,"meanSsim":0.9594,"pageSsim":[0.9283,0.9904],"openable":true},

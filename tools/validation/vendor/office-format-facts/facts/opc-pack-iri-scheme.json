@@ -1,0 +1,208 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "opc-pack-iri-scheme",
+  "facts": [
+    {
+      "id": "opc.packIri.purpose",
+      "kind": "packaging",
+      "subject": ["pack IRI", "part addressing"],
+      "value": "Pack-scheme internationalized resource identifiers let consumers name a logical package or an individual part without assuming a particular on-disk container.",
+      "viewer_relevance": "Hyperlinks and some relationship targets may use pack syntax instead of ZIP-internal relative paths.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §6.3.1 General" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.packIri.schemePrefix",
+      "kind": "packaging",
+      "subject": ["pack scheme"],
+      "value": "The pack scheme is introduced by a fixed lowercase literal prefix ending in a colon-slash-slash sequence before the authority component.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §6.3.2 Pack scheme" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.packIri.packIriTerm",
+      "kind": "packaging",
+      "subject": ["pack IRI"],
+      "value": "Any internationalized resource identifier whose scheme is pack is called a pack IRI.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §6.3.2 Pack scheme" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.packIri.authorityRole",
+      "kind": "packaging",
+      "subject": ["pack IRI authority"],
+      "value": "The authority segment embeds an encoded locator that identifies the package as a whole; decoding it yields the outer package address in its native scheme.",
+      "viewer_relevance": "Always decode the authority before opening ZIP bytes; the pack wrapper is not itself the storage URL.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §6.3.2 Pack scheme" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.packIri.pathRole",
+      "kind": "packaging",
+      "subject": ["pack IRI path"],
+      "value": "An optional slash-led path names a single part inside the package identified by the authority; each non-empty segment follows generic IRI path character rules.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §6.3.2 Pack scheme" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.packIri.missingPathMeansPackage",
+      "kind": "packaging",
+      "subject": ["pack IRI path"],
+      "value": "When the path component is absent, the pack IRI denotes the entire abstract package, not a specific part stream.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §6.3.2 Pack scheme" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.packIri.queryNotForPartPick",
+      "kind": "packaging",
+      "subject": ["pack IRI query"],
+      "value": "A pack IRI may carry a query component, but that query is not consulted when mapping the IRI to an internal part.",
+      "viewer_relevance": "Do not treat query parameters as alternate part selectors; only the path names the part.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §6.3.2 Pack scheme" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.packIri.fragmentOnResolvedResource",
+      "kind": "packaging",
+      "subject": ["pack IRI fragment"],
+      "value": "An optional fragment suffix applies to whichever resource the pack IRI resolves to—either the whole package or the named part.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §6.3.2 Pack scheme" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.packIri.noNestedPackageAuthority",
+      "kind": "packaging",
+      "subject": ["pack IRI authority"],
+      "value": "The embedded package locator in the authority must not itself identify a package stored inside another package.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §6.3.2 Pack scheme" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.packIri.authorityCharSet",
+      "kind": "packaging",
+      "subject": ["pack IRI authority"],
+      "value": {
+        "allows": "unreserved characters, sub-delimiters, and percent-escape triplets as defined for IRIs",
+        "forbids_in_plain_form": "raw colon characters inside the authority; colons belonging to the embedded locator must appear only after percent-encoding"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §6.3.2 Pack scheme" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.packIri.embeddedLocatorColonEncoding",
+      "kind": "packaging",
+      "subject": ["pack IRI authority"],
+      "value": "When transforming an outer package locator for embedding, every colon in that locator is replaced by a three-character percent escape whose hex digits spell a less-than sign code point.",
+      "viewer_relevance": "Mismatch between escaped and unescaped colons in the authority is a common interoperability pitfall.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §6.3.2 Pack scheme, §6.3.4 Composing" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.packIri.ianaRegistrationCaveat",
+      "kind": "packaging",
+      "subject": ["pack scheme"],
+      "value": "Early scheme registration documents showed an unescaped colon in examples even though the normative syntax requires escaping; the registry therefore lists pack as a historical scheme.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §6.3.2 Pack scheme NOTE" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.packIri.absoluteFromOutside",
+      "kind": "packaging",
+      "subject": ["pack IRI"],
+      "value": "References originating outside the package use absolute pack IRIs that include the full encoded authority.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §6.3.1 General" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.packIri.relativeFromInside",
+      "kind": "packaging",
+      "subject": ["pack IRI"],
+      "value": "References from inside the package may use relative pack IRIs; consumers resolve them to absolute pack IRIs before locating bytes.",
+      "viewer_relevance": "Resolve relatives against the current part’s base pack IRI, not against arbitrary ZIP paths.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §6.3.1 General" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.packIri.pathSegmentShape",
+      "kind": "packaging",
+      "subject": ["pack IRI path"],
+      "value": "The path is one or more slash-separated segments; each segment contains at least one path character and mirrors generic IRI path segment structure.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §6.3.2 Pack scheme" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.packIri.wholePackageSlashVariants",
+      "kind": "packaging",
+      "subject": ["pack IRI"],
+      "value": "Pack IRIs that identify only the package—with an empty path—treat a lone trailing slash after the authority as equivalent to omitting the path entirely.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §6.3.2 EXAMPLE 2" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.packIri.percentInPath",
+      "kind": "packaging",
+      "subject": ["pack IRI path"],
+      "value": "Percent-encoded sequences may appear in the path segment that names a part; decoding follows normal IRI rules before part-name validation.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §6.3.2 EXAMPLE 3" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.packIri.syntaxOverview",
+      "kind": "packaging",
+      "subject": ["pack IRI"],
+      "value": {
+        "components": ["scheme prefix", "authority with embedded outer locator", "optional slash-led part path", "optional query", "optional fragment"],
+        "grammar": "normative EBNF ties pack IRIs to generic IRI character productions for authority and path"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §6.3.2 Pack scheme" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.packIri.commaPlaceholderForSlash",
+      "kind": "packaging",
+      "subject": ["pack IRI authority"],
+      "value": "During composition, every forward slash in the outer package locator becomes a comma in the authority; resolution reverses commas back to slashes before decoding escapes.",
+      "viewer_relevance": "Commas in the authority are structural transforms, not part-name separators.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §6.3.3 step b, §6.3.4 step c" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

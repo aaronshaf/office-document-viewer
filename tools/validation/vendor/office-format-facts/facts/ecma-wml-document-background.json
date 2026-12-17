@@ -1,0 +1,240 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "ecma-wml-document-background",
+  "facts": [
+    {
+      "id": "ecma.wmlBackground.pageWideScope",
+      "kind": "behavior",
+      "subject": ["w:background"],
+      "value": "The background element defines fill behind all pages of the document that contains it, underneath every other layer of content.",
+      "viewer_relevance": "Apply document background once per page canvas before drawing body text and floating objects.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.2.1 background" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.wmlBackground.fillTypes",
+      "kind": "content-model",
+      "subject": ["w:background"],
+      "value": {
+        "solid_or_theme": "RGB or themed color attributes on background itself",
+        "rich_fill": "optional drawing child hosting DrawingML effects such as gradients or blips"
+      },
+      "viewer_relevance": "Prefer the drawing subtree when present; otherwise resolve color or themeColor attributes on background.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.2.1 background" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.3.9 drawing" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.wmlBackground.drawingChild",
+      "kind": "content-model",
+      "subject": ["w:background", "w:drawing"],
+      "value": "The drawing child of background may carry any DrawingML effect permitted for page backdrops, enabling layered fills beyond a single flat color.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.2.1 background" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.wmlBackground.colorAttribute",
+      "kind": "content-model",
+      "subject": ["w:background", "color attribute"],
+      "value": {
+        "rgb": "six-digit hex concatenation of sRGB channels in 0–255",
+        "auto": "consumer picks a contrasting backdrop for readable text"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.2.1 background" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.18.38 ST_HexColor" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.wmlBackground.themeColorWins",
+      "kind": "behavior",
+      "subject": ["themeColor attribute", "color attribute"],
+      "value": "When themeColor is present, any explicit color attribute value is ignored in favor of the theme-resolved RGB, optionally modified by themeTint or themeShade.",
+      "viewer_relevance": "Resolve themeColor pipeline first; treat color as a cached result after transforms, not an independent override.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.2.1 background" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.wmlBackground.noColorMeansNone",
+      "kind": "behavior",
+      "subject": ["w:background"],
+      "value": "If neither color nor themeColor is specified, the page is treated as having no document background fill from this element.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.2.1 background" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.wmlBackground.themeColorReference",
+      "kind": "behavior",
+      "subject": ["themeColor attribute", "Theme part"],
+      "value": "themeColor names a preset theme color slot; consumers look up the slot in the document Theme part, optionally remapping through clrSchemeMapping in settings.",
+      "viewer_relevance": "Load Theme and Settings parts before resolving themed backgrounds.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.2.1 background" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §14.2.7 Theme Part" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.15.1.20 clrSchemeMapping" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.wmlBackground.themeTint",
+      "kind": "behavior",
+      "subject": ["themeTint attribute"],
+      "value": {
+        "requires": "themeColor must be present",
+        "encoding": "hex 0–255 representing tint strength applied in HSL space",
+        "interaction": "when themeTint is present, themeShade is ignored"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.2.1 background" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.18.98 ST_UCharHexNumber" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.wmlBackground.themeShade",
+      "kind": "behavior",
+      "subject": ["themeShade attribute"],
+      "value": {
+        "requires": "themeColor must be present",
+        "encoding": "hex 0–255 shade percentage applied to HSL luminance",
+        "interaction": "ignored when themeTint is supplied"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.2.1 background" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.18.98 ST_UCharHexNumber" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.wmlBackground.themeTransformPipeline",
+      "kind": "behavior",
+      "subject": ["themeColor", "themeTint", "themeShade"],
+      "value": "Consumers convert the theme base RGB to HSL, adjust luminance with tint or shade formulas, convert back to RGB, and may mirror the final value on the color attribute for round-tripping.",
+      "viewer_relevance": "Implement the HSL adjustment path so cached color attributes stay consistent with theme transforms.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.2.1 background" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.wmlBackground.stThemeColor",
+      "kind": "content-model",
+      "subject": ["ST_ThemeColor"],
+      "value": "Allowed themeColor values are enumerated in ST_ThemeColor and map through clrSchemeMapping to concrete theme part elements.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.2.1 background" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.18.97 ST_ThemeColor" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.wmlBackground.layeredExamplePattern",
+      "kind": "behavior",
+      "subject": ["w:background", "gradient fill"],
+      "value": "A background may combine a themed base color attribute with a drawing-hosted gradient so the flat color and gradient stack visually.",
+      "viewer_relevance": "Composite theme-resolved color under any gradient geometry in the drawing child.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.2.1 background" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.wmlBackground.ctBackground",
+      "kind": "content-model",
+      "subject": ["CT_Background"],
+      "value": "The background element conforms to CT_Background in Annex A strict schemas for WordprocessingML.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.2.1 background" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 Annex A.1" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.wmlBackground.displayBackgroundShapeGate",
+      "kind": "behavior",
+      "subject": ["displayBackgroundShape", "w:background"],
+      "value": "Settings may require displayBackgroundShape to be true before consumers paint document background fills or related watermark shapes in page layout view.",
+      "viewer_relevance": "Honor w:displayBackgroundShape in the settings part; otherwise suppress backdrop and watermark rendering even when background markup exists.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.2.1 background" }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "ecma.wmlBackground.discouragedDualColor",
+      "kind": "behavior",
+      "subject": ["color attribute", "themeColor attribute"],
+      "value": "Authors should not emit both color and themeColor together; consumers still ignore color when themeColor is present.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.2.1 background" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.wmlBackground.autoContrast",
+      "kind": "behavior",
+      "subject": ["color auto"],
+      "value": "The auto color token lets implementations pick a backdrop that preserves legibility against the document text colors.",
+      "viewer_relevance": "When color is auto, derive backdrop from dominant text color rather than leaving the page transparent.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.2.1 background" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.wmlBackground.documentPlacement",
+      "kind": "packaging",
+      "subject": ["w:background", "w:document"],
+      "value": "Background is stored on the document root of the Main Document part, not inside individual sections or stories.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.2.1 background" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.2.3 document" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.wmlBackground.srgbEncoding",
+      "kind": "content-model",
+      "subject": ["RGB background color"],
+      "value": "Direct RGB backgrounds use sRGB channel values encoded as two-digit hex per channel without a leading hash in the attribute value.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.2.1 background" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.wmlBackground.effectAnyDrawingMl",
+      "kind": "content-model",
+      "subject": ["DrawingML", "page background"],
+      "value": "Because background delegates complex appearance to DrawingML, any effect legal in inline drawings—pictures, gradients, blips—may back the page.",
+      "viewer_relevance": "Reuse the DrawingML renderer for background drawing subtrees instead of inventing a separate fill dialect.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.2.1 background" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.wmlBackground.clrSchemeIndexPath",
+      "kind": "behavior",
+      "subject": ["clrSchemeMapping", "Theme part"],
+      "value": "Theme resolution walks from themeColor through clrSchemeMapping attributes to ST_ColorSchemeIndex slots, then reads the matching element in the Theme color scheme.",
+      "viewer_relevance": "Implement the mapping chain so accent and hyperlink slots resolve consistently with body text theming.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.2.1 background" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.18.103 ST_ColorSchemeIndex" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

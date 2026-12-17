@@ -54,6 +54,13 @@ export default defineConfig({
       'tools/**/*.{test,spec}.ts',
       'apps/viewer/src/**/__tests__/*.{test,spec}.ts',
     ],
-    exclude: ['**/node_modules/**', '**/dist/**', 'apps/viewer/e2e/**'],
+    exclude: [
+      '**/node_modules/**',
+      '**/dist/**',
+      'apps/viewer/e2e/**',
+      // Written against `bun:test`; run with `bun test <file>`.
+      'tools/validation/tests/externalCorpusManifest.test.ts',
+      'tools/validation/tests/pdfA11yBench.test.ts',
+    ],
   },
 });

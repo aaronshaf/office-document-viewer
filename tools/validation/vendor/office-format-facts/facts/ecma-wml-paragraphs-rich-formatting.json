@@ -1,0 +1,464 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "ecma-wml-paragraphs-rich-formatting",
+  "facts": [
+    {
+      "id": "ecma.wmlParaRun.chapterRole",
+      "kind": "content-model",
+      "subject": ["Part 1 §17.3", "WordprocessingML"],
+      "value": "Clause 17.3 defines how visible text is encoded as paragraphs and runs with layered rich formatting, independent of whether the paragraph sits in the main body, a table cell, or another hosting context.",
+      "viewer_relevance": "Reuse the same paragraph-and-run renderer everywhere host markup nests a p element.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3 Paragraphs and Rich Formatting" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.wmlParaRun.textInManyContexts",
+      "kind": "content-model",
+      "subject": ["text contents", "WordprocessingML"],
+      "value": "Document text can appear inside tables, floating frames, structured document regions, and other containers, yet the atomic text carrier in each context remains the paragraph element.",
+      "viewer_relevance": "Walk each container tree and delegate inner paragraphs to the same layout engine.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3 Paragraphs and Rich Formatting" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.wmlParaRun.paragraphAsBasis",
+      "kind": "content-model",
+      "subject": ["w:p"],
+      "value": "The paragraph element is the most basic packaging of text contents in WordprocessingML host markup.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3 Paragraphs and Rich Formatting" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.1 Paragraphs" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.wmlParaRun.blockLevelUnit",
+      "kind": "content-model",
+      "subject": ["w:p", "block-level content"],
+      "value": "A paragraph is the fundamental block-level division inside a story: layout begins a new line for each paragraph boundary.",
+      "viewer_relevance": "Treat each p as a block box before measuring inline runs inside it.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.1 Paragraphs" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.wmlParaRun.paragraphElementRef",
+      "kind": "content-model",
+      "subject": ["w:p"],
+      "value": "The p element (clause 17.3.1.22) stores each paragraph instance and anchors its property block and run children.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.1.22 p" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.wmlParaRun.pPrContainer",
+      "kind": "content-model",
+      "subject": ["w:pPr", "paragraph properties"],
+      "value": "All paragraph-level rich formatting is carried in an optional pPr child that precedes run content inside the paragraph.",
+      "viewer_relevance": "Resolve paragraph properties once per p before iterating runs.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3 Paragraphs and Rich Formatting" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.1.25 pPr" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.wmlParaRun.pPrPropertyCategories",
+      "kind": "content-model",
+      "subject": ["w:pPr"],
+      "value": {
+        "examples": [
+          "alignment and justification",
+          "borders and shading",
+          "hyphenation override",
+          "indentation",
+          "line spacing",
+          "text direction",
+          "widow and orphan control"
+        ]
+      },
+      "viewer_relevance": "Map each active pPr child to paragraph-box geometry and line-breaking rules.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3 Paragraphs and Rich Formatting" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.1 Paragraphs" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.wmlParaRun.justificationIsParagraphLevel",
+      "kind": "behavior",
+      "subject": ["w:jc", "w:pPr"],
+      "value": "Justification and horizontal alignment properties belong to the paragraph property set, so they influence every run line in the paragraph unless superseded by table or section layout.",
+      "viewer_relevance": "Apply jc after merging styles into pPr, not from individual runs.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.1 Paragraphs" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.1.13 jc" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.wmlParaRun.pPrStyleHook",
+      "kind": "behavior",
+      "subject": ["w:pStyle", "w:pPr"],
+      "value": "Paragraph styles attach through pPr and supply defaults for the full paragraph property vocabulary before direct formatting overrides.",
+      "viewer_relevance": "Merge referenced paragraph style, then overlay explicit pPr children.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.1.29 pStyle" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.wmlParaRun.runGrouping",
+      "kind": "content-model",
+      "subject": ["w:r", "run"],
+      "value": "Inside a paragraph, consecutive text with identical effective formatting is grouped into one or more r elements, each denoting a region that shares run properties.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3 Paragraphs and Rich Formatting" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.2 Rich Formatting in Runs" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.wmlParaRun.runElementRef",
+      "kind": "content-model",
+      "subject": ["w:r"],
+      "value": "The r element (clause 17.3.2.25) wraps run properties plus run content children for one formatting region.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.2.25 r" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.wmlParaRun.rPrContainer",
+      "kind": "content-model",
+      "subject": ["w:rPr", "run properties"],
+      "value": "An optional rPr child at the start of each run controls formatting for every descendant run-content element inside that run.",
+      "viewer_relevance": "Compute effective run style from rPr, linked character style, and paragraph-mark rPr when present.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3 Paragraphs and Rich Formatting" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.2.27 rPr" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.7.9.1 Styles for Runs" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.wmlParaRun.rPrPropertyExamples",
+      "kind": "content-model",
+      "subject": ["w:rPr"],
+      "value": {
+        "examples": ["bold", "italic", "underline", "strikethrough", "font face and size", "highlight", "language", "visibility"]
+      },
+      "viewer_relevance": "Map each active rPr token to glyph shaping and decoration passes.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3 Paragraphs and Rich Formatting" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.wmlParaRun.characterFormattingOnRun",
+      "kind": "behavior",
+      "subject": ["w:r", "w:rPr"],
+      "value": "Character-level appearance such as bold or italic is expressed on run properties, not on the paragraph property block, even when every run in the paragraph shares the same value.",
+      "viewer_relevance": "Do not promote run decorations to paragraph scope unless a paragraph-mark rPr explicitly sets a paragraph default.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.1 Paragraphs" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.2 Rich Formatting in Runs" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.wmlParaRun.paragraphMarkRPr",
+      "kind": "behavior",
+      "subject": ["w:pPr", "w:rPr"],
+      "value": "A run properties block may appear inside pPr to define formatting for the paragraph mark itself and to serve as a default for runs that do not specify conflicting properties.",
+      "viewer_relevance": "When resolving a run, merge pPr/rPr defaults before the run's own rPr.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.1.26 pPr General" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.wmlParaRun.runContentSet",
+      "kind": "content-model",
+      "subject": ["run content"],
+      "value": "Run content is the set of inline objects and characters that may be painted inside a run, including plain text, breaks, tabs, symbols, fields, and drawings.",
+      "viewer_relevance": "Iterate run children in document order, dispatching each token to text, field, or drawing handlers.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3 Paragraphs and Rich Formatting" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.3 Run Content" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.wmlParaRun.textElement",
+      "kind": "content-model",
+      "subject": ["w:t"],
+      "value": "The t element holds Unicode character data for a run and is the primary carrier of readable text in many documents.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.3.31 t" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.wmlParaRun.xmlSpaceSignificance",
+      "kind": "behavior",
+      "subject": ["w:t", "xml:space"],
+      "value": "XML whitespace normalization can remove leading and trailing spaces in t unless xml:space declares that whitespace in that text node is significant and must be preserved.",
+      "viewer_relevance": "Honor xml:space='preserve' on t when measuring string width and when exporting plain text.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.1 Paragraphs" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.3.31 t" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.wmlParaRun.multipleRunsPerParagraph",
+      "kind": "content-model",
+      "subject": ["w:p", "w:r"],
+      "value": "A single paragraph normally contains multiple runs so producers can change character formatting without starting a new block box.",
+      "viewer_relevance": "Line-break within a paragraph only when a br or soft-hyphen run content appears, not at run boundaries.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3 Paragraphs and Rich Formatting" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.wmlParaRun.hyperlinkSiblingRuns",
+      "kind": "content-model",
+      "subject": ["w:hyperlink", "w:p"],
+      "value": "Hyperlink wrappers and other paragraph-content siblings may appear between runs while still sharing the parent paragraph property block.",
+      "viewer_relevance": "Apply pPr once to hyperlink interiors the same as to bare runs.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.1.22 p" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.5.18 hyperlink" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.wmlParaRun.fieldRuns",
+      "kind": "content-model",
+      "subject": ["w:fldSimple", "w:instrText", "w:fldChar"],
+      "value": "Field constructs may split across runs using field characters and instruction text; effective display text is still emitted through run content inside the same paragraph.",
+      "viewer_relevance": "Expand or lock fields before final run shaping so pagination sees stable text.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.3 Run Content" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.3.6 fldChar" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.wmlParaRun.breakRunContent",
+      "kind": "content-model",
+      "subject": ["w:br"],
+      "value": "A break element inside a run forces line, column, or page breaks according to its type without ending the enclosing paragraph element.",
+      "viewer_relevance": "Handle br inside the paragraph line layout loop rather than as a new block p.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.3.1 br" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.wmlParaRun.tabRunContent",
+      "kind": "content-model",
+      "subject": ["w:tab"],
+      "value": "Tab elements in run content advance the inline position to the next tab stop defined for the paragraph.",
+      "viewer_relevance": "Combine pPr tab stops with each tab run token when computing horizontal offsets.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.3.30 tab" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.wmlParaRun.drawingInline",
+      "kind": "content-model",
+      "subject": ["w:drawing", "run content"],
+      "value": "Drawings embedded in run content participate in the inline flow alongside text, inheriting run and paragraph layout context.",
+      "viewer_relevance": "Measure drawing extents when breaking lines inside the paragraph.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.3.7 drawing" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.wmlParaRun.symRunContent",
+      "kind": "content-model",
+      "subject": ["w:sym"],
+      "value": "Symbol run content references a font code point pair instead of literal Unicode in t, while still using the active run properties for sizing.",
+      "viewer_relevance": "Resolve sym through font tables before glyph selection.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.3.29 sym" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.wmlParaRun.ctParagraphType",
+      "kind": "content-model",
+      "subject": ["CT_P"],
+      "value": "Annex A defines CT_P as the complex type governing the p element sequence of optional pPr followed by paragraph content groups.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.1.22 p" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 Annex A.1" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.wmlParaRun.ctRunType",
+      "kind": "content-model",
+      "subject": ["CT_R"],
+      "value": "Annex A defines CT_R as the complex type for runs: optional rPr followed by one or more run-inner content particles.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.2.25 r" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 Annex A.1" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.wmlParaRun.ctTextType",
+      "kind": "content-model",
+      "subject": ["CT_Text", "w:t"],
+      "value": "The text complex type in Annex A constrains t element content and attributes including xml:space handling.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.3.31 t" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 Annex A.1" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.wmlParaRun.runsChapterRef",
+      "kind": "content-model",
+      "subject": ["Part 1 §17.3.2"],
+      "value": "Subclause 17.3.2 catalogs run-level formatting elements and the run content particles that follow rPr.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.2 Rich Formatting in Runs" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.wmlParaRun.runContentChapterRef",
+      "kind": "content-model",
+      "subject": ["Part 1 §17.3.3"],
+      "value": "Subclause 17.3.3 enumerates each run-inner element such as text, tab, break, and drawing with its semantics.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.3 Run Content" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.wmlParaRun.paragraphsChapterRef",
+      "kind": "content-model",
+      "subject": ["Part 1 §17.3.1"],
+      "value": "Subclause 17.3.1 lists individual paragraph properties and supporting elements that may appear inside pPr.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.1 Paragraphs" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.wmlParaRun.layeredFormattingModel",
+      "kind": "behavior",
+      "subject": ["paragraph properties", "run properties"],
+      "value": "Formatting is deliberately two-tier: paragraph properties define the block box and shared line rules, while run properties define character appearance inside that box.",
+      "viewer_relevance": "Never apply run bold to paragraph borders; never read jc from rPr.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3 Paragraphs and Rich Formatting" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.wmlParaRun.stylePipeline",
+      "kind": "behavior",
+      "subject": ["styles", "w:pPr", "w:rPr"],
+      "value": "Named paragraph and character styles defined elsewhere in the package merge into pPr and rPr before direct formatting on each element is applied.",
+      "viewer_relevance": "Load the styles part prior to walking body paragraphs.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.7 Styles" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3 Paragraphs and Rich Formatting" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.wmlParaRun.tableCellParagraphs",
+      "kind": "behavior",
+      "subject": ["w:tc", "w:p"],
+      "value": "Table cells host the same paragraph markup as the body story; cell properties add another outer layout shell but do not replace p or r semantics.",
+      "viewer_relevance": "Nest table layout around standard paragraph layout for cell contents.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3 Paragraphs and Rich Formatting" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.4 Tables" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.wmlParaRun.textboxParagraphs",
+      "kind": "behavior",
+      "subject": ["text box", "w:p"],
+      "value": "Text boxes and similar shapes that carry WordprocessingML still store user text as paragraphs and runs under the same chapter 17.3 rules.",
+      "viewer_relevance": "After resolving shape transforms, run the paragraph engine on inner txBody content.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3 Paragraphs and Rich Formatting" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.wmlParaRun.emptyRunAllowed",
+      "kind": "content-model",
+      "subject": ["w:r"],
+      "value": "A run may legally contain only rPr with no run-inner content, representing a formatting boundary or placeholder without glyphs.",
+      "viewer_relevance": "Do not collapse empty runs if they carry property changes for following content.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.2.25 r" }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "ecma.wmlParaRun.revisionIdsOnP",
+      "kind": "attributes",
+      "subject": ["w:p"],
+      "value": "Paragraph elements may carry revision-session attributes that identify editing sessions but do not change paragraph or run formatting semantics.",
+      "viewer_relevance": "Ignore rsid attributes for layout unless building revision UI.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.1.22 p" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.wmlParaRun.informativeIllustrations",
+      "kind": "content-model",
+      "subject": ["Part 1 §17.3"],
+      "value": "Informative examples in clause 17.3 demonstrate center justification on pPr with italic on rPr; normative constraints remain on the cited element definitions.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.1 Paragraphs" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.wmlParaRun.runInnerOrder",
+      "kind": "behavior",
+      "subject": ["w:r"],
+      "value": "Run-inner content is painted in document order within the run; property changes apply to all following siblings inside that run until the run ends.",
+      "viewer_relevance": "Split shaping buffers at run boundaries even when formatting appears continuous visually.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.2.25 r" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.wmlParaRun.numberingHooks",
+      "kind": "behavior",
+      "subject": ["w:numPr", "w:pPr"],
+      "value": "Numbering properties inside pPr attach a paragraph to a numbering definition instance, prefixing list labels before run content is laid out.",
+      "viewer_relevance": "Resolve numbering definitions before measuring first-line indent for list paragraphs.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.1.30 numPr" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.9 Numbering" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

@@ -1,0 +1,426 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "ooxml-oe376-customxml-signatures-math",
+  "facts": [
+    {
+      "id": "ooxml.oe376.customxml.coverPageProperties",
+      "kind": "content-model",
+      "subject": ["CoverPageProperties", "Abstract", "CompanyAddress", "CompanyEmail", "CompanyFax", "CompanyPhone", "PublishDate"],
+      "value": {
+        "storage": "a custom XML data storage part paired with a custom XML data storage properties part",
+        "root_element": "CoverPageProperties",
+        "namespace_label": "cover page properties namespace of the Office 2006 family",
+        "children": ["Abstract", "CompanyAddress", "CompanyEmail", "CompanyFax", "CompanyPhone", "PublishDate"],
+        "PublishDate_type": "union of a date, a date-time, or a free string"
+      },
+      "viewer_relevance": "The cover page values are ordinary text fields that a cover page template can display. Treat PublishDate as a date when it parses as one, and as plain text otherwise.",
+      "provenance": [
+        { "spec": "MS-OE376", "ref": "§3.5 Office Well Defined Custom XML Parts (summary table); §3.5.1 Cover Page Properties; §3.5.1.1.1 Elements; §3.5.1.1.2.1 ST_PublishDate" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ooxml.oe376.customxml.contentTypeSchemaPart",
+      "kind": "content-model",
+      "subject": ["contentTypeSchema", "xsd:schema", "properties", "documentManagement"],
+      "value": {
+        "root_element": "contentTypeSchema",
+        "embedded_schema": "one schema child marked as the root, with a fixed target namespace for document properties",
+        "properties_element": "a properties element holding a documentManagement group",
+        "field_elements": "one element per content-type field, except fields typed as computed, calculated, or workflow status, and except built-in fields such as the creator and modifier names, title, subject, keywords, comments, category, and the content-type field",
+        "field_index": "the ma:index attribute equals the number of fields listed before the field in the content type",
+        "nullability": "a field is nullable when it is not required or when it is a multi-choice or multi-lookup field",
+        "core_properties_import": "a schema child for the package core-properties namespace must also be present"
+      },
+      "viewer_relevance": "Build the document-information form from the field elements in index order. Skip the built-in fields, which the host already presents on its own.",
+      "provenance": [
+        { "spec": "MS-OE376", "ref": "§3.5.2 Content Type Schemas; §3.5.2.1 Content Type Schemas Schema; §3.5.2.1.1 Elements" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ooxml.oe376.customxml.contentTypeMetadataAttributes",
+      "kind": "attributes",
+      "subject": ["ma:root", "ma:fieldsID", "ma:index", "contentTypeName", "contentTypeVersion", "contentTypeDescription", "versionID"],
+      "value": {
+        "metadata_attribute_namespace": "document properties metadata attribute family of the Office 2006 namespaces",
+        "shared_attributes": {
+          "root": "true on the schema that defines the document properties",
+          "fieldsID": "identifier for the field list the schema describes",
+          "index": "ordinal of a field within the content type"
+        },
+        "field_attributes": ["displayName", "decimals", "default", "description", "format", "hidden", "LCID", "list", "internalName", "readOnly", "showField", "percentage", "web", "requiredMultiChoice"],
+        "content_type_attributes": {
+          "contentTypeName": "identifier that must equal the content type name",
+          "contentTypeVersion": "non-negative integer equal to the content type version",
+          "contentTypeDescription": "text equal to the content type description",
+          "versionID": "digest of the serialized content-type element, used to detect a changed definition"
+        }
+      },
+      "viewer_relevance": "Use versionID to decide whether a cached content-type definition is stale, since a different digest means the definition has changed since the document last received it.",
+      "provenance": [
+        { "spec": "MS-OE376", "ref": "§3.5.2.2 Metadata Attributes; §3.5.2.2.1 Shared Attributes (Content Type Schemas); §3.5.2.2.2 Simple Types" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ooxml.oe376.customxml.customPropertyEditorsPart",
+      "kind": "content-model",
+      "subject": ["customPropertyEditors", "customPropertyEditor", "XMLNamespace", "XSNLocation", "defaultPropertyEditorNamespace", "showOnOpen"],
+      "value": {
+        "storage": "a custom XML data storage part with the customPropertyEditors root",
+        "namespace_label": "custom document information panel namespace of the Office 2006 family",
+        "customPropertyEditor": {
+          "children": ["XMLNamespace", "XSNLocation"],
+          "XMLNamespace": "root namespace of the custom XML parts this editor can change",
+          "XSNLocation": "path to the form template file that provides the editing surface"
+        },
+        "defaultPropertyEditorNamespace": "names the editor shown by default; when absent or unmatched, the host may show core properties instead",
+        "showOnOpen": "true asks for the editing surface to appear when the document opens; any other value, or absence, means it does not"
+      },
+      "viewer_relevance": "Match the default editor to an XMLNamespace entry before showing it. Without a match, fall back to core properties rather than an unrelated form.",
+      "provenance": [
+        { "spec": "MS-OE376", "ref": "§3.5.3 Custom Document Information Panel; §3.5.3.1 Custom Document Information Panel Schema; §3.5.3.1.1.1 customPropertyEditor; §3.5.3.1.1.3 defaultPropertyEditorNamespace; §3.5.3.1.1.4 showOnOpen" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ooxml.oe376.customxml.customXsnPart",
+      "kind": "content-model",
+      "subject": ["customXsn", "cached", "openByDefault", "xsnLocation", "xsnScope"],
+      "value": {
+        "storage": "a custom XML data storage part with the customXsn root",
+        "children": ["cached", "openByDefault", "xsnLocation", "xsnScope"],
+        "cached": "true means the form template named by xsnLocation must not be used to edit the properties in this document",
+        "openByDefault": "true asks for the editing surface to appear right after the document opens; any other value, or absence, means no surface",
+        "xsnLocation": "location of the form template used for editing",
+        "xsnScope": "base path used to resolve relative references inside the form template"
+      },
+      "viewer_relevance": "Check cached before loading the template. A true value means the document must not use that template for editing, even when a location is present.",
+      "provenance": [
+        { "spec": "MS-OE376", "ref": "§3.5.4 Custom XSN; §3.5.4.1 Custom XSN Schema; §3.5.4.1.1.1 cached; §3.5.4.1.1.3 openByDefault; §3.5.4.1.1.4 xsnLocation; §3.5.4.1.1.5 xsnScope" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ooxml.oe376.customxml.longPropertiesPart",
+      "kind": "content-model",
+      "subject": ["LongProperties", "LongProp", "name"],
+      "value": {
+        "storage": "a custom XML data storage part with the LongProperties root",
+        "namespace_label": "long properties namespace of the Office 2006 family",
+        "LongProp": {
+          "attribute": "name, the custom property the value belongs to",
+          "body": "full text of a custom server property longer than 255 characters"
+        },
+        "reconciliation": "when the first 255 characters match the same-named custom property, the LongProp text is the full value; when they differ, the custom property holds the newer value and wins",
+        "purpose": "keeps long values intact across binary round trips, which truncate them"
+      },
+      "viewer_relevance": "Prefer the custom property's value whenever its first 255 characters disagree with LongProp, because the user has edited it since the long copy was written.",
+      "provenance": [
+        { "spec": "MS-OE376", "ref": "§3.5.5 Long Properties; §3.5.5.1 Long Properties Schema; §3.5.5.1.1.1 LongProp; §3.5.5.1.1.2 LongProperties" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ooxml.oe376.activex.ocxAndPropertyElements",
+      "kind": "element-type",
+      "subject": ["ocx", "ocxPr", "classid", "persistence", "name", "value"],
+      "value": {
+        "ocx": {
+          "attributes": {
+            "classid": "braced class identifier of the ActiveX control",
+            "persistence": "one of the persistence methods",
+            "id": "relationship to a binary control part, used with the storage and stream methods"
+          },
+          "children": "ocxPr entries when the property-bag method is used",
+          "excludes": "placement and container-specific extended properties"
+        },
+        "ocxPr": {
+          "attributes": {
+            "name": "property name, unique within its collection",
+            "value": "property value stored as a string, converted from the control's variant type; permitted only when no font or picture child is present"
+          },
+          "children": ["font", "picture"]
+        },
+        "control_key_string": "a key string the control's class factory reports, stored as an attribute of ocx"
+      },
+      "viewer_relevance": "Read the ocx properties from its ocxPr children when the property-bag method is used. A binary-persisted control keeps its state in the related part instead, so there are no property children to read.",
+      "provenance": [
+        { "spec": "MS-OE376", "ref": "§3.6.1.2 ocx (ActiveX Control Data); §3.6.1.3 ocxPr (Object Property)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ooxml.oe376.activex.persistenceModes",
+      "kind": "value-space",
+      "subject": ["ST_Persistence", "persistPropertyBag", "persistStorage", "persistStream", "persistStreamInit"],
+      "value": {
+        "simple_type_base": "string",
+        "persistPropertyBag": {
+          "interface": "property bag persistence",
+          "requirement": "the element must have ocxPr children carrying its properties"
+        },
+        "persistStorage": {
+          "interface": "storage persistence",
+          "requirement": "the id attribute must point to a binary relationship holding the state"
+        },
+        "persistStream": {
+          "interface": "stream persistence",
+          "requirement": "the id attribute must point to a binary relationship holding the state"
+        },
+        "persistStreamInit": {
+          "interface": "stream persistence with initialization",
+          "requirement": "the id attribute must point to a binary relationship holding the state"
+        }
+      },
+      "viewer_relevance": "Choose the reading path from the persistence value first: property-bag values come from child elements, while the three binary methods come from the related part.",
+      "provenance": [
+        { "spec": "MS-OE376", "ref": "§3.6.2.1 ST_Persistence (Control Persistence Attribute Contents)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ooxml.oe376.activex.fontAndPictureObjects",
+      "kind": "element-type",
+      "subject": ["font", "picture", "StdFont", "StdPicture"],
+      "value": {
+        "font": {
+          "meaning": "standard COM font object held in a property bag",
+          "attributes": ["persistence", "id, a relationship to the binary font data"],
+          "children": "ocxPr entries for properties such as Name, Size, Charset, Weight, Underline, Italic, and Strikethrough"
+        },
+        "picture": {
+          "meaning": "standard COM picture object held in a property bag",
+          "attributes": ["id, a relationship to the binary picture data"],
+          "persistence": "saved through the object interface for persisting data"
+        },
+        "reference_documents": "Office forms binary format sections describing StdFont and StdPicture"
+      },
+      "viewer_relevance": "A font or picture inside a control is a nested object. Read its properties from the child entries, or follow its relationship to the binary data, and keep it attached to the enclosing ocxPr.",
+      "provenance": [
+        { "spec": "MS-OE376", "ref": "§3.6.1.1 font (Standard COM Font Object); §3.6.1.4 picture (Standard COM Picture Object)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ooxml.oe376.signature.setupAndVisualElements",
+      "kind": "element-type",
+      "subject": ["SetupID", "SignatureImage", "SignatureText", "SignatureComments", "SignatureType"],
+      "value": {
+        "SetupID": "braced GUID that matches the GUID of the signature line in the document body",
+        "SignatureImage": "image shown for the signature",
+        "SignatureText": "text of the signature, up to 100 characters",
+        "SignatureComments": "comment on the signature, up to 255 characters",
+        "SignatureType": {
+          "1": "invisible signature with no visible representation",
+          "2": "visible signature line; the signature also needs two extra objects, one for a valid signature image and one for an invalid signature image"
+        }
+      },
+      "viewer_relevance": "For a signature line, match SetupID to the body's signature line before showing it. Look up the valid and invalid images by their reserved object identifiers.",
+      "provenance": [
+        { "spec": "MS-OE376", "ref": "§3.7.1.10 SetupID; §3.7.1.11 SignatureComments; §3.7.1.12 SignatureImage; §3.7.1.17 SignatureText; §3.7.1.18 SignatureType; §3.7.2.5 ST_SignatureType" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ooxml.oe376.signature.environmentElements",
+      "kind": "value-space",
+      "subject": ["ApplicationVersion", "OfficeVersion", "WindowsVersion", "ColorDepth", "HorizontalResolution", "VerticalResolution", "Monitors"],
+      "value": {
+        "ApplicationVersion": "version string of the application that made the signature, up to 64 characters",
+        "OfficeVersion": "version string of the suite that made the signature, up to 64 characters",
+        "WindowsVersion": "version string of the operating system, up to 64 characters",
+        "ColorDepth": "positive integer, color depth of the primary monitor",
+        "HorizontalResolution": "positive integer, horizontal resolution of the primary monitor",
+        "VerticalResolution": "positive integer, vertical resolution of the primary monitor",
+        "Monitors": "positive integer, number of monitors on the machine"
+      },
+      "viewer_relevance": "These fields describe the signing machine, not the viewer. Show them as provenance for the signature, and never treat a mismatch with the viewer's own display as a broken signature.",
+      "provenance": [
+        { "spec": "MS-OE376", "ref": "§3.7.1.1 ApplicationVersion; §3.7.1.2 ColorDepth; §3.7.1.6 HorizontalResolution; §3.7.1.8 Monitors; §3.7.1.9 OfficeVersion; §3.7.1.19 VerticalResolution; §3.7.1.20 WindowsVersion" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ooxml.oe376.signature.providerAndDelegateElements",
+      "kind": "mapping",
+      "subject": ["SignatureProviderId", "SignatureProviderUrl", "SignatureProviderDetails", "ManifestHashAlgorithm", "DelegateSuggestedSigner", "DelegateSuggestedSigner2", "DelegateSuggestedSignerEmail"],
+      "value": {
+        "SignatureProviderId": "braced GUID naming the signature provider; reserved values mark the default Office provider and one further Office provider",
+        "SignatureProviderUrl": "address of the software that produced the signature, up to 2083 characters",
+        "SignatureProviderDetails": {
+          "bitmask": {
+            "0x00000008": "use the Office user interface for the provider",
+            "0x00000010": "use the Office stamp user interface for the provider"
+          }
+        },
+        "ManifestHashAlgorithm": "identifier of the hash algorithm; the Office provider uses the SHA-1 identifier from the XML digital signature family",
+        "DelegateSuggestedSigner": "name of the person the signature was delegated to",
+        "DelegateSuggestedSigner2": "title of that person",
+        "DelegateSuggestedSignerEmail": "e-mail address of that person"
+      },
+      "viewer_relevance": "Combine the provider bitmask with its flags by bitwise OR, and treat the delegate fields as display text only.",
+      "provenance": [
+        { "spec": "MS-OE376", "ref": "§3.7.1.3 DelegateSuggestedSigner; §3.7.1.4 DelegateSuggestedSigner2; §3.7.1.5 DelegateSuggestedSignerEmail; §3.7.1.7 ManifestHashAlgorithm; §3.7.1.14 SignatureProviderDetails; §3.7.1.15 SignatureProviderId; §3.7.1.16 SignatureProviderUrl" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ooxml.oe376.signature.infoV1Root",
+      "kind": "content-model",
+      "subject": ["SignatureInfoV1", "idOfficeObject", "SignatureProperty"],
+      "value": {
+        "reserved_object_identifier": "idOfficeObject is reserved for Office's digital signature",
+        "carrier": "the SignatureProperty child of that object holds one SignatureInfoV1 element",
+        "children": "a flat set of named child elements, grouped in the schema into one required group and one optional group; the grouping is referenced by name in the schema and its membership is not listed in the text",
+        "child_names": ["ApplicationVersion", "ColorDepth", "DelegateSuggestedSigner", "DelegateSuggestedSigner2", "DelegateSuggestedSignerEmail", "HorizontalResolution", "ManifestHashAlgorithm", "Monitors", "OfficeVersion", "SetupID", "SignatureComments", "SignatureImage", "SignatureProviderDetails", "SignatureProviderId", "SignatureProviderUrl", "SignatureText", "SignatureType", "VerticalResolution", "WindowsVersion"]
+      },
+      "viewer_relevance": "Find the signature record through the reserved object identifier first, then the SignatureProperty child. Read each child by name, and do not infer which of them are mandatory from the element list alone.",
+      "provenance": [
+        { "spec": "MS-OE376", "ref": "§3.7 Office Digital Signature; §3.7.1 Elements; §3.7.1.13 SignatureInfoV1 (Office Digital Signature V1 Info)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ooxml.oe376.signature.simpleTypes",
+      "kind": "value-space",
+      "subject": ["ST_PositiveInteger", "ST_SignatureComments", "ST_SignatureProviderUrl", "ST_SignatureText", "ST_SignatureType", "ST_UniqueIdentifierWithBraces", "ST_Version"],
+      "value": {
+        "namespace_label": "Office 2006 digital signature simple types",
+        "ST_PositiveInteger": "int greater than zero",
+        "ST_SignatureComments": "string up to 255 characters",
+        "ST_SignatureProviderUrl": "string up to 2083 characters",
+        "ST_SignatureText": "string up to 100 characters",
+        "ST_SignatureType": "int, limited to the values 1 and 2",
+        "ST_UniqueIdentifierWithBraces": "string in braced 8-4-4-4-12 hexadecimal form; the published pattern also admits an empty value",
+        "ST_Version": "string up to 64 characters"
+      },
+      "viewer_relevance": "Enforce these length and range limits when reading a signature, and clip nothing silently: an out-of-range value marks the signature record as malformed.",
+      "provenance": [
+        { "spec": "MS-OE376", "ref": "§3.7.2.1 ST_PositiveInteger; §3.7.2.2 ST_SignatureComments; §3.7.2.3 ST_SignatureProviderUrl; §3.7.2.4 ST_SignatureText; §3.7.2.5 ST_SignatureType; §3.7.2.6 ST_UniqueIdentifierWithBraces; §3.7.2.7 ST_Version" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ooxml.oe376.equation.xmlWrapperFormat",
+      "kind": "content-model",
+      "subject": ["equationXml", "shape", "oMathPara", "oMath", "p", "wordDocument"],
+      "value": {
+        "carrier": "an equationXml attribute on the shape element of a picture that stands in for an equation in older Word versions",
+        "payload": "a complete Word 2003 XML document, escaped for use inside an attribute value",
+        "document_limits": ["no comments, headers, footers, endnotes, footnotes, or text boxes", "exactly one paragraph element"],
+        "paragraph_content": "exactly one oMathPara, which holds exactly one oMath element",
+        "allowed_namespaces": "any Office Open XML Math content, plus the Word 2003 XML elements listed for containment, and no markup from other Office Open XML namespaces"
+      },
+      "viewer_relevance": "Parse equationXml as XML before you use it. A document that breaks one of the limits is not a usable equation payload, so fall back to the picture.",
+      "provenance": [
+        { "spec": "MS-OE376", "ref": "§3.8.1 Introduction; §3.8.2 Basic Format" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ooxml.oe376.equation.containmentRules",
+      "kind": "content-model",
+      "subject": ["oMathPara", "oMath", "hlink", "AML content", "r"],
+      "value": {
+        "oMathPara_containment": "the Word 2003 XML paragraph holds a single oMathPara, which holds a single oMath",
+        "reading_modes": {
+          "math_only": "keep just the math-namespace children and discard all other markup; font color and bookmarks disappear from the result",
+          "full": "read every element, keeping Word 2003 formatting and bookmarks alongside the math"
+        },
+        "hlink_and_AML_content": "each of these can contain an unbounded set of math runs, math functions, and math objects, such as acc, bar, borderBox, box, d, eqArr, f, func, groupChr, limLow, limUpp, m, nary, phant, r, rad, sPre, sSub, sSubSup, and sSup"
+      },
+      "viewer_relevance": "Choose math-only reading for layout and full reading for a faithful copy with bookmarks and color. Both modes start from the same oMath tree.",
+      "provenance": [
+        { "spec": "MS-OE376", "ref": "§3.8.3 Reading the equationXml attribute; §3.8.3.2 Containment of the oMathPara element; §3.8.3.3 Containment of Math runs and Math functions and objects" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ooxml.oe376.equation.mathWord2003Interleaving",
+      "kind": "content-model",
+      "subject": ["ctrlPr", "oMath", "deg", "den", "e", "fName", "lim", "num", "sub", "sup", "r", "rPr"],
+      "value": {
+        "ctrlPr": "may contain an AML annotation element or a Word 2003 rPr element",
+        "math_arguments": {
+          "elements": ["oMath", "deg", "den", "e", "fName", "lim", "num", "sub", "sup"],
+          "allowed_children": ["foreign XML from namespaces other than Word 2003", "AML annotation", "Word 2003 hlink", "Word 2003 permEnd", "Word 2003 permStart"],
+          "order": "foreign and annotation children sit after any argPr child and before any ctrlPr child of the same argument"
+        },
+        "math_run_r": {
+          "word_2003_children": ["one rPr", "fldChar", "noBreakHyphen", "pgNum", "pict"],
+          "order_with_math_rPr": "the Office Open XML Math rPr comes before the Word 2003 rPr when both are present"
+        }
+      },
+      "viewer_relevance": "Keep the child order inside math arguments, since argPr and ctrlPr have fixed positions relative to the foreign children. Read run formatting from the Word 2003 rPr after the math rPr.",
+      "provenance": [
+        { "spec": "MS-OE376", "ref": "§3.8.4.1 Control Properties; §3.8.4.2 oMath and Math Arguments; §3.8.4.3 Math Run" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ooxml.oe376.equation.wordLimitations",
+      "kind": "invariant",
+      "subject": ["rStyle", "pict", "QUOTE field", "AML annotation"],
+      "value": {
+        "character_styles": "ignored when Word converts equationXml to Office Open XML Math",
+        "pict_elements": "Word cannot recover the equation when the payload includes a Word 2003 pict element",
+        "quote_field_bookmarks": "when the picture sits inside a QUOTE field, bookmarks written as AML annotations are lost on recovery"
+      },
+      "viewer_relevance": "Treat a pict element inside equationXml as a reason to use the image rather than the recovered equation. Do not expect bookmarks to survive a QUOTE field round trip.",
+      "provenance": [
+        { "spec": "MS-OE376", "ref": "§3.8.5 Limitations in Word" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ooxml.oe376.simpleTypes.fractionMacroObjectIds",
+      "kind": "value-space",
+      "subject": ["ST_Fraction", "ST_Macro", "ST_ObjID", "ST_ObjIDRef"],
+      "value": {
+        "ST_Fraction": {
+          "forms": [
+            "a decimal in the range from -32768 to 32767",
+            "an integer followed by the letter f, where 65536 equals one, with integers from -2147483648 to 2147418112",
+            "the same integer form with the suffix fd, used for angles"
+          ]
+        },
+        "ST_Macro": "name following the same grammar as a defined name, from 0 to 256 characters",
+        "ST_ObjID": {
+          "forms": ["an object name", "a shape ID number as described by ST_SpId"],
+          "object_name_rules": "not a number, unique among shapes in the same scope, must not be an embedded object in Excel or Word, with non-ASCII characters written as escaped Unicode code points, and at most 255 characters"
+        },
+        "ST_ObjIDRef": "optional leading hash followed by an object ID number or object name"
+      },
+      "viewer_relevance": "Decode the fraction form by suffix first, then divide by 65536 for the f forms. For object references, strip the leading hash and then match a shape ID or name within the current scope.",
+      "provenance": [
+        { "spec": "MS-OE376", "ref": "§3.9.1 ST_Fraction; §3.9.2 ST_Macro; §3.9.3 ST_ObjID; §3.9.4 ST_ObjIDRef" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ooxml.oe376.simpleTypes.shapeTypeAndShapeId",
+      "kind": "value-space",
+      "subject": ["ST_ShapeType", "ST_SpId", "shapetype", "shape"],
+      "value": {
+        "ST_ShapeType": {
+          "range": "integers from 0 to 202",
+          "named_values": "0 is a user-defined shape, 1 a rectangle, 2 a rounded rectangle, 3 an ellipse, 4 a diamond, and further values name arrows, stars, callouts, and similar shapes up to 202"
+        },
+        "ST_SpId": {
+          "pattern": "the text prefix followed by one character and a number; the character is t or m for shapetype and s for a shape, or s or i for an inline shape in Word",
+          "numbering": "IDs start at 1025, and each cluster holds 1024 values",
+          "number_range": "from 1 to 268435456",
+          "escaping": "contains no numeric character references",
+          "stability": "Office does not promise that a loaded shape ID survives a save"
+        }
+      },
+      "viewer_relevance": "Parse the shape ID prefix before the number, and keep the cluster scope in mind when you resolve the same ID in two slides or sheets.",
+      "provenance": [
+        { "spec": "MS-OE376", "ref": "§3.9.5 ST_ShapeType (Shape Type); §3.9.6 ST_SpId (Shape ID Type)" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

@@ -1,0 +1,248 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "opc-abstract-package-vocabulary",
+  "facts": [
+    {
+      "id": "opc.vocab.byteAndStream",
+      "kind": "packaging",
+      "subject": ["byte", "stream"],
+      "value": {
+        "byte": "a fixed unit of eight bits",
+        "stream": "a linearly ordered sequence of bytes"
+      },
+      "viewer_relevance": "Physical OPC payloads are read as byte streams before XML or media decoding.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §3.1.1 byte, §3.1.2 stream" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.vocab.part",
+      "kind": "packaging",
+      "subject": ["part"],
+      "value": {
+        "composition": "one labeled byte stream, one media type, and shared metadata fields",
+        "granularity": "smallest individually addressable payload inside a package"
+      },
+      "viewer_relevance": "Every addressable document fragment in OPC is a part; look up its media type before choosing a parser.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §3.2.1 part" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.vocab.abstractPackage",
+      "kind": "packaging",
+      "subject": ["abstract package"],
+      "value": {
+        "holds": "a collection of parts and relationships",
+        "purpose": "aggregate document components without prescribing a file format"
+      },
+      "viewer_relevance": "Treat the ZIP container as one serialization of this logical object, not the model itself.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §3.2.2 abstract package" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.vocab.relationshipKinds",
+      "kind": "packaging",
+      "subject": ["relationship", "package relationship", "part relationship"],
+      "value": {
+        "relationship": "either a package relationship or a part relationship",
+        "package_relationship": "links the package itself to an internal part or to an external resource",
+        "part_relationship": "links one part to another internal part or to an external resource"
+      },
+      "viewer_relevance": "Package-level links live in the root relationships part; part-level links sit beside the source part.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §3.2.3 relationship, §3.2.4 package relationship, §3.2.5 part relationship" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.vocab.relationshipEndpoints",
+      "kind": "packaging",
+      "subject": ["source", "target"],
+      "value": {
+        "source": "the part or package where a relationship originates",
+        "target": "the part or external resource the relationship points at"
+      },
+      "viewer_relevance": "Resolve targets relative to the source part URI unless target mode is External.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §3.2.6 source, §3.2.7 target" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.vocab.relationshipType",
+      "kind": "packaging",
+      "subject": ["relationship type"],
+      "value": {
+        "form": "an absolute IRI that names the semantic role of a relationship",
+        "usage": "consumers match Type to decide which part to open next"
+      },
+      "viewer_relevance": "Never infer part roles from path alone; follow Relationship Type values.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §3.2.8 relationship type" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.vocab.relationshipsPart",
+      "kind": "packaging",
+      "subject": ["Relationships part"],
+      "value": {
+        "content": "XML enumerating relationships for a package or for one part",
+        "placement": "reserved naming pattern under each part directory"
+      },
+      "viewer_relevance": "Parse .rels parts before loading arbitrary XML payloads they reference.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §3.2.9 Relationships part" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.vocab.abstractPackageModel",
+      "kind": "packaging",
+      "subject": ["abstract package model"],
+      "value": "the definitional framework that specifies what abstract packages contain and how parts and relationships interact",
+      "viewer_relevance": "Conformance checks apply to this model even when the on-disk ZIP layout looks unfamiliar.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §3.2.10 abstract package model" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.vocab.growthHint",
+      "kind": "packaging",
+      "subject": ["growth hint"],
+      "value": {
+        "meaning": "a suggested number of bytes to reserve so a part can grow in place",
+        "consumer": "optional metadata for writers; readers may ignore it"
+      },
+      "viewer_relevance": "Do not assume part size equals compressed ZIP size when a growth hint is present.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §3.2.11 growth hint" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.vocab.packSchemeAndIri",
+      "kind": "packaging",
+      "subject": ["pack scheme", "pack IRI"],
+      "value": {
+        "pack_scheme": "a URI scheme for addressing parts inside a package uniformly",
+        "pack_iri": "an IRI that conforms to the pack scheme"
+      },
+      "viewer_relevance": "Internal hyperlinks and some relationship targets use pack IRIs instead of relative paths.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §3.2.12 pack scheme, §3.2.13 pack IRI" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.vocab.partName",
+      "kind": "packaging",
+      "subject": ["part name"],
+      "value": {
+        "uniqueness": "identifies exactly one part within a package",
+        "syntax": "governed separately by part-name rules in the abstract model clause"
+      },
+      "viewer_relevance": "Media-type overrides and relationship targets key off the part name string.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §3.2.14 part name" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.vocab.relationshipIdentifier",
+      "kind": "packaging",
+      "subject": ["relationship identifier"],
+      "value": {
+        "charset": "XML Name characters",
+        "scope": "unique among relationships sharing the same source"
+      },
+      "viewer_relevance": "Manifest signatures and content controls reference relationships by this Id token.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §3.2.15 relationship identifier" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.vocab.targetMode",
+      "kind": "packaging",
+      "subject": ["target mode"],
+      "value": "declares how to resolve a relationship target reference (internal part vs external resource)",
+      "viewer_relevance": "External targets are not fetched from inside the package ZIP.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §3.2.16 target mode" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.vocab.i18nSegment",
+      "kind": "packaging",
+      "subject": ["I18N segment"],
+      "value": {
+        "definition": "a Unicode substring embedded in a part name",
+        "constraints": "additional restrictions apply where part names are validated"
+      },
+      "viewer_relevance": "Normalize and compare part names with the same rules used for ASCII segments.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §3.2.17 I18N segment" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.vocab.abstractGraph",
+      "kind": "content-model",
+      "subject": ["abstract package graph"],
+      "value": {
+        "nodes": "parts",
+        "edges": "relationships typed by relationship type IRIs",
+        "roots": "package-level relationships plus each part's own relationship set"
+      },
+      "viewer_relevance": "Walk package → officeDocument, then part-local .rels to discover images, styles, and metadata.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §3.2 abstract package model, §5 Overview" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.vocab.opcConformanceClass",
+      "kind": "invariant",
+      "subject": ["OPC conformance class"],
+      "value": {
+        "requirement": "obey all syntactic constraints in Part 2",
+        "nature": "purely syntactic; it does not guarantee application-level validity"
+      },
+      "viewer_relevance": "A well-formed ZIP can still fail OPC if part names, content types, or relationships break syntax rules.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §4 Conformance" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.vocab.packageImplementer",
+      "kind": "packaging",
+      "subject": ["package implementer"],
+      "value": "software that performs physical input-output on packages according to Part 2 requirements",
+      "viewer_relevance": "Viewers that only read ZIPs still must honor abstract relationship and typing rules.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §3.5.1 package implementer" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.vocab.corePropertyTerm",
+      "kind": "packaging",
+      "subject": ["core property"],
+      "value": "a metadata field attached to the package as a whole (not to an individual document element)",
+      "viewer_relevance": "Core properties live in dedicated docProps parts discovered via package relationships.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §3.6.1 core property" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

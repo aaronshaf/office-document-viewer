@@ -1,0 +1,443 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "ooxml-oe376-app-parts-formulas",
+  "facts": [
+    {
+      "id": "ooxml.oe376.wordAttachedToolbarsPart",
+      "kind": "packaging",
+      "subject": ["attachedToolbars", "keyMapCustomizations"],
+      "value": {
+        "content_type": "vendor binary type for Word attached toolbars",
+        "root_element": "none, the part is binary",
+        "count": "zero or one per package",
+        "link": "the target of a relationship held by the Customizations part",
+        "location": "must sit inside the package that holds the relationship to it",
+        "outgoing_relationships": "none"
+      },
+      "viewer_relevance": "Toolbar layouts are binary. Reach the blob only through the toolbar data reference in the customizations part, and do not search for it by filename.",
+      "provenance": [
+        { "spec": "MS-OE376", "ref": "§3.1.1.1 Word Attached Toolbars Part" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ooxml.oe376.wordCustomizationsPart",
+      "kind": "packaging",
+      "subject": ["tcg", "Customizations part", "Main Document part", "Glossary Document part"],
+      "value": {
+        "content_type": "XML keyboard and toolbar customization type",
+        "root_element": "tcg",
+        "count": "at most two per package, one reached from the main document and one from the glossary document",
+        "permitted_relationships": ["Word attached toolbars part"],
+        "other_relationships": "none to any other standard part"
+      },
+      "viewer_relevance": "Each document part that carries customizations has its own tcg root. Keep the main-document set and the glossary set apart, because a key map in one does not apply to the other.",
+      "provenance": [
+        { "spec": "MS-OE376", "ref": "§3.1.1.2 Customizations Part" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ooxml.oe376.wordMailMergeRecipientDataPart",
+      "kind": "packaging",
+      "subject": ["recipients", "Mail Merge Recipient Data part", "Document Settings part"],
+      "value": {
+        "content_types": [
+          "standard office-document XML type for mail merge recipient data",
+          "Word vendor XML type for mail merge recipient data"
+        ],
+        "root_element": "recipients",
+        "root_namespace_labels": [
+          "WordprocessingML main namespace",
+          "Word 2006 WordML namespace"
+        ],
+        "count": "at most one per package",
+        "link": "a direct entry in the relationship file of the Document Settings part, pointing at this part",
+        "location": "internal to the package",
+        "outgoing_relationships": "none to any standard part"
+      },
+      "viewer_relevance": "Accept either content type, because both carry the same recipients tree. Which root namespace appears depends on the writer that produced the part, so match on the element name rather than on the namespace.",
+      "provenance": [
+        { "spec": "MS-OE376", "ref": "§3.1.1.3 Mail Merge Recipient Data Part" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ooxml.oe376.wordTcgSchemaTree",
+      "kind": "content-model",
+      "subject": ["tcg", "keymaps", "keymapsBad", "toolbars", "acds", "toolbarData", "acdManifest"],
+      "value": {
+        "tcg_children_in_order": {
+          "keymaps": "0..1",
+          "keymapsBad": "0..1",
+          "toolbars": "0..1",
+          "acds": "0..1"
+        },
+        "toolbars_children_in_order": {
+          "acdManifest": "0..1",
+          "toolbarData": "0..1"
+        },
+        "toolbarData_attribute": "a relationship identifier, resolved through the relationships of the part that holds the tcg element"
+      },
+      "viewer_relevance": "Walk the tcg children in their fixed order. Resolve the toolbar data identifier through the relationship file of the customizations part, which yields the binary attached toolbars blob.",
+      "provenance": [
+        { "spec": "MS-OE376", "ref": "§3.1.2.1.1.12 tcg; §3.1.2.1.1.13 toolbarData; §3.1.2.1.1.14 toolbars" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ooxml.oe376.wordKeymapEntrySchema",
+      "kind": "attributes",
+      "subject": ["keymap", "keymaps", "keymapsBad"],
+      "value": {
+        "keymap_attributes": {
+          "kcmPrimary": "first key combination as a four-digit hex value: the high byte holds modifier flags and the low byte holds the virtual key code",
+          "kcmSecondary": "optional second key combination; the sequence fires only after both combinations are pressed in order",
+          "chmPrimary": "first character-based combination: modifier byte plus the ASCII character",
+          "chmSecondary": "optional second character-based combination",
+          "mask": "on/off flag; when on, a built-in mapping is blocked and any child action is ignored"
+        },
+        "modifier_bits_from_least_significant": ["Shift", "Control", "Alt", "Command"],
+        "action_child": "exactly one action element, unless mask is on",
+        "container_rule": "keymaps holds mappings the current keyboard can express; keymapsBad holds mappings it cannot. Writers move each entry to the container that matches the keyboard at save time"
+      },
+      "viewer_relevance": "Decide the container by the current keyboard, not by where the entry was found. A masked built-in mapping has no action, so skip its child element.",
+      "provenance": [
+        { "spec": "MS-OE376", "ref": "§3.1.2.1.1.8 keymap; §3.1.2.1.1.9 keymaps; §3.1.2.1.1.10 keymapsBad" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ooxml.oe376.wordKeymapActionChoices",
+      "kind": "element-type",
+      "subject": ["keymap", "fci", "macro", "wch", "wll", "acd"],
+      "value": {
+        "fci": {
+          "attributes": ["fciName", "fciIndex", "swArg"],
+          "fciName": "friendly name of a fixed command; preferred on write",
+          "fciIndex": "two-byte hex index of the same fixed command",
+          "swArg": "optional hex numeric argument",
+          "precedence": "fciName wins when both name and index are given"
+        },
+        "macro": {"attributes": ["macroName"], "effect": "runs a named macro"},
+        "wch": {"attributes": ["val"], "val": "eight hex digits encoding four bytes of Unicode", "effect": "inserts one character into the document"},
+        "wll": {"attributes": ["macroName"], "effect": "runs a macro from a legacy Word add-in library"},
+        "acd": {"attributes": ["acdName"], "effect": "runs an allocated command declared elsewhere in the same part"}
+      },
+      "viewer_relevance": "Dispatch on the single action child. A fixed command reached by name needs the name table from the fixed command list, and the index is only a fallback.",
+      "provenance": [
+        { "spec": "MS-OE376", "ref": "§3.1.2.1.1.7 fci; §3.1.2.1.1.11 macro; §3.1.2.1.1.15 wch; §3.1.2.1.1.16 wll; §3.1.2.1.1.2 acd; §3.1.2.1.2 Fixed Commands" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ooxml.oe376.wordAllocatedCommands",
+      "kind": "content-model",
+      "subject": ["acds", "acd", "acdManifest", "acdEntry"],
+      "value": {
+        "acds": "one or more acd children under tcg",
+        "acd_attributes": {
+          "acdName": "friendly name used by key map acd entries",
+          "argValue": "Base64-encoded argument; only the first 510 decoded bytes are used; empty when absent",
+          "fciBasedOn": "fixed command name the allocated command wraps; takes precedence over fciIndexBasedOn",
+          "fciIndexBasedOn": "index alternative to fciBasedOn"
+        },
+        "acdManifest": "one or more acdEntry children under toolbars",
+        "acdEntry_rule": "the position of each entry is its numeric index in the binary toolbar blob, and the entry names the allocated command at that index",
+        "naming_on_write": "Word renumbers allocated commands as acd0, acd1, and so on"
+      },
+      "viewer_relevance": "Build the index-to-name table from the acdManifest order before reading the binary toolbar data, because the binary side refers to allocated commands by number.",
+      "provenance": [
+        { "spec": "MS-OE376", "ref": "§3.1.2.1.1.1 acd; §3.1.2.1.1.3 acdEntry; §3.1.2.1.1.4 acdManifest; §3.1.2.1.1.5 acds" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ooxml.oe376.wordMailMergeRecipientSchema",
+      "kind": "content-model",
+      "subject": ["recipients", "recipientData", "active", "hash"],
+      "value": {
+        "recipients": "root holding repeated recipientData children",
+        "recipientData": {
+          "children": ["active (optional)", "hash"],
+          "use": "records the inclusion state of one data-source record, identified by its hash"
+        },
+        "active": {
+          "attribute": "val, a boolean",
+          "default_when_omitted": "true, so the record is merged",
+          "meaning_when_false": "the record is left out of the merged document"
+        },
+        "hash": {
+          "attribute": "val, a decimal integer",
+          "meaning": "identifies the record regardless of its position in the data source"
+        }
+      },
+      "viewer_relevance": "Match each recipientData to a record by its hash, never by index, since records can be added or removed. A record with no entry or no active flag is merged.",
+      "provenance": [
+        { "spec": "MS-OE376", "ref": "§3.1.2.2.1.2 recipientData; §3.1.2.2.1.3 recipients; §3.1.2.1.1.6 active; §3.1.2.2.1.1 hash" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ooxml.oe376.wordMailMergeHashAlgorithm",
+      "kind": "behavior",
+      "subject": ["hash", "recipientData", "data source record"],
+      "value": {
+        "multiplier": 131,
+        "reduction_prime": 4294967291,
+        "reduction_rule": "after each step, if the running value has reached the prime, subtract the prime once; this is a single conditional subtraction, not a full remainder",
+        "arithmetic": "signed 32-bit",
+        "per_column_text": "fold each UTF-16 code unit of the column text into a running value using the multiplier and the reduction rule, and report the result for the column",
+        "per_record": "start from zero and fold in each non-zero column result with the same step, in column order",
+        "result": "the record hash written in the hash element"
+      },
+      "viewer_relevance": "Recompute the hash from the record's columns when you must match a recipient entry to a record that moved in the data source. A column whose hash is zero contributes nothing.",
+      "provenance": [
+        { "spec": "MS-OE376", "ref": "§3.1.2.2.1.1 hash (Hash Code for Record)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ooxml.oe376.wordKeyboardSimpleTypes",
+      "kind": "value-space",
+      "subject": ["ST_DecimalNumber", "ST_LongHexNumber", "ST_ShortHexNumber", "ST_OnOff", "ST_String"],
+      "value": {
+        "namespace_label": "Word 2006 WordML simple types",
+        "ST_DecimalNumber": "signed whole number in the int range",
+        "ST_LongHexNumber": "exactly eight hexadecimal digits",
+        "ST_ShortHexNumber": "exactly four hexadecimal digits",
+        "ST_OnOff": "on, 1, or true switches the property on; off, 0, or false switches it off",
+        "ST_String": "unrestricted string whose meaning comes from the owning element"
+      },
+      "viewer_relevance": "Parse the hex fields with fixed widths: four digits for keymap masks and modifier pairs, and eight digits for a Unicode character inserted by wch.",
+      "provenance": [
+        { "spec": "MS-OE376", "ref": "§3.1.2.3.1 ST_DecimalNumber; §3.1.2.3.2 ST_LongHexNumber; §3.1.2.3.3 ST_OnOff; §3.1.2.3.4 ST_ShortHexNumber; §3.1.2.3.5 ST_String" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ooxml.oe376.excelAttachedToolbarsAndSortMapParts",
+      "kind": "packaging",
+      "subject": ["attachedToolbars", "wsSortMap", "Workbook part", "Worksheet part"],
+      "value": {
+        "attached_toolbars": {
+          "content_type": "vendor binary type for Excel attached toolbars",
+          "count": "at most one per package",
+          "link": "the target of a relationship from the Workbook part",
+          "internal_structure": "the binary workbook customization records of the Excel 97-2003 binary format"
+        },
+        "worksheet_sort_map": {
+          "content_type": "XML vendor type for worksheet sort maps",
+          "root_element": "worksheetSortMap",
+          "root_namespace_label": "Excel 2006 main namespace",
+          "count": "zero or one per worksheet",
+          "link": "the target of a relationship from the Worksheet part",
+          "outgoing_relationships": "none"
+        }
+      },
+      "viewer_relevance": "The attached toolbars blob is binary and belongs to the workbook, while the sort map belongs to one worksheet. Attach each to the part that owns it.",
+      "provenance": [
+        { "spec": "MS-OE376", "ref": "§3.2.1.1 Excel Attached Toolbars Part; §3.2.1.2 Worksheet Sort Map Part" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ooxml.oe376.excelSortMapSchema",
+      "kind": "content-model",
+      "subject": ["worksheetSortMap", "rowSortMap", "colSortMap", "row", "col", "ST_SortMapCount"],
+      "value": {
+        "worksheetSortMap": "optional rowSortMap followed by optional colSortMap",
+        "rowSortMap": {
+          "attributes": ["ref, a cell range", "count, defaults to 20"],
+          "children": "one or more row entries"
+        },
+        "colSortMap": {
+          "attributes": ["ref, a cell range", "count, defaults to 20"],
+          "children": "one or more col entries"
+        },
+        "row_and_col_entries": {
+          "attributes": ["newVal, an unsigned integer", "oldVal, an unsigned integer"],
+          "bound_for_row": "both values below 1048576",
+          "bound_for_col": "both values below 16384"
+        },
+        "ST_SortMapCount": "unsigned integer capped at 536870910",
+        "count_rule": "must equal the number of entries in its map"
+      },
+      "viewer_relevance": "Check the count attribute against the entry total before applying a map, and reject entries whose indices fall outside the bounds for their axis.",
+      "provenance": [
+        { "spec": "MS-OE376", "ref": "§3.2.2.1.5 worksheetSortMap; §3.2.2.1.4 rowSortMap; §3.2.2.1.2 colSortMap; §3.2.2.1.3 row; §3.2.2.1.1 col; §3.2.2.2.1 ST_SortMapCount" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ooxml.oe376.excelSortMapSemantics",
+      "kind": "behavior",
+      "subject": ["rowSortMap", "colSortMap", "shared workbook", "revision information"],
+      "value": {
+        "purpose": "lets a shared workbook re-point the cells and formulas that depended on a sort when revision information is applied",
+        "row_map": "recorded for a sort that runs top to bottom or bottom to top",
+        "column_map": "recorded for a sort that runs left to right or right to left",
+        "entry_reading": "an entry states that the item formerly at oldVal now sits at newVal; indices are zero-based",
+        "scope": "one sort map per worksheet, written by Excel 2007 SP1 and later"
+      },
+      "viewer_relevance": "Apply the map to references in a shared workbook and not to the cell values on their own. Use zero-based indices, so the first row is zero.",
+      "provenance": [
+        { "spec": "MS-OE376", "ref": "§3.2.2 Microsoft Office Excel Sortmap; §3.2.2.1 Sortmap Elements" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ooxml.oe376.excelStructureReferenceGrammar",
+      "kind": "content-model",
+      "subject": ["structure reference", "table-name", "#All", "#Data", "#Headers", "#Total Row", "#This Row"],
+      "value": {
+        "form": "an optional table identifier followed by one intra-table reference; a missing table identifier means the table that holds the formula",
+        "table_identifier": "an optional workbook prefix followed by the table name, which must name a table and no other user-defined name",
+        "keywords": ["#All", "#Data", "#Headers", "#Total Row", "#This Row"],
+        "keyword_combinations": "#Headers and #Data may combine, as may #Data and #Total Row; #This Row combines with none of the others",
+        "body_default": "table[] and table[#Data] both cover the body rows, excluding the header and total rows",
+        "column_selection": "a single bracketed column name, or two names joined by a colon for a range of columns",
+        "escapes": "apostrophe, left and right brackets, and hash must be escaped inside column names"
+      },
+      "viewer_relevance": "Resolve the table identifier first, then the keywords, then the column selectors. A #This Row reference is the row-local cell of a named column, which is how a table formula reads its own row.",
+      "provenance": [
+        { "spec": "MS-OE376", "ref": "§3.2.3.1.1 Structure References" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ooxml.oe376.excelCfDvFormulaRestrictions",
+      "kind": "invariant",
+      "subject": ["conditional formatting formula", "data validation formula"],
+      "value": {
+        "conditional_formatting": {
+          "forbidden": ["array constants", "structure references", "union operator", "intersection operator", "3-D references"],
+          "allowed": "A1 references, constants, names, function calls, and the infix operators of the grammar"
+        },
+        "data_validation": {
+          "forbidden": ["array constants", "structure references", "union operator", "intersection operator"],
+          "allowed": "A1 references, constants, names, function calls, and the infix operators of the grammar"
+        }
+      },
+      "viewer_relevance": "Reject a conditional-formatting rule that contains a 3-D reference before evaluating it, since that formula is invalid. Data validation has no such 3-D restriction, so do not copy the conditional-formatting check over to it.",
+      "provenance": [
+        { "spec": "MS-OE376", "ref": "§3.2.3.1.2 Conditional Formatting Formulas; §3.2.3.1.3 Data Validation Formulas" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ooxml.oe376.excelNameChartR1C1OleFormulas",
+      "kind": "invariant",
+      "subject": ["name formula", "external name formula", "chart formula", "R1C1 formula", "OLE link formula", "oleItem"],
+      "value": {
+        "name_formula": "a name that aliases a formula must hold only 3-D references",
+        "external_name_formula": "an optional equals sign, then a same-book sheet prefix with an A1 reference; the error constant for a broken external reference is also allowed",
+        "chart_formula": "either one 3-D reference or one constant; a series list is a parenthesized, comma-separated set of such references",
+        "R1C1_formula": "every cell reference uses R1C1 style rather than A1 style",
+        "OLE_link_formula": "a name reference to an oleItem in an external link part, whose name is four apostrophe characters after the book prefix"
+      },
+      "viewer_relevance": "Chart series and OLE links both reach data through external parts. Resolve the book prefix to its external link part before reading a value, and read R1C1 references relative to the cell that holds the formula.",
+      "provenance": [
+        { "spec": "MS-OE376", "ref": "§3.2.3.1.4 Name Formulas; §3.2.3.1.5 External Name Formulas; §3.2.3.1.6 Chart formulas; §3.2.3.1.7 R1C1 formulas; §3.2.3.1.9 OLE Link Formulas" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ooxml.oe376.excelPivotFormulaRules",
+      "kind": "invariant",
+      "subject": ["calculated field formula", "calculated item formula", "PivotTable"],
+      "value": {
+        "shared_bans": [
+          "user-defined names",
+          "array constants",
+          "cell references",
+          "structure references",
+          "user-defined functions",
+          "volatile or sheet-dependent worksheet functions such as GETPIVOTDATA, INDEX, OFFSET, INDIRECT, RAND, NOW, TODAY, and CELL"
+        ],
+        "calculated_field_names": "field names defined in the same PivotTable only",
+        "calculated_item_names": "field and item names from the same PivotTable; an item may be written as field name with item name in brackets, or as field name with a position in brackets",
+        "unquoted_invalid_field_names": ["All", "Blank"],
+        "quoting": "names that need quoting use single-quote delimiters, with a doubled quote for an embedded quote"
+      },
+      "viewer_relevance": "Evaluate a pivot formula only against the PivotTable that owns it. A positional item reference follows the current sort order, so it can change when the display changes.",
+      "provenance": [
+        { "spec": "MS-OE376", "ref": "§3.2.3.1.8 Pivot Formulas; §3.2.3.1.8.1 Calculated Field Formulas; §3.2.3.1.8.2 Calculated Item Formulas" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ooxml.oe376.pptLegacyDiagramAndSmartTagParts",
+      "kind": "packaging",
+      "subject": ["Legacy Diagram Text part", "Legacy Diagram Text Info part", "SmartTags part", "VML Drawing part", "Presentation part"],
+      "value": {
+        "legacy_diagram_text": {
+          "count": "one per portion of text inside a legacy diagram",
+          "link": "an explicit relationship from the VML drawing part",
+          "payload": "binary text record of the older PowerPoint binary format"
+        },
+        "legacy_diagram_text_info": {
+          "count": "at most one",
+          "link": "an implicit relationship from the Presentation part",
+          "payload": "binary text styling container of the older PowerPoint binary format"
+        },
+        "smart_tags": {
+          "count": "at most one",
+          "link": "an explicit relationship from the Presentation part",
+          "payload": "binary smart tag store of the older PowerPoint binary format"
+        },
+        "outgoing_relationships": "none for all three"
+      },
+      "viewer_relevance": "Each legacy diagram text portion is tied to one VML drawing, while the styling info and smart tag store are presentation-wide. Read the styling info once for the whole deck.",
+      "provenance": [
+        { "spec": "MS-OE376", "ref": "§3.3.1.1 Legacy Diagram Text part; §3.3.1.2 Legacy Diagram Text Info part; §3.3.1.3 SmartTags part" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ooxml.oe376.sharedEmbeddedControlBinaryPart",
+      "kind": "packaging",
+      "subject": ["Embedded Control Persistence Binary Data part", "Embedded Control Persistence part"],
+      "value": {
+        "content": "opaque binary state written by the control that owns it; the content type decides its internal format",
+        "persistence_methods": ["persistStorage", "persistStream", "persistStreamInit"],
+        "count": "one or more per package",
+        "link": "an explicit relationship from an Embedded Control Persistence part, a worksheet, a handout master, a notes master, a notes slide, a slide, a slide layout, or a slide master",
+        "location": "internal to the package",
+        "outgoing_relationships": "none"
+      },
+      "viewer_relevance": "Treat the binary as opaque. Hand it back to the control named by the owning element together with the persistence method, and do not try to parse it yourself.",
+      "provenance": [
+        { "spec": "MS-OE376", "ref": "§3.4.1.1 Embedded Control Persistence Binary Data Part" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ooxml.oe376.sharedCustomUiParts",
+      "kind": "packaging",
+      "subject": ["Quick Access Toolbar Customizations part", "Ribbon Extensibility part", "customUI"],
+      "value": {
+        "shared_xml": {
+          "content_type": "application/xml",
+          "root_element": "customUI",
+          "root_namespace_label": "Office 2006 custom UI namespace"
+        },
+        "quick_access_toolbar_part": {
+          "count": "at most one, reached from a package-level relationship",
+          "content": "per-user additions to the quick access toolbar, with control identifiers placed under a qat element",
+          "outgoing_relationships": "none"
+        },
+        "ribbon_extensibility_part": {
+          "count": "at most one, reached from a package-level relationship",
+          "content": "ribbon overrides such as tab visibility",
+          "permitted_outgoing": "image parts only"
+        }
+      },
+      "viewer_relevance": "Read both parts through the package-level relationships, and apply the quick access toolbar entries separately from ribbon overrides, since they affect different parts of the interface.",
+      "provenance": [
+        { "spec": "MS-OE376", "ref": "§3.4.1.2 Quick Access Toolbar Customizations Part; §3.4.1.3 Ribbon Extensibility Part" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

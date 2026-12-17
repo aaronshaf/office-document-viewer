@@ -935,6 +935,175 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     notes:
       'Set-level roll-up. OPC content types, a15 signatureLine parsing, and OLE embedded packages are partially inspected; InfoPath customXsn/DIP, ActiveX persistence, macro fraction types, and enforcement of digital signatures are not implemented.',
   },
+  // --- Upstream a02b60b (Waves 27–38). Set-level roll-ups. ---
+  'ecma-wml-paragraphs-rich-formatting.json': {
+    ownerFiles: [`${DOCX}/paragraph.ts`, `${DOCX}/run.ts`, `${DOCX}/body.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'Set-level roll-up (upstream a02b60b). Paragraph/run/text/break/tab/sym/field-run content and pPr/rPr layering are parsed by the DOCX body, paragraph and run parsers; informational chapter-reference facts have no separate code path.',
+  },
+  'ecma-wml-main-story-structure.json': {
+    ownerFiles: [`${DOCX}/body.ts`, `${DOCX}/sections.ts`, `${DOCX}/index.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'Set-level roll-up (upstream a02b60b). w:document/w:body and trailing sectPr are parsed; w:conformance and strict-literal handling are not surfaced.',
+  },
+  'ecma-wml-document-background.json': {
+    ownerFiles: [`${DOCX}/body.ts`, `${DOCX}/index.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'Set-level roll-up (upstream a02b60b). w:background color and displayBackgroundShape are read where present; theme tint/shade resolution and drawing-fill backgrounds are partial.',
+  },
+  'ecma-conformance-document-strict.json': {
+    ownerFiles: [`${OOXML}/mce.ts`, `${CORE}/archive/opc.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'Set-level roll-up. mc:AlternateContent selection and OPC integrity are implemented; Strict vs Transitional validation pipeline (Appendix A schemas) is not run, since ODV is a tolerant consumer.',
+  },
+  'ecma-conformance-application-descriptions.json': {
+    ownerFiles: [`${CORE}/archive/opc.ts`],
+    verificationKind: 'safe-ignore',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'implemented',
+    notes:
+      'Normative statements about application roles and Base/Full descriptions; ODV acts as a viewer consumer that never rejects on non-conformance, so no code path is required.',
+  },
+  'ecma-supporting-ml-drawing.json': {
+    ownerFiles: [`${OOXML}/theme.ts`, `${OOXML}/smartArt.ts`, `${DOCX}/chart.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'Set-level roll-up. Chart, theme and diagram (SmartArt) parts are parsed and rendered; remaining facts are informational pointers and part-role descriptions.',
+  },
+  'ecma-supporting-ml-shared-services.json': {
+    ownerFiles: [`${DOCX}/bibliography.ts`, `${DOCX}/math.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'Set-level roll-up. Bibliography, math and customXml item props are parsed; core/extended/custom file properties are only partly surfaced as metadata.',
+  },
+  'shared-extended-custom-properties.json': {
+    ownerFiles: [`${DOCX}/index.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'Set-level roll-up. docProps/core and app metadata are read for document info; custom properties (vt: variants) are not exposed.',
+  },
+  'shared-variant-types-relationships.json': {
+    ownerFiles: [`${CORE}/archive/opc.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'Set-level roll-up. r:id relationship resolution against .rels is implemented; vt: variant types are not decoded because custom properties are not exposed.',
+  },
+  'opc-abstract-package-vocabulary.json': {
+    ownerFiles: [`${CORE}/archive/opc.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'implemented',
+    notes:
+      'Terminology-level facts (parts, relationships, part names, target modes) realized by the OPC reader in archive/opc.ts.',
+  },
+  'opc-physical-package-vocabulary.json': {
+    ownerFiles: [`${CORE}/archive/zip.ts`, `${CORE}/archive/opc.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'implemented',
+    notes:
+      'ZIP physical mapping (items, case-insensitive names, [Content_Types].xml) is handled by the zip and OPC readers.',
+  },
+  'opc-pack-iri-scheme.json': {
+    ownerFiles: [`${CORE}/archive/opc.ts`],
+    verificationKind: 'safe-ignore',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'implemented',
+    notes:
+      'pack: IRIs are only meaningful for in-package cross references; ODV resolves part-relative targets directly and never dereferences pack: IRIs over a network.',
+  },
+  'opc-pack-iri-resolution.json': {
+    ownerFiles: [`${CORE}/archive/opc.ts`],
+    verificationKind: 'safe-ignore',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'Relative-to-absolute part-name resolution is implemented in opc.ts; the pack: IRI compose/equivalence algorithms are not needed by a viewer.',
+  },
+  'ole2-cfb-binary-layout.json': {
+    ownerFiles: [CFB_ARCHIVE],
+    verificationKind: 'unit-test',
+    verifiedBy: [T_WAVE18F_CFB],
+    implementationStatus: 'partial',
+    notes:
+      'Set-level roll-up. archive/cfb.ts is a bounded MS-CFB v3/v4 reader (sector chains, DIFAT, mini streams, directory tree) covered by wave18f-ole2-cfb.test.ts; red-black balancing and range-lock checks are not enforced.',
+  },
+  'ovba-project-storage-compression.json': {
+    ownerFiles: [CFB_ARCHIVE],
+    verificationKind: 'safe-ignore',
+    verifiedBy: [T_WAVE18F_CFB],
+    implementationStatus: 'unimplemented',
+    notes:
+      'VBA project parsing is out of scope; macros are never executed or decompressed, which is the safe static-viewer posture.',
+  },
+  'ooxml-oe376-app-parts-formulas.json': {
+    ownerFiles: [`${CORE}/archive/opc.ts`],
+    verificationKind: 'safe-ignore',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'unimplemented',
+    notes:
+      'Application-specific extra parts (toolbars, keymaps, mail merge, sort maps, formula grammar) are not rendered by a viewer; parts are skipped safely.',
+  },
+  'ooxml-oe376-customxml-signatures-math.json': {
+    ownerFiles: [`${DOCX}/bibliography.ts`, `${DOCX}/math.ts`],
+    verificationKind: 'safe-ignore',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'customXml item props and OMML math are handled; ActiveX persistence and SignatureInfoV1 are not interpreted.',
+  },
+  'dml-command-monikers-changes.json': {
+    ownerFiles: [`${CORE}/archive/opc.ts`],
+    verificationKind: 'safe-ignore',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'unimplemented',
+    notes:
+      'DrawingML command monikers and change bits describe editing/undo metadata with no rendering effect; ignored safely.',
+  },
+  'dml-odrawxml-part-structures-security.json': {
+    ownerFiles: [`${OOXML}/drawingExtensions.ts`, `${OOXML}/lockedCanvasAndContentParts.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'Set-level roll-up. Integration structures for chart styles, content parts, ink, diagram and picture effects are partly handled; security-consideration facts are satisfied by non-execution.',
+  },
+  'pml-pptx-transitions-media-extensions.json': {
+    ownerFiles: [`${PPTX}/index.ts`, `${OOXML}/presentationShows.ts`, `${OOXML}/animations.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'Set-level roll-up. Transition choice/fallback and media elements are parsed; p14/p15/p159 transition catalog rendering and morph are not fully implemented.',
+  },
+  'pml-pptx-part-extensions-registry.json': {
+    ownerFiles: [`${PPTX}/index.ts`, `${OOXML}/mce.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'Set-level roll-up. ext/@uri GUID carriage and MCE fallback are handled; most registered extension payloads are ignored safely.',
+  },
 };
 
 // ---------------------------------------------------------------------------

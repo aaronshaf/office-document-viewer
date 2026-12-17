@@ -1,0 +1,335 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "shared-variant-types-relationships",
+  "facts": [
+    {
+      "id": "shared.vt.namespace",
+      "kind": "namespace",
+      "subject": ["File Properties Variant Types", "docPropsVTypes"],
+      "value": {
+        "root_namespace": "ooxml officeDocument/docPropsVTypes (PURL-style host; the scheme is omitted here)",
+        "role": "supplies the typed children of custom properties and the vector/blob wrappers used by extended properties",
+        "element_count": "the primer lists 35 variant elements covering scalars, composites, and OLE binary envelopes"
+      },
+      "note": "There is no package part of this namespace; the vocabulary is imported into the extended-properties and custom-properties schemas.",
+      "viewer_relevance": "Dispatch on the child's local name in the variant vocabulary. Do not look for a standalone variant-types part.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §22.4 Variant Types, Annex L.6.2.5 Variant Types, Annex A.6.4" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "shared.vt.signedIntegers",
+      "kind": "element-type",
+      "subject": ["vt:i1", "vt:i2", "vt:i4", "vt:i8", "vt:int"],
+      "value": {
+        "i1": "1-byte signed; xsd:byte",
+        "i2": "2-byte signed; xsd:short",
+        "i4": "4-byte signed; xsd:int",
+        "i8": "8-byte signed; xsd:long",
+        "int": "signed integer alias; also xsd:int, same width as i4"
+      },
+      "note": "int is legal as an array member and as a custom-property child; it is not in ST_VectorBaseType, so a vector cannot use it.",
+      "viewer_relevance": "Parse with the XML Schema widths. Treat i4 and int as interchangeable 32-bit signed values.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §22.4.2.12 i1, §22.4.2.13 i2, §22.4.2.14 i4, §22.4.2.15 i8, §22.4.2.16 int" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "shared.vt.unsignedIntegers",
+      "kind": "element-type",
+      "subject": ["vt:ui1", "vt:ui2", "vt:ui4", "vt:ui8", "vt:uint"],
+      "value": {
+        "ui1": "1-byte unsigned; xsd:unsignedByte",
+        "ui2": "2-byte unsigned; xsd:unsignedShort",
+        "ui4": "4-byte unsigned; xsd:unsignedInt",
+        "ui8": "8-byte unsigned; xsd:unsignedLong",
+        "uint": "unsigned integer alias; also xsd:unsignedInt, same width as ui4"
+      },
+      "note": "uint, like int, is an array member and a custom-property child but not a vector base type.",
+      "viewer_relevance": "Reject a negative lexical form on these elements. Treat ui4 and uint as interchangeable 32-bit unsigned values.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §22.4.2.27 ui1, §22.4.2.28 ui2, §22.4.2.29 ui4, §22.4.2.30 ui8, §22.4.2.31 uint" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "shared.vt.realDecimalCurrency",
+      "kind": "element-type",
+      "subject": ["vt:r4", "vt:r8", "vt:decimal", "vt:cy", "ST_Cy"],
+      "value": {
+        "r4": "4-byte binary float; xsd:float",
+        "r8": "8-byte binary float; xsd:double",
+        "decimal": "xsd:decimal; allowed in arrays and as a scalar, not as a vector base type",
+        "cy": "currency scalar with a fixed four-digit fraction",
+        "ST_Cy_pattern": "optional surrounding whitespace, a digit run that may be empty, a period, then exactly four digits, then optional whitespace"
+      },
+      "viewer_relevance": "Keep cy as a decimal string with four fraction digits rather than rounding it to a binary float. Parse r4/r8 with IEEE-754 widths.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §22.4.2.6 cy, §22.4.2.8 decimal, §22.4.2.23 r4, §22.4.2.24 r8, §22.4.3.2 ST_Cy" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "shared.vt.stringEscapes",
+      "kind": "value-space",
+      "subject": ["vt:lpstr", "vt:lpwstr", "vt:bstr", "_xHHHH_"],
+      "value": {
+        "lpstr": "xsd:string (narrow OLE LPSTR analogue)",
+        "lpwstr": "xsd:string (wide OLE LPWSTR analogue)",
+        "bstr": "xsd:string that may hold any Unicode scalar, including those XML 1.0 forbids",
+        "escape": "code points that XML 1.0 cannot carry are written as _xHHHH_, four hex digits of the code point",
+        "literal_underscore": "a stored text that looks like an escape is itself escaped by writing the leading underscore as _x005F_"
+      },
+      "note": "lpstr and lpwstr share the same XML escape rule. The extra rule for encoding a literal escape sequence is stated on bstr.",
+      "viewer_relevance": "Unescape _xHHHH_ after reading. A leading _x005F_ means the following characters are literal, not an escape. Do not treat lpstr versus lpwstr as different encodings in the XML form.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §22.4.2.4 bstr, §22.4.2.17 lpstr, §22.4.2.18 lpwstr" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "shared.vt.temporal",
+      "kind": "element-type",
+      "subject": ["vt:date", "vt:filetime"],
+      "value": {
+        "date": "xsd:dateTime; ECMA cites RFC 3339 for the lexical form",
+        "filetime": "xsd:dateTime with the same RFC 3339 citation; OLE FILETIME analogue",
+        "office_profile": "Office writers follow ISO 8601 for the XML Schema dateTime lexical space rather than quoting RFC 3339"
+      },
+      "viewer_relevance": "Accept a timezone-qualified dateTime on either element. date is legal in arrays; filetime is legal in vectors. Do not mix the two when checking baseType.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §22.4.2.7 date, §22.4.2.11 filetime" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1727 Part 1 Section 22.4.2.7, date; §2.1.1728 Part 1 Section 22.4.2.11, filetime" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "shared.vt.sentinelsBoolErrorClsid",
+      "kind": "element-type",
+      "subject": ["vt:empty", "vt:null", "vt:bool", "vt:error", "ST_Error", "vt:clsid"],
+      "value": {
+        "empty": "empty complex type; no attributes, no children, no text",
+        "null": "null sentinel; Office often writes a start-tag/end-tag pair with whitespace instead of a true empty tag",
+        "bool": "xsd:boolean",
+        "error": "32-bit status written as 0x then eight hex digits (ST_Error); optional surrounding whitespace in the schema pattern",
+        "office_error": "Office rejects whitespace and accepts only A-F (plus digits) as hex letters, not G-Z",
+        "clsid": "ST_Guid class identifier; Office rejects leading or trailing whitespace around the braced token"
+      },
+      "viewer_relevance": "Treat empty and null as distinct sentinels. Parse error as a hex status, not as a number. Keep clsid as a braced GUID.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §22.4.2.3 bool, §22.4.2.5 clsid, §22.4.2.9 empty, §22.4.2.10 error, §22.4.2.19 null, §22.4.3.3 ST_Error, §22.9.2.4 ST_Guid" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1726 clsid, §2.1.1729 null, §2.1.1733 ST_Error" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "shared.vt.binaryOle",
+      "kind": "element-type",
+      "subject": ["vt:blob", "vt:oblob", "vt:stream", "vt:ostream", "vt:storage", "vt:ostorage"],
+      "value": {
+        "xml_form": "all six are xsd:base64Binary in the XML",
+        "blob": "OLE blob: a 32-bit length counting only the following bytes, then that many payload bytes; length 0 means no payload",
+        "oblob": "same length prefix, but the payload is a class identifier followed by that class's initialization bytes (ostream layout)",
+        "stream": "base64 of a structured-storage stream",
+        "ostream": "a stream whose payload is a class identifier then initialization bytes",
+        "storage": "base64 of a structured storage; Office requires a compound-file (MS-CFB) image",
+        "ostorage": "same as storage, plus a requirement that the storage hold a loadable object; Office also requires an MS-CFB image"
+      },
+      "viewer_relevance": "Decode base64 first. For blob/oblob, honor the 32-bit length prefix. For storage/ostorage, hand the bytes to a compound-file reader rather than treating them as opaque XML.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §22.4.2.2 blob, §22.4.2.20 oblob, §22.4.2.22 ostream, §22.4.2.25 storage, §22.4.2.26 stream, §22.4.2.21 ostorage" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1730 ostorage, §2.1.1731 storage" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "shared.vt.vstreamAndCf",
+      "kind": "element-type",
+      "subject": ["vt:vstream", "CT_Vstream", "@version", "cf"],
+      "value": {
+        "vstream": "base64 stream payload plus a version attribute typed ST_Guid",
+        "version_required_office": "the schema marks version optional; Office writers require it",
+        "cf": "no clipboard-format element exists in the 5th-edition variant-types schema or in §22.4; older ECMA editions named a cf clipboard member that this edition dropped"
+      },
+      "viewer_relevance": "Read vstream as stream bytes plus a GUID version stamp. Do not look for a vt:cf child in a 5th-edition part.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §22.4.2.34 vstream, Annex A.6.4 CT_Vstream" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1732 Part 1 Section 22.4.2.34, vstream (version required)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "shared.vt.vector",
+      "kind": "content-model",
+      "subject": ["vt:vector", "ST_VectorBaseType", "@baseType", "@size"],
+      "value": {
+        "children": "one or more elements whose local name matches baseType",
+        "baseType": "required; ST_VectorBaseType enumeration",
+        "size": "required xsd:unsignedInt counting the children",
+        "allowed": ["variant", "i1", "i2", "i4", "i8", "ui1", "ui2", "ui4", "ui8", "r4", "r8", "lpstr", "lpwstr", "bstr", "date", "filetime", "bool", "cy", "error", "clsid"],
+        "not_allowed": ["int", "uint", "decimal", "empty", "null", "blob and other OLE binaries"]
+      },
+      "note": "Uniformity is a prose rule: every child must be the stated base type. size should equal the child count.",
+      "viewer_relevance": "Trust size only after counting children. Reject a vector whose children mix types, except when baseType is variant (each child is then a variant wrapper).",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §22.4.2.33 vector, §22.4.3.4 ST_VectorBaseType, Annex A.6.4 CT_Vector" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "shared.vt.array",
+      "kind": "content-model",
+      "subject": ["vt:array", "ST_ArrayBaseType", "@baseType", "@lBounds", "@uBounds"],
+      "value": {
+        "children": "one or more elements whose local name matches baseType",
+        "baseType": "required; ST_ArrayBaseType enumeration",
+        "allowed": ["variant", "i1", "i2", "i4", "int", "ui1", "ui2", "ui4", "uint", "r4", "r8", "decimal", "bstr", "date", "bool", "cy", "error"],
+        "not_allowed": ["i8", "ui8", "lpstr", "lpwstr", "filetime", "clsid", "empty", "null", "OLE binaries"],
+        "bounds_schema": "Annex A types lBounds and uBounds as xsd:int",
+        "bounds_prose": "the element text describes each bound as a comma-separated integer list, one integer per dimension",
+        "office_bounds": "Office accepts a comma list matching an optional-sign integer, then zero or more comma-separated integers, with optional whitespace"
+      },
+      "note": "The schema type and the prose/example disagree for multi-dimensional bounds. Produced files follow the comma-list form.",
+      "viewer_relevance": "Split lBounds and uBounds on commas. The number of integers in each list is the rank. Do not require a single xsd:int if commas are present.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §22.4.2.1 array, §22.4.3.1 ST_ArrayBaseType, Annex A.6.4 CT_Array" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1725 Part 1 Section 22.4.2.1, array (lBounds and uBounds)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "shared.vt.arrayIndexing",
+      "kind": "behavior",
+      "subject": ["vt:array", "lBounds", "uBounds"],
+      "value": {
+        "fill_order": "children fill with the first index moving fastest: increment dimension 0 up to its upper bound, then bump dimension 1, and so on",
+        "shortfall": "cells that have no corresponding child stay null; no implicit default is filled in",
+        "example_rank2": "bounds 0..1 by 0..2 with six i4 children map as [0,0], [1,0], [0,1], [1,1], [0,2], [1,2]"
+      },
+      "viewer_relevance": "Allocate an array of (u_i - l_i + 1) cells per dimension and stream children in first-index-fastest order. Leave unfilled cells as null rather than zero.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §22.4.2.1 array (multi-dimensional fill order)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "shared.vt.variantWrapper",
+      "kind": "content-model",
+      "subject": ["vt:variant", "CT_Variant"],
+      "value": {
+        "child": "exactly one nested variant-typed element of any kind in the vocabulary",
+        "legal_parent": "only a vector or an array whose baseType is variant",
+        "use": "lets a homogeneous vector or array carry mixed inner types, one wrapper per slot"
+      },
+      "viewer_relevance": "When walking a variant-base vector, unwrap each vt:variant to its single child before interpreting the value. A variant wrapper as a custom-property child is schema-legal via the property choice, but a nested variant is intended for vector/array slots.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §22.4.2.32 variant, Annex A.6.4 CT_Variant" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "shared.vt.cyAndErrorPatterns",
+      "kind": "value-space",
+      "subject": ["ST_Cy", "ST_Error"],
+      "value": {
+        "ST_Cy": "restriction of xsd:string; fraction length is fixed at four digits after a period; integer digits may be absent (so .1234 is in the language of the pattern)",
+        "ST_Error": "restriction of xsd:string; optional whitespace, then 0x, then eight characters from 0-9 and A-Z a-z",
+        "office_error_narrowing": "Office keeps eight hex digits but limits letters to A-F/a-f and forbids the surrounding whitespace the schema allows"
+      },
+      "viewer_relevance": "Validate cy with a four-digit fraction. Validate error as 0x plus eight hex digits; tolerate schema whitespace unless targeting Office writers.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §22.4.3.2 ST_Cy, §22.4.3.3 ST_Error, Annex A.6.4" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1733 Part 1 Section 22.4.3.3, ST_Error" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "shared.rel.stRelationshipId",
+      "kind": "value-space",
+      "subject": ["ST_RelationshipId", "r:id"],
+      "value": {
+        "base": "restriction of xsd:string in Annex A.6.8",
+        "meaning": "the Id of a Relationship in the owning part's relationships item",
+        "office_length": "Office caps the token at 255 characters and treats it as an XML Schema ID rather than an unconstrained string"
+      },
+      "note": "The token is not a part name and not a content type. It is only a key into the .rels file of the source part.",
+      "viewer_relevance": "Look up the token in the source part's relationships. A missing Id is a broken explicit relationship; do not search other .rels files.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §22.8.2.1 ST_RelationshipId, Annex A.6.8" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1741 Part 1 Section 22.8.2.1, ST_RelationshipId" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "shared.rel.resolveAgainstRels",
+      "kind": "behavior",
+      "subject": ["ST_RelationshipId", "part relationships item"],
+      "value": {
+        "resolution": "the parent element's source part owns the .rels item; match Relationship/@Id to the attribute value",
+        "kind_from_context": "which relationship Type is required is decided by the parent element, not by the simple type",
+        "target_mode": "Internal versus External comes from the Relationship, not from the ST_RelationshipId token"
+      },
+      "viewer_relevance": "Resolve r:id (and the sibling attributes below) only against the .rels of the part that contains the attribute. Then check that the Type matches what that parent element requires.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §22.8 Office Document Relationships, §22.8.2.1 ST_RelationshipId" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "shared.rel.attributeCatalog",
+      "kind": "attributes",
+      "subject": ["r:id", "r:embed", "r:link", "r:dm", "r:lo", "r:qs", "r:cs", "r:blip", "r:pict", "r:href", "r:topLeft", "r:topRight", "r:bottomLeft", "r:bottomRight"],
+      "value": {
+        "namespace": "ooxml officeDocument/relationships (PURL-style host; the scheme is omitted here); this vocabulary exists only to declare explicit-relationship attributes and ST_RelationshipId",
+        "unprefixed_names": ["id", "embed", "link", "dm", "lo", "qs", "cs", "blip", "pict", "href", "topLeft", "topRight", "bottomLeft", "bottomRight"],
+        "defaults_empty": ["dm", "lo", "qs", "cs", "blip"],
+        "typical_prefix": "markup binds them with an r: prefix on WML, SML, PML, and DrawingML elements"
+      },
+      "note": "id is the general-purpose explicit pointer (headers, sheets, hyperlinks, drawings). embed versus link distinguishes contained versus linked media. dm/lo/qs/cs are diagram, layout, quick-style, and color-style pointers. Corner names bind table-cell or similar quadrant media.",
+      "viewer_relevance": "Any of these attributes is an ST_RelationshipId. Resolve each independently against the same owning-part .rels. An empty default means 'no relationship', not a relationship whose Id is the empty string.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §22.8 Office Document Relationships, Annex A.6.8 shared-relationshipReference.xsd" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "shared.rel.contextTypedKind",
+      "kind": "invariant",
+      "subject": ["ST_RelationshipId", "parent element", "relationship Type"],
+      "value": {
+        "rule": "the simple type does not encode the relationship kind; the parent element dictates which Type the resolved Relationship must have",
+        "examples": {
+          "r:id on a sheet": "must resolve to a worksheet (or chartsheet/dialogsheet) relationship from the workbook part",
+          "r:id on a hyperlink": "must resolve to a hyperlink relationship, often External",
+          "r:embed on a blip": "must resolve to an image relationship from the drawing's source part",
+          "r:id on a headerReference": "must resolve to a header relationship from the document part"
+        }
+      },
+      "note": "A Type mismatch is a broken explicit relationship even when the Id exists in .rels.",
+      "viewer_relevance": "After Id lookup, verify Type against the parent element's contract. Ignore a hit with the wrong Type rather than loading that part in the wrong role.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §22.8.2.1 ST_RelationshipId (kind determined by parent context)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "shared.rel.viewerChecklist",
+      "kind": "behavior",
+      "subject": ["variant types", "ST_RelationshipId", "r:* attributes"],
+      "value": {
+        "step_1": "dispatch a custom-property or vector child by its vt: local name and the tables above",
+        "step_2": "unescape _xHHHH_ on string variants; honor cy's four-digit fraction and error's 0xHHHHHHHH form",
+        "step_3": "walk vectors by size and baseType; walk arrays first-index-fastest using lBounds/uBounds comma lists",
+        "step_4": "decode blob/oblob length prefixes and treat storage/ostorage as compound files",
+        "step_5": "resolve every r:id, r:embed, r:link, and sibling ST_RelationshipId against the owning part's .rels, then check Type"
+      },
+      "viewer_relevance": "This is the shared-ML glue between property values and the package graph a viewer already walks for parts.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §22.4, §22.8, Annex A.6.4, Annex A.6.8" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

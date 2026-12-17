@@ -1,0 +1,213 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "opc-pack-iri-resolution",
+  "facts": [
+    {
+      "id": "opc.packIri.resolve.algorithm",
+      "kind": "packaging",
+      "subject": ["pack IRI resolution"],
+      "value": "Resolving a pack IRI yields either the whole abstract package or one part stream inside that package; invalid inputs produce no resource.",
+      "viewer_relevance": "Treat unresolved pack IRIs as broken links rather than guessing ZIP entry names.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §6.3.3 Resolving a pack IRI to a resource" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.packIri.resolve.parse",
+      "kind": "packaging",
+      "subject": ["pack IRI resolution"],
+      "value": "Resolution begins by splitting the pack IRI into scheme, authority, path, and an optional fragment; the fragment does not influence which package or part is selected.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §6.3.3 step a" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.packIri.resolve.commasToSlashes",
+      "kind": "packaging",
+      "subject": ["pack IRI authority"],
+      "value": "Every comma in the authority is replaced with a forward slash before any percent-decoding runs.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §6.3.3 step b" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.packIri.resolve.unescapeAuthority",
+      "kind": "packaging",
+      "subject": ["pack IRI authority"],
+      "value": "After comma restoration, percent-escape sequences in the authority are decoded for ASCII characters, yielding the outer package locator string.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §6.3.3 step c" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.packIri.resolve.validateOuterLocator",
+      "kind": "packaging",
+      "subject": ["pack IRI authority"],
+      "value": "The decoded authority must be a valid internationalized resource identifier for the entire package; otherwise the pack IRI is invalid.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §6.3.3 step d" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.packIri.resolve.emptyPath",
+      "kind": "packaging",
+      "subject": ["pack IRI path"],
+      "value": "If the path component is empty after parsing, resolution stops and the resource is the package identified by the decoded authority.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §6.3.3 step e" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.packIri.resolve.nonemptyPathMustBePartName",
+      "kind": "packaging",
+      "subject": ["pack IRI path"],
+      "value": "A non-empty path must satisfy abstract part-name rules; failing validation invalidates the entire pack IRI.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §6.3.3 step f" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.packIri.resolve.partInPackage",
+      "kind": "packaging",
+      "subject": ["pack IRI resolution"],
+      "value": "When the path is valid, the resolved resource is the part whose name equals that path inside the package located by the decoded authority.",
+      "viewer_relevance": "Open the outer package first, then fetch the part name from the path component verbatim after normalization.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §6.3.3 step g" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.packIri.compose.algorithm",
+      "kind": "packaging",
+      "subject": ["pack IRI composition"],
+      "value": "Composition builds a pack IRI from an absolute outer package locator plus an optional part name using deterministic encoding and relative-reference merging.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §6.3.4 Composing a pack IRI" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.packIri.compose.dropFragment",
+      "kind": "packaging",
+      "subject": ["pack IRI composition"],
+      "value": "Strip any fragment suffix from the outer package locator before encoding it into the authority.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §6.3.4 step a" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.packIri.compose.encodeReservedInLocator",
+      "kind": "packaging",
+      "subject": ["pack IRI authority"],
+      "value": {
+        "encode_before_slash_swap": ["percent sign", "question mark", "at sign", "colon", "comma"],
+        "method": "replace each listed character with its percent-encoded form"
+      },
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §6.3.4 step b" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.packIri.compose.slashToComma",
+      "kind": "packaging",
+      "subject": ["pack IRI authority"],
+      "value": "After reserved-character encoding, replace every forward slash in the outer locator with a comma to form the authority text.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §6.3.4 step c" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.packIri.compose.packPrefixAndSlash",
+      "kind": "packaging",
+      "subject": ["pack IRI composition"],
+      "value": "Prepend the pack scheme literal to the authority and append a single forward slash, yielding a base pack IRI whose path component is intentionally blank.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §6.3.4 steps d–e" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.packIri.compose.mergePartName",
+      "kind": "packaging",
+      "subject": ["pack IRI composition"],
+      "value": "Treat the blank-path base as an IRI base and merge the part name as a relative reference using generic relative-resolution rules to produce the final pack IRI including its part path.",
+      "viewer_relevance": "Use the same relative-reference helper you already use for relationship targets, but with a pack base.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §6.3.4 step f" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.packIri.equiv.overview",
+      "kind": "packaging",
+      "subject": ["pack IRI equivalence"],
+      "value": "Two pack IRIs are equivalent when their schemes, decoded authorities, and paths match under the rules below—even if encoding details differ superficially.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §6.3.5 Equivalence" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.packIri.equiv.schemeLowercase",
+      "kind": "packaging",
+      "subject": ["pack IRI equivalence"],
+      "value": "Compare scheme components octet-for-octet after lowercasing ASCII letters.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §6.3.5 step a" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.packIri.equiv.authorityViaDecode",
+      "kind": "packaging",
+      "subject": ["pack IRI equivalence"],
+      "value": "Decode each authority using the same steps as resolution, then apply outer-scheme equivalence rules to the resulting package locators.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §6.3.5 step b" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.packIri.equiv.pathPartNames",
+      "kind": "packaging",
+      "subject": ["pack IRI equivalence"],
+      "value": "Path components are equivalent when they denote the same abstract part name under part-name equivalence rules for OPC.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §6.3.5 step c" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.packIri.equiv.withoutFullResolution",
+      "kind": "packaging",
+      "subject": ["pack IRI equivalence"],
+      "value": "Consumers that cache or rewrite parts sometimes must decide equivalence before fetching bytes; the scheme, authority-decode, and part-name tests suffice for that comparison.",
+      "viewer_relevance": "Deduplicate relationship targets and on-disk aliases using equivalence rather than string equality on encoded authorities.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §6.3.5 NOTE" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.packIri.relativeToAbsolute",
+      "kind": "packaging",
+      "subject": ["pack IRI"],
+      "value": "Relative pack IRIs encountered inside a package must be converted to absolute pack IRIs using the embedding part’s base before applying the resolution algorithm.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §6.3.1 General" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

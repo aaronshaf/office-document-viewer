@@ -1,0 +1,378 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "ovba-project-storage-compression",
+  "facts": [
+    {
+      "id": "ovba.proj.storageHierarchy",
+      "kind": "content-model",
+      "subject": ["vbaProject.bin", "PROJECT", "PROJECTwm", "VBA storage", "UserForm storage", "digital signature streams"],
+      "value": {
+        "root_streams": ["PROJECT", "PROJECTwm"],
+        "optional_root_streams": ["PROJECTlk (design-time key data)", "\\u0005DigitalSignature", "\\u0005DigitalSignatureExt", "\\u0005DigitalSignatureEx"],
+        "vba_storage": "A storage named VBA holds _VBA_PROJECT, the dir stream, one stream per module, and __SRP_* performance-cache streams.",
+        "designer_storages": "Each UserForm or designer module adds a child storage named after the module, holding designer streams such as f, o and x."
+      },
+      "viewer_relevance": "Locating the storage tree first lets a static viewer enumerate modules and signature streams without decompressing any source code.",
+      "provenance": [
+        {
+          "spec": "MS-OVBA",
+          "ref": "§2.3 File Format"
+        },
+        {
+          "spec": "MS-CFB",
+          "ref": "§2.6 Compound File Directory Sectors"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ovba.proj.vbaStorageAndVbaProjectStream",
+      "kind": "packaging",
+      "subject": ["_VBA_PROJECT", "Reserved1", "Version", "Reserved2", "Reserved3", "PerformanceCache"],
+      "value": {
+        "layout": {
+          "Reserved1": "uint16, fixed value 0x61CC.",
+          "Version": "uint16 format version.",
+          "Reserved2": "uint8, 0x00.",
+          "Reserved3": "uint16."
+        },
+        "trailing_bytes": "Bytes after the 7-byte header are a host-specific performance cache that is not part of the source model."
+      },
+      "viewer_relevance": "A wrong Reserved1 value flags a corrupted or non-VBA stream; the performance cache is a host artifact and should not be shown as source.",
+      "provenance": [
+        {
+          "spec": "MS-OVBA",
+          "ref": "§2.3.4 VBA Project"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ovba.proj.dirStreamTlvFraming",
+      "kind": "packaging",
+      "subject": ["dir stream", "TLV record", "Id", "Size", "Data", "0x0010 terminator"],
+      "value": {
+        "container": "The dir stream is an LZ77-compressed byte sequence (see the container fact) whose decompressed content is a series of records.",
+        "record_framing": "Each record is Id (uint16), then Size (uint32), then Data of Size bytes.",
+        "section_order": ["PROJECTINFORMATION", "PROJECTREFERENCES", "PROJECTMODULES"],
+        "terminator": "The sequence ends with a record whose Id is 0x0010."
+      },
+      "viewer_relevance": "The TLV framing lets a parser skip unknown records safely and locate module records without relying on fixed offsets.",
+      "provenance": [
+        {
+          "spec": "MS-OVBA",
+          "ref": "§2.3.4 VBA Project"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ovba.proj.dirFixedSizeExceptions",
+      "kind": "packaging",
+      "subject": ["PROJECTVERSION", "MODULESTREAMNAME", "PROJECTDOCSTRING", "paired MBCS and Unicode records"],
+      "value": {
+        "PROJECTVERSION": {
+          "Id": "0x0009",
+          "Size_field": "Fixed value 4, which does not count the payload that follows.",
+          "payload": "6 bytes: VersionMajor uint32 followed by VersionMinor uint16."
+        },
+        "paired_records": {
+          "MODULESTREAMNAME": "Id 0x001A carries the MBCS stream name; Id 0x0032 carries its UTF-16LE counterpart with its own Size.",
+          "PROJECTDOCSTRING": "Id 0x0005 carries the MBCS description; Id 0x0040 carries the UTF-16LE counterpart."
+        },
+        "rule": "A viewer must not assume the Size field equals the payload length for these records; it reads the fixed payload described above."
+      },
+      "viewer_relevance": "Treating PROJECTVERSION as a generic TLV record misreads the version and desynchronizes every following record.",
+      "provenance": [
+        {
+          "spec": "MS-OVBA",
+          "ref": "§2.3.4 VBA Project"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ovba.proj.projectInformationRecords",
+      "kind": "value-space",
+      "subject": ["PROJECTSYSKIND", "PROJECTLCID", "PROJECTLCIDINVOKE", "PROJECTCODEPAGE", "PROJECTNAME", "PROJECTHELPCONTEXT", "PROJECTLIBFLAGS", "PROJECTCOMPATVERSION", "PROJECTCONSTANTS"],
+      "value": {
+        "PROJECTSYSKIND": {"Id": "0x0001", "values": {"0": "Win16", "1": "Win32", "2": "Mac", "3": "Win64"}},
+        "PROJECTLCID": "Id 0x0002, locale identifier of the project.",
+        "PROJECTLCIDINVOKE": "Id 0x0014, locale identifier used for invocation.",
+        "PROJECTCODEPAGE": "Id 0x0003, the MBCS code page used to decode every MBCS string and module source.",
+        "PROJECTNAME": "Id 0x0004, project name.",
+        "PROJECTHELPCONTEXT": "Id 0x0007, help context identifier.",
+        "PROJECTLIBFLAGS": "Id 0x0008, library flags.",
+        "PROJECTCOMPATVERSION": "Id 0x004A, compatibility version GUID when present.",
+        "PROJECTCONSTANTS": "Id 0x000C with its Unicode counterpart at Id 0x003C, conditional constant string."
+      },
+      "viewer_relevance": "PROJECTCODEPAGE decides how every later MBCS string and every module's source bytes are decoded, so it must be read before any text is shown.",
+      "provenance": [
+        {
+          "spec": "MS-OVBA",
+          "ref": "§2.3.4 VBA Project"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ovba.proj.projectReferenceRecords",
+      "kind": "content-model",
+      "subject": ["PROJECTREFERENCES", "REFERENCENAME", "REFERENCECONTROL", "REFERENCEORIGINAL", "REFERENCEREGISTERED", "REFERENCEPROJECT"],
+      "value": {
+        "REFERENCENAME": "Id 0x0016 (MBCS) with Unicode counterpart Id 0x003E; begins each reference entry.",
+        "REFERENCEREGISTERED": "Id 0x000D; a registered reference identified by a GUID and a library path.",
+        "REFERENCEPROJECT": "Id 0x000E; a reference to another VBA project by path.",
+        "REFERENCECONTROL": "Id 0x002F; a twiddled control reference that carries a registered reference plus an extended record.",
+        "REFERENCEORIGINAL": "Id 0x0033; the original library identity for a control reference."
+      },
+      "viewer_relevance": "Reference records name the external type libraries a module depends on; listing them lets a viewer flag unexpected or suspicious library paths without loading them.",
+      "provenance": [
+        {
+          "spec": "MS-OVBA",
+          "ref": "§2.3.4 VBA Project"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ovba.proj.projectModuleRecords",
+      "kind": "content-model",
+      "subject": ["PROJECTMODULES", "PROJECTCOOKIE", "MODULENAME", "MODULENAMEUNICODE", "MODULESTREAMNAME", "MODULEOFFSET", "MODULETERMINATOR"],
+      "value": {
+        "PROJECTMODULES": "Id 0x000F; holds the module count and starts the module section.",
+        "PROJECTCOOKIE": "Id 0x0013; a cookie value that must be preserved for host compatibility.",
+        "MODULENAME": "Id 0x0019 (MBCS module name); MODULENAMEUNICODE is Id 0x0047.",
+        "MODULESTREAMNAME": "Id 0x001A (MBCS stream name) and Id 0x0032 (UTF-16LE counterpart).",
+        "MODULEOFFSET": "Id 0x0031; the byte offset inside the module stream where compressed source begins.",
+        "MODULETERMINATOR": "Id 0x002B; closes each module entry."
+      },
+      "viewer_relevance": "The module stream name and MODULEOFFSET are the only reliable way to find each module's compressed source inside its stream.",
+      "provenance": [
+        {
+          "spec": "MS-OVBA",
+          "ref": "§2.3.4 VBA Project"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ovba.proj.moduleTypeAndFlagRecords",
+      "kind": "value-space",
+      "subject": ["MODULETYPE", "MODULEREADONLY", "MODULEPRIVATE", "MODULEDOCSTRING", "MODULEHELPCONTEXT"],
+      "value": {
+        "MODULETYPE": {
+          "Id": "0x0021",
+          "procedural": "Standard (procedural) module.",
+          "document_class_designer": "Id 0x0022 marks document, class or designer modules."
+        },
+        "MODULEREADONLY": "Id 0x0025; read-only flag for the module.",
+        "MODULEPRIVATE": "Id 0x0028; private-scope flag for the module.",
+        "MODULEDOCSTRING": "Id 0x001C (MBCS) with Unicode counterpart Id 0x0048.",
+        "MODULEHELPCONTEXT": "Id 0x001E; help context identifier."
+      },
+      "viewer_relevance": "Document and class modules can host event handlers that fire without an explicit call, so their type record drives the auto-execution analysis described later.",
+      "provenance": [
+        {
+          "spec": "MS-OVBA",
+          "ref": "§2.3.4 VBA Project"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ovba.proj.lz77ContainerAndChunkHeader",
+      "kind": "packaging",
+      "subject": ["CompressedContainer", "SignatureByte", "CompressedChunkHeader", "CompressedChunkFlag", "4096-byte chunk"],
+      "value": {
+        "signature_byte": "The container begins with 0x01.",
+        "chunk_header": "Each chunk begins with a 16-bit little-endian CompressedChunkHeader.",
+        "header_bits": {
+          "bits_0_to_11": "CompressedChunkSize minus 3.",
+          "bits_12_to_14": "Fixed signature 0b011.",
+          "bit_15": "CompressedChunkFlag: 0 means the chunk is stored raw as 4096 uncompressed bytes; 1 means the chunk is LZ77 compressed."
+        },
+        "decompressed_size": "Each chunk decompresses to at most 4096 bytes; only the final chunk may be shorter."
+      },
+      "viewer_relevance": "The chunk flag decides whether a chunk is copied verbatim or fed to the LZ77 decoder, and a bad signature field means the container is malformed.",
+      "provenance": [
+        {
+          "spec": "MS-OVBA",
+          "ref": "§2.4 Compression and Signatures"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ovba.proj.lz77TokenSequenceCopyToken",
+      "kind": "behavior",
+      "subject": ["FlagByte", "TokenSequence", "CopyToken", "BitCount", "LengthMask", "OffsetMask"],
+      "value": {
+        "flag_byte": "Each FlagByte governs the next eight tokens, read least significant bit first. Bit 0 means a literal byte follows; bit 1 means a 2-byte little-endian CopyToken follows.",
+        "bit_count": "BitCount = max(4, ceil(log2(decompressed offset of the current position in the chunk))).",
+        "masks": "LengthMask = 0xFFFF >> BitCount; OffsetMask = bitwise complement of LengthMask within 16 bits.",
+        "decode": "Length = (CopyToken AND LengthMask) + 3; Offset = ((CopyToken AND OffsetMask) >> (16 - BitCount)) + 1.",
+        "copy_rule": "Copy Length bytes from Offset bytes back in the output. When Length exceeds Offset the copy overlaps itself and must proceed byte by byte, which produces run-length output."
+      },
+      "viewer_relevance": "A decoder that copies in bulk instead of byte by byte mis-decodes repeated-character runs, and a decoder that uses a fixed bit split corrupts any chunk past the 16-byte window boundary.",
+      "provenance": [
+        {
+          "spec": "MS-OVBA",
+          "ref": "§2.4 Compression and Signatures"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ovba.proj.moduleStreamOffsetSplit",
+      "kind": "packaging",
+      "subject": ["module stream", "MODULEOFFSET", "PerformanceCache", "compressed source", "PROJECTCODEPAGE"],
+      "value": {
+        "bytes_before_offset": "Bytes 0 through MODULEOFFSET minus 1 hold a host-specific p-code PerformanceCache. It is not source text.",
+        "bytes_from_offset": "Bytes from MODULEOFFSET to the end of the stream hold an LZ77-compressed container whose decompressed bytes are the VBA source text, decoded with PROJECTCODEPAGE.",
+        "consistency_check": "A viewer can compare the source decoded from the compressed region against the cached p-code artifacts; disagreement is a known tampering indicator."
+      },
+      "viewer_relevance": "Displaying the p-code region as code, or skipping the offset, shows content the user never wrote; comparing the two regions surfaces stomping.",
+      "provenance": [
+        {
+          "spec": "MS-OVBA",
+          "ref": "§2.3.4 VBA Project"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ovba.proj.projectAndProjectwmStreams",
+      "kind": "content-model",
+      "subject": ["PROJECT", "PROJECTwm", "ID", "Module", "Class", "Document", "BaseClass", "[Workspace]"],
+      "value": {
+        "PROJECT_encoding": "MBCS text in an INI-like layout: properties such as ID, Document, Module, Class, Package, BaseClass, Name, HelpContextID and VersionCompatible32, plus optional protection properties and a [Workspace] section.",
+        "PROJECT_module_entries": "Module, Class, Document, and Package keys name each module by the stream name used in the dir stream.",
+        "PROJECTwm_encoding": "A sequence of name pairs: an MBCS module name, a null, its UTF-16LE counterpart, then a double null that terminates the pair list."
+      },
+      "viewer_relevance": "PROJECT gives the human-readable module inventory, and PROJECTwm lets a viewer map Unicode display names back to module streams when the dir stream is damaged.",
+      "provenance": [
+        {
+          "spec": "MS-OVBA",
+          "ref": "§2.3 File Format"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ovba.proj.designKeyStreamAndDesignerStorages",
+      "kind": "packaging",
+      "subject": ["PROJECTlk", "design-time key stream", "UserForm designer storage", "f", "o", "x"],
+      "value": {
+        "PROJECTlk": "An optional root stream holding a version field, an entry count, and then one entry per ActiveX or design-time control: a CLSID followed by a key string for that control.",
+        "designer_storage": "Each designer storage contains f (form properties), o (object properties) and x (extended properties). Child storages inherit the module's name.",
+        "viewer_note": "These streams configure design-time host behavior and carry no executable VBA source."
+      },
+      "viewer_relevance": "A viewer can report which ActiveX controls a project depends on, without instantiating those controls.",
+      "provenance": [
+        {
+          "spec": "MS-OVBA",
+          "ref": "§2.3 File Format"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ovba.proj.protectionObfuscation",
+      "kind": "behavior",
+      "subject": ["CMG", "DPB", "GC", "project protection", "seed XOR"],
+      "value": {
+        "fields": "The PROJECT stream may hold CMG, DPB and GC as hexadecimal strings that represent the project protection state.",
+        "obfuscation": "The hex values are obfuscated by a seed-based XOR scheme; they are an interface lock that prevents casual viewing in the editor.",
+        "non_cryptographic": "The scheme is not encryption and provides no confidentiality; anyone with the file can recover the state by reversing the XOR.",
+        "viewer_rule": "A viewer reports that the project is protected and must not treat the lock as a barrier to reading the content."
+      },
+      "viewer_relevance": "Presenting protection as secure hides the real state of the content; presenting it as an interface lock sets accurate expectations.",
+      "provenance": [
+        {
+          "spec": "MS-OVBA",
+          "ref": "§2.3.1 PROJECT Stream"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "ovba.proj.digitalSignatureStreamVariants",
+      "kind": "packaging",
+      "subject": ["\\u0005DigitalSignature", "\\u0005DigitalSignatureExt", "\\u0005DigitalSignatureEx", "PKCS#7", "SpcIndirectDataContent", "Authenticode"],
+      "value": {
+        "v1_stream": "\\u0005DigitalSignature carries a PKCS#7 signature whose indirect data is the v1 content hash.",
+        "v2_stream": "\\u0005DigitalSignatureExt carries a PKCS#7 signature over the agile content hash v2, which adds an agile digest and designer data.",
+        "v3_stream": "\\u0005DigitalSignatureEx carries a PKCS#7 signature over the v3 content hash, which frames the project, dir, module and designer data.",
+        "signed_content": "Each signature wraps an Authenticode-style SpcIndirectDataContent value that names the digest algorithm and the digest bytes."
+      },
+      "viewer_relevance": "The stream name identifies the hash generation a signature covers, so the viewer selects the matching recomputation method.",
+      "provenance": [
+        {
+          "spec": "MS-OVBA",
+          "ref": "§2.4 Compression and Signatures"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ovba.proj.contentHashNormalization",
+      "kind": "behavior",
+      "subject": ["Content Hash v1", "Content Hash v2", "Content Hash v3", "Attribute VB_ lines", "normalized module source"],
+      "value": {
+        "v1": "Normalizes module source by excluding lines that begin with the Attribute VB_ prefix, then hashes the remaining text. Designer data and project-level streams are outside the hash.",
+        "v2": "Adds the agile digest and designer storage data to the covered set, closing gaps left by v1 in designer content.",
+        "v3": "Frames the PROJECT, dir and module streams together with the designer storages before hashing, so a module cannot be swapped or concatenated without changing the digest."
+      },
+      "viewer_relevance": "A signature that verifies under v1 does not prove that the dir stream or designer data are unmodified; the viewer reports the generation it validated.",
+      "provenance": [
+        {
+          "spec": "MS-OVBA",
+          "ref": "§2.4 Compression and Signatures"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ovba.proj.staticViewerSecurityPosture",
+      "kind": "behavior",
+      "subject": ["VBA macro", "AutoOpen", "Document_Open", "Workbook_Open", "p-code", "stomping", "signature status"],
+      "value": {
+        "never_execute": "A static viewer never runs VBA source, never interprets p-code, and never instantiates ActiveX controls named in PROJECTlk.",
+        "presence_detection": "Report whether any VBA storage is present and how many modules it contains, grouped by MODULETYPE.",
+        "auto_exec_entry_points": "Flag procedural or document modules that define AutoOpen, AutoClose, AutoExec, Auto_Open, Document_Open, Document_Close, Workbook_Open or Workbook_Close as automatic-execution entry points.",
+        "stomping_check": "Flag any module whose p-code region disagrees with its decompressed source, since that mismatch is the stomping pattern used to hide payload from source views.",
+        "signature_status": "Report whether a digital signature stream is present, which generation it is, and whether its recomputed hash matches the content."
+      },
+      "viewer_relevance": "Surfacing macro presence, auto-execution hooks, stomping mismatches and signature status lets a reader judge the file without any risk of running it.",
+      "provenance": [
+        {
+          "spec": "MS-OVBA",
+          "ref": "§2.3 File Format, §2.4 Compression and Signatures"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "ovba.proj.viewerChecklist",
+      "kind": "invariant",
+      "subject": "VBA project storage and compression viewer checklist",
+      "value": [
+        "Enumerate the root and VBA storages before decompressing any stream, and treat missing mandatory streams as a malformed project.",
+        "Validate _VBA_PROJECT Reserved1 = 0x61CC and skip the trailing performance cache.",
+        "Decode the dir stream as TLV records, honor the PROJECTVERSION and paired-record exceptions, and stop at the 0x0010 terminator.",
+        "Read PROJECTCODEPAGE before decoding any MBCS string or module source.",
+        "Decompress LZ77 chunks with the bit-split rule, copy overlapping runs byte by byte, and bound output to 4096 bytes per chunk.",
+        "Split each module stream at MODULEOFFSET, and report any mismatch between the p-code region and the decompressed source.",
+        "Report macro presence, auto-execution entry points, protection state as an interface lock, and the signature generation with its verification result, without executing any VBA or p-code."
+      ],
+      "provenance": [
+        {
+          "spec": "MS-OVBA",
+          "ref": "§2"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

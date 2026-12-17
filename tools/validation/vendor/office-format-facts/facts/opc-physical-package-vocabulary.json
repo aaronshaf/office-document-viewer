@@ -1,0 +1,277 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "opc-physical-package-vocabulary",
+  "facts": [
+    {
+      "id": "opc.phys.physicalFormat",
+      "kind": "packaging",
+      "subject": ["physical format"],
+      "value": "any specific persistence or transport mechanism used to store an abstract package",
+      "viewer_relevance": "OPC standardizes ZIP as the physical format for Office Open XML.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §3.3.1 physical format" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.phys.physicalPackage",
+      "kind": "packaging",
+      "subject": ["physical package"],
+      "value": "the result of mapping one abstract package onto one physical format instance",
+      "viewer_relevance": "A .docx file on disk is a physical package; editing it rewrites the mapping, not the abstract graph directly.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §3.3.2 physical package" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.phys.physicalPackageModel",
+      "kind": "packaging",
+      "subject": ["physical package model"],
+      "value": {
+        "pairing": "a physical format plus the rules that map abstract packages onto that format",
+        "office_choice": "ZIP mapping defined in Part 2 clause 7"
+      },
+      "viewer_relevance": "Interleaved piece layouts are a physical-model feature; reconstruct logical streams before parsing.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §3.3.3 physical package model" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.phys.piece",
+      "kind": "packaging",
+      "subject": ["piece"],
+      "value": "a fragment of a single logical part when interleaved ordering splits streams",
+      "viewer_relevance": "Concatenate pieces in index order to rebuild one part byte stream.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §3.3.4 piece" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.phys.logicalItem",
+      "kind": "packaging",
+      "subject": ["logical item"],
+      "value": {
+        "includes": [
+          "a non-interleaved part",
+          "a non-interleaved Media Types stream",
+          "one piece of an interleaved part",
+          "one piece of an interleaved Media Types stream"
+        ]
+      },
+      "viewer_relevance": "Distinguish logical items from ZIP archive entries when interleaving is present.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §3.3.5 logical item" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.phys.physicalPackageItem",
+      "kind": "packaging",
+      "subject": ["physical package item"],
+      "value": "an atomic blob of bytes stored inside a physical package",
+      "viewer_relevance": "One logical item may correspond to one or many physical items when split into pieces.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §3.3.6 physical package item" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.phys.zipItemAndFile",
+      "kind": "packaging",
+      "subject": ["ZIP item", "ZIP file"],
+      "value": {
+        "zip_item": "one compressed entry inside a ZIP archive that becomes a file when expanded",
+        "zip_file": "an archive conforming to the ZIP application note referenced by OPC"
+      },
+      "viewer_relevance": "OPC part names map to ZIP item paths; validate names before trusting extracted files.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §3.3.7 ZIP item, §3.3.8 ZIP file" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.phys.simpleOrdering",
+      "kind": "packaging",
+      "subject": ["simple ordering"],
+      "value": "a layout where every bit of each part is stored contiguously in the physical package",
+      "viewer_relevance": "Most Office-produced packages use simple ordering; piece suffixes are absent.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §3.3.9 simple ordering" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.phys.interleavedOrdering",
+      "kind": "packaging",
+      "subject": ["interleaved ordering"],
+      "value": {
+        "behavior": "parts are split into pieces that alternate with pieces from other parts in the physical layout",
+        "reader_obligation": "reassemble each logical stream before decoding"
+      },
+      "viewer_relevance": "Piece naming uses numeric indices and a final .last.piece marker on the logical part name.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §3.3.10 interleaved ordering" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.phys.asciiCaseInsensitive",
+      "kind": "packaging",
+      "subject": ["ASCII case-insensitive matching"],
+      "value": {
+        "rule": "compare code points as if ASCII capital letters A–Z mapped to a–z",
+        "scope": "part-name equivalence and some content-type lookups"
+      },
+      "viewer_relevance": "Treat /Word/Document.xml and /word/document.xml as the same part name.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §3.3.11 ASCII case-insensitive matching" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.phys.mediaTypesStreamTerm",
+      "kind": "packaging",
+      "subject": ["Media Types stream"],
+      "value": {
+        "role": "XML in the physical package that records each part's media type",
+        "abstract_counterpart": "types are also modeled on the abstract part objects"
+      },
+      "viewer_relevance": "In ZIP OPC this stream is the root [Content_Types].xml entry.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §3.3.12 Media Types stream" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.phys.signaturePolicy",
+      "kind": "packaging",
+      "subject": ["signature policy"],
+      "value": {
+        "specifies": "which parts and relationships belong in a signature",
+        "also_covers": "behaviors required when producing or validating signed packages"
+      },
+      "viewer_relevance": "OPC digital-signature markup references manifest relationships transforms tied to a policy.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §3.4.1 signature policy" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.phys.thumbnail",
+      "kind": "packaging",
+      "subject": ["thumbnail"],
+      "value": "a small preview image representing one part or the entire package",
+      "viewer_relevance": "Optional thumbnail parts are linked from package relationships for shell previews.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §3.4.2 thumbnail" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.phys.abstractToPhysicalMapping",
+      "kind": "content-model",
+      "subject": ["abstract-to-physical mapping"],
+      "value": {
+        "maps": "parts, relationships, and Media Types stream onto ZIP items",
+        "non_injective": "interleaving can split one abstract part across multiple ZIP items"
+      },
+      "viewer_relevance": "Always rebuild logical streams, then apply abstract relationship rules from clause 6.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §3.3 physical package model, §5 Overview, §7 Physical package model" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.phys.interleavedMediaTypes",
+      "kind": "behavior",
+      "subject": ["interleaved Media Types stream"],
+      "value": "the Media Types stream itself may be interleaved into pieces like any other part stream",
+      "viewer_relevance": "Concatenate [Content_Types] pieces before parsing overrides and defaults.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §3.3.5 logical item, §3.3.10 interleaved ordering" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.phys.logicalVsPhysicalAddress",
+      "kind": "behavior",
+      "subject": ["piece addressing"],
+      "value": {
+        "abstract": "pieces are not first-class part names in the abstract model",
+        "physical": "piece paths are implementation artifacts under the logical part name prefix"
+      },
+      "viewer_relevance": "Relationship targets always aim at logical part names, never at .piece paths.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §3.3.4 piece, §3.2.14 part name" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.phys.zipAsPrimaryFormat",
+      "kind": "packaging",
+      "subject": ["ZIP physical mapping"],
+      "value": {
+        "standard_mapping": "clause 7 defines how abstract packages are stored in ZIP files",
+        "ecma376_part3": "Markup Compatibility references Part 3 for extensibility without breaking OPC readers"
+      },
+      "viewer_relevance": "Non-ZIP physical formats are out of scope for mainstream Office viewers.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §5 Overview, §7 Physical package model" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.phys.thumbnailAndCorePropsFeatures",
+      "kind": "packaging",
+      "subject": ["package-level optional features"],
+      "value": {
+        "thumbnail": "graphical summary linked at package scope",
+        "core_properties": "metadata parts discovered through package relationships",
+        "digital_signature": "manifest-driven integrity over selected parts and relationship sets"
+      },
+      "viewer_relevance": "These features sit beside the main office document part, not inside document body markup.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §3.4 Digital signature and thumbnail, §3.6 Core properties, §5 Overview" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.phys.viewerPhysicalOpenOrder",
+      "kind": "behavior",
+      "subject": ["OPC open sequence"],
+      "value": {
+        "steps": [
+          "open the physical ZIP and list items",
+          "reconstruct any interleaved logical streams including Media Types",
+          "parse Media Types and validate part names",
+          "load package relationships, then follow internal targets"
+        ]
+      },
+      "viewer_relevance": "Skipping reconstruction yields broken XML when producers used interleaved ordering.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §3.3 physical package model, §6 Abstract package model" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "opc.phys.terminologyToClauses",
+      "kind": "mapping",
+      "subject": ["Part 2 clause map"],
+      "value": {
+        "definitions": "clause 3",
+        "conformance": "clause 4",
+        "abstract_model": "clause 6",
+        "physical_zip_mapping": "clause 7",
+        "metadata_signatures": "clauses 8–10"
+      },
+      "viewer_relevance": "Use clause 3 vocabulary when reading later normative requirements in the same part.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 2 §3 Terms and definitions, §4 Conformance, §6 Abstract package model, §7 Physical package model" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

@@ -1,0 +1,371 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "ole2-cfb-binary-layout",
+  "facts": [
+    {
+      "id": "cfb.layout.headerFieldOffsets",
+      "kind": "packaging",
+      "subject": ["Compound File Header", "MinorVersion", "MajorVersion", "ByteOrder", "SectorShift", "MiniSectorShift", "DIFAT"],
+      "value": {
+        "span": "The header occupies bytes 0x000 through 0x1FF (512 bytes) in every version.",
+        "0x000": "Signature, 8 bytes, D0 CF 11 E0 A1 B1 1A E1.",
+        "0x008": "CLSID, 16 bytes, all zero for ordinary containers.",
+        "0x018": "MinorVersion, uint16, 0x003E.",
+        "0x01A": "MajorVersion, uint16, 3 or 4.",
+        "0x01C": "ByteOrder, uint16, 0xFFFE.",
+        "0x01E": "SectorShift, uint16, 9 (v3) or 12 (v4).",
+        "0x020": "MiniSectorShift, uint16, 6 (64-byte mini-sectors).",
+        "0x022": "Reserved, 6 bytes, zero.",
+        "0x028": "NumberOfDirectorySectors, uint32, zero in v3; exact sector count in v4.",
+        "0x02C": "NumberOfFATSectors, uint32.",
+        "0x030": "FirstDirectorySectorLocation, uint32.",
+        "0x034": "TransactionSignatureNumber, uint32.",
+        "0x038": "MiniStreamCutoffSize, uint32, 0x00001000.",
+        "0x03C": "FirstMiniFATSectorLocation, uint32.",
+        "0x040": "NumberOfMiniFATSectors, uint32.",
+        "0x044": "FirstDIFATSectorLocation, uint32.",
+        "0x048": "NumberOfDIFATSectors, uint32.",
+        "0x04C": "DIFAT[109], 109 uint32 entries (436 bytes) ending exactly at 0x200."
+      },
+      "viewer_relevance": "Fixed offsets let a parser cross-check every header field before trusting any sector pointer, and a single misplaced field offset invalidates the whole container.",
+      "provenance": [
+        {
+          "spec": "MS-CFB",
+          "ref": "§2.2 Compound File Header"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "cfb.layout.sectorNumberingAndOffsets",
+      "kind": "packaging",
+      "subject": ["sector index", "physical file offset", "header sector -1", "v4 header padding"],
+      "value": {
+        "offset_formula": "physical byte offset of sector index s = (s + 1) * sectorSize",
+        "header_position": "The header is treated as sector -1, so sector 0 begins immediately after the header region (byte 512 for v3, byte 4096 for v4).",
+        "v4_padding": "In v4 the header is 512 bytes of meaningful content followed by zero bytes from 0x200 through 0xFFF so that sector 0 starts on a 4096-byte boundary.",
+        "v3_layout": "In v3 there is no padding; sector 0 starts at byte 512."
+      },
+      "viewer_relevance": "A parser that forgets the +1 header shift reads every FAT, directory and stream sector one sector too early, producing plausible-looking but wrong bytes.",
+      "provenance": [
+        {
+          "spec": "MS-CFB",
+          "ref": "§2.1 Compound File Sector Numbers and Sector Shifts"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "cfb.layout.rangeLockSectorV4",
+      "kind": "invariant",
+      "subject": ["Range Lock Sector", "0x7FFFFF00", "FREESECT", "version 4 container"],
+      "value": {
+        "physical_offset": "0x7FFFFF00 (2^31 - 256), the byte offset at which the reserved range-lock region begins.",
+        "sector_index_512_byte": "With 512-byte sectors (v3) the containing sector index is floor(0x7FFFFF00 / 512) - 1 = 0x003FFFFE, spanning bytes 0x7FFFFE00 through 0x7FFFFFFF.",
+        "sector_index_4096_byte": "With 4096-byte sectors (v4) the containing sector index is floor(0x7FFFFF00 / 4096) - 1 = 0x0007FFFE, spanning bytes 0x7FFFF000 through 0x7FFFFFFF.",
+        "fat_treatment": "The range-lock sector is never a data, FAT or directory sector; writers leave its FAT entry unallocated (FREESECT) and readers must not follow a chain into it.",
+        "applicability": "Only files that grow past the 2 GB boundary reach this region, so the reservation matters only for v4 containers in practice."
+      },
+      "viewer_relevance": "Readers that naively allocate or map the sector spanning 2 GB may collide with the lock region; skipping it keeps large v4 containers aligned with writer behavior.",
+      "provenance": [
+        {
+          "spec": "MS-CFB",
+          "ref": "§2.1 Compound File Sector Numbers and Sector Shifts"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "cfb.layout.fatSlotCapacityAndSentinels",
+      "kind": "value-space",
+      "subject": ["FAT sector", "uint32 slot", "MAXREGSECT", "ENDOFCHAIN", "FREESECT", "FATSECT", "DIFSECT"],
+      "value": {
+        "slots_per_fat_sector": {
+          "v3_512_byte": 128,
+          "v4_4096_byte": 1024
+        },
+        "sentinels": {
+          "MAXREGSECT": "0xFFFFFFFA, largest regular sector index.",
+          "reserved": "0xFFFFFFFB, a reserved value that is not a valid sector index and must not be followed as a link.",
+          "DIFSECT": "0xFFFFFFFC, marks a DIFAT sector in the FAT.",
+          "FATSECT": "0xFFFFFFFD, marks a FAT sector in the FAT.",
+          "ENDOFCHAIN": "0xFFFFFFFE, terminates a chain.",
+          "FREESECT": "0xFFFFFFFF, unallocated sector."
+        }
+      },
+      "viewer_relevance": "Treating a sentinel as a sector index produces out-of-range seeks; treating the reserved value as a link is a malformed-file signal.",
+      "provenance": [
+        {
+          "spec": "MS-CFB",
+          "ref": "§2.3 Compound File FAT and DIFAT Sectors"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "cfb.layout.difatOverflowChaining",
+      "kind": "packaging",
+      "subject": ["DIFAT sector", "FirstDIFATSectorLocation", "NumberOfDIFATSectors", "next-DIFAT pointer"],
+      "value": {
+        "header_capacity": 109,
+        "entries_per_difat_sector": {
+          "v3_512_byte": 127,
+          "v4_4096_byte": 1023
+        },
+        "layout": "Each DIFAT sector lists FAT sector indices in its first entries; its final uint32 is the sector index of the next DIFAT sector, or ENDOFCHAIN on the last one.",
+        "count_check": "Chaining from FirstDIFATSectorLocation must yield exactly NumberOfDIFATSectors DIFAT sectors, and the total FAT sector count must match NumberOfFATSectors."
+      },
+      "viewer_relevance": "Containers with more than 109 FAT sectors need DIFAT chaining; mis-sized entry counts silently drop FAT sectors and corrupt every later chain.",
+      "provenance": [
+        {
+          "spec": "MS-CFB",
+          "ref": "§2.3 Compound File FAT and DIFAT Sectors"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "cfb.layout.miniFatAndMiniStreamAllocation",
+      "kind": "packaging",
+      "subject": ["MiniFAT", "MiniStream", "Root Entry", "64-byte mini-sector", "MiniStreamCutoffSize"],
+      "value": {
+        "cutoff": 4096,
+        "mini_sector_bytes": 64,
+        "mini_stream_storage": "The MiniStream is the data of the Root Entry, held in a regular FAT chain starting at the Root Entry's StartingSectorLocation.",
+        "mini_fat_storage": "The MiniFAT is itself a regular FAT chain beginning at FirstMiniFATSectorLocation, holding one uint32 per mini-sector.",
+        "routing": "Streams with StreamSize below 4096 are addressed in mini-sectors through the MiniFAT; streams at or above 4096 use regular FAT chains."
+      },
+      "viewer_relevance": "Small embedded streams are unreadable unless the parser first loads the Root Entry's MiniStream and then maps mini-sector indices to byte offsets of 64 each.",
+      "provenance": [
+        {
+          "spec": "MS-CFB",
+          "ref": "§2.4 Compound File Mini FAT Sectors, §2.5 Compound File Mini Stream"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "cfb.layout.zeroLengthStreamAllocation",
+      "kind": "behavior",
+      "subject": ["zero-length stream", "StartingSectorLocation", "StreamSize", "ENDOFCHAIN"],
+      "value": {
+        "start_sector": "A zero-length stream stores ENDOFCHAIN (0xFFFFFFFE) in StartingSectorLocation rather than a real sector index.",
+        "stream_size": "StreamSize is 0.",
+        "reader_rule": "A reader returns an empty byte sequence without consulting the FAT or MiniFAT for that entry."
+      },
+      "viewer_relevance": "Following a chain from a zero-length entry would dereference the ENDOFCHAIN sentinel as a sector index; short-circuiting avoids a spurious seek or a bogus error.",
+      "provenance": [
+        {
+          "spec": "MS-CFB",
+          "ref": "§2.6 Compound File Directory Sectors"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "cfb.layout.directoryEntryByteOffsets",
+      "kind": "content-model",
+      "subject": ["Directory Entry", "128-byte record", "CLSID", "StartingSectorLocation", "StreamSize"],
+      "value": {
+        "entry_bytes": 128,
+        "0x00": "DirectoryEntryName, 64 bytes, UTF-16LE, null-terminated.",
+        "0x40": "NameLength, uint16, byte count including the terminator.",
+        "0x42": "ObjectType, uint8.",
+        "0x43": "ColorFlag, uint8.",
+        "0x44": "LeftSiblingID, uint32.",
+        "0x48": "RightSiblingID, uint32.",
+        "0x4C": "ChildID, uint32.",
+        "0x50": "CLSID, 16 bytes.",
+        "0x60": "StateBits, uint32.",
+        "0x64": "CreationTime, 8-byte FILETIME.",
+        "0x6C": "ModifiedTime, 8-byte FILETIME.",
+        "0x74": "StartingSectorLocation, uint32.",
+        "0x78": "StreamSize, uint64 (only the low 32 bits are meaningful in v3)."
+      },
+      "viewer_relevance": "Every directory lookup depends on these fixed offsets; reading the name length from the wrong byte breaks the entire tree walk.",
+      "provenance": [
+        {
+          "spec": "MS-CFB",
+          "ref": "§2.6 Compound File Directory Sectors"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "cfb.layout.objectTypeValuesAndRootConstraints",
+      "kind": "value-space",
+      "subject": ["ObjectType", "Root Entry", "NOSTREAM", "unallocated entry"],
+      "value": {
+        "0x00": "Unallocated or unknown; the entry carries no meaningful fields.",
+        "0x01": "Storage.",
+        "0x02": "Stream.",
+        "0x05": "Root Storage, which must occupy directory slot 0.",
+        "root_constraints": "The Root Entry is named \"Root Entry\", has no sibling (both sibling IDs are NOSTREAM), and its ChildID links to the top of the sibling tree.",
+        "unallocated_slots": "Unused slots keep ObjectType 0x00 and must not be treated as members of the tree."
+      },
+      "viewer_relevance": "Only a storage or stream entry may be dereferenced as content; a non-root entry claiming type 0x05 indicates a malformed or spoofed directory.",
+      "provenance": [
+        {
+          "spec": "MS-CFB",
+          "ref": "§2.6 Compound File Directory Sectors"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "cfb.layout.directoryNameRules",
+      "kind": "invariant",
+      "subject": ["DirectoryEntryName", "NameLength", "forbidden characters", "control prefix"],
+      "value": {
+        "length": "NameLength is an even value from 2 to 64 bytes: between 1 and 31 UTF-16 code units followed by a terminating null code unit.",
+        "forbidden_characters": ["/", "\\", ":", "!"],
+        "control_prefix": "Metadata streams used by OLE and Office may begin with a code unit in the range 0x0001 to 0x0005 (for example the summary-information prefix); such names are valid only in that position.",
+        "comparison_basis": "Names are compared as UTF-16 code units, never as UTF-8 or locale-dependent text."
+      },
+      "viewer_relevance": "Rejecting names with forbidden characters or missing terminators avoids path-traversal-like confusion when names are mapped to output files.",
+      "provenance": [
+        {
+          "spec": "MS-CFB",
+          "ref": "§2.6 Compound File Directory Sectors"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "cfb.layout.redBlackTreeInvariants",
+      "kind": "invariant",
+      "subject": ["ColorFlag", "LeftSiblingID", "RightSiblingID", "ChildID", "red-black tree", "comparator"],
+      "value": {
+        "color_encoding": {"0x00": "red", "0x01": "black"},
+        "root_color": "The sibling-tree root of each storage is black.",
+        "no_red_red": "No red node has a red parent.",
+        "black_height": "Every path from the root to a NOSTREAM leaf crosses the same number of black nodes.",
+        "comparator": "Shorter encoded name (NameLength) orders first; equal lengths order by case-insensitive comparison of uppercase UTF-16 code units."
+      },
+      "viewer_relevance": "A parser that follows the tree without honoring the comparator misses entries, and one that ignores balance rules cannot detect cycles or ordering violations in malformed files.",
+      "provenance": [
+        {
+          "spec": "MS-CFB",
+          "ref": "§2.6 Compound File Directory Sectors"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "cfb.layout.directorySectorPacking",
+      "kind": "packaging",
+      "subject": ["directory sector", "NumberOfDirectorySectors", "trailing slots"],
+      "value": {
+        "entries_per_sector": {
+          "v3_512_byte": 4,
+          "v4_4096_byte": 32
+        },
+        "count_rule": "NumberOfDirectorySectors must be 0 in v3; in v4 it holds the exact number of directory sectors.",
+        "trailing_slots": "Slots after the last allocated entry are zeroed and carry ObjectType 0x00."
+      },
+      "viewer_relevance": "Deriving the directory size from the FAT chain instead of the stored count gives the correct answer only when chains are well formed, so counts are cross-checked.",
+      "provenance": [
+        {
+          "spec": "MS-CFB",
+          "ref": "§2.2 Compound File Header, §2.6 Compound File Directory Sectors"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "cfb.layout.streamSizeVersionCompatibility",
+      "kind": "value-space",
+      "subject": ["StreamSize", "v3", "v4", "2 GB limit"],
+      "value": {
+        "v3": "The stream size is bounded by 0x80000000 bytes. Readers mask the 64-bit field to its low 32 bits.",
+        "v4": "The full 64-bit StreamSize is meaningful and is used directly.",
+        "high_word_in_v3": "The high 32 bits of StreamSize in a v3 container are expected to be zero; nonzero values indicate a writer that ignored the cap."
+      },
+      "viewer_relevance": "Using the unmasked 64-bit value from a v3 file can trigger oversized allocations or reads past the end of the chain.",
+      "provenance": [
+        {
+          "spec": "MS-CFB",
+          "ref": "§2.6 Compound File Directory Sectors, §2.2 Compound File Header"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "cfb.layout.timestampsAndStateBits",
+      "kind": "value-space",
+      "subject": ["CreationTime", "ModifiedTime", "FILETIME", "StateBits"],
+      "value": {
+        "timestamp_format": "Windows FILETIME: a uint64 count of 100-nanosecond ticks since 1601-01-01 00:00:00 UTC.",
+        "unset": "A zero timestamp means the time is not set.",
+        "storage_only": "Timestamps are meaningful only for storages; stream entries normally carry zero.",
+        "state_bits": "StateBits is an application-defined uint32; readers preserve it and do not interpret it structurally."
+      },
+      "viewer_relevance": "Showing a zero FILETIME as 1601 is misleading; treating it as unset avoids that display error.",
+      "provenance": [
+        {
+          "spec": "MS-CFB",
+          "ref": "§2.6 Compound File Directory Sectors"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "cfb.layout.transactionSignatureAndSlackHygiene",
+      "kind": "behavior",
+      "subject": ["TransactionSignatureNumber", "sector tail slack", "StreamSize"],
+      "value": {
+        "transaction_signature": "TransactionSignatureNumber is a writer-maintained counter; readers may display it but must not make structural decisions from it.",
+        "tail_slack_read": "Bytes after StreamSize in the last sector of a chain are ignored on read.",
+        "tail_slack_write": "Writers zero those bytes so that slack never leaks prior content."
+      },
+      "viewer_relevance": "Printing or hashing raw sector tails exposes stale data from earlier writes; slicing at StreamSize keeps output deterministic.",
+      "provenance": [
+        {
+          "spec": "MS-CFB",
+          "ref": "§2.2 Compound File Header, §2.5 Compound File Mini Stream"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "cfb.layout.structuralIntegrityBounds",
+      "kind": "invariant",
+      "subject": ["header cross-checks", "cross-stream aliasing", "cycle detection", "defensive bounds"],
+      "value": [
+        "Cross-check SectorShift (9 or 12) against MajorVersion (3 or 4) and reject any other pairing.",
+        "Require MiniSectorShift = 6 and MiniStreamCutoffSize = 4096 before using the MiniFAT.",
+        "Reject a sector index claimed by two different streams, and reject any FAT chain that revisits one of its own indices.",
+        "Bound every chain walk by the number of physical sectors in the file so that cyclic links cannot run forever.",
+        "Verify that the directory tree reaches each allocated entry at most once."
+      ],
+      "viewer_relevance": "Cross-stream sector aliasing lets a crafted file present one stream's bytes as another's, so parsers reject it before exposing content.",
+      "provenance": [
+        {
+          "spec": "MS-CFB",
+          "ref": "§2.1, §2.2, §2.3, §2.4, §2.6"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "cfb.layout.viewerChecklist",
+      "kind": "invariant",
+      "subject": "CFB binary layout viewer and parser checklist",
+      "value": [
+        "Read the 512-byte header first; verify signature, ByteOrder 0xFFFE, MinorVersion 0x003E, and the SectorShift and MajorVersion pair.",
+        "Compute every sector offset with (index + 1) * sectorSize and skip the v4 header padding correctly.",
+        "Walk the DIFAT, FAT, MiniFAT and directory chains with sentinel-aware, bounded traversal.",
+        "Parse directory entries at the fixed 128-byte offsets, enforce name rules and the red-black comparator, and treat ObjectType 0x00 slots as empty.",
+        "Mask v3 stream sizes to 32 bits, short-circuit zero-length streams, and ignore bytes past StreamSize in the final sector.",
+        "Never map or allocate the range-lock region at 0x7FFFFF00."
+      ],
+      "provenance": [
+        {
+          "spec": "MS-CFB",
+          "ref": "§2"
+        }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

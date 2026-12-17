@@ -1,0 +1,314 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "dml-odrawxml-part-structures-security",
+  "facts": [
+    {
+      "id": "dml.odrawxml.chartStyleWrapper",
+      "kind": "content-model",
+      "subject": ["AlternateContent", "Choice", "Fallback", "chart 2007 extension style element", "standard chart style element"],
+      "value": {
+        "wrapper": "markup-compatibility alternate content block",
+        "choice_branch": { "requires": "the prefix bound to the 2007 chart extension namespace", "content": "extended style element" },
+        "fallback_branch": { "content": "standard chart style element" }
+      },
+      "viewer_relevance": "A reader that recognizes the chart extension reads the extended style. Any other reader falls through to the standard element, so both branches must be inspected rather than assuming one.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§3.1.1 Chart Style" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.odrawxml.chartStyleValueOffset",
+      "kind": "mapping",
+      "subject": ["extended chart style value", "standard chart style value"],
+      "value": {
+        "rule": "extended value equals the standard value plus 100",
+        "worked_example": { "standard": 2, "extended": 102 }
+      },
+      "viewer_relevance": "To recover the base style from an extended value, subtract 100. Do not treat the two numbers as independent style identifiers.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§3.1.1 Chart Style" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.odrawxml.inkContentPartTree",
+      "kind": "content-model",
+      "subject": ["inkml:ink", "inkml:definitions", "inkml:context", "inkml:inkSource", "inkml:traceFormat", "inkml:brush", "inkml:traceGroup", "inkml:trace"],
+      "value": {
+        "definitions": {
+          "context": "holds an ink source with three channels (X, Y, F), per-channel resolution properties, and a timestamp",
+          "brush": "holds width, height, color and a curve-fitting flag"
+        },
+        "trace_hierarchy": ["writingRegion", "paragraph", "line", "inkWord"],
+        "annotation": "each trace group carries an annotation with a context type and bounding box",
+        "trace_payload": "trace elements reference a context and a brush by fragment identifier and hold their sample points as text"
+      },
+      "viewer_relevance": "Render strokes from the trace text using the referenced context units and brush. The trace group hierarchy is for organizing recognition output and can be skipped for drawing.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§3.2 Content Parts and Ink" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.odrawxml.inkRecognitionAlternatives",
+      "kind": "content-model",
+      "subject": ["emma:one-of", "emma:interpretation", "emma:literal", "emma:confidence"],
+      "value": {
+        "container": "the inkWord group annotation",
+        "candidate_list": "one-of group whose disjunction type is recognition",
+        "candidate_fields": ["interpretation id", "language tag", "confidence", "literal text"],
+        "worked_example": { "candidates": 5, "confidences": [1, 0.5, 0.5, 0.5, 0.5] }
+      },
+      "viewer_relevance": "Recognized text is a set of ranked guesses produced at runtime. Show the highest-confidence candidate when presenting text, and keep the ink traces as the authoritative content.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§3.2 Content Parts and Ink" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.odrawxml.presentationContentPartReference",
+      "kind": "packaging",
+      "subject": ["p:contentPart", "p14:nvContentPartPr", "p14:xfrm", "p:pic", "a:blip"],
+      "value": {
+        "wrapper": "markup-compatibility alternate content block on a slide",
+        "choice_branch": {
+          "requires": "the prefix bound to the 2010 presentation extension namespace",
+          "content": "content part element with a relationship identifier to the ink part, plus non-visual properties and a transform"
+        },
+        "fallback_branch": {
+          "content": "standard picture element whose blip relates to a rendered image part",
+          "shape_identity": "the shape id and name match the choice branch"
+        }
+      },
+      "viewer_relevance": "A reader without content part support displays the rendered picture from the fallback. The example keeps the shape id identical across both branches.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§3.2 Content Parts and Ink" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.odrawxml.alternateContentRequiresPrefix",
+      "kind": "invariant",
+      "subject": ["AlternateContent", "Choice", "Requires"],
+      "value": {
+        "rule": "an extension branch names in its requires attribute the prefix it depends on, and that prefix must be declared on the choice element",
+        "examples_in_section": {
+          "chart style": "requires the chart extension prefix",
+          "content part": "requires the presentation extension prefix",
+          "math equation": "requires the drawing extension prefix"
+        },
+        "fallback": "each example pairs the extension branch with a standard-markup fallback"
+      },
+      "viewer_relevance": "Decide which branch to read by checking whether the required prefix is understood. Read the choice before the fallback, and do not merge the two into one object.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§3.1.1 Chart Style" },
+        { "spec": "MS-ODRAWXML", "ref": "§3.2 Content Parts and Ink" },
+        { "spec": "MS-ODRAWXML", "ref": "§3.5 Math" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.odrawxml.pictureImageLayerStructure",
+      "kind": "content-model",
+      "subject": ["a:blip", "a:extLst", "a:ext", "a14:imgProps", "a14:imgLayer"],
+      "value": {
+        "blip_embed": "the displayed bitmap, relating to an embedded image part",
+        "extension_entry": "an extension keyed by a GUID URI holds an image properties element",
+        "layer": "the image layer's embed attribute relates to the original source image, stored in the JPEG XR format",
+        "exclusions": {
+          "linked_blips": "no embedded layer is defined",
+          "metafile_blips": "no JPEG XR layer is defined"
+        }
+      },
+      "viewer_relevance": "Render the displayed bitmap from the blip. Use the layer's source image only when re-applying or editing the effects, since the displayed bitmap is already processed.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§3.3 Pictures" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.odrawxml.pictureArtisticEffectVocabulary",
+      "kind": "content-model",
+      "subject": ["a14:imgEffect", "a14:artisticLineDrawing", "a14:sharpenSoften", "a14:colorTemperature", "a14:saturation", "a14:brightnessContrast"],
+      "value": {
+        "container": "image layer holds a sequence of image effect wrappers",
+        "effects": {
+          "artisticLineDrawing": ["trans", "pencilSize"],
+          "sharpenSoften": ["amount"],
+          "colorTemperature": ["colorTemp"],
+          "saturation": ["sat"],
+          "brightnessContrast": ["bright", "contrast"]
+        },
+        "worked_example_values": { "trans": 75000, "pencilSize": 15, "amount": 25000, "colorTemp": 7200, "sat": 200000, "bright": 20000, "contrast": -20000 }
+      },
+      "viewer_relevance": "Each effect sits in its own wrapper, and the example lists them in a fixed sequence. Keep that sequence intact when rewriting the layer.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§3.3 Pictures" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.odrawxml.diagramDrawingSpTree",
+      "kind": "content-model",
+      "subject": ["dsp:drawing", "dsp:spTree", "dsp:nvGrpSpPr", "dsp:grpSpPr", "dsp:sp", "modelId"],
+      "value": {
+        "root": "drawing element in the 2008 diagram drawing namespace",
+        "tree": "spTree holds a non-visual group properties element, a group properties element, then one shape element per rendered piece",
+        "shape_identity": "each shape element carries a GUID modelId"
+      },
+      "viewer_relevance": "Draw the diagram from this tree when it is present. The modelId is the identifier recorded for each shape.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§3.4.1 Diagram Layout" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.odrawxml.diagramRecolorFlag",
+      "kind": "behavior",
+      "subject": ["dgm:dataModel", "dgm:extLst", "dsp:dataModelExt", "dgm14:recolorImg"],
+      "value": {
+        "data_model_extension": {
+          "relationship_key": "relId names a relationship of the owning part to the drawing part",
+          "minimum_version": "a namespace label for the base diagram namespace"
+        },
+        "recolor_extension": {
+          "element": "recolorImg",
+          "namespace": "2010 diagram namespace",
+          "val_1": "images in the diagram are recolored using the active color scheme and theme"
+        }
+      },
+      "viewer_relevance": "Check the recolor flag before drawing diagram images. When it is set, apply the theme colors to the pictures rather than the colors they were stored with.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§3.4.2 Image Recoloring" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.odrawxml.mathAlternateEquation",
+      "kind": "content-model",
+      "subject": ["mc:AlternateContent", "a14:m", "m:oMathPara", "m:oMath", "m:r", "a:latin"],
+      "value": {
+        "choice_branch": {
+          "requires": "the prefix bound to the 2010 drawing extension namespace",
+          "content": "shape text paragraph holding an extension math element that wraps a display math paragraph, which holds the math object and a run whose typeface is the math font"
+        },
+        "fallback_branch": {
+          "content": "shape whose fill is a blip referencing a picture of the equation"
+        }
+      },
+      "viewer_relevance": "A reader without equation support uses the fallback picture. A reader that supports equations uses the math object from the choice branch.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§3.5 Math" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.odrawxml.spreadsheetCameraTool",
+      "kind": "content-model",
+      "subject": ["xdr:pic", "xdr:cNvPicPr", "a14:cameraTool", "cellRange", "spid"],
+      "value": {
+        "host": "ordinary picture element in a spreadsheet drawing",
+        "extension": "cameraTool element inside the non-visual picture properties extension list",
+        "attributes": {
+          "cellRange": "an A1-style cell range such as the corner-to-corner span shown in the example; R1C1 style is not used",
+          "spid": "identifier of the legacy shape the picture is tied to"
+        }
+      },
+      "viewer_relevance": "Treat the picture as a view of the cells named in cellRange, and parse that range in A1 notation.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§3.6.1 Camera Tool" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.odrawxml.spreadsheetLegacyObjectWrapper",
+      "kind": "content-model",
+      "subject": ["xdr:sp", "xdr:cNvPr", "a14:compatExt", "spid"],
+      "value": {
+        "host": "ordinary shape element in a spreadsheet drawing",
+        "non_visual_properties": "cNvPr is marked hidden in the example and carries an extension list",
+        "extension": "compatExt element with a spid attribute naming the legacy VML drawing object",
+        "shape_attributes": "macro and textlink attributes are present but empty in the example"
+      },
+      "viewer_relevance": "Use the spid to find the linked legacy object. The wrapper itself is an ordinary shape element.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§3.6.2 Legacy Object Wrapper" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.odrawxml.wordGroupedGraphicalObjects",
+      "kind": "content-model",
+      "subject": ["a:graphicData", "wpg:wgp", "wpg:graphicFrame", "dgm:relIds", "pic:pic"],
+      "value": {
+        "outer_graphic_data": "identified by the group graphic data URI",
+        "group_members": ["picture element", "graphic frame element"],
+        "frame_content": "graphic data for the diagram URI with a relIds element",
+        "relIds_attributes": {
+          "dm": "relationship to the data model part",
+          "lo": "relationship to the layout part",
+          "qs": "relationship to the quick style part",
+          "cs": "relationship to the color part"
+        }
+      },
+      "viewer_relevance": "Find the four diagram parts by their relationship identifiers in relIds, not by filename. Render the picture and the diagram frame inside the group's coordinate space.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§3.7.1 Grouped Graphical Objects" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.odrawxml.wordCanvasContainer",
+      "kind": "content-model",
+      "subject": ["a:graphicData", "wpc:wpc", "wpc:bg", "wpc:whole"],
+      "value": {
+        "outer_graphic_data": "identified by the drawing canvas graphic data URI",
+        "canvas_children": ["optional background element", "whole element", "shape elements", "group elements"],
+        "nesting": "shapes and groups sit inside the canvas and can be nested in groups"
+      },
+      "viewer_relevance": "The canvas is one container. Lay out its children relative to it, and treat the background and whole elements as the canvas's own properties rather than as drawable children.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§3.7.2 Group and Linked Shapes within a Canvas" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.odrawxml.wordLinkedTextStory",
+      "kind": "content-model",
+      "subject": ["wps:txbx", "w:txbxContent", "wps:linkedTxbx", "id", "seq"],
+      "value": {
+        "source_box": "holds a text box element with an identifier and a text content story",
+        "linked_box": "holds a linked text box element that references the source identifier and an ordinal sequence number",
+        "sharing": "the linked box shows the same story as the source box"
+      },
+      "viewer_relevance": "Build the text story once from the source box and place it into each linked box in sequence order.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§3.7.2 Group and Linked Shapes within a Canvas" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.odrawxml.securityConsiderations",
+      "kind": "invariant",
+      "subject": ["Security considerations for implementers"],
+      "value": { "stated_considerations": "none" },
+      "viewer_relevance": "This specification gives no security-specific requirements for the structures above. Handle embedded images, ink, and diagram parts with the same caution as any other untrusted markup and media.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§4.1 Security Considerations for Implementers" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.odrawxml.securityFields",
+      "kind": "invariant",
+      "subject": ["Index of security fields"],
+      "value": { "security_fields": "none" },
+      "viewer_relevance": "The index lists no security fields, so no field in this specification is marked as security-sensitive.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§4.2 Index of Security Fields" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

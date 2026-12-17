@@ -1,0 +1,215 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "ecma-supporting-ml-shared-services",
+  "facts": [
+    {
+      "id": "ecma.supportingMl.customXml.role",
+      "kind": "content-model",
+      "subject": ["Custom XML Data properties"],
+      "value": "Custom XML Data properties let a package store arbitrary well-formed XML together with schema information describing that payload.",
+      "viewer_relevance": "Business metadata and solution-specific records often live in custom XML parts linked through these property descriptors.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §8.7.2 Custom XML Data Properties" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.supportingMl.customXml.schemaCompanion",
+      "kind": "content-model",
+      "subject": ["Custom XML Data properties", "schema"],
+      "value": "The properties layer associates each custom XML chunk with schema metadata so consumers know how to validate or interpret the stored tree.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §8.7.2 Custom XML Data Properties" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.supportingMl.fileProps.corePurpose",
+      "kind": "packaging",
+      "subject": ["core file properties"],
+      "value": "Core file properties expose a small cross-format set of discovery fields—such as creator, creation time, title, and description—uniformly across Wordprocessing, Spreadsheet, Presentation, and other OPC packages.",
+      "viewer_relevance": "Read core properties from the standard core metadata part regardless of which host produced the file.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §8.7.3 File Properties" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.supportingMl.fileProps.coreHostAgnostic",
+      "kind": "packaging",
+      "subject": ["core file properties", "OPC"],
+      "value": "Core properties are defined so tools can get and set the same fields without knowing whether the container is a document, workbook, or deck.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §8.7.3 File Properties" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.supportingMl.fileProps.extendedPurpose",
+      "kind": "packaging",
+      "subject": ["extended file properties"],
+      "value": "Extended file properties capture Office-specific statistics and summaries that vary by host application.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §8.7.3 File Properties" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.supportingMl.fileProps.extendedWordExamples",
+      "kind": "packaging",
+      "subject": ["extended file properties", "WordprocessingML"],
+      "value": "For Wordprocessing packages, extended properties commonly report counts of characters, words, lines, paragraphs, and pages.",
+      "viewer_relevance": "Show document length metrics from extended properties instead of re-counting body text when the package already stores them.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §8.7.3 File Properties" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.supportingMl.fileProps.extendedSheetExamples",
+      "kind": "packaging",
+      "subject": ["extended file properties", "SpreadsheetML"],
+      "value": "For Spreadsheet packages, extended properties can list worksheet titles and related workbook summary data.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §8.7.3 File Properties" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.supportingMl.fileProps.extendedPresentationExamples",
+      "kind": "packaging",
+      "subject": ["extended file properties", "PresentationML"],
+      "value": "For Presentation packages, extended properties may record presentation format, slide counts, note counts, and whether any slides are hidden.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §8.7.3 File Properties" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.supportingMl.fileProps.customDefinition",
+      "kind": "packaging",
+      "subject": ["custom file properties"],
+      "value": "Custom file properties are author-defined name–value pairs such as client name, milestone timestamps, document numbers, or boolean status flags.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §8.7.3 File Properties" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.supportingMl.fileProps.customTypedValues",
+      "kind": "packaging",
+      "subject": ["custom file properties"],
+      "value": "Each custom property carries a typed value; consumers must respect the declared data type when reading or writing the field.",
+      "viewer_relevance": "Coerce UI display based on the stored property type rather than treating every custom field as text.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §8.7.3 File Properties" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.supportingMl.math.purpose",
+      "kind": "content-model",
+      "subject": ["Office Math"],
+      "value": "Office Math markup describes the structure and visual formatting of mathematical notation, chiefly inside Wordprocessing documents.",
+      "viewer_relevance": "Equation rendering pipelines should target Math roots instead of treating formulas as ordinary paragraph runs.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §8.7.4 Math" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.supportingMl.math.oMathRoot",
+      "kind": "content-model",
+      "subject": ["oMath"],
+      "value": "A single equation is wrapped by an oMath root element that contains the full math object tree.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §8.7.4 Math" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.supportingMl.math.oMathParaRoot",
+      "kind": "content-model",
+      "subject": ["oMathPara"],
+      "value": "An oMathPara root represents a math paragraph that may hold one or more equations, each expressed as its own nested oMath element.",
+      "viewer_relevance": "Stacked display equations in one paragraph use oMathPara with multiple child oMath blocks.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §8.7.4 Math" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.supportingMl.math.outermostChoice",
+      "kind": "content-model",
+      "subject": ["oMath", "oMathPara"],
+      "value": "The outermost Math root in a fragment is either oMath for a lone equation or oMathPara when the paragraph groups multiple equations.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §8.7.4 Math" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.supportingMl.bibliography.purpose",
+      "kind": "content-model",
+      "subject": ["Bibliography"],
+      "value": "Bibliography markup defines how reference records are stored in the package for use when building citations or a formatted reference list.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §8.7.5 Bibliography" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.supportingMl.bibliography.citationLink",
+      "kind": "content-model",
+      "subject": ["Bibliography", "citation"],
+      "value": "In-body citation fields point into the bibliography store so the same source record can be reused across multiple citation occurrences.",
+      "viewer_relevance": "Resolve citation markers to bibliography entries before rendering reference text or author–year tags.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §8.7.5 Bibliography" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.supportingMl.bibliography.listAssembly",
+      "kind": "content-model",
+      "subject": ["Bibliography"],
+      "value": "A bibliography section at document end is assembled from the stored reference structures rather than from free-form plain text alone.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §8.7.5 Bibliography" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.supportingMl.sharedVsHostMl",
+      "kind": "content-model",
+      "subject": ["supporting markup languages", "WordprocessingML", "SpreadsheetML", "PresentationML"],
+      "value": "Wordprocessing, Spreadsheet, and Presentation markup each models its primary artifact, while clause 8.7 introduces additional languages shared for charts, drawings, metadata, math, and bibliographies.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §8.7 Supporting MLs" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.supportingMl.fileProps.threeTiers",
+      "kind": "packaging",
+      "subject": ["core file properties", "extended file properties", "custom file properties"],
+      "value": "File metadata is organized in three tiers: portable core fields, host-specific extended counters and titles, and user-defined custom pairs with explicit types.",
+      "viewer_relevance": "Pick the correct properties part (core, extended, or custom) before editing metadata in place.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §8.7.3 File Properties" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.supportingMl.services.informativeBoundary",
+      "kind": "content-model",
+      "subject": ["Part 1 §8.7"],
+      "value": "Subclauses 8.7.2 through 8.7.5 are informative summaries; detailed element and part rules appear in their respective normative sections of Part 1.",
+      "viewer_relevance": "Cross-check custom XML, properties, math, and bibliography implementations against the dedicated normative chapters, not only §8.7 blurbs.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §8.7.5 Bibliography" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

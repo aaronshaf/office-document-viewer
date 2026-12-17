@@ -1,0 +1,343 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "pml-pptx-part-extensions-registry",
+  "facts": [
+    {
+      "id": "pml.pptxExtReg.carriageRules",
+      "kind": "packaging",
+      "subject": ["ext", "extLst", "Ignorable", "AlternateContent"],
+      "value": {
+        "carriers": [
+          "an ext child inside an extLst, where the ext element's uri attribute holds a braced GUID",
+          "an AlternateContent element with a Choice branch and a Fallback branch",
+          "the Ignorable attribute on the root or host element"
+        ],
+        "requirement": "every extension in this format must reach a reader through at least one of these carriers, so that an implementation without it can skip it",
+        "unknown_children": "an ext whose GUID is not listed here is kept as an opaque child and not interpreted"
+      },
+      "viewer_relevance": "Match extensions on the pair of host element and uri GUID, keep unknown ext children intact, and never discard the rest of the host element because one child is unfamiliar.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.2 Extensions (introduction); §2.2.1 to §2.2.20 each host table" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxExtReg.transitionAndAnimationChoices",
+      "kind": "packaging",
+      "subject": ["sld", "sldLayout", "sldMaster", "transition", "timing", "tgtEl", "cTn", "anim", "animMotion", "animRot", "animScale"],
+      "value": {
+        "hosts": ["sld", "sldLayout", "sldMaster"],
+        "carrier": "AlternateContent child; no braced GUID is used for these entries",
+        "transition_choice": {
+          "2010 PowerPoint main namespace (p14)": "the 19 p14 effect elements",
+          "2012 PowerPoint main namespace (p15)": "prstTrans",
+          "2015 September PowerPoint main namespace (p159)": "morph",
+          "fallback": "a plain transition element"
+        },
+        "transition_attribute": "dur, added to the transition element",
+        "animation_choice": {
+          "namespace": "2010 PowerPoint main namespace (p14)",
+          "child": "timing",
+          "fallback": "timing"
+        },
+        "animation_attribute_extensions": {
+          "tgtEl": "bmkTgt child",
+          "cTn": "presetBounceEnd attribute",
+          "anim, animMotion, animRot, animScale": "bounceEnd attribute"
+        }
+      },
+      "viewer_relevance": "Find the transition and timing extensions by element name inside the AlternateContent, not by GUID. Prefer the branch whose namespace is understood, and use the plain transition or timing fallback otherwise.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.2.1 Slide Transition Extensions; §2.2.2 Animation Info Extensions" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxExtReg.contentPartAndInk",
+      "kind": "packaging",
+      "subject": ["grpSp", "spTree", "contentPart", "sp", "pic"],
+      "value": {
+        "content_part": {
+          "host": "grpSp",
+          "choice_namespace": "2010 PowerPoint main namespace (p14)",
+          "choice_child": "contentPart",
+          "fallback_child": "sp"
+        },
+        "ink": {
+          "hosts": ["spTree", "grpSp"],
+          "choices": {
+            "2010 PowerPoint main namespace (p14)": "contentPart",
+            "ink action namespace (defined in MS-ODRAWXML)": "ink action element defined in MS-ODRAWXML"
+          },
+          "fallback_child": "pic"
+        }
+      },
+      "viewer_relevance": "A content part that the viewer cannot draw falls back to the sp or pic in the Fallback branch. Use that fallback picture rather than dropping the group.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.2.3 Content Part Extensions; §2.2.3.1 Ink Extensions" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxExtReg.mediaAndTracksExt",
+      "kind": "mapping",
+      "subject": ["nvPr", "showPr", "media", "showMediaCtrls", "tracksInfo"],
+      "value": {
+        "uris": {
+          "{DAA4B4D4-6D71-4841-9C94-3DE7FCFB9230}": { "host": "nvPr extLst", "child": "media", "namespace": "2010 PowerPoint main namespace (p14)" },
+          "{2FDB2607-1784-4EEB-B798-7EB5836EED8A}": { "host": "showPr extLst", "child": "showMediaCtrls", "namespace": "2010 PowerPoint main namespace (p14)" },
+          "{3AFAAA56-56D3-431D-BCD4-E75A35582382}": { "host": "media extLst", "child": "tracksInfo", "namespace": "2017 March PowerPoint main namespace (defined in MS-PPTX section 2.13.1.1)" }
+        }
+      },
+      "viewer_relevance": "A media shape reads its media and its control visibility from two different hosts. Read tracksInfo only from the media extLst; it is not a presentation-level setting.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.2.4 Media Extensions; §2.2.4.1 TracksInfo Extensions" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxExtReg.sectionExt",
+      "kind": "mapping",
+      "subject": ["presentation", "sectionLst", "section"],
+      "value": {
+        "uris": {
+          "{521415D9-36F7-43E2-AB2F-B90AF26B5E84}": { "host": "presentation extLst", "child": "sectionLst", "namespace": "2010 PowerPoint main namespace (p14)" }
+        }
+      },
+      "viewer_relevance": "Section grouping is carried only by this single presentation-level ext; without it, the slides form one unsectioned list.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.2.5 Section Extensions" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxExtReg.slideShowExt",
+      "kind": "mapping",
+      "subject": ["showPr", "sld", "browseMode", "laserClr", "laserTraceLst", "showEvtLst"],
+      "value": {
+        "uris": {
+          "{F99C55AA-B7CB-42B0-86F8-08522FDF87E8}": { "host": "showPr extLst", "child": "browseMode", "namespace": "2010 PowerPoint main namespace (p14)" },
+          "{EC167BDD-8182-4AB7-AECC-EB403E3ABB37}": { "host": "showPr extLst", "child": "laserClr", "namespace": "2010 PowerPoint main namespace (p14)" },
+          "{3A86A75C-4F4B-4683-9AE1-C65F6400EC91}": { "host": "sld extLst", "child": "laserTraceLst", "namespace": "2010 PowerPoint main namespace (p14)" },
+          "{E180D4A7-C9FB-4DFB-919C-405C955672EB}": { "host": "sld extLst", "child": "showEvtLst", "namespace": "2010 PowerPoint main namespace (p14)" }
+        }
+      },
+      "viewer_relevance": "The show-level and slide-level ext blocks are separate. Read laser color from showPr and laser traces from the slide, and keep the browse-mode flag at show level.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.2.6 Slide Show Extensions" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxExtReg.imageExt",
+      "kind": "mapping",
+      "subject": ["presentationPr", "discardImageEditData", "defaultImageDpi"],
+      "value": {
+        "uris": {
+          "{E76CE94A-603C-4142-B9EB-6D1370010A27}": { "host": "presentationPr extLst", "child": "discardImageEditData", "namespace": "2010 PowerPoint main namespace (p14)" },
+          "{D31A062A-798A-4329-ABDD-BBA856620510}": { "host": "presentationPr extLst", "child": "defaultImageDpi", "namespace": "2010 PowerPoint main namespace (p14)" }
+        }
+      },
+      "viewer_relevance": "Both image settings live on presentationPr. Apply the dpi value only under its stated compression condition, and read the discard flag before saving image data.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.2.7 Image Extensions" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxExtReg.mathExt",
+      "kind": "mapping",
+      "subject": ["presentationPr", "a14:m"],
+      "value": {
+        "uris": {
+          "{4599F94E-CEE6-441E-89CC-EB005ECD8F06}": { "host": "presentationPr extLst", "child": "a14:m", "namespace": "a14 drawing namespace (defined in MS-ODRAWXML)" }
+        }
+      },
+      "viewer_relevance": "The math child is drawing-level content owned by MS-ODRAWXML. Treat it as a drawing-extension payload, and leave it to that specification.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.2.8 Math Extensions" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxExtReg.changeTrackingIdExt",
+      "kind": "mapping",
+      "subject": ["nvPr", "cSld", "modId", "creationId"],
+      "value": {
+        "uris": {
+          "{D42A27DB-BD31-4B8C-83A1-F6EECF244321}": { "host": "nvPr extLst", "child": "modId", "namespace": "2010 PowerPoint main namespace (p14)" },
+          "{BB962C8B-B14F-4D97-AF65-F5344CB8AC3E}": { "host": "cSld extLst", "child": "creationId", "namespace": "2010 PowerPoint main namespace (p14)" }
+        }
+      },
+      "viewer_relevance": "Two identifiers sit at different levels: the shape-level modId in nvPr and the slide-level creationId in cSld. Keep them separate when you compare slides or shapes.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.2.9 Change Tracking Extensions" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxExtReg.commentExt",
+      "kind": "mapping",
+      "subject": ["cmAuthor", "cm", "sld", "presenceInfo", "threadingInfo", "commentRel"],
+      "value": {
+        "uris": {
+          "{19B8F6BF-5375-455C-9EA6-DF929625EA0E}": { "host": "cmAuthor extLst", "child": "presenceInfo", "namespace": "2012 PowerPoint main namespace (p15)", "availability": "not in PowerPoint 2010" },
+          "{C676402C-5697-4E1C-873F-D02D1690AC5C}": { "host": "cm extLst", "child": "threadingInfo", "namespace": "2012 PowerPoint main namespace (p15)", "availability": "not in PowerPoint 2010" },
+          "{6950BFC3-D8DA-4A85-94F7-54DA5524770B}": { "host": "sld extLst", "child": "commentRel", "namespace": "2018 August PowerPoint main namespace (defined in MS-PPTX section 2.16.1.3)", "availability": "Office 365 only, per the product note" }
+        }
+      },
+      "viewer_relevance": "Read the author's presence first, then the comment's threading parent, and treat the slide-level comment relationship as Office 365 only. A reader that does not know these GUIDs keeps the comments as plain comments.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.2.10 Comment Extensions; §2.4.1.4 presenceInfo; §2.4.1.7 threadingInfo" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxExtReg.guideExt",
+      "kind": "mapping",
+      "subject": ["presentation", "sldLayout", "sldMaster", "handoutMaster", "notesMaster", "sldGuideLst", "notesGuideLst"],
+      "value": {
+        "uris": {
+          "{EFAFB233-063F-42B5-8137-9DF3F51BA10A}": { "host": "presentation extLst", "child": "sldGuideLst", "namespace": "2012 PowerPoint main namespace (p15)" },
+          "{2D200454-40CA-4A62-9FC3-DE9A4176ACB9}": { "host": "presentation extLst", "child": "notesGuideLst", "namespace": "2012 PowerPoint main namespace (p15)" },
+          "{DCECCB84-F9BA-43D5-87BE-67443E8EF086}": { "host": "sldLayout extLst", "child": "sldGuideLst", "namespace": "2012 PowerPoint main namespace (p15)" },
+          "{27BBF7A9-308A-43DC-89C8-2F10F3537804}": { "host": "sldMaster extLst", "child": "sldGuideLst", "namespace": "2012 PowerPoint main namespace (p15)" },
+          "{56416CCD-93CA-4268-BC5B-53C4BB910035}": { "host": "handoutMaster extLst", "child": "sldGuideLst", "namespace": "2012 PowerPoint main namespace (p15)" },
+          "{620B2872-D7B9-4A21-9093-7833F8D536E1}": { "host": "notesMaster extLst", "child": "sldGuideLst", "namespace": "2012 PowerPoint main namespace (p15)" }
+        },
+        "availability": "not in PowerPoint 2010 for any of these entries"
+      },
+      "viewer_relevance": "Guides are read from the child that matches the host: sldGuideLst for the layout, master, handout, and notes masters, and notesGuideLst only for the presentation-level notes view. Use the host name to decide which view the guide belongs to.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.2.11 Guide Extensions; §2.4.1.3 notesGuideLst; §2.4.1.6 sldGuideLst" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxExtReg.chartAndOfficeAppExt",
+      "kind": "packaging",
+      "subject": ["presentationPr", "chartTrackingRefBased", "spTree", "grpSp", "webextensionref", "pic"],
+      "value": {
+        "chart_tracking": {
+          "host": "presentationPr extLst",
+          "uri": "{FD5EFAAD-0ECE-453E-9831-46B23BE46B34}",
+          "child": "chartTrackingRefBased",
+          "namespace": "2012 PowerPoint main namespace (p15)",
+          "availability": "not in PowerPoint 2010"
+        },
+        "office_app_choice": {
+          "hosts": ["spTree", "grpSp"],
+          "choices": {
+            "web extension namespace, 2010 revision 11": "webextensionref (MS-OWEXML section 2.1.3)",
+            "2013 content app namespace": "a branch that falls back to pic"
+          },
+          "fallback_child": "pic"
+        }
+      },
+      "viewer_relevance": "Chart tracking is a presentation-wide flag. The web extension reference is not a picture, so a reader without web extension support uses the pic fallback.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.2.12 Charting Extensions; §2.2.13 Office App Extensions" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxExtReg.narrationExt",
+      "kind": "mapping",
+      "subject": ["nvPr", "isNarration"],
+      "value": {
+        "uris": {
+          "{42D2F446-02D8-4167-A562-619A0277C38B}": { "host": "nvPr extLst", "child": "isNarration", "namespace": "2012 PowerPoint main namespace (p15)", "availability": "not in PowerPoint 2013 and earlier, per the product note" }
+        }
+      },
+      "viewer_relevance": "Read narration status only from the isNarration child of this ext; its absence means the shape is not narration.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.2.14 Narration Extensions; §2.4.1.2 isNarration" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxExtReg.zoomChoices",
+      "kind": "packaging",
+      "subject": ["spTree", "grpSp", "sectionZm", "sldZm", "summaryZm", "pic"],
+      "value": {
+        "hosts": ["spTree", "grpSp"],
+        "choices": {
+          "2016 section zoom namespace": { "child": "sectionZm", "fallback": "pic" },
+          "2016 slide zoom namespace": { "child": "sldZm", "fallback": "pic" },
+          "2016 summary zoom namespace": { "child": "summaryZm", "fallback": "grpSp" }
+        },
+        "uris": "none; zoom elements are selected by namespace inside AlternateContent, with no GUID"
+      },
+      "viewer_relevance": "Choose the zoom kind by its namespace branch. A section, slide, or summary zoom falls back to its stated picture or group, so the slide still shows a visible placeholder.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.2.15 Zoom Extensions" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxExtReg.viewModeAndDesignExt",
+      "kind": "mapping",
+      "subject": ["presentationPr", "nvPr", "readonlyRecommended", "designElem"],
+      "value": {
+        "uris": {
+          "{1BD7E111-0CB8-44D6-8891-C1BB2F81B7CC}": { "host": "presentationPr extLst", "child": "readonlyRecommended", "namespace": "2017 October PowerPoint main namespace", "availability": "not in PowerPoint 2013 and earlier" },
+          "{386F3935-93C4-4BCD-93E2-E3B085C9AB24}": { "host": "nvPr extLst", "child": "designElem", "namespace": "2015 PowerPoint main namespace (p16)", "availability": "not in PowerPoint 2013 and earlier" }
+        }
+      },
+      "viewer_relevance": "The read-only recommendation is a presentation setting, while the design element flag sits on an individual shape. Read them at their own levels.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.2.16 View Mode Extensions; §2.2.17 Design Element Extensions; §2.5.1.1 designElem" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxExtReg.classificationAndDesignerExt",
+      "kind": "mapping",
+      "subject": ["nvPr", "classification", "designPr"],
+      "value": {
+        "uris": {
+          "{1162E1C5-73C7-4A58-AE30-91384D911F3F}": { "host": "nvPr extLst", "child": "classification", "namespace": "2018 April PowerPoint main namespace", "availability": "not in PowerPoint 2013 and earlier" },
+          "{E7BDC344-281C-4309-B0C6-D0EE65EED2A8}": { "host": "nvPr extLst", "child": "designPr", "namespace": "2020 February PowerPoint main namespace", "availability": "not in PowerPoint 2016 and earlier" }
+        }
+      },
+      "viewer_relevance": "Both children sit on the shape's nvPr extLst, so select them by GUID and then by child name. A reader that predates these releases keeps the shape without these annotations.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.2.18 Classification Element Extensions; §2.2.19 Designer Properties Extensions" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxExtReg.designerTagsExt",
+      "kind": "mapping",
+      "subject": ["sldId", "designTagLst"],
+      "value": {
+        "uris": {
+          "{E3EDB536-0D56-4F60-86BA-61A60CA02DAB}": { "host": "sldId extLst", "child": "designTagLst", "namespace": "2020 February PowerPoint main namespace", "availability": "not in PowerPoint 2016 and earlier" }
+        }
+      },
+      "viewer_relevance": "The designer tags hang off the slide-list entry rather than the slide part. Read them through the sldId in presentation order.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.2.20 Designer Tags Extensions" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxExtReg.viewerChecklist",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "Match each ext by the pair of host element and braced uri GUID; each GUID is meaningful only under the host the table lists for it.",
+        "Read AlternateContent choices by namespace and element name; the transition, timing, zoom, and office-app choices carry no GUID.",
+        "Keep every ext child whose GUID you do not recognize, and never drop the host element because one child is unknown.",
+        "Use the fallback branch (pic, sp, or grpSp, as listed) when a choice namespace is not understood, so the slide still shows a drawable object.",
+        "Honor the PowerPoint version notes: several extensions are absent from PowerPoint 2010, 2013, or 2016 and earlier, so an older reader is expected to ignore them.",
+        "Keep the presentation-level, show-level, and slide-level ext blocks separate, since the same concept can sit at different levels."
+      ],
+      "viewer_relevance": "Run this checklist for every presentation part before interpreting any ext block. A GUID alone never selects a reader.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.2 Extensions and §2.2.1 to §2.2.20 (host tables, choices, and product notes)" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

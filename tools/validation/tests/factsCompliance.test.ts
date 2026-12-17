@@ -9,7 +9,7 @@ import { loadConformanceSuites, odvViewerOracle, runFactsConformance } from '../
  * Run via: `pnpm exec vitest run tools/validation/tests/factsCompliance.test.ts`
  */
 describe('facts compliance (ledger + conformance + vendor integrity)', () => {
-  it('passes the full gate for office-format-facts @ c45ffa9', () => {
+  it('passes the full gate for office-format-facts @ a02b60b', () => {
     const vendor = checkVendoredFacts();
     expect(vendor.ok).toBe(true);
     expect(vendor.errors).toEqual([]);
@@ -20,9 +20,9 @@ describe('facts compliance (ledger + conformance + vendor integrity)', () => {
     expect(ledger.unmappedFactIds).toEqual([]);
     expect(ledger.staleFactIds).toEqual([]);
     expect(ledger.missingFiles).toEqual([]);
-    expect(ledger.totalFactSets).toBe(165);
-    expect(ledger.totalFacts).toBe(2387);
-    expect(ledger.mappedFacts).toBe(2387);
+    expect(ledger.totalFactSets).toBe(186);
+    expect(ledger.totalFacts).toBe(2818);
+    expect(ledger.mappedFacts).toBe(2818);
 
     const suites = loadConformanceSuites();
     expect(suites.length).toBe(51);

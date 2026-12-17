@@ -447,6 +447,10 @@ describe('office-format-facts: paired DOCX <-> ODT corpus (t01–t28)', () => {
 });
 
 describe('office-format-facts: ODF-only fixtures parse and render cleanly', () => {
+  it('enumerates unpaired ODT fixtures (may be empty once upstream pairs every ODT with a DOCX)', () => {
+    expect(Array.isArray(unpairedOdtStems())).toBe(true);
+  });
+
   for (const stem of unpairedOdtStems()) {
     it(`odt/${stem}.odt parses verified with 0 IR violations and renders cleanly`, () => {
       const odt = loadFlow(join(ODT_DIR, `${stem}.odt`));

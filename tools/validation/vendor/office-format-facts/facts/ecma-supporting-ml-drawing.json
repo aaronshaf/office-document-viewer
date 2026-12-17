@@ -1,0 +1,219 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "ecma-supporting-ml-drawing",
+  "facts": [
+    {
+      "id": "ecma.supportingMl.drawing.purpose",
+      "kind": "content-model",
+      "subject": ["DrawingML", "supporting markup languages"],
+      "value": "DrawingML is one of several shared markup languages that describe content reused across Wordprocessing, Spreadsheet, and Presentation packages instead of belonging to a single host vocabulary alone.",
+      "viewer_relevance": "Charts, shapes, and themes in any Office Open XML host usually arrive as DrawingML fragments inside dedicated parts.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §8.7 Supporting MLs" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §8.7.1 DrawingML" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.supportingMl.drawing.locationAndAppearance",
+      "kind": "behavior",
+      "subject": ["DrawingML"],
+      "value": "DrawingML defines where drawing elements sit in a package and how they should look when rendered.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §8.7.1 DrawingML" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.supportingMl.drawing.elementFamilies",
+      "kind": "content-model",
+      "subject": ["shape", "picture", "table", "DrawingML"],
+      "value": "Typical DrawingML content includes geometric shapes, embedded pictures, and tabular grids; each family has its own element vocabulary within the same broad drawing model.",
+      "viewer_relevance": "Classify the root wrapper before choosing a renderer path—tables inside drawings still use DrawingML table markup, not the host document table model.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §8.7.1 DrawingML" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.supportingMl.drawing.shapeDefinition",
+      "kind": "content-model",
+      "subject": ["shape", "DrawingML"],
+      "value": "A shape is a geometric figure such as a circle, square, or rectangle described by DrawingML geometry and styling properties.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §8.7.1 DrawingML" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.supportingMl.drawing.pictureDefinition",
+      "kind": "content-model",
+      "subject": ["picture", "DrawingML"],
+      "value": "A picture is a raster or vector image placed inside the document surface and positioned through DrawingML layout properties.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §8.7.1 DrawingML" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.supportingMl.drawing.tableDefinition",
+      "kind": "content-model",
+      "subject": ["table", "DrawingML"],
+      "value": "DrawingML tabular markup models row-and-column cell matrices inside the drawing layer; both individual cells and the enclosing grid can carry style, and textual content may live inside a cell.",
+      "viewer_relevance": "Do not confuse DrawingML tables anchored in shapes with native word-processor table markup in the host body.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §8.7.1 DrawingML" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.supportingMl.drawing.rootSignalsPresence",
+      "kind": "content-model",
+      "subject": ["DrawingML root element"],
+      "value": "The outermost tag of a DrawingML payload is the consumer signal that visual object markup begins at the host insertion site rather than ordinary paragraph or sheet content.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §8.7.1 DrawingML" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.supportingMl.drawing.chartRole",
+      "kind": "content-model",
+      "subject": ["chart", "DrawingML"],
+      "value": "DrawingML also governs chart placement and visual presentation; the chart part root identifies chart markup at its storage location.",
+      "viewer_relevance": "Follow relationships from the host to the chart part, then parse the chart root—not the inline drawing wrapper alone.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §8.7.1 DrawingML" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.supportingMl.drawing.chartVisualGoal",
+      "kind": "behavior",
+      "subject": ["chart"],
+      "value": "Charts visualize numeric or categorical data graphically—examples include pie, bar, and line presentations—to highlight trends and outliers.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §8.7.1 DrawingML" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.supportingMl.drawing.themeRole",
+      "kind": "content-model",
+      "subject": ["theme", "DrawingML"],
+      "value": "DrawingML carries package-wide theme data that names color schemes, font pairings, and effect styles referenced across text, drawings, charts, and diagrams for a coherent look.",
+      "viewer_relevance": "Resolve theme references when recoloring shapes or charts; host paragraphs may pull the same theme slots.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §8.7.1 DrawingML" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.supportingMl.drawing.diagramOverview",
+      "kind": "content-model",
+      "subject": ["diagram", "DrawingML"],
+      "value": "Diagrams combine structured data with automatic layout and styling; DrawingML specifies how diagram graphics appear in the document.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §8.7.1 DrawingML" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.supportingMl.drawing.diagramDataPart",
+      "kind": "packaging",
+      "subject": ["diagram data part"],
+      "value": "The diagram data part lists individual information items shown in the graphic—often a single line of text per item, though an item may also be an image depending on layout.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §8.7.1 DrawingML" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §14.2.4 Diagram Data Part" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.supportingMl.drawing.diagramLayoutPart",
+      "kind": "packaging",
+      "subject": ["diagram layout part"],
+      "value": "The diagram layout part defines how diagram data and shapes are arranged to produce the finished graphic.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §8.7.1 DrawingML" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §14.2.5 Diagram Layout Definition Part" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.supportingMl.drawing.diagramColorsPart",
+      "kind": "packaging",
+      "subject": ["diagram colors part"],
+      "value": "The diagram colors part assigns colors applied to each shape in the diagram.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §8.7.1 DrawingML" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §14.2.3 Diagram Colors Part" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.supportingMl.drawing.diagramStylesPart",
+      "kind": "packaging",
+      "subject": ["diagram styles part", "theme"],
+      "value": "The diagram styles part maps each diagram shape to theme slots so diagram fills and lines stay consistent with the package theme.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §8.7.1 DrawingML" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §14.2.6 Diagram Style Part" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.supportingMl.drawing.diagramFourPartModel",
+      "kind": "packaging",
+      "subject": ["diagram"],
+      "value": "A complete diagram is defined jointly by four parts: data, layout, colors, and styles; all four are required to interpret the graphic faithfully.",
+      "viewer_relevance": "Collect relationship targets for all four diagram part kinds before layout; missing any piece yields incomplete rendering.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §8.7.1 DrawingML" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.supportingMl.drawing.hostEmbedding",
+      "kind": "content-model",
+      "subject": ["DrawingML", "WordprocessingML", "SpreadsheetML", "PresentationML"],
+      "value": "Host markup languages embed DrawingML fragments for visuals that are not expressed purely in the host vocabulary, while still storing each fragment in its own part when persisted at package scope.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §8.7 Supporting MLs" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.supportingMl.drawing.annexLPointer",
+      "kind": "content-model",
+      "subject": ["supporting markup languages"],
+      "value": "Annex L of Part 1 gives a longer introduction to the supporting markup languages summarized in clause 8.7.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §8.7 Supporting MLs" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.supportingMl.drawing.informativeSection",
+      "kind": "content-model",
+      "subject": ["Part 1 §8.7"],
+      "value": "Clause 8.7 is informative overview text; normative element rules live in the dedicated DrawingML and diagram part clauses elsewhere in Part 1.",
+      "viewer_relevance": "Use §8.7 for orientation only—validate element names and content types against the normative DrawingML chapters.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §8.7.5 Bibliography" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.supportingMl.drawing.chartVsShapePipeline",
+      "kind": "behavior",
+      "subject": ["chart", "shape"],
+      "value": "Shapes and pictures render from inline DrawingML trees in the host, while charts additionally rely on a separate chart part whose root drives plotting and axes.",
+      "viewer_relevance": "When a graphic frame hosts a chart URI, resolve the chart part before walking shape geometry in the frame.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §8.7.1 DrawingML" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

@@ -1,0 +1,250 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "ecma-conformance-application-descriptions",
+  "facts": [
+    {
+      "id": "ecma.conformance.app.syntaxAndSemantics",
+      "kind": "content-model",
+      "subject": ["application conformance"],
+      "value": "Application conformance combines syntactic acceptance of packages with semantic processing that matches the definitions in ECMA-376 for whichever features the application implements.",
+      "viewer_relevance": "A viewer that renders only a subset of elements must still interpret those elements with standard semantics.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §2.2 Application Conformance" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.conformance.app.consumerNonRejection",
+      "kind": "content-model",
+      "subject": ["conforming consumer"],
+      "value": "A conforming consumer must accept every conforming document of at least one document conformance class without rejecting it solely for being conforming.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §2.2 Application Conformance" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.conformance.app.producerCapability",
+      "kind": "content-model",
+      "subject": ["conforming producer"],
+      "value": "A conforming producer must be able to emit conforming documents for at least one document conformance class on demand.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §2.2 Application Conformance" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.conformance.app.partialProcessingAllowed",
+      "kind": "content-model",
+      "subject": ["conforming application"],
+      "value": "An application need not process every piece of information in a package, but any feature it does process must follow ECMA-376 semantic definitions.",
+      "viewer_relevance": "Specialized tools such as extractors or batch transformers remain conforming when they ignore unneeded parts yet respect semantics for handled markup.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §2.2 Application Conformance" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.conformance.app.viewerSemantics",
+      "kind": "content-model",
+      "subject": ["viewer"],
+      "value": "When a conforming viewer implements a feature, its on-screen rendering must respect the normative semantics of that feature.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §2.2 Application Conformance" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.conformance.app.editorSemantics",
+      "kind": "content-model",
+      "subject": ["editor"],
+      "value": "When a conforming editor exposes user interface for a feature, manipulations offered through that interface must preserve the feature semantics defined in the standard.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §2.2 Application Conformance" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.conformance.app.backendSemantics",
+      "kind": "content-model",
+      "subject": ["back-end processor"],
+      "value": "When a conforming back-end processor transforms or assembles markup for a supported feature, the transformation must remain consistent with that feature semantics.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §2.2 Application Conformance" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.conformance.app.classWmlStrict",
+      "kind": "content-model",
+      "subject": ["WML Strict application"],
+      "value": "The WML Strict application conformance class applies to applications that consume or produce documents in the WML Strict document class.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §2.2 Application Conformance" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.conformance.app.classSmlStrict",
+      "kind": "content-model",
+      "subject": ["SML Strict application"],
+      "value": "The SML Strict application conformance class applies to applications that consume or produce documents in the SML Strict document class.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §2.2 Application Conformance" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.conformance.app.classPmlStrict",
+      "kind": "content-model",
+      "subject": ["PML Strict application"],
+      "value": "The PML Strict application conformance class applies to applications that consume or produce documents in the PML Strict document class.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §2.2 Application Conformance" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.conformance.app.descriptionOrthogonal",
+      "kind": "content-model",
+      "subject": ["application description"],
+      "value": "Application descriptions label capability levels for software; they do not redefine whether individual saved packages meet document conformance requirements.",
+      "viewer_relevance": "A minimally described tool can still write fully conforming documents, and a richly described viewer might open packages outside its marketed feature set if policy allows.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §2.3 Application Descriptions" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.conformance.app.descriptionZeroOrMore",
+      "kind": "content-model",
+      "subject": ["application description"],
+      "value": "An application may claim conformance to zero or more application descriptions within a given conformance class.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §2.3 Application Descriptions" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.conformance.app.builtinBase",
+      "kind": "content-model",
+      "subject": ["Base application description"],
+      "value": "ECMA-376 defines a Base application description identified by the registered Base description URI in the ooxml descriptions namespace.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §2.3.1 Base Application Description" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.conformance.app.builtinFull",
+      "kind": "content-model",
+      "subject": ["Full application description"],
+      "value": "ECMA-376 defines a Full application description identified by the registered Full description URI in the ooxml descriptions namespace.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §2.3.2 Full Application Description" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.conformance.app.baseSemanticFloor",
+      "kind": "content-model",
+      "subject": ["Base application description"],
+      "value": "Base-labelled software must prove it correctly interprets the meaning of one or more standard features that belong to its host conformance class, not merely parse their XML shapes.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §2.3.1 Base Application Description" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.conformance.app.fullSemanticCeiling",
+      "kind": "content-model",
+      "subject": ["Full application description"],
+      "value": "Full-labelled software must handle the complete feature surface of its host class with normative semantics—no unsupported elements within that class may remain opaque once the label is claimed.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §2.3.2 Full Application Description" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.conformance.app.descriptionInnovation",
+      "kind": "content-model",
+      "subject": ["application description"],
+      "value": "Base and Full descriptions are interoperability labels; they are not meant to cap what innovative applications may implement beyond the labelled feature set.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §2.3 Application Descriptions" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.conformance.app.semanticUnderstandingDef",
+      "kind": "content-model",
+      "subject": ["semantic understanding"],
+      "value": "Semantic understanding means an application handles Office Open XML information in a way that matches the normative semantic definitions in ECMA-376 for the features it supports.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §2.3 Application Descriptions" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.conformance.app.additionalDescriptions",
+      "kind": "content-model",
+      "subject": ["additional application descriptions"],
+      "value": "Future maintenance revisions and third parties may publish extra application descriptions, each identified by its own URI and accompanied by an enumerated feature list.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §2.3.3 Additional Application Descriptions" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.conformance.app.descriptionsNotSubsets",
+      "kind": "content-model",
+      "subject": ["application description"],
+      "value": "Application descriptions are not required to nest as strict subsets; one application may simultaneously claim multiple descriptions.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §2.3.3 Additional Application Descriptions" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.conformance.app.customDescriptionSchema",
+      "kind": "content-model",
+      "subject": ["custom application description"],
+      "value": "New descriptions should enumerate required features and ideally ship a machine-processable schema, such as one expressed with ISO/IEC 19757 rule languages.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §2.3.3 Additional Application Descriptions" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.conformance.app.noInDocumentMechanism",
+      "kind": "packaging",
+      "subject": ["application description metadata"],
+      "value": "There is no normative XML element for embedding an application description inside a document; descriptions classify applications, not packages.",
+      "viewer_relevance": "Read application capability claims from product documentation or external metadata, not from a mandatory in-package marker.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §2.3.4 Representation of Application Descriptions within Documents" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.conformance.app.metadataRecommendation",
+      "kind": "packaging",
+      "subject": ["Office Open XML metadata"],
+      "value": "When implementers choose to record an application description inside a package anyway, the standard recommends using the ordinary Office Open XML metadata facilities rather than inventing a private part.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §2.3.4 Representation of Application Descriptions within Documents" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.conformance.app.accessibilityNote",
+      "kind": "content-model",
+      "subject": ["Base application description", "accessibility"],
+      "value": "Applications with a user interface that claim the Base description are strongly encouraged to implement accessibility features appropriate to that interface.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §2.3.1 Base Application Description" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

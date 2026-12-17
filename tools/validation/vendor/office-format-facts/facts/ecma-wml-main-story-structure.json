@@ -1,0 +1,234 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "ecma-wml-main-story-structure",
+  "facts": [
+    {
+      "id": "ecma.wmlMainStory.categoryRole",
+      "kind": "packaging",
+      "subject": ["WordprocessingML", "Main Document part"],
+      "value": "A package in the Wordprocessing category packages host markup that together describes one printable word-processing document rendition.",
+      "viewer_relevance": "Treat the Main Document part as the primary narrative surface unless a subdocument relationship redirects rendering.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §4" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.2 Main Document Story" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.wmlMainStory.twoInformationKinds",
+      "kind": "content-model",
+      "subject": ["WordprocessingML document"],
+      "value": {
+        "properties": "styles, numbering definitions, and other settings that apply across content",
+        "stories": "containers of paragraphs such as the main body, comments, and headers"
+      },
+      "viewer_relevance": "Separate stylesheet and numbering parts from story parts when building a layout tree.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.2 Main Document Story" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.wmlMainStory.storyDefinition",
+      "kind": "content-model",
+      "subject": ["story", "paragraph"],
+      "value": "A story is a unique container for one or more paragraphs; the permitted parent elements of the paragraph element define which story owns each paragraph.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.2 Main Document Story" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.3.1.22 p" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.wmlMainStory.propertiesAppliedToStories",
+      "kind": "behavior",
+      "subject": ["document properties", "story content"],
+      "value": "Document-wide properties are evaluated against each story so the shared definition set styles every story body during rendition.",
+      "viewer_relevance": "Load styles and numbering before flowing any story, including auxiliary stories outside the main body.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.2 Main Document Story" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.wmlMainStory.mainStoryLocation",
+      "kind": "content-model",
+      "subject": ["main document story", "w:body"],
+      "value": "Most visible content sits in the main document story, which lives under the body child of the Main Document part root.",
+      "viewer_relevance": "For a default document, start pagination and section logic at document/body descendants.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.2 Main Document Story" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §11.3.10 Main Document Part" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.wmlMainStory.bodyEditingSurface",
+      "kind": "content-model",
+      "subject": ["w:body"],
+      "value": "The body element holds the editable core of the document—the block-level markup users treat as the primary text flow.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.2.2 body" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.wmlMainStory.blockLevelMarkup",
+      "kind": "content-model",
+      "subject": ["block-level markup", "w:body"],
+      "value": "Block-level markup elements may appear as siblings of paragraphs inside the document body, defining tables, structured document tags, and similar top-level islands in the flow.",
+      "viewer_relevance": "Iterate body children as a mixed list of paragraphs and block containers, not only consecutive paragraph elements.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.2.2 body" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.wmlMainStory.paragraphInBodyIsMainStory",
+      "kind": "behavior",
+      "subject": ["w:p", "w:body"],
+      "value": "A paragraph whose ancestor chain passes through body belongs to the main document story rather than a header, footer, or footnote story.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.2.2 body" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.wmlMainStory.documentRoot",
+      "kind": "content-model",
+      "subject": ["w:document", "Main Document part"],
+      "value": "Every payload in the Main Document part is rooted at the document element, which wraps the body and optional background.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.2.3 document" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.wmlMainStory.conformanceAttribute",
+      "kind": "behavior",
+      "subject": ["w:document", "conformance attribute"],
+      "value": {
+        "purpose": "declares which WML conformance class the package claims",
+        "default": "when omitted, consumers assume transitional conformance"
+      },
+      "viewer_relevance": "Read conformance on the document root before choosing strict schema validation versus transitional tolerance.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.2.3 document" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §2.1 Document Conformance" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §22.9.2.2 ST_ConformanceClass" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.wmlMainStory.strictConformanceLiteral",
+      "kind": "content-model",
+      "subject": ["ST_ConformanceClass", "strict"],
+      "value": "The strict enumeration value on document signals WML Strict conformance, aligning with Part 1 strict validation rules for host parts.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.2.3 document" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §22.9.2.2 ST_ConformanceClass" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.wmlMainStory.minimalShell",
+      "kind": "content-model",
+      "subject": ["w:document", "w:body", "w:p"],
+      "value": "A valid minimal main story can be expressed as document wrapping body wrapping at least one paragraph, which is sufficient to mark content as main-story markup.",
+      "viewer_relevance": "Empty-looking documents still require a body with block content; do not treat a bare document element as a complete story.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.2 Main Document Story" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.2.2 body" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.wmlMainStory.auxiliaryStoriesContrast",
+      "kind": "content-model",
+      "subject": ["main document story", "comments", "headers", "footers"],
+      "value": "Paragraphs stored under other part roots—such as comment, header, or footer containers—form separate stories from the main body even though they share document properties.",
+      "viewer_relevance": "Route each part root to its own story renderer instead of merging auxiliary paragraphs into the primary flow.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.2 Main Document Story" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.wmlMainStory.backgroundSiblingOfBody",
+      "kind": "packaging",
+      "subject": ["w:background", "w:document"],
+      "value": "The optional background element is a direct child of document alongside body, decorating every page rather than living inside the story flow.",
+      "viewer_relevance": "Paint page backdrop from document/background before compositing body block markup.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.2.1 background" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.2.3 document" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.wmlMainStory.ctDocumentSchema",
+      "kind": "content-model",
+      "subject": ["CT_Document"],
+      "value": "The document element content model is defined in Annex A strict schemas for WordprocessingML host markup.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.2.3 document" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 Annex A.1" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.wmlMainStory.ctBodySchema",
+      "kind": "content-model",
+      "subject": ["CT_Body"],
+      "value": "The body element complex type in Annex A enumerates which block-level children may appear in the main editing surface.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.2.2 body" },
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 Annex A.1" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.wmlMainStory.sectionPropertiesTail",
+      "kind": "behavior",
+      "subject": ["w:body", "w:sectPr"],
+      "value": "The body typically ends with a section properties block that defines page geometry for the final section; earlier sections declare section breaks inside block content.",
+      "viewer_relevance": "Always read the trailing sectPr on body when computing page size and margins for the last section.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.2.2 body" }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "ecma.wmlMainStory.partRelationship",
+      "kind": "packaging",
+      "subject": ["Main Document part"],
+      "value": "OPC relationship types identify the Main Document part; its root document element is the entry point for host XML in word-processing packages.",
+      "viewer_relevance": "Follow the package relationship to the main document content type before parsing auxiliary comment or style parts.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §11.3.10 Main Document Part" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.wmlMainStory.renditionPipeline",
+      "kind": "behavior",
+      "subject": ["WordprocessingML document", "rendition"],
+      "value": "Rendition combines property parts with each story: properties supply styles and numbering, then story paragraphs and block markup are laid out with those definitions.",
+      "viewer_relevance": "Resolve style and numbering parts once per package, then apply results independently to main and auxiliary stories.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.2 Main Document Story" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.wmlMainStory.informativeExamples",
+      "kind": "content-model",
+      "subject": ["Part 1 §17.2"],
+      "value": "Illustrative markup fragments in clause 17.2 show how body placement ties a paragraph to the main story; normative rules remain with the element definitions cited there.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.2 Main Document Story" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

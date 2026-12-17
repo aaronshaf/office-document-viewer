@@ -1,0 +1,362 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "shared-extended-custom-properties",
+  "facts": [
+    {
+      "id": "shared.ep.packagingPart",
+      "kind": "packaging",
+      "subject": ["Extended File Properties part", "Properties", "extendedProperties relationship"],
+      "value": {
+        "content_type": "application/vnd.openxmlformats-officedocument.extended-properties+xml",
+        "root_namespace": "ooxml officeDocument/extendedProperties (PURL-style host; the scheme is omitted here)",
+        "relationship": "extendedProperties suffix on the ooxml officeDocument relationships path, TargetMode Internal",
+        "cardinality": "at most one per package; sourced from the package-relationship item",
+        "conventional_item": "producers commonly store it as docProps/app.xml; the path is a convention",
+        "outgoing": "no implicit or explicit links to any other ECMA-376 part"
+      },
+      "note": "This part holds the Office-specific metadata bag that sits beside the OPC core properties. Drop the part entirely when none of its children would be written.",
+      "viewer_relevance": "Discover the part from the package relationships by type suffix, not by folder name. Treat a second instance as a malformed package.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §15.2.12.3 Extended File Properties Part, §22.2 Extended Properties" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "shared.ep.propertiesRoot",
+      "kind": "content-model",
+      "subject": ["Properties", "CT_Properties", "vt: vector children"],
+      "value": {
+        "root": "Properties",
+        "child_group": "xsd:all; every child is optional and appears at most once",
+        "variant_namespace": "vector, lpstr, blob, and related children live in officeDocument/docPropsVTypes",
+        "omission": "an empty bag may be left out of the package",
+        "string_escaping": "string-typed children encode disallowed XML 1.0 code points with the _xHHHH_ numeric form"
+      },
+      "note": "The all-group means writers may emit children in any order. Viewers should key by local name, not by document order.",
+      "viewer_relevance": "Parse each known child independently; skip unknown siblings rather than rejecting the part.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §22.2.2.21 Properties, Annex A.6.2 CT_Properties" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "shared.ep.applicationAndVersion",
+      "kind": "value-space",
+      "subject": ["Application", "AppVersion"],
+      "value": {
+        "Application": "xsd:string naming the producing program",
+        "AppVersion": "xsd:string that must match two digit runs separated by a single period, with four digits after the period (NN.NNNN); any other shape makes the document non-conformant",
+        "role": "the version token only qualifies Application so two builds of the same producer can be told apart; it is not an absolute product number",
+        "consumer_use": "treat both fields as metadata; do not branch layout on them"
+      },
+      "viewer_relevance": "Surface the pair in a properties panel. Do not refuse to open a file solely because AppVersion is missing; refuse schema-level conformance claims if the token is present but ill-formed.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §22.2.2.1 Application, §22.2.2.2 AppVersion" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "shared.ep.docSecurity",
+      "kind": "value-space",
+      "subject": ["DocSecurity"],
+      "value": {
+        "type": "xsd:int",
+        "flag_table": {
+          "0": "Office writers also emit 0 for no security level; the ECMA table does not list it",
+          "1": "password gate is present",
+          "2": "open as read-only is suggested",
+          "4": "open as read-only is required",
+          "8": "annotation (comments) is locked"
+        },
+        "office_combination": "Office writers may OR the listed values together; the ECMA table itself lists them as separate levels; Excel ignores 4 and 8"
+      },
+      "note": "Zero is the usual unprotected value in produced files, though the table does not name it.",
+      "viewer_relevance": "Honor 4 as a hard read-only open and 8 as a comments lock. Treat 2 as UI advice only. Combined bits should be masked individually.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §22.2.2.7 DocSecurity" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1719 Part 1 Section 22.2.2.7, DocSecurity (Document Security)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "shared.ep.headingPairs",
+      "kind": "content-model",
+      "subject": ["HeadingPairs", "CT_VectorVariant", "vt:vector"],
+      "value": {
+        "wrapper": "exactly one vt:vector (CT_VectorVariant)",
+        "office_layout": "baseType variant; children come in pairs of vt:variant wrappers: a string (lpstr or lpwstr) naming a conceptual group, then an i4 count of members in that group",
+        "count_sign": "the i4 should be a positive integer",
+        "meaning": "groups are conceptual slices of the document (theme, slide titles, sheet kinds), not OPC parts",
+        "spreadsheet_groups": "Excel uses pairs such as Worksheet/Charts/Dialogs plus a Named Ranges group"
+      },
+      "note": "ECMA shows the pair layout in an example but does not constrain order or types; Office does.",
+      "viewer_relevance": "Walk the vector two variants at a time. A leftover unpaired tail is non-conforming Office data; keep the parsed pairs and ignore the tail.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §22.2.2.8 HeadingPairs, Annex A.6.2 CT_VectorVariant" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1720 Part 1 Section 22.2.2.8, HeadingPairs (Heading Pairs)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "shared.ep.titlesOfParts",
+      "kind": "content-model",
+      "subject": ["TitlesOfParts", "CT_VectorLpstr"],
+      "value": {
+        "wrapper": "exactly one vt:vector (CT_VectorLpstr)",
+        "office_layout": "baseType lpstr; one lpstr per conceptual section title",
+        "spreadsheet_titles": "Excel may list worksheet, dialog sheet, chart sheet, and named-range captions here"
+      },
+      "note": "The element name talks about document parts; the prose says these are conceptual section titles, not package part names.",
+      "viewer_relevance": "Render the strings as a flat title list. Do not treat them as OPC part URIs.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §22.2.2.26 TitlesOfParts, Annex A.6.2 CT_VectorLpstr" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1722 Part 1 Section 22.2.2.26, TitlesOfParts (Part Titles)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "shared.ep.headingTitlesContract",
+      "kind": "invariant",
+      "subject": ["HeadingPairs", "TitlesOfParts"],
+      "value": {
+        "pairing": "Office binds the TitlesOfParts list to the HeadingPairs group sizes in order",
+        "length_rule": "the title vector must not be longer than the sum of the i4 group sizes",
+        "walk": "consume titles sequentially: first group takes its count of titles, next group takes the next count, and so on"
+      },
+      "note": "ECMA defines both elements independently and never states the length rule; Office supplies it.",
+      "viewer_relevance": "When both vectors exist, zip titles into named groups. If titles run short, leave later group slots unlabeled. If titles run long, drop the overflow.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §22.2.2.8 HeadingPairs, §22.2.2.26 TitlesOfParts" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1722 Part 1 Section 22.2.2.26, TitlesOfParts (relationship with HeadingPairs)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "shared.ep.hlinks",
+      "kind": "content-model",
+      "subject": ["HLinks", "CT_VectorVariant"],
+      "value": {
+        "wrapper": "exactly one vt:vector of variants capturing hyperlinks as of last save",
+        "office_stride": "six variants per hyperlink; vector size is a multiple of six",
+        "slots": {
+          "0": "i4 producer-private",
+          "1": "i4 producer-private",
+          "2": "i4 producer-private",
+          "3": "i4 packed as low 16 bits = attachment class, high 16 bits = pending action",
+          "4": "lpwstr target",
+          "5": "lpwstr location"
+        },
+        "attachment_class_low16": {
+          "0": "background graphic",
+          "1": "inline graphic",
+          "2": "shape fill graphic",
+          "3": "shape outline graphic",
+          "4": "hyperlink on a shape",
+          "5": "hyperlink on a WordprocessingML field",
+          "6": "hyperlink on a SpreadsheetML range"
+        },
+        "action_high16": {
+          "0": "none",
+          "1": "replace the link with a new target",
+          "2": "detach the link from its object"
+        }
+      },
+      "note": "ECMA names the element and the vector wrapper only. The six-slot record is an Office constraint.",
+      "viewer_relevance": "Chunk the vector by six. Use slots 4 and 5 as the address; use slot 3 to decide whether a later writer still needs to patch package relationships.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §22.2.2.10 HLinks, Annex A.6.2 CT_VectorVariant" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1721 Part 1 Section 22.2.2.10, HLinks (Hyperlink List)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "shared.ep.digSig",
+      "kind": "element-type",
+      "subject": ["DigSig", "CT_DigSigBlob", "vt:blob"],
+      "value": {
+        "content": "exactly one vt:blob holding a legacy signature over a binary image of the file",
+        "status": "compatibility residue; new producers should use the OPC digital-signature parts from Part 2 instead",
+        "interpretation": "any use is application-defined"
+      },
+      "viewer_relevance": "Do not treat this blob as a modern OPC signature. If you cannot decode it, ignore it and look for Part 2 signature markup.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §22.2.2.6 DigSig, Annex A.6.2 CT_DigSigBlob" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "shared.ep.countStatistics",
+      "kind": "content-model",
+      "subject": ["Pages", "Words", "Characters", "CharactersWithSpaces", "Lines", "Paragraphs", "Slides", "Notes", "HiddenSlides", "MMClips"],
+      "value": {
+        "type": "each is an optional xsd:int, written when last saved",
+        "wordprocessing": ["Pages", "Words", "Characters", "CharactersWithSpaces", "Lines", "Paragraphs"],
+        "presentation": ["Slides (total slide count)", "Notes (slides that carry notes)", "HiddenSlides"],
+        "media": "MMClips counts sound and video clips",
+        "applicability": "Pages, Lines, Paragraphs, and similar counts are written only when they make sense for that document class"
+      },
+      "note": "These are cached producer statistics, not live layout results. A paginated viewer should recompute page count rather than trust Pages.",
+      "viewer_relevance": "Show the cached numbers in a properties UI. Recompute anything that depends on pagination or editing.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §22.2.2.3 Characters, §22.2.2.4 CharactersWithSpaces, §22.2.2.9 HiddenSlides, §22.2.2.13 Lines, §22.2.2.16 MMClips, §22.2.2.17 Notes, §22.2.2.18 Pages, §22.2.2.19 Paragraphs, §22.2.2.24 Slides, §22.2.2.28 Words" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "shared.ep.booleanFlags",
+      "kind": "behavior",
+      "subject": ["ScaleCrop", "LinksUpToDate", "SharedDoc", "HyperlinksChanged"],
+      "value": {
+        "ScaleCrop": "xsd:boolean thumbnail display; true scales the thumbnail to the pane, false crops it so only a fitting slice is shown",
+        "LinksUpToDate": "true means hyperlinks are current; false means they are stale",
+        "SharedDoc": "true means several producers currently share the file, so writers should be cautious on save",
+        "HyperlinksChanged": "true means this part's hyperlinks were rewritten here only; the next writer must copy those addresses into the owning part's relationships"
+      },
+      "viewer_relevance": "If HyperlinksChanged is true, rebuild relationship targets from HLinks (or equivalent) before relying on .rels. SharedDoc is a concurrency hint, not a lock.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §22.2.2.12 HyperlinksChanged, §22.2.2.14 LinksUpToDate, §22.2.2.22 ScaleCrop, §22.2.2.23 SharedDoc" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "shared.ep.identityAndTime",
+      "kind": "content-model",
+      "subject": ["HyperlinkBase", "Template", "Manager", "Company", "TotalTime", "PresentationFormat"],
+      "value": {
+        "HyperlinkBase": "xsd:string prefix used when resolving relative hyperlinks",
+        "Template": "xsd:string naming the external template that styled the file",
+        "Manager": "xsd:string naming a supervisor associated with the file",
+        "Company": "xsd:string naming an organization associated with the file",
+        "TotalTime": "xsd:int cumulative edit duration; unit defaults to minutes",
+        "PresentationFormat": "xsd:string intended delivery medium (for example a video show versus an on-screen show)"
+      },
+      "viewer_relevance": "Resolve relative hyperlinks against HyperlinkBase when present. TotalTime is metadata, not a timer the viewer must keep.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §22.2.2.5 Company, §22.2.2.11 HyperlinkBase, §22.2.2.15 Manager, §22.2.2.20 PresentationFormat, §22.2.2.25 Template, §22.2.2.27 TotalTime" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "shared.cp.packagingPart",
+      "kind": "packaging",
+      "subject": ["Custom File Properties part", "Properties", "customProperties relationship"],
+      "value": {
+        "content_type": "application/vnd.openxmlformats-officedocument.custom-properties+xml",
+        "root_namespace": "ooxml officeDocument/customProperties (PURL-style host; the scheme is omitted here)",
+        "relationship": "customProperties suffix on the ooxml officeDocument relationships path, TargetMode Internal",
+        "cardinality": "at most one per package; sourced from the package-relationship item",
+        "conventional_item": "producers commonly store it as docProps/custom.xml; the path is a convention",
+        "outgoing": "no implicit or explicit links to any other ECMA-376 part"
+      },
+      "note": "The part can be omitted when the user has defined no extra properties.",
+      "viewer_relevance": "Locate it from the package relationships by type suffix. A second instance is malformed.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §15.2.12.2 Custom File Properties Part, §22.3 Custom Properties" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "shared.cp.propertiesRoot",
+      "kind": "content-model",
+      "subject": ["Properties", "property", "CT_Properties"],
+      "value": {
+        "root": "Properties",
+        "children": "zero or more property elements in document order",
+        "repeat": "each property is a distinct named entry; empty entries are allowed; the whole part may be dropped if the sequence would be empty"
+      },
+      "viewer_relevance": "Index by name (and by pid) after reading the sequence. Duplicate names are a producer error; keep the first and flag the rest.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §22.3.2.1 Properties, §22.3 Custom Properties (non-repeatable entries), Annex A.6.3 CT_Properties" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "shared.cp.propertyAttributes",
+      "kind": "attributes",
+      "subject": ["property/@fmtid", "property/@pid", "property/@name", "ST_Guid"],
+      "value": {
+        "fmtid": "required ST_Guid; braces around 8-4-4-4-12 uppercase hex groups; ties the entry to an OLE format identifier",
+        "pid": "required xsd:int; ties the entry to an OLE property identifier; Office rejects values below 2",
+        "name": "optional xsd:string; the user-visible key that uniquely identifies a user-defined property; Office requires uniqueness ignoring case",
+        "identity_triple": "the primer text treats name, fmtid, and pid together as the unique key of an entry"
+      },
+      "note": "The schema type for pid is a plain int; the floor of 2 is an Office restriction layered on that type.",
+      "viewer_relevance": "Key the dictionary by name for document fields. Use fmtid plus pid when round-tripping OLE. Reject or skip a pid of 0 or 1 when writing Office-compatible files.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §22.3.2.2 property (fmtid, pid, name), §22.9.2.4 ST_Guid, Annex A.6.3 CT_Property, Annex L.6.2.4 Custom Properties" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1724 Part 1 Section 22.3.2.2, property (pid restriction)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "shared.cp.variantChild",
+      "kind": "content-model",
+      "subject": ["property", "vt:*", "CT_Property"],
+      "value": {
+        "constraint": "exactly one child, chosen from the File Properties Variant Types vocabulary",
+        "allowed_heads": ["vector", "array", "blob", "oblob", "empty", "null", "i1", "i2", "i4", "i8", "int", "ui1", "ui2", "ui4", "ui8", "uint", "r4", "r8", "decimal", "lpstr", "lpwstr", "bstr", "date", "filetime", "bool", "cy", "error", "stream", "ostream", "storage", "ostorage", "vstream", "clsid"],
+        "office_user_fmtid": "when fmtid is the customary user-defined OLE bag (the D5CDD505 GUID in examples), Office accepts only lpwstr, i4, r8, bool, filetime, empty, and lpstr"
+      },
+      "note": "The schema choice is minOccurs 1, maxOccurs 1, so two vt children or none are both schema-invalid.",
+      "viewer_relevance": "Read the single child's local name as the datatype. For the common user-defined fmtid, expect the seven Office types; still parse the others if present.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §22.3.2.2 property, §22.4 Variant Types, Annex A.6.3 CT_Property" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1724 Part 1 Section 22.3.2.2, property (allowed variant children)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "shared.cp.linkTarget",
+      "kind": "behavior",
+      "subject": ["property/@linkTarget"],
+      "value": {
+        "type": "optional xsd:string",
+        "wordprocessing": "names a bookmark in the current document",
+        "spreadsheet": "names a table or a named cell",
+        "when_present": "the vt:* child is a cached snapshot; on save, replace it with the live bookmark or cell value when that target still exists",
+        "when_broken": "if the named target is gone, keep the cached child unchanged and treat the link as broken"
+      },
+      "viewer_relevance": "Display the cached child for a linked property. Recompute from the bookmark or named cell only when saving, and only when the target still resolves.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §22.3.2.2 property (linkTarget attribute)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "shared.cp.oleFmtidPid",
+      "kind": "mapping",
+      "subject": ["property/@fmtid", "property/@pid", "OLE property bag"],
+      "value": {
+        "purpose": "fmtid plus pid reconstruct the OLE property identity used by older compound-file metadata",
+        "user_bag_fmtid": "{D5CDD505-2E9C-101B-9397-08002B2CF9AE} is the customary user-defined bag in examples",
+        "reserved_fmtids_office": ["OLE summary-info FMTID ending 08002b27b3d9", "OLE document-summary FMTID ending 08002b2cf9ae (the D5CDD502 bag, not the user-defined D5CDD505 bag)"],
+        "pid_floor": "Office requires pid >= 2 because 0 and 1 are reserved in the OLE numbering"
+      },
+      "note": "Office forbids the two reserved format IDs on custom entries. Matching is not case-sensitive for the hex digits in practice.",
+      "viewer_relevance": "When emitting custom properties, pick a pid of 2 or greater that is unique within the fmtid, and do not reuse the two reserved format IDs.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §22.3 Custom Properties, §22.3.2.2 property (fmtid and pid)" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1724 Part 1 Section 22.3.2.2, property (FmtId restrictions and pid)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "shared.ep.viewerChecklist",
+      "kind": "behavior",
+      "subject": ["Extended File Properties part", "Custom File Properties part"],
+      "value": {
+        "step_1": "resolve at most one extended part and at most one custom part from the package relationships",
+        "step_2": "read Application/AppVersion as display metadata; validate AppVersion shape when present",
+        "step_3": "mask DocSecurity bits; do not trust Pages or Words for layout",
+        "step_4": "zip HeadingPairs with TitlesOfParts; parse HLinks in six-slot records",
+        "step_5": "ignore DigSig for OPC signature validation",
+        "step_6": "index custom property entries by name; honor linkTarget as a cache; enforce pid >= 2 when writing"
+      },
+      "viewer_relevance": "Keeps property panels honest without letting cached statistics or legacy blobs drive layout or trust.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §15.2.12.2, §15.2.12.3, §22.2, §22.3" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}
