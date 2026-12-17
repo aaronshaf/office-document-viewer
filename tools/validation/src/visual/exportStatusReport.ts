@@ -23,6 +23,7 @@ const ROOT = resolve(fileURLToPath(new URL('../../../..', import.meta.url)));
 const TEST_DOCS = resolve(ROOT, 'apps/viewer/public/test-documents');
 const UPSTREAM_PATH = resolve(ROOT, 'tools/validation/vendor/office-format-facts/UPSTREAM.json');
 const OUT_PATH = resolve(ROOT, 'apps/viewer/public/status/parity-report.json');
+const MODEL_STATUS_PATH = resolve(ROOT, 'apps/viewer/public/status/model-status.json');
 const PDFJS_BASELINE_PATH = resolve(ROOT, 'tools/validation/.cache/pdfjs-baseline.json');
 const EXTERNAL_PARITY_PATH = resolve(ROOT, 'tools/validation/.cache/external-corpus/parity-summary.json');
 const EXTERNAL_A11Y_SUMMARY_PATH = resolve(ROOT, 'tools/validation/.cache/external-corpus/a11y-summary.json');
@@ -598,6 +599,55 @@ export interface StatusRealPdfA11yCorpus {
   };
 }
 
+export interface StatusLineRoleModelPerClass {
+  readonly label: string;
+  readonly n: number;
+  readonly f1Model: number;
+  readonly f1Heuristic: number;
+  readonly precision: number;
+  readonly recall: number;
+}
+
+export interface StatusLineRoleModel {
+  readonly modelVersion: string;
+  readonly trainedAt: string;
+  readonly sourceCommit?: string | null;
+  readonly metrics: {
+    readonly macroF1: { readonly model: number; readonly heuristic: number };
+    readonly perClass: readonly StatusLineRoleModelPerClass[];
+  };
+  readonly levelAgnosticHeadingF1?: {
+    readonly model: number | null;
+    readonly heuristic: number | null;
+  };
+  readonly export: { readonly bytes: number; readonly trees: number; readonly iterations: number };
+  readonly parity: { readonly passed: boolean; readonly maxAbsDiff: number; readonly rows: number };
+  readonly flags: { readonly runtimeActive: boolean; readonly usedFor: readonly string[] };
+  readonly history?: readonly {
+    readonly modelVersion: string;
+    readonly trainedAt: string;
+    readonly macroF1Model: number | null;
+    readonly macroF1Heuristic: number | null;
+    readonly headingF1Model: number | null;
+    readonly headingF1Heuristic: number | null;
+  }[];
+}
+
+/** Loads committed `model-status.json` for the status dashboard (fail-soft). */
+export function loadLineRoleModelFromPublic(
+  path: string = MODEL_STATUS_PATH,
+): StatusLineRoleModel | null {
+  if (!existsSync(path)) return null;
+  try {
+    const raw = JSON.parse(readFileSync(path, 'utf8')) as StatusLineRoleModel;
+    if (typeof raw.modelVersion !== 'string' || typeof raw.trainedAt !== 'string') return null;
+    if (!raw.metrics?.macroF1 || !Array.isArray(raw.metrics.perClass)) return null;
+    return raw;
+  } catch {
+    return null;
+  }
+}
+
 export interface StatusPdfA11yBenchmark {
   readonly methodology: string;
   readonly totalDocs: number;
@@ -1063,6 +1113,7 @@ function buildReportFromVisual(visual: VisualJsonPayload, withDeepPages: boolean
   }
 
   const wasmIslands = mapWasmIslandsForStatus(ROOT);
+  const lineRoleModel = loadLineRoleModelFromPublic();
 
   const report = {
     generatedAt: new Date().toISOString(),
@@ -1089,6 +1140,7 @@ function buildReportFromVisual(visual: VisualJsonPayload, withDeepPages: boolean
     documents,
     pdfA11yBenchmark,
     ...(pdfA11yCorpus !== null ? { pdfA11yCorpus } : {}),
+    ...(lineRoleModel !== null ? { lineRoleModel } : {}),
     wasmIslands,
   };
 

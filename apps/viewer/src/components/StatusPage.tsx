@@ -7,6 +7,7 @@ import { LanguageSelector } from './LanguageSelector';
 import { GlossaryTerm } from './StatusTooltip';
 import { A11yDistributionChart } from './status/A11yDistributionChart';
 import { ParityDistributionChart } from './status/ParityDistributionChart';
+import { LineRoleModelCard } from './status/LineRoleModelCard';
 import { RealPdfA11yCard } from './status/RealPdfA11yCard';
 import { SpecFactsSection } from './status/SpecFactsSection';
 import {
@@ -280,6 +281,7 @@ export function StatusPage() {
             <p className={styles.empty}>{t('status.a11yUnavailable')}</p>
           )}
           <RealPdfA11yCard corpus={report?.pdfA11yCorpus} />
+          <LineRoleModelCard model={report?.lineRoleModel} />
         </section>
       </main>
 

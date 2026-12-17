@@ -129,6 +129,7 @@ export interface ParityReport {
     readonly docs: readonly A11yDoc[];
   };
   readonly pdfA11yCorpus?: RealPdfA11yCorpusSummary;
+  readonly lineRoleModel?: import('./lineRoleModelHelpers').LineRoleModelStatus;
   readonly wasmIslands?: readonly WasmIslandRow[];
 }
 

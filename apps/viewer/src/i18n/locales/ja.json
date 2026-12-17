@@ -861,7 +861,25 @@
     },
     "readingOrderSub": "Kendall τ · 段落・段組の読み上げ順序",
     "structureF1": "構造 F1",
-    "structureF1Sub": "見出し・表・脚注の平均"
+    "structureF1Sub": "見出し・表・脚注の平均",
+    "lineRoleModel": {
+      "title": "Line-role model",
+      "badgeInactive": "Not in use — heuristics active",
+      "badgeActive": "Active in: {{uses}}",
+      "macroSummary": "Test macro-F1 (model vs heuristic): {{headline}}",
+      "historyTitle": "Macro-F1 over training runs",
+      "historyAria": "{{n}} recorded runs; latest model macro-F1 {{latest}}",
+      "tableCaption": "Per-class F1 on the held-out test split",
+      "colLabel": "Label",
+      "colN": "n",
+      "colModelF1": "Model F1",
+      "colHeuristicF1": "Heuristic F1",
+      "colDelta": "Δ",
+      "footnote": "{{bytes}} byte export · {{trees}} trees · parity {{parity}} · trained {{trained}} ·",
+      "parityPass": "PASS",
+      "parityFail": "FAIL",
+      "trainerLink": "Trainer (tools/validation/ml)"
+    }
   },
   "compare": {
     "title": "原稿を比較",

@@ -1,5 +1,34 @@
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+
+const PARITY_REPORT_PATH = join(
+  dirname(fileURLToPath(import.meta.url)),
+  '../public/status/parity-report.json',
+);
+
+const CHART_FORMAT_KEYS = ['pdf', 'xps', 'odp', 'pptx', 'key', 'odt', 'docx', 'pages'] as const;
+
+function chartFormatKeyFromReport(raw: string): (typeof CHART_FORMAT_KEYS)[number] | null {
+  const lower = String(raw ?? '').toLowerCase();
+  const key = (lower === 'oxps' ? 'xps' : lower) as (typeof CHART_FORMAT_KEYS)[number];
+  return (CHART_FORMAT_KEYS as readonly string[]).includes(key) ? key : null;
+}
+
+function expectedVisualChartFormatCount(): number {
+  const report = JSON.parse(readFileSync(PARITY_REPORT_PATH, 'utf8')) as {
+    documents?: Array<{ format?: string }>;
+  };
+  const seen = new Set<(typeof CHART_FORMAT_KEYS)[number]>();
+  for (const doc of report.documents ?? []) {
+    const key = chartFormatKeyFromReport(doc.format ?? '');
+    if (key !== null) seen.add(key);
+  }
+  expect(seen.size).toBeGreaterThanOrEqual(6);
+  return seen.size;
+}
 
 /**
  * UI accessibility audit: WCAG 2.1 A/AA axe-core scans of every major surface in light, dark and
@@ -43,15 +72,17 @@ async function openDocument(page: Page, url: string, timeout = 45_000): Promise<
 
 async function waitForStatusTable(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { name: 'Status' })).toBeVisible();
-  await expect(page.locator('#panel-visual [data-testid="parity-distribution-chart"] button')).toHaveCount(6);
+  await expect(page.locator('#panel-visual [data-testid="parity-distribution-chart"] button')).toHaveCount(
+    expectedVisualChartFormatCount(),
+  );
 }
 
 async function waitForA11yChart(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { name: 'Status' })).toBeVisible();
   const chart = page.locator('#panel-a11y').getByTestId('a11y-distribution-chart');
   await expect(chart).toBeVisible();
-  await expect(chart.getByRole('button')).toHaveCount(5);
-  await expect(page.locator('#panel-a11y').getByRole('table')).toHaveCount(0);
+  await expect(chart.getByRole('button')).toHaveCount(6);
+  await expect(page.getByTestId('line-role-model-card')).toBeVisible();
 }
 
 async function urlParam(page: Page, name: string): Promise<string | null> {
@@ -428,7 +459,10 @@ test.describe('Status dashboard', () => {
     await expect(page.getByTestId('spec-facts-suite-strip')).toHaveCount(0);
     await page.getByRole('tab', { name: /PDF Accessibility/ }).click();
     await expect(page.getByTestId('a11y-distribution-chart')).toBeVisible();
-    await expect(page.locator('#panel-a11y').getByRole('table')).toHaveCount(0);
+    await expect(page.getByTestId('line-role-model-card')).toBeVisible();
+    await expect(
+      page.getByRole('table', { name: 'Per-class F1 on the held-out test split' }),
+    ).toBeVisible();
     await expect(page.getByRole('group', { name: 'Accessibility summary' })).toHaveCount(0);
     await expect(page.getByTestId('real-pdf-a11y-card')).toBeVisible();
   });

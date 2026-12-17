@@ -24,6 +24,7 @@ import {
   mapFactsByStatusForStatus,
   mapFactsSuitesForStatus,
   mapWasmIslandsForStatus,
+  loadLineRoleModelFromPublic,
   parseExportStatusArgv,
 } from '../src/visual/exportStatusReport.js';
 
@@ -466,6 +467,29 @@ describe('exportStatusReport enrichment helpers', () => {
     expect(canonicalParityFormatKey('OXPS')).toBe('xps');
     expect(displayParityFormat('oxps')).toBe('XPS');
     expect(displayParityFormat('xps')).toBe('XPS');
+  });
+
+  it('loadLineRoleModelFromPublic returns null for missing or invalid files', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'odv-line-role-'));
+    try {
+      expect(loadLineRoleModelFromPublic(join(dir, 'missing.json'))).toBeNull();
+      const bad = join(dir, 'bad.json');
+      writeFileSync(bad, '{"foo":1}', 'utf8');
+      expect(loadLineRoleModelFromPublic(bad)).toBeNull();
+      const good = join(dir, 'good.json');
+      writeFileSync(
+        good,
+        JSON.stringify({
+          modelVersion: '2026-01-01-abc',
+          trainedAt: '2026-01-01T00:00:00Z',
+          metrics: { macroF1: { model: 0.5, heuristic: 0.4 }, perClass: [] },
+        }),
+        'utf8',
+      );
+      expect(loadLineRoleModelFromPublic(good)?.metrics.macroF1.model).toBe(0.5);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   it('cached external + PDF.js rows (when present) merge with unique file keys and the expected format split', () => {

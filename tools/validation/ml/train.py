@@ -24,6 +24,7 @@ from dataset import (
     load_dataset,
     rows_to_matrix,
 )
+from model_status import build_model_status, git_rev, write_model_status_file
 from odv_gbdt import (
     export_from_booster,
     predict_proba_rows,
@@ -455,6 +456,12 @@ def parse_args() -> argparse.Namespace:
     )
     p.add_argument("--emit-fixtures", type=Path, help="write parity-model.json and parity-fixture.json here")
     p.add_argument("--max-export-bytes", type=int, default=MAX_EXPORT_BYTES)
+    p.add_argument("--write-status", type=Path, help="write model-status.json for the /status dashboard")
+    p.add_argument(
+        "--status-history",
+        type=Path,
+        help="existing model-status.json whose history entries are appended (last 50)",
+    )
     return p.parse_args()
 
 
@@ -574,8 +581,11 @@ def main() -> None:
     n_suspects = write_suspects(rows, all_proba, suspect_path)
     print(f"suspect labels (pred≠label, p>0.9): {n_suspects} -> {suspect_path}")
 
+    split_docs = {s: len({r["doc"] for r in splits[s]}) for s in ("train", "val", "test")}
+
     metrics = {
         "trainedAt": exported["meta"]["trainedAt"],
+        "splitDocs": split_docs,
         "params": {
             "num_leaves": params.get("num_leaves"),
             "learning_rate": params.get("learning_rate"),
@@ -613,6 +623,22 @@ def main() -> None:
     if not parity["ok"]:
         # Never publish fixtures from a model whose export disagrees with LightGBM.
         raise SystemExit(1)
+
+    if args.write_status:
+        status = build_model_status(
+            metrics,
+            export_path=export_path,
+            source_commit=git_rev(),
+            split_docs={
+                s: {"docs": split_docs[s], "lines": len(splits[s])} for s in ("train", "val", "test")
+            },
+        )
+        nbytes = write_model_status_file(
+            args.write_status,
+            status,
+            history_path=args.status_history,
+        )
+        print(f"model-status -> {args.write_status} ({nbytes} bytes) version={status['modelVersion']}")
 
     if args.emit_fixtures:
         fixture_model = exported

@@ -162,17 +162,42 @@ test.describe('Status dashboard — summary chart, telemetry and URL state', () 
     const panel = page.locator('#panel-a11y');
     const chart = panel.getByTestId('a11y-distribution-chart');
     await expect(chart).toBeVisible();
-    await expect(chart.getByRole('button')).toHaveCount(5);
+    await expect(chart.getByRole('button')).toHaveCount(6);
     await expect(chart.getByRole('button', { name: /Body Recall/ })).toBeVisible();
     await expect(chart.getByRole('button', { name: /Reading Order/ })).toBeVisible();
-    await expect(panel.getByRole('table')).toHaveCount(0);
-    await expect(panel.getByRole('columnheader')).toHaveCount(0);
     await expect(panel.getByTestId('real-pdf-a11y-card')).toBeVisible();
+    await expect(panel.getByTestId('line-role-model-card')).toBeVisible();
+    await expect(panel.getByTestId('line-role-model-badge')).toContainText(/Not in use|heuristics active/i);
+    const lineRoleTable = panel.getByTestId('line-role-model-card').getByRole('table');
+    await expect(lineRoleTable).toBeVisible();
+    await expect(lineRoleTable.getByRole('columnheader')).toHaveCount(5);
+  });
+
+  test('Accessibility tab layout screenshots (desktop and 390px mobile)', async ({ page }, testInfo) => {
+    await page.goto('/status?tab=a11y');
+    await expect(page.getByRole('heading', { name: 'Status' })).toBeVisible();
+    await expect(page.getByTestId('line-role-model-card')).toBeVisible();
+
+    await page.setViewportSize({ width: 1280, height: 900 });
+    const desktop = testInfo.outputPath('status-a11y-desktop.png');
+    await page.locator('#panel-a11y').screenshot({ path: desktop });
+    await testInfo.attach('status-a11y-desktop', { path: desktop, contentType: 'image/png' });
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    const mobile = testInfo.outputPath('status-a11y-mobile-390.png');
+    await page.locator('#panel-a11y').screenshot({ path: mobile });
+    await testInfo.attach('status-a11y-mobile-390', { path: mobile, contentType: 'image/png' });
   });
 
   test('has zero serious or critical axe violations', async ({ page }) => {
     await page.goto('/status');
     await waitForStatusReady(page);
     await expectNoSeriousAxe(page, '/status');
+  });
+
+  test('Accessibility tab has zero serious or critical axe violations', async ({ page }) => {
+    await page.goto('/status?tab=a11y');
+    await expect(page.getByTestId('line-role-model-card')).toBeVisible();
+    await expectNoSeriousAxe(page, '/status?tab=a11y');
   });
 });

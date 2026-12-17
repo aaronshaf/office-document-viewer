@@ -1,0 +1,206 @@
+{
+  "modelVersion": "2026-12-17-f8ca19a8",
+  "trainedAt": "2026-12-17T23:00:45Z",
+  "sourceCommit": "6c1a96d2e0f0e6ea3305947f531495c488ac5a02",
+  "data": {
+    "train": {
+      "docs": 136,
+      "lines": 59308,
+      "labelCounts": {
+        "body": 40823,
+        "h1": 788,
+        "h2": 306,
+        "h3": 369,
+        "h4": 133,
+        "list_item": 9625,
+        "caption": 125,
+        "footnote": 575,
+        "artifact": 2468,
+        "table_cell": 2987,
+        "other": 1109
+      }
+    },
+    "val": {
+      "docs": 29,
+      "lines": 9288,
+      "labelCounts": {
+        "body": 6790,
+        "h1": 430,
+        "h2": 96,
+        "h3": 113,
+        "h4": 38,
+        "h5": 21,
+        "list_item": 554,
+        "caption": 73,
+        "footnote": 131,
+        "artifact": 663,
+        "table_cell": 153,
+        "other": 226
+      }
+    },
+    "test": {
+      "docs": 30,
+      "lines": 9212,
+      "labelCounts": {
+        "body": 6433,
+        "h1": 59,
+        "h2": 111,
+        "h3": 54,
+        "list_item": 331,
+        "caption": 5,
+        "footnote": 29,
+        "artifact": 297,
+        "table_cell": 350,
+        "other": 1543
+      }
+    }
+  },
+  "metrics": {
+    "macroF1": {
+      "model": 0.537832,
+      "heuristic": 0.460222
+    },
+    "perClass": [
+      {
+        "label": "body",
+        "n": 6433,
+        "f1Model": 0.899613,
+        "f1Heuristic": 0.933394,
+        "precision": 0.935392,
+        "recall": 0.86647
+      },
+      {
+        "label": "h1",
+        "n": 59,
+        "f1Model": 0.134831,
+        "f1Heuristic": 0.196078,
+        "precision": 0.2,
+        "recall": 0.101695
+      },
+      {
+        "label": "h2",
+        "n": 111,
+        "f1Model": 0.534884,
+        "f1Heuristic": 0.075,
+        "precision": 0.754098,
+        "recall": 0.414414
+      },
+      {
+        "label": "h3",
+        "n": 54,
+        "f1Model": 0.205882,
+        "f1Heuristic": 0.421053,
+        "precision": 0.5,
+        "recall": 0.12963
+      },
+      {
+        "label": "h4",
+        "n": 0,
+        "f1Model": 0.0,
+        "f1Heuristic": 0.0,
+        "precision": 0.0,
+        "recall": 0.0
+      },
+      {
+        "label": "h5",
+        "n": 0,
+        "f1Model": 0.0,
+        "f1Heuristic": 0.0,
+        "precision": 0.0,
+        "recall": 0.0
+      },
+      {
+        "label": "h6",
+        "n": 0,
+        "f1Model": 0.0,
+        "f1Heuristic": 0.0,
+        "precision": 0.0,
+        "recall": 0.0
+      },
+      {
+        "label": "list_item",
+        "n": 331,
+        "f1Model": 0.606947,
+        "f1Heuristic": 0.484237,
+        "precision": 0.768519,
+        "recall": 0.501511
+      },
+      {
+        "label": "caption",
+        "n": 5,
+        "f1Model": 0.0,
+        "f1Heuristic": 0.0,
+        "precision": 0.0,
+        "recall": 0.0
+      },
+      {
+        "label": "footnote",
+        "n": 29,
+        "f1Model": 1.0,
+        "f1Heuristic": 1.0,
+        "precision": 1.0,
+        "recall": 1.0
+      },
+      {
+        "label": "artifact",
+        "n": 297,
+        "f1Model": 0.83705,
+        "f1Heuristic": 0.545455,
+        "precision": 0.853147,
+        "recall": 0.821549
+      },
+      {
+        "label": "table_cell",
+        "n": 350,
+        "f1Model": 0.19228,
+        "f1Heuristic": 0.0,
+        "precision": 0.129032,
+        "recall": 0.377143
+      },
+      {
+        "label": "formula",
+        "n": 0,
+        "f1Model": 0.0,
+        "f1Heuristic": 0.0,
+        "precision": 0.0,
+        "recall": 0.0
+      },
+      {
+        "label": "other",
+        "n": 1543,
+        "f1Model": 0.966837,
+        "f1Heuristic": 0.947007,
+        "precision": 0.951664,
+        "recall": 0.982502
+      }
+    ]
+  },
+  "levelAgnosticHeadingF1": {
+    "model": 0.401216,
+    "heuristic": 0.57554
+  },
+  "export": {
+    "bytes": 155873,
+    "trees": 224,
+    "iterations": 16
+  },
+  "parity": {
+    "passed": true,
+    "maxAbsDiff": 0.0,
+    "rows": 15212
+  },
+  "flags": {
+    "runtimeActive": false,
+    "usedFor": []
+  },
+  "history": [
+    {
+      "modelVersion": "2026-12-17-f8ca19a8",
+      "trainedAt": "2026-12-17T23:00:45Z",
+      "macroF1Model": 0.537832,
+      "macroF1Heuristic": 0.460222,
+      "headingF1Model": 0.401216,
+      "headingF1Heuristic": 0.57554
+    }
+  ]
+}

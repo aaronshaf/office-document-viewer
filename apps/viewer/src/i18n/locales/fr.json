@@ -861,7 +861,25 @@
     },
     "readingOrderSub": "τ de Kendall · ordre des paragraphes et colonnes",
     "structureF1": "F1 de structure",
-    "structureF1Sub": "moyenne titres · tableaux · notes de bas de page"
+    "structureF1Sub": "moyenne titres · tableaux · notes de bas de page",
+    "lineRoleModel": {
+      "title": "Line-role model",
+      "badgeInactive": "Not in use — heuristics active",
+      "badgeActive": "Active in: {{uses}}",
+      "macroSummary": "Test macro-F1 (model vs heuristic): {{headline}}",
+      "historyTitle": "Macro-F1 over training runs",
+      "historyAria": "{{n}} recorded runs; latest model macro-F1 {{latest}}",
+      "tableCaption": "Per-class F1 on the held-out test split",
+      "colLabel": "Label",
+      "colN": "n",
+      "colModelF1": "Model F1",
+      "colHeuristicF1": "Heuristic F1",
+      "colDelta": "Δ",
+      "footnote": "{{bytes}} byte export · {{trees}} trees · parity {{parity}} · trained {{trained}} ·",
+      "parityPass": "PASS",
+      "parityFail": "FAIL",
+      "trainerLink": "Trainer (tools/validation/ml)"
+    }
   },
   "compare": {
     "title": "Comparer des manuscrits",

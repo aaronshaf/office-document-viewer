@@ -1,0 +1,98 @@
+import styles from '../StatusPage.module.css';
+import { fmtScore, scoreTone, toneClass } from './statusHelpers';
+
+export interface LineRoleModelPerClass {
+  readonly label: string;
+  readonly n: number;
+  readonly f1Model: number;
+  readonly f1Heuristic: number;
+  readonly precision: number;
+  readonly recall: number;
+}
+
+export interface LineRoleModelHistoryEntry {
+  readonly modelVersion: string;
+  readonly trainedAt: string;
+  readonly macroF1Model: number | null;
+  readonly macroF1Heuristic: number | null;
+  readonly headingF1Model: number | null;
+  readonly headingF1Heuristic: number | null;
+}
+
+export interface LineRoleModelStatus {
+  readonly modelVersion: string;
+  readonly trainedAt: string;
+  readonly sourceCommit?: string | null;
+  readonly metrics: {
+    readonly macroF1: { readonly model: number; readonly heuristic: number };
+    readonly perClass: readonly LineRoleModelPerClass[];
+  };
+  readonly levelAgnosticHeadingF1?: {
+    readonly model: number | null;
+    readonly heuristic: number | null;
+  };
+  readonly export: { readonly bytes: number; readonly trees: number; readonly iterations: number };
+  readonly parity: { readonly passed: boolean; readonly maxAbsDiff: number; readonly rows: number };
+  readonly flags: { readonly runtimeActive: boolean; readonly usedFor: readonly string[] };
+  readonly history?: readonly LineRoleModelHistoryEntry[];
+}
+
+export const LINE_ROLE_MODEL_REPO_URL =
+  'https://github.com/aaronshaf/office-document-viewer/tree/master/tools/validation/ml';
+
+export function sortPerClassBySupport(
+  rows: readonly LineRoleModelPerClass[],
+): readonly LineRoleModelPerClass[] {
+  return [...rows].sort((a, b) => b.n - a.n || a.label.localeCompare(b.label));
+}
+
+export function f1Delta(model: number, heuristic: number): number {
+  if (!Number.isFinite(model) || !Number.isFinite(heuristic)) return 0;
+  return model - heuristic;
+}
+
+export function deltaToneClass(delta: number): string {
+  if (Math.abs(delta) < 0.005) return styles.toneMuted ?? '';
+  return toneClass(scoreTone(delta > 0 ? 0.9 : 0.5));
+}
+
+export function formatDelta(delta: number): string {
+  if (!Number.isFinite(delta)) return '—';
+  const sign = delta > 0 ? '+' : '';
+  return `${sign}${delta.toFixed(3)}`;
+}
+
+export function formatMacroHeadline(model: number, heuristic: number): string {
+  return `${fmtScore(model)} vs ${fmtScore(heuristic)} heuristic`;
+}
+
+export function historyChartPoints(
+  history: readonly LineRoleModelHistoryEntry[],
+): readonly { readonly x: number; readonly model: number; readonly heuristic: number; readonly label: string }[] {
+  const ordered = [...history].reverse();
+  const n = ordered.length;
+  if (n < 2) return [];
+  return ordered.map((h, i) => ({
+    x: n === 1 ? 0.5 : i / (n - 1),
+    model: h.macroF1Model ?? 0,
+    heuristic: h.macroF1Heuristic ?? 0,
+    label: h.modelVersion,
+  }));
+}
+
+export function historyChartPath(
+  points: readonly { readonly x: number; readonly model: number }[],
+  width: number,
+  height: number,
+  padY: number,
+): string {
+  if (points.length < 2) return '';
+  const innerH = height - padY * 2;
+  return points
+    .map((p, i) => {
+      const x = p.x * width;
+      const y = padY + (1 - Math.max(0, Math.min(1, p.model))) * innerH;
+      return `${i === 0 ? 'M' : 'L'}${x.toFixed(2)},${y.toFixed(2)}`;
+    })
+    .join(' ');
+}
