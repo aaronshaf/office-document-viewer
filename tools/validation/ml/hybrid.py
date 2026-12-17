@@ -27,6 +27,9 @@ from classes import CLASSES, CLASS_TO_INDEX, NUM_CLASS
 HEADING_IDX = np.arange(1, 7)
 GRID = [0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 0.95, 1.01]  # 1.01 == never override
 DISABLED = 1.01
+# Introducing or removing a heading (changing heading-vs-not) requires high confidence; level changes between
+# two headings use the ordinary per-class grid because they cannot move the level-agnostic heading F1.
+HEADING_TOGGLE_GRID = [0.8, 0.9, 0.95, 0.99, 1.01]
 
 
 def default_thresholds() -> dict[str, Any]:
@@ -91,7 +94,7 @@ def tune_thresholds(
     for _ in range(sweeps):
         changed = False
         for key in [*CLASSES, "headingOverride", "headingDemote"]:
-            for g in GRID:
+            for g in HEADING_TOGGLE_GRID if key in ("headingOverride", "headingDemote") else GRID:
                 cand = {"minProb": dict(thr["minProb"]), "headingOverride": thr["headingOverride"]}
                 cand["headingDemote"] = thr["headingDemote"]
                 if key in ("headingOverride", "headingDemote"):
