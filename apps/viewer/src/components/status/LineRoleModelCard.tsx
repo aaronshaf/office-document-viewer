@@ -6,7 +6,9 @@ import {
   LINE_ROLE_MODEL_REPO_URL,
   deltaToneClass,
   formatDelta,
+  formatHybridSummary,
   formatMacroHeadline,
+  hasHybridMetrics,
   historyChartPath,
   historyChartPoints,
   sortPerClassBySupport,
@@ -27,6 +29,7 @@ export function LineRoleModelCard({ model }: { readonly model: LineRoleModelStat
   if (!model) return null;
 
   const macro = model.metrics.macroF1;
+  const hybrid = hasHybridMetrics(model);
   const chartW = 280;
   const chartH = 72;
   const modelPath = historyChartPath(chartPoints, chartW, chartH, 8);
@@ -73,6 +76,11 @@ export function LineRoleModelCard({ model }: { readonly model: LineRoleModelStat
           headline: formatMacroHeadline(macro.model, macro.heuristic),
         })}
       </p>
+      {hybrid && (
+        <p className={styles.lede} data-testid="line-role-model-hybrid">
+          {t('status.lineRoleModel.hybridSummary', formatHybridSummary(model))}
+        </p>
+      )}
 
       {chartPoints.length >= 2 && (
         <figure className={styles.distCard} style={{ marginTop: '0.75rem' }}>
@@ -121,6 +129,11 @@ export function LineRoleModelCard({ model }: { readonly model: LineRoleModelStat
               <th scope="col" className={styles.num}>
                 {t('status.lineRoleModel.colHeuristicF1')}
               </th>
+              {hybrid && (
+                <th scope="col" className={styles.num}>
+                  {t('status.lineRoleModel.colHybridF1')}
+                </th>
+              )}
               <th scope="col" className={styles.num}>
                 {t('status.lineRoleModel.colDelta')}
               </th>
@@ -135,6 +148,9 @@ export function LineRoleModelCard({ model }: { readonly model: LineRoleModelStat
                   <td className={styles.num}>{row.n.toLocaleString(i18n.language)}</td>
                   <td className={styles.num}>{fmtScore(row.f1Model)}</td>
                   <td className={styles.num}>{fmtScore(row.f1Heuristic)}</td>
+                  {hybrid && (
+                    <td className={styles.num}>{row.f1Hybrid === undefined ? '—' : fmtScore(row.f1Hybrid)}</td>
+                  )}
                   <td className={`${styles.num} ${deltaToneClass(delta)}`}>{formatDelta(delta)}</td>
                 </tr>
               );

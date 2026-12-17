@@ -8,6 +8,8 @@ export interface LineRoleModelPerClass {
   readonly f1Heuristic: number;
   readonly precision: number;
   readonly recall: number;
+  /** Hybrid policy (heuristic unless the model is confident); absent for runs before the hybrid existed. */
+  readonly f1Hybrid?: number;
 }
 
 export interface LineRoleModelHistoryEntry {
@@ -17,6 +19,8 @@ export interface LineRoleModelHistoryEntry {
   readonly macroF1Heuristic: number | null;
   readonly headingF1Model: number | null;
   readonly headingF1Heuristic: number | null;
+  readonly macroF1Hybrid?: number | null;
+  readonly headingF1Hybrid?: number | null;
 }
 
 export interface LineRoleModelStatus {
@@ -24,12 +28,13 @@ export interface LineRoleModelStatus {
   readonly trainedAt: string;
   readonly sourceCommit?: string | null;
   readonly metrics: {
-    readonly macroF1: { readonly model: number; readonly heuristic: number };
+    readonly macroF1: { readonly model: number; readonly heuristic: number; readonly hybrid?: number };
     readonly perClass: readonly LineRoleModelPerClass[];
   };
   readonly levelAgnosticHeadingF1?: {
     readonly model: number | null;
     readonly heuristic: number | null;
+    readonly hybrid?: number | null;
   };
   readonly export: { readonly bytes: number; readonly trees: number; readonly iterations: number };
   readonly parity: { readonly passed: boolean; readonly maxAbsDiff: number; readonly rows: number };
@@ -60,6 +65,24 @@ export function formatDelta(delta: number): string {
   if (!Number.isFinite(delta)) return '—';
   const sign = delta > 0 ? '+' : '';
   return `${sign}${delta.toFixed(3)}`;
+}
+
+/** True when the status JSON carries hybrid-policy metrics (older runs do not). */
+export function hasHybridMetrics(model: LineRoleModelStatus): boolean {
+  return typeof model.metrics.macroF1.hybrid === 'number';
+}
+
+export function formatHybridSummary(model: LineRoleModelStatus): {
+  readonly macro: string;
+  readonly heading: string;
+  readonly headingHeuristic: string;
+} {
+  const h = model.levelAgnosticHeadingF1;
+  return {
+    macro: fmtScore(model.metrics.macroF1.hybrid ?? null),
+    heading: fmtScore(h?.hybrid ?? null),
+    headingHeuristic: fmtScore(h?.heuristic ?? null),
+  };
 }
 
 export function formatMacroHeadline(model: number, heuristic: number): string {

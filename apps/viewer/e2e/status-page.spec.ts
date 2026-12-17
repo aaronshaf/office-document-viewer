@@ -170,7 +170,9 @@ test.describe('Status dashboard — summary chart, telemetry and URL state', () 
     await expect(panel.getByTestId('line-role-model-badge')).toContainText(/Not in use|heuristics active/i);
     const lineRoleTable = panel.getByTestId('line-role-model-card').getByRole('table');
     await expect(lineRoleTable).toBeVisible();
-    await expect(lineRoleTable.getByRole('columnheader')).toHaveCount(5);
+    // Label, n, Model F1, Heuristic F1, Hybrid F1, Δ
+    await expect(lineRoleTable.getByRole('columnheader')).toHaveCount(6);
+    await expect(panel.getByTestId('line-role-model-hybrid')).toBeVisible();
   });
 
   test('Accessibility tab layout screenshots (desktop and 390px mobile)', async ({ page }, testInfo) => {

@@ -3,9 +3,12 @@ import { describe, expect, it } from 'vitest';
 import {
   f1Delta,
   formatDelta,
+  formatHybridSummary,
   formatMacroHeadline,
+  hasHybridMetrics,
   historyChartPoints,
   sortPerClassBySupport,
+  type LineRoleModelStatus,
 } from '../../components/status/lineRoleModelHelpers';
 describe('lineRoleModelHelpers', () => {
   it('sorts per-class rows by support descending', () => {
@@ -45,5 +48,25 @@ describe('lineRoleModelHelpers', () => {
     expect(pts).toHaveLength(2);
     expect(pts[0]!.x).toBe(0);
     expect(pts[1]!.x).toBe(1);
+  });
+
+  it('reports hybrid metrics only when the status carries them', () => {
+    const base: LineRoleModelStatus = {
+      modelVersion: 'v',
+      trainedAt: '2026-12-18T00:00:00Z',
+      metrics: { macroF1: { model: 0.6, heuristic: 0.46 }, perClass: [] },
+      levelAgnosticHeadingF1: { model: 0.5, heuristic: 0.576 },
+      export: { bytes: 1, trees: 1, iterations: 1 },
+      parity: { passed: true, maxAbsDiff: 0, rows: 1 },
+      flags: { runtimeActive: false, usedFor: [] },
+    };
+    expect(hasHybridMetrics(base)).toBe(false);
+    const withHybrid: LineRoleModelStatus = {
+      ...base,
+      metrics: { ...base.metrics, macroF1: { ...base.metrics.macroF1, hybrid: 0.62 } },
+      levelAgnosticHeadingF1: { model: 0.5, heuristic: 0.576, hybrid: 0.6 },
+    };
+    expect(hasHybridMetrics(withHybrid)).toBe(true);
+    expect(formatHybridSummary(withHybrid)).toEqual({ macro: '0.620', heading: '0.600', headingHeuristic: '0.576' });
   });
 });

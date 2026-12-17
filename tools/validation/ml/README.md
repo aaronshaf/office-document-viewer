@@ -37,6 +37,35 @@ headings down one level, putting both columns on the same base. The report also 
 benchmark `headingF1` of the real pipeline vs the one rebuilt from the dumped `heuristic` column (they must
 agree: the column *is* the pipeline's output).
 
+## Feature groups (iteration 2)
+
+Computed in the shared TS fn (`lineFeatures.ts`), so dump time and inference match:
+
+- document-level: `doc_bodySizePt`, `doc_pageCount`, `doc_minSizeRatio` / `doc_secondSizeRatio` (smallest two
+  font-size tiers with >= 1% of characters), `doc_sizeTierCount`, `doc_headingTierCount` (distinct
+  heading-candidate tiers: short non-sentence lines larger than body or all-bold), `doc_columnCount`,
+  `doc_numberedShare`, `doc_page1AboveBodyFrac` (title-page signal), `doc_isFirstPage`.
+- tier-relative: `sizeTierRank[FromBottom]`, `headingTierRank[FromBottom|Frac]`, `sizeRatioToLargestHeadingTier`.
+- mono cues: `monoFraction`, `isMonoLine`, `prev_/next_isMono`.
+- `outline_*` (PDF bookmarks): **not used in training.** The bench strips `/Outlines` from round-trip PDFs
+  (`stripPdfAccessibilityTags`) because LibreOffice generates bookmarks from the very heading styles the GT is
+  built from, so they would leak labels; the columns are constant in the dump and `train.py` drops them
+  (`--exclude-features`, default `^outline_`). They are live at inference for real PDFs that carry bookmarks,
+  but the model has never seen them there, so they are not in its `featureNames`.
+
+## Hybrid policy
+
+`packages/pdf-a11y/src/model/hybrid.ts` (`combineRoles`) mirrors `hybrid.py`: the heuristic role stands unless
+the model's argmax clears a per-class probability; toggling heading-vs-not (`headingOverride`,
+`headingDemote`) needs high confidence (>= 0.8). Thresholds are tuned on grouped-by-doc out-of-fold
+predictions over train+val (`--hybrid-tune oof`, default; `val` = val split only; the first attempt on the 29-doc
+val split overfit and lost to the heuristic on test headings), with a penalty whenever the hybrid's
+level-agnostic heading F1 is below the heuristic's in any fold. They are exported in `meta.hybrid`
+(`meta.schemaVersion` 2) and pinned to TS by `fixtures/hybrid-fixture.json`.
+
+`compare_runs.py label=metrics.json ...` prints the heuristic / model / hybrid test table. Ablation flags:
+`--exclude-features REGEX`, `--merge-code-into-other`.
+
 ## Input contract
 
 JSONL, one object per line:
@@ -58,7 +87,12 @@ JSONL, one object per line:
 split. `label` and `heuristic` use this fixed class order (index = class id):
 
 `body`, `h1`, `h2`, `h3`, `h4`, `h5`, `h6`, `list_item`, `caption`, `footnote`,
-`artifact`, `table_cell`, `formula`, `other`
+`artifact`, `table_cell`, `formula`, `other`, `code`
+
+`code` (monospace blocks, label-set v2) is appended LAST because class ids are positional; the TS list is
+`packages/pdf-a11y/src/model/lineRoleLabels.ts`. Its GT comes from the benchmark's code-block ground truth
+(`A11yBodyBlock.kind === 'code'`, mono-font styles in the source DOCX/ODT); the heuristic emits it for
+monospace-run code blocks.
 
 Optional sidecar `<file>.schema.json` may list `featureNames`. The trainer
 derives the feature list from the data (sorted) and stores it in the model.
