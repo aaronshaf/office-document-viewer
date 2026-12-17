@@ -1,0 +1,566 @@
+#!/usr/bin/env python3
+"""Train a compact multiclass LightGBM line-role model and export odv-gbdt-v1."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import sys
+from pathlib import Path
+from typing import Any
+
+import lightgbm as lgb
+import numpy as np
+import optuna
+from sklearn.metrics import (
+    confusion_matrix,
+    precision_recall_fscore_support,
+)
+
+from classes import CLASSES, NUM_CLASS
+from dataset import (
+    balanced_sample_weights,
+    load_dataset,
+    rows_to_matrix,
+)
+from odv_gbdt import (
+    export_from_booster,
+    predict_proba_rows,
+    save_model,
+)
+
+# Keep the exported JSON small: shallow trees, modest boosting rounds.
+MAX_NUM_LEAVES = 31
+DEFAULT_NUM_LEAVES = 15
+DEFAULT_NUM_BOOST_ROUND = 48
+MAX_EXPORT_BYTES = 1_000_000
+PARITY_MODEL_MAX_BYTES = 200_000
+PARITY_FIXTURE_MAX_ROWS = 50
+EARLY_STOPPING_ROUNDS = 12
+SEED = 42
+
+DEFAULT_PARAMS: dict[str, Any] = {
+    "objective": "multiclass",
+    "num_class": NUM_CLASS,
+    "metric": "multi_logloss",
+    "boosting_type": "gbdt",
+    "num_leaves": DEFAULT_NUM_LEAVES,
+    "learning_rate": 0.08,
+    "min_data_in_leaf": 8,
+    "feature_fraction": 0.85,
+    "lambda_l2": 1.0,
+    "verbosity": -1,
+    "zero_as_missing": False,
+    "force_col_wise": True,
+    "deterministic": True,
+    "seed": SEED,
+    "feature_pre_filter": False,
+}
+
+
+def _reshape_multiclass_preds(preds: np.ndarray, n_samples: int, n_class: int) -> np.ndarray:
+    arr = np.asarray(preds, dtype=np.float64)
+    if arr.ndim == 2:
+        return arr
+    if arr.size == n_samples * n_class:
+        # LightGBM native feval: class-major then row.
+        return arr.reshape(n_class, n_samples).T
+    raise ValueError(f"unexpected prediction shape {arr.shape}")
+
+
+def macro_f1_feval(preds: np.ndarray, dataset: lgb.Dataset):  # type: ignore[no-untyped-def]
+    y_true = np.asarray(dataset.get_label(), dtype=np.int32)
+    proba = _reshape_multiclass_preds(preds, len(y_true), NUM_CLASS)
+    y_pred = proba.argmax(axis=1)
+    f1 = per_class_metrics(y_true, y_pred)["macroF1"]
+    return "macro_f1", f1, True
+
+
+def per_class_metrics(y_true: np.ndarray, y_pred: np.ndarray) -> dict[str, Any]:
+    labels = list(range(NUM_CLASS))
+    p, r, f1, support = precision_recall_fscore_support(
+        y_true, y_pred, labels=labels, average=None, zero_division=0
+    )
+    per_class = {}
+    for i, name in enumerate(CLASSES):
+        per_class[name] = {
+            "precision": float(p[i]),
+            "recall": float(r[i]),
+            "f1": float(f1[i]),
+            "support": int(support[i]),
+        }
+    present = [i for i, s in enumerate(support) if s > 0]
+    macro = float(np.mean([f1[i] for i in present])) if present else 0.0
+    return {"macroF1": macro, "perClass": per_class}
+
+
+def print_table(model_m: dict[str, Any], heur_m: dict[str, Any]) -> None:
+    header = (
+        f"{'class':<12} {'P':>7} {'R':>7} {'F1':>7} {'n':>6}  |"
+        f" {'hP':>7} {'hR':>7} {'hF1':>7}"
+    )
+    print(header)
+    print("-" * len(header))
+    for name in CLASSES:
+        m = model_m["perClass"][name]
+        h = heur_m["perClass"][name]
+        print(
+            f"{name:<12} {m['precision']:7.3f} {m['recall']:7.3f} {m['f1']:7.3f} {m['support']:6d}  |"
+            f" {h['precision']:7.3f} {h['recall']:7.3f} {h['f1']:7.3f}"
+        )
+    print("-" * len(header))
+    print(
+        f"{'macro-F1':<12} {'':>7} {'':>7} {model_m['macroF1']:7.3f} {'':>6}  |"
+        f" {'':>7} {'':>7} {heur_m['macroF1']:7.3f}"
+    )
+
+
+def print_confusion(cm: np.ndarray) -> None:
+    print("\nConfusion matrix (rows = true, cols = pred):")
+    names = [c[:6] for c in CLASSES]
+    print("         " + " ".join(f"{n:>6}" for n in names))
+    for i, name in enumerate(names):
+        print(f"{name:>8} " + " ".join(f"{int(v):6d}" for v in cm[i]))
+
+
+def make_datasets(
+    splits: dict[str, list[dict[str, Any]]],
+    feature_names: list[str],
+) -> tuple[dict[str, np.ndarray], dict[str, np.ndarray], dict[str, np.ndarray]]:
+    xs: dict[str, np.ndarray] = {}
+    ys: dict[str, np.ndarray] = {}
+    hs: dict[str, np.ndarray] = {}
+    for split, rows in splits.items():
+        if not rows:
+            xs[split] = np.empty((0, len(feature_names)))
+            ys[split] = np.empty((0,), dtype=np.int32)
+            hs[split] = np.empty((0,), dtype=np.int32)
+            continue
+        x, y, h = rows_to_matrix(rows, feature_names)
+        xs[split], ys[split], hs[split] = x, y, h
+    return xs, ys, hs
+
+
+def train_booster(
+    x_train: np.ndarray,
+    y_train: np.ndarray,
+    x_val: np.ndarray,
+    y_val: np.ndarray,
+    feature_names: list[str],
+    params: dict[str, Any],
+    num_boost_round: int,
+    early_stopping_rounds: int = EARLY_STOPPING_ROUNDS,
+) -> lgb.Booster:
+    w_train = balanced_sample_weights(y_train)
+    w_val = balanced_sample_weights(y_val)
+    train_set = lgb.Dataset(
+        x_train,
+        label=y_train,
+        weight=w_train,
+        feature_name=list(feature_names),
+        free_raw_data=False,
+    )
+    val_set = lgb.Dataset(
+        x_val,
+        label=y_val,
+        weight=w_val,
+        feature_name=list(feature_names),
+        reference=train_set,
+        free_raw_data=False,
+    )
+    booster_params = dict(params)
+    booster_params["num_leaves"] = min(int(booster_params.get("num_leaves", DEFAULT_NUM_LEAVES)), MAX_NUM_LEAVES)
+    booster_params["num_class"] = NUM_CLASS
+    booster_params["objective"] = "multiclass"
+    booster_params["zero_as_missing"] = False
+    callbacks = [
+        lgb.early_stopping(early_stopping_rounds, verbose=False),
+        lgb.log_evaluation(period=0),
+    ]
+    booster = lgb.train(
+        booster_params,
+        train_set,
+        num_boost_round=int(num_boost_round),
+        valid_sets=[val_set],
+        valid_names=["val"],
+        feval=macro_f1_feval,
+        callbacks=callbacks,
+    )
+    return booster
+
+
+def val_macro_f1(
+    booster: lgb.Booster,
+    x_val: np.ndarray,
+    y_val: np.ndarray,
+) -> float:
+    proba = booster.predict(x_val, num_iteration=booster.best_iteration)
+    y_pred = np.asarray(proba).argmax(axis=1)
+    return float(per_class_metrics(y_val, y_pred)["macroF1"])
+
+
+def tune_params(
+    x_train: np.ndarray,
+    y_train: np.ndarray,
+    x_val: np.ndarray,
+    y_val: np.ndarray,
+    feature_names: list[str],
+    n_trials: int,
+    seed: int,
+    base_params: dict[str, Any],
+) -> tuple[dict[str, Any], int]:
+    optuna.logging.set_verbosity(optuna.logging.WARNING)
+
+    def objective(trial: optuna.Trial) -> float:
+        params = dict(base_params)
+        params["num_leaves"] = trial.suggest_int("num_leaves", 8, MAX_NUM_LEAVES)
+        params["learning_rate"] = trial.suggest_float("learning_rate", 0.03, 0.2, log=True)
+        params["min_data_in_leaf"] = trial.suggest_int("min_data_in_leaf", 4, 40)
+        params["feature_fraction"] = trial.suggest_float("feature_fraction", 0.5, 1.0)
+        params["lambda_l2"] = trial.suggest_float("lambda_l2", 1e-3, 10.0, log=True)
+        n_rounds = trial.suggest_int("num_boost_round", 16, DEFAULT_NUM_BOOST_ROUND)
+        booster = train_booster(
+            x_train, y_train, x_val, y_val, feature_names, params, n_rounds
+        )
+        return val_macro_f1(booster, x_val, y_val)
+
+    study = optuna.create_study(direction="maximize", sampler=optuna.samplers.TPESampler(seed=seed))
+    study.optimize(objective, n_trials=n_trials, show_progress_bar=False)
+    best = dict(base_params)
+    bp = study.best_params
+    best["num_leaves"] = int(bp["num_leaves"])
+    best["learning_rate"] = float(bp["learning_rate"])
+    best["min_data_in_leaf"] = int(bp["min_data_in_leaf"])
+    best["feature_fraction"] = float(bp["feature_fraction"])
+    best["lambda_l2"] = float(bp["lambda_l2"])
+    print(f"optuna best val macro-F1={study.best_value:.4f} params={bp}")
+    return best, int(bp["num_boost_round"])
+
+
+def feature_importance_gain(booster: lgb.Booster, feature_names: list[str]) -> dict[str, float]:
+    gains = booster.feature_importance(importance_type="gain")
+    return {name: float(gains[i]) for i, name in enumerate(feature_names)}
+
+
+def top_k_features(importance: dict[str, float], k: int) -> list[str]:
+    ranked = sorted(importance.items(), key=lambda kv: (-kv[1], kv[0]))
+    kept = [name for name, _ in ranked[:k]]
+    return sorted(kept)
+
+
+def evaluate_split(
+    y_true: np.ndarray,
+    y_pred: np.ndarray,
+    y_heur: np.ndarray,
+) -> tuple[dict[str, Any], dict[str, Any], list[list[int]]]:
+    model_m = per_class_metrics(y_true, y_pred)
+    heur_m = per_class_metrics(y_true, y_heur)
+    cm = confusion_matrix(y_true, y_pred, labels=list(range(NUM_CLASS)))
+    return model_m, heur_m, cm.astype(int).tolist()
+
+
+def write_suspects(
+    rows: list[dict[str, Any]],
+    proba: np.ndarray,
+    path: Path,
+    threshold: float = 0.9,
+    limit: int = 200,
+) -> int:
+    suspects: list[tuple[float, dict[str, Any]]] = []
+    for row, p in zip(rows, proba):
+        pred_i = int(np.argmax(p))
+        pred = CLASSES[pred_i]
+        conf = float(p[pred_i])
+        if pred != row["label"] and conf > threshold:
+            suspects.append(
+                (
+                    conf,
+                    {
+                        "doc": row["doc"],
+                        "split": row["split"],
+                        "page": row["page"],
+                        "line": row["line"],
+                        "text": row["text"],
+                        "label": row["label"],
+                        "predicted": pred,
+                        "prob": conf,
+                        "heuristic": row["heuristic"],
+                    },
+                )
+            )
+    suspects.sort(key=lambda t: t[0], reverse=True)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", encoding="utf-8") as fh:
+        for _, rec in suspects[:limit]:
+            fh.write(json.dumps(rec, separators=(",", ":")) + "\n")
+    return min(len(suspects), limit)
+
+
+def check_parity(
+    booster: lgb.Booster,
+    exported: dict[str, Any],
+    rows: list[dict[str, Any]],
+    x: np.ndarray,
+    atol: float = 1e-5,
+) -> dict[str, Any]:
+    n_iter = exported["meta"]["numTrees"] // NUM_CLASS
+    lgb_proba = np.asarray(booster.predict(x, num_iteration=n_iter), dtype=np.float64)
+    exp_proba = predict_proba_rows(exported, rows)
+    max_abs = float(np.max(np.abs(lgb_proba - exp_proba))) if len(rows) else 0.0
+    ok = bool(max_abs <= atol)
+    return {
+        "ok": ok,
+        "maxAbsDiff": max_abs,
+        "atol": atol,
+        "nRows": len(rows),
+        "numIteration": n_iter,
+    }
+
+
+def pick_parity_rows(
+    rows: list[dict[str, Any]],
+    limit: int = PARITY_FIXTURE_MAX_ROWS,
+) -> list[dict[str, Any]]:
+    with_null: list[dict[str, Any]] = []
+    without: list[dict[str, Any]] = []
+    for row in rows:
+        has_null = any(v is None or (isinstance(v, float) and math.isnan(v)) for v in row["features"].values())
+        (with_null if has_null else without).append(row)
+    picked: list[dict[str, Any]] = []
+    # Prefer a mix so the TS scorer covers missing-value routing.
+    n_null = min(max(8, limit // 5), len(with_null), limit)
+    picked.extend(with_null[:n_null])
+    remaining = limit - len(picked)
+    picked.extend(without[:remaining])
+    if len(picked) < limit:
+        extra = [r for r in rows if r not in picked]
+        picked.extend(extra[: limit - len(picked)])
+    return picked[:limit]
+
+
+def round_metrics(obj: Any, ndigits: int = 6) -> Any:
+    if isinstance(obj, dict):
+        return {k: round_metrics(v, ndigits) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [round_metrics(v, ndigits) for v in obj]
+    if isinstance(obj, float):
+        if not math.isfinite(obj):
+            return obj
+        return round(obj, ndigits)
+    return obj
+
+
+def emit_fixtures(
+    exported: dict[str, Any],
+    rows: list[dict[str, Any]],
+    fixtures_dir: Path,
+) -> None:
+    fixtures_dir.mkdir(parents=True, exist_ok=True)
+    model_path = fixtures_dir / "parity-model.json"
+    size = save_model(exported, model_path)
+    if size > PARITY_MODEL_MAX_BYTES:
+        raise SystemExit(
+            f"parity-model.json is {size} bytes (cap {PARITY_MODEL_MAX_BYTES}); "
+            "reduce trees/leaves"
+        )
+    picked = pick_parity_rows(rows)
+    fixture = []
+    for row in picked:
+        proba = predict_proba_rows(exported, [row])[0]
+        fixture.append(
+            {
+                "features": row["features"],
+                "expected": [float(x) for x in proba],
+            }
+        )
+    fixture_path = fixtures_dir / "parity-fixture.json"
+    fixture_path.write_text(json.dumps(fixture, indent=2) + "\n", encoding="utf-8")
+    print(f"fixtures: {model_path} ({size} bytes), {fixture_path} ({len(fixture)} rows)")
+
+
+def parse_args() -> argparse.Namespace:
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--data", type=Path, required=True, help="JSONL training file")
+    p.add_argument("--out", type=Path, required=True, help="output dir (use ~/odv-ml-work, not the repo)")
+    p.add_argument("--work-dir", type=Path, default=Path.home() / "odv-ml-work")
+    p.add_argument("--tune", type=int, default=0, metavar="N", help="Optuna trials on val macro-F1")
+    p.add_argument("--prune-features", type=int, default=0, metavar="K", help="retrain on top-K gain features")
+    p.add_argument("--num-leaves", type=int, default=DEFAULT_NUM_LEAVES)
+    p.add_argument("--num-boost-round", type=int, default=DEFAULT_NUM_BOOST_ROUND)
+    p.add_argument("--learning-rate", type=float, default=DEFAULT_PARAMS["learning_rate"])
+    p.add_argument("--seed", type=int, default=SEED)
+    p.add_argument("--emit-fixtures", type=Path, help="write parity-model.json and parity-fixture.json here")
+    p.add_argument("--max-export-bytes", type=int, default=MAX_EXPORT_BYTES)
+    return p.parse_args()
+
+
+def main() -> None:
+    args = parse_args()
+    args.out.mkdir(parents=True, exist_ok=True)
+    args.work_dir.mkdir(parents=True, exist_ok=True)
+
+    rows, splits, feature_names = load_dataset(args.data)
+    print(f"loaded {len(rows)} rows, {len(feature_names)} features from {args.data}")
+    print(f"features: {feature_names}")
+    for split in ("train", "val", "test"):
+        print(f"  {split}: {len(splits[split])} lines, {len({r['doc'] for r in splits[split]})} docs")
+
+    xs, ys, hs = make_datasets(splits, feature_names)
+    params = dict(DEFAULT_PARAMS)
+    params["seed"] = args.seed
+    params["num_leaves"] = min(args.num_leaves, MAX_NUM_LEAVES)
+    params["learning_rate"] = args.learning_rate
+    num_boost_round = args.num_boost_round
+
+    if args.tune > 0:
+        print(f"tuning for {args.tune} Optuna trials...")
+        params, num_boost_round = tune_params(
+            xs["train"], ys["train"], xs["val"], ys["val"], feature_names, args.tune, args.seed, params
+        )
+
+    booster = train_booster(
+        xs["train"], ys["train"], xs["val"], ys["val"], feature_names, params, num_boost_round
+    )
+    importance = feature_importance_gain(booster, feature_names)
+    print(f"trained best_iteration={booster.best_iteration} val_macro_f1={val_macro_f1(booster, xs['val'], ys['val']):.4f}")
+
+    if args.prune_features and args.prune_features < len(feature_names):
+        kept = top_k_features(importance, args.prune_features)
+        print(f"pruning to top {len(kept)} features: {kept}")
+        feature_names = kept
+        xs, ys, hs = make_datasets(splits, feature_names)
+        booster = train_booster(
+            xs["train"], ys["train"], xs["val"], ys["val"], feature_names, params, num_boost_round
+        )
+        importance = feature_importance_gain(booster, feature_names)
+        print(f"retrained best_iteration={booster.best_iteration}")
+
+    if not splits["test"]:
+        print("warning: empty test split; reporting val instead", file=sys.stderr)
+        test_rows = splits["val"]
+        x_test, y_test, h_test = xs["val"], ys["val"], hs["val"]
+    else:
+        test_rows = splits["test"]
+        x_test, y_test, h_test = xs["test"], ys["test"], hs["test"]
+
+    n_iter = booster.best_iteration or booster.current_iteration()
+    test_proba = np.asarray(booster.predict(x_test, num_iteration=n_iter), dtype=np.float64)
+    y_pred = test_proba.argmax(axis=1)
+    model_m, heur_m, cm = evaluate_split(y_test, y_pred, h_test)
+    print()
+    print_table(model_m, heur_m)
+    print_confusion(np.array(cm))
+
+    export_metrics = {
+        "macroF1": model_m["macroF1"],
+        "perClassF1": {name: model_m["perClass"][name]["f1"] for name in CLASSES},
+    }
+    exported, export_bytes, used_iter = export_from_booster(
+        booster,
+        feature_names=feature_names,
+        num_iteration=n_iter,
+        metrics=round_metrics(export_metrics),
+        max_bytes=args.max_export_bytes,
+    )
+    if used_iter != n_iter:
+        print(f"trimmed iterations {n_iter} -> {used_iter} to meet export size cap")
+        n_iter = used_iter
+        test_proba = np.asarray(booster.predict(x_test, num_iteration=n_iter), dtype=np.float64)
+        y_pred = test_proba.argmax(axis=1)
+        model_m, heur_m, cm = evaluate_split(y_test, y_pred, h_test)
+        exported["meta"]["metrics"] = round_metrics(
+            {
+                "macroF1": model_m["macroF1"],
+                "perClassF1": {name: model_m["perClass"][name]["f1"] for name in CLASSES},
+            }
+        )
+
+    export_path = args.out / "odv-gbdt-v1.json"
+    written = save_model(exported, export_path)
+    booster.save_model(str(args.out / "model.txt"))
+    print(f"\nexport {export_path}  {written} bytes  trees={exported['meta']['numTrees']}")
+    if written > args.max_export_bytes:
+        print(f"WARNING: export exceeds {args.max_export_bytes} bytes", file=sys.stderr)
+
+    parity = check_parity(booster, exported, test_rows, x_test)
+    status = "PASS" if parity["ok"] else "FAIL"
+    print(f"parity vs LightGBM predict_proba: {status}  maxAbsDiff={parity['maxAbsDiff']:.3e}  atol={parity['atol']}")
+    if not parity["ok"]:
+        print("parity check failed", file=sys.stderr)
+
+    all_proba = predict_proba_rows(exported, rows)
+    suspect_path = args.work_dir / "suspect-labels.jsonl"
+    n_suspects = write_suspects(rows, all_proba, suspect_path)
+    print(f"suspect labels (pred≠label, p>0.9): {n_suspects} -> {suspect_path}")
+
+    metrics = {
+        "trainedAt": exported["meta"]["trainedAt"],
+        "params": {
+            "num_leaves": params.get("num_leaves"),
+            "learning_rate": params.get("learning_rate"),
+            "min_data_in_leaf": params.get("min_data_in_leaf"),
+            "feature_fraction": params.get("feature_fraction"),
+            "lambda_l2": params.get("lambda_l2"),
+            "num_boost_round": num_boost_round,
+            "best_iteration": n_iter,
+            "seed": args.seed,
+        },
+        "featureNames": feature_names,
+        "nTrain": int(len(splits["train"])),
+        "nVal": int(len(splits["val"])),
+        "nTest": int(len(splits["test"])),
+        "model": round_metrics(model_m),
+        "heuristic": round_metrics(heur_m),
+        "confusionMatrix": {"labels": CLASSES, "matrix": cm},
+        "featureImportance": {k: round(v, 6) for k, v in importance.items()},
+        "export": {
+            "path": str(export_path),
+            "bytes": written,
+            "numTrees": exported["meta"]["numTrees"],
+            "format": "odv-gbdt-v1",
+        },
+        "parity": parity,
+        "suspectLabels": {"path": str(suspect_path), "count": n_suspects},
+    }
+    metrics_path = args.out / "metrics.json"
+    metrics_path.write_text(json.dumps(round_metrics(metrics), indent=2) + "\n", encoding="utf-8")
+    print(f"metrics -> {metrics_path}")
+
+    if args.emit_fixtures:
+        fixture_model = exported
+        fixture_bytes = written
+        if fixture_bytes > PARITY_MODEL_MAX_BYTES:
+            tiny_params = dict(params)
+            tiny_params["num_leaves"] = min(8, int(params.get("num_leaves", 8)))
+            tiny_params["min_data_in_leaf"] = min(8, int(params.get("min_data_in_leaf", 8)))
+            tiny = train_booster(
+                xs["train"], ys["train"], xs["val"], ys["val"], feature_names, tiny_params, 8
+            )
+            tiny_metrics = {
+                "macroF1": model_m["macroF1"],
+                "perClassF1": {name: model_m["perClass"][name]["f1"] for name in CLASSES},
+            }
+            fixture_model, fixture_bytes, _ = export_from_booster(
+                tiny,
+                feature_names=feature_names,
+                num_iteration=tiny.best_iteration or tiny.current_iteration(),
+                metrics=round_metrics(tiny_metrics),
+                max_bytes=PARITY_MODEL_MAX_BYTES,
+            )
+            print(f"fixtures use compact model ({fixture_bytes} bytes, trees={fixture_model['meta']['numTrees']})")
+            tiny_parity = check_parity(tiny, fixture_model, test_rows, x_test)
+            print(
+                f"fixture parity: {'PASS' if tiny_parity['ok'] else 'FAIL'} "
+                f"maxAbsDiff={tiny_parity['maxAbsDiff']:.3e}"
+            )
+            if not tiny_parity["ok"]:
+                raise SystemExit(1)
+        emit_fixtures(fixture_model, test_rows, args.emit_fixtures)
+
+    if not parity["ok"]:
+        raise SystemExit(1)
+
+
+if __name__ == "__main__":
+    main()
