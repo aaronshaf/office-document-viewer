@@ -2938,6 +2938,31 @@ function gridLinesFromCellRects(
   };
 }
 
+/** Bare list label: "i." / "ii)" / "a." / "(b)" / "1." / bullet glyph (a bare "3" is a row number, not a label). */
+const LIST_LABEL_CELL_RE =
+  /^(?:\(?(?:[ivxlcdm]{1,6}|[a-z]|\d{1,3})[.)]|\((?:[ivxlcdm]{1,6}|[a-z]|\d{1,3})\)|[•●○◯◦▪▫■□☐☑✓✔➢➤►▸‣⁃–—-])$/i;
+
+/**
+ * A two-column "table" whose first column holds only list labels is an
+ * outline list ("i. | No formal education") laid out with a wide marker gap,
+ * not a grid. Returning its spans to the line pipeline lets list/paragraph
+ * inference read each item as one unit.
+ */
+function isLabelColumnList(table: TableBlockNode): boolean {
+  if (table.rows.length < 3) return false;
+  let labels = 0;
+  let filled = 0;
+  for (const row of table.rows) {
+    if (row.cells.length !== 2) return false;
+    const first = (row.cells[0]?.text ?? '').replace(/\s+/g, ' ').trim();
+    const second = (row.cells[1]?.text ?? '').trim();
+    if (first === '' && second === '') continue;
+    filled++;
+    if (LIST_LABEL_CELL_RE.test(first) && second !== '') labels++;
+  }
+  return filled >= 3 && labels / filled >= 0.8;
+}
+
 export function detectTablesOnPage(
   page: PdfA11yPageInput,
   bodySizePt: number,
@@ -3008,9 +3033,13 @@ export function detectTablesOnPage(
     ...colonLabelTables,
     ...tier2Tables,
     ...tier1CTables,
-  ].sort(
-    (a, b) => a.provenance.bbox.y0 - b.provenance.bbox.y0 || a.provenance.bbox.x0 - b.provenance.bbox.x0,
-  );
+  ]
+    .filter((t) => {
+      if (!isLabelColumnList(t)) return true;
+      for (const id of t.provenance.spanIds) consumedSpanIds.delete(id);
+      return false;
+    })
+    .sort((a, b) => a.provenance.bbox.y0 - b.provenance.bbox.y0 || a.provenance.bbox.x0 - b.provenance.bbox.x0);
 
   return { tables, consumedSpanIds };
 }

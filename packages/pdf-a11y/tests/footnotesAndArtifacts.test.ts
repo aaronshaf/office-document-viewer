@@ -301,3 +301,142 @@ describe('footnotesAndArtifacts — splitting, CJK, two-column guards, endnotes,
     }
   });
 });
+
+describe('footnotesAndArtifacts — butted markers, plain-number endnotes, symbol remarks', () => {
+  const refSpans = (marks: readonly string[]): PdfA11ySpanInput[] =>
+    marks.flatMap((m, i) => {
+      const y = 120 + i * 20;
+      return [
+        span(`b${m}`, `Body sentence number ${m} makes a cited claim in the text`, 72, y, { fontSizePt: 11, widthPt: 400 }),
+        span(`r${m}`, m, 474, y - 5, { fontSizePt: 6.4, widthPt: 4 }),
+      ];
+    });
+
+  it('detects a same-size bare-number marker butted against smaller note text ("1(Goldberg 2009)")', () => {
+    const notes = ['(Goldberg 2009, 2)', '(Coinage Act 1971)', '(Chitty 2023, §21-084)'];
+    const spans: PdfA11ySpanInput[] = [
+      ...refSpans(['1', '2', '3']),
+      ...notes.flatMap((n, i) => [
+        span(`m${i}`, String(i + 1), 72, 652 + i * 15, { fontSizePt: 11, widthPt: 6 }),
+        span(`t${i}`, n, 78, 652 + i * 15, { fontSizePt: 10, widthPt: 140 }),
+      ]),
+    ];
+    const [part] = runPartition([page(3, spans)]);
+    expect(part?.footnotes.map((f) => f.marker)).toEqual(['1', '2', '3']);
+    expect(part?.footnotes[1]?.text).toBe('(Coinage Act 1971)');
+    expect(part?.noteRefs.size).toBe(3);
+  });
+
+  it('does not treat a body line that starts with a number in the body face as a note', () => {
+    const spans: PdfA11ySpanInput[] = [
+      ...refSpans(['1']),
+      span('x1', '34', 72, 652, { fontSizePt: 11, widthPt: 12 }),
+      span('x2', 'cm of rainfall fell in the valley during the season', 84, 652, { fontSizePt: 11, widthPt: 300 }),
+    ];
+    const [part] = runPartition([page(3, spans)]);
+    expect(part?.footnotes).toHaveLength(0);
+  });
+
+  const endnotePage = (n: number, first: number, count: number, withHeading?: string): PdfA11yPageInput => {
+    const spans: PdfA11ySpanInput[] = [];
+    let y = 72;
+    if (withHeading !== undefined) {
+      spans.push(span(`h${n}`, withHeading, 72, y, { fontSizePt: 14, widthPt: 120 }));
+      y += 30;
+    }
+    for (let i = 0; i < count; i++) {
+      spans.push(span(`e${n}-${i}a`, String(first + i), 72, y, { fontSizePt: 10, widthPt: 8 }));
+      spans.push(
+        span(`e${n}-${i}b`, i % 2 === 0 ? 'Ibid.' : `Author, Some Work ${first + i} (Place: Press, 2001), 12.`, 82, y, {
+          fontSizePt: 10,
+          widthPt: i % 2 === 0 ? 24 : 260,
+        }),
+      );
+      y += 14;
+    }
+    return page(n, spans);
+  };
+
+  it('links a plain-number endnote chain (1, 2, 3, …) to earlier superscript references', () => {
+    const body = page(1, refSpans(['1', '2', '3', '4']));
+    const parts = runPartition([body, endnotePage(2, 1, 4)]);
+    expect(parts[1]?.footnotes.map((f) => f.marker)).toEqual(['1', '2', '3', '4']);
+    expect(parts[1]?.footnotes[0]?.text).toBe('Ibid.');
+    expect(parts[0]?.noteRefs.size).toBe(4);
+  });
+
+  it('continues a plain endnote chain across a page break', () => {
+    const body = page(1, refSpans(['1', '2', '3', '4', '5']));
+    const parts = runPartition([body, endnotePage(2, 1, 3), endnotePage(3, 4, 2)]);
+    expect(parts[1]?.footnotes.map((f) => f.marker)).toEqual(['1', '2', '3']);
+    expect(parts[2]?.footnotes.map((f) => f.marker)).toEqual(['4', '5']);
+  });
+
+  it('rejects a numbered chain under a References heading (bibliography, not notes)', () => {
+    const body = page(1, refSpans(['1', '2', '3', '4']));
+    const parts = runPartition([body, endnotePage(2, 1, 4, 'References')]);
+    expect(parts[1]?.footnotes).toHaveLength(0);
+  });
+
+  it('rejects numbered-list chains ("1." / "2.") and non-"References" literature headings', () => {
+    const body = page(1, refSpans(['1', '2', '3', '4']));
+    const dotted = (n: number, heading?: string): PdfA11yPageInput => {
+      const spans: PdfA11ySpanInput[] = [];
+      let y = 72;
+      if (heading !== undefined) {
+        spans.push(span(`h${n}`, heading, 72, y, { fontSizePt: 14, widthPt: 200 }));
+        y += 30;
+      }
+      for (let i = 1; i <= 4; i++, y += 14) {
+        spans.push(span(`d${n}-${i}`, `${i}. Author, Some Work ${i} (Place: Press, 2001), 12.`, 72, y, { fontSizePt: 10, widthPt: 300 }));
+      }
+      return page(n, spans);
+    };
+    expect(runPartition([body, dotted(2)])[1]?.footnotes).toHaveLength(0);
+    // Bare numbers under a literature-style heading are bibliography too.
+    const bare = endnotePage(2, 1, 4, 'THE LIST OF USED LITERATURE');
+    expect(runPartition([body, bare])[1]?.footnotes).toHaveLength(0);
+  });
+
+  it('rejects line-numbered code listings and axis labels that merely look like a numbered chain', () => {
+    const body = page(1, refSpans(['1', '2', '3', '4']));
+    const listing = page(2, [
+      ...['int foo(int base, int exp) {', 'while (i < exp) {', 'result = result * base;', '}'].flatMap((t, i) => [
+        span(`n${i}`, String(i + 1), 72, 100 + i * 12, { fontSizePt: 10, widthPt: 6 }),
+        span(`c${i}`, t, 84, 100 + i * 12, { fontSizePt: 10, widthPt: 200 }),
+      ]),
+    ]);
+    expect(runPartition([body, listing])[1]?.footnotes).toHaveLength(0);
+    const axis = page(2, [
+      ...['–10–1', '–21–2', '–32–3', '–43–4'].map((t, i) => span(`a${i}`, `${i + 1}${t}`, 72, 100 + i * 12, { fontSizePt: 10, widthPt: 40 })),
+    ]);
+    expect(runPartition([body, axis])[1]?.footnotes).toHaveLength(0);
+  });
+
+  it('does not accept an isolated plain-number line as an endnote', () => {
+    const body = page(1, refSpans(['1', '2', '3']));
+    const parts = runPartition([body, endnotePage(2, 2, 1)]);
+    expect(parts[1]?.footnotes).toHaveLength(0);
+  });
+
+  it('keeps an unreferenced "*Corresponding author" line inside the preceding numbered note', () => {
+    const spans: PdfA11ySpanInput[] = [
+      ...refSpans(['1', '2']),
+      span('n1m', '1', 72, 672, { fontSizePt: 10, widthPt: 6 }),
+      span('n1t', ' - PhD Scholar, Faculty of Islamic Studies, International Islamic University', 78, 672, {
+        fontSizePt: 9,
+        widthPt: 440,
+      }),
+      span('n1c', 'Islamabad', 72, 686, { fontSizePt: 9, widthPt: 44 }),
+      span('star', '*Corresponding author email address: someone@example.org', 72, 701, { fontSizePt: 10, widthPt: 330 }),
+      span('n2m', '2', 72, 717, { fontSizePt: 10, widthPt: 6 }),
+      span('n2t', ' - Assistant Professor, Faculty of Islamic Studies, International Islamic', 78, 717, {
+        fontSizePt: 10,
+        widthPt: 425,
+      }),
+    ];
+    const [part] = runPartition([page(1, spans, { widthPt: 595, heightPt: 842 })]);
+    expect(part?.footnotes.map((f) => f.marker)).toEqual(['1', '2']);
+    expect(part?.footnotes[0]?.text).toContain('*Corresponding author email address');
+  });
+});

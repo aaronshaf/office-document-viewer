@@ -715,3 +715,22 @@ describe('buildDocumentSemanticBlocks — code', () => {
     });
   });
 });
+
+describe('extractOrderedLines — drop cap beside the column gutter', () => {
+  it('still splits two columns when the right column opens with an oversized drop cap', () => {
+    const spans: PdfA11ySpanInput[] = [];
+    const leftTexts = ['alpha one two three', 'alpha four five six', 'alpha seven eight nine', 'alpha ten eleven twelve', 'alpha thirteen fourteen', 'alpha fifteen sixteen'];
+    const rightTexts = ['beta one two three', 'beta four five six', 'beta seven eight nine', 'beta ten eleven twelve', 'beta thirteen fourteen', 'beta fifteen sixteen'];
+    leftTexts.forEach((t, i) => spans.push(span(`l${i}`, t, 47, 200 + i * 12, { fontSizePt: 10, widthPt: 252 })));
+    // Drop cap "T" (28pt) sits 14pt right of the left column's edge, then column text indented past it.
+    spans.push(span('dc', 'T', 313, 200, { fontSizePt: 28, widthPt: 18 }));
+    rightTexts.forEach((t, i) =>
+      spans.push(span(`r${i}`, t, i < 2 ? 335 : 313, 200 + i * 12, { fontSizePt: 10, widthPt: i < 2 ? 230 : 252 })),
+    );
+    const { lines, multiColumn } = extractOrderedLines(page(1, spans));
+    expect(multiColumn).toBe(true);
+    const firstRight = lines.findIndex((l) => l.text.startsWith('beta'));
+    const lastLeft = lines.map((l) => l.text.startsWith('alpha')).lastIndexOf(true);
+    expect(lastLeft).toBeLessThan(firstRight);
+  });
+});

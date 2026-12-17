@@ -203,6 +203,24 @@ function parseLeadingMarker(line: VisualLine, bodySize: number): LeadingMarker |
   if (m && m[1] !== undefined && (m[2] ?? '').length > 0) {
     return { marker: m[1], rest: m[2] ?? '', strong: false, raisedSuper: false };
   }
+  // "1(Goldberg 2009, 2)": a bare-number span butted against note text set in a
+  // smaller face, so no whitespace separates marker and text. The face change
+  // between the first two spans is the evidence; plain "34cm" runs share a face.
+  const second = line.spans[1];
+  if (first !== undefined && second !== undefined) {
+    const t = (first.actualText ?? first.text).trim();
+    const secondText = (second.actualText ?? second.text).trim();
+    if (
+      /^\d{1,3}$/.test(t) &&
+      text.startsWith(t) &&
+      secondText.length >= 6 &&
+      !/^[\d.,]/.test(secondText) &&
+      second.fontSizePt < first.fontSizePt - 0.4 &&
+      second.fontSizePt <= 0.95 * bodySize
+    ) {
+      return { marker: t, rest: text.slice(t.length).trim(), strong: false, raisedSuper: false };
+    }
+  }
   return undefined;
 }
 
@@ -551,9 +569,20 @@ function detectFootnotes(
         usedMarkersOnPage.has(lead.marker) ||
         (!refMatch && !sequential && (current.strongMarker || l.x0 > current.startX0 + 6)));
 
+    // A symbol-led line ("*Corresponding author…") right under a numbered note, with no
+    // matching mark in the body text, is an author remark inside that note, not a new note.
+    const symbolContinuation =
+      lead !== undefined &&
+      !refMatch &&
+      /^[†‡§¶*]+$/.test(lead.marker) &&
+      current !== undefined &&
+      /^\d{1,3}$/.test(current.marker) &&
+      u.markerLines.length === 0;
+
     const startsNewWithLead =
       lead !== undefined &&
       !weakContinuationSplit &&
+      !symbolContinuation &&
       (viaRule || stepDownOk || explicitNote(l) || superBottomOk);
 
     if (startsNewWithLead) {
@@ -590,7 +619,7 @@ function detectFootnotes(
       u.markerLines.length === 0 &&
       l.y > prev.y &&
       l.y - prev.y <= 1.8 * l.size &&
-      Math.abs(l.size - current.bodySizeSample) <= 0.75 &&
+      (symbolContinuation || Math.abs(l.size - current.bodySizeSample) <= 0.75) &&
       Math.min(l.x1, current.maxX1) - Math.max(l.x0, current.minX0) > -8 &&
       (!current.viaRule || inRuleZone(l))
     ) {
@@ -776,6 +805,53 @@ function stitchCrossPageFootnoteOverflows(work: WorkState[]): void {
   }
 }
 
+/**
+ * Plain (same-size, non-superscript) leading note number such as "12 Ibid." or
+ * "5Al-Qur'an 5:1" (no trailing "." or ")"). Only trusted inside a sequential chain whose numbers also
+ * appear as earlier superscript references (see `detectEndnotes`).
+ */
+function parsePlainEndnoteLead(line: VisualLine): LeadingMarker | undefined {
+  // "1." / "1)" is the numbered-list / bibliography shape; endnote numbers are bare ("12 Ibid.", "5Al-Qur'an").
+  const m = /^(\d{1,3})(?![\d.)\]])\s*(\S.*)$/s.exec(line.text.trim());
+  if (m?.[1] === undefined || m[2] === undefined) return undefined;
+  const rest = m[2].trim();
+  if (line.isMono || rest.length < 3 || !/^[\p{L}"“‘'(\[]/u.test(rest)) return undefined;
+  return { marker: m[1], rest, strong: false, raisedSuper: false };
+}
+
+/** Code listings with line numbers ("1 while (i < n) {") look like numbered notes; statement punctuation gives them away. */
+function chainLooksLikeCode(rests: readonly string[]): boolean {
+  const codey = rests.filter((r) => /[{};=<>]/.test(r)).length;
+  return codey * 2 >= rests.length;
+}
+
+const REFERENCE_HEADING_RE =
+  /^(?:\d{0,2}[.)]?\s*)?(?:the\s+)?(?:list\s+of\s+)?(?:(?:used|cited|selected|recommended)\s+)?(?:references?|bibliography|literature|works\s+cited|sources|citations?|further\s+reading)(?:\s+(?:cited|used|list))?\s*[:.]?$/i;
+const NOTES_HEADING_RE = /^(?:\d{0,2}[.)]?\s*)?(?:end\s*notes?|notes?|footnotes?)\s*[:.]?$/i;
+
+/** Lines that sit under a "References"/"Bibliography" heading (until a "Notes" heading): numbered entries there are bibliography, not notes. */
+function linesUnderReferenceHeading(work: readonly WorkState[]): Set<VisualLine> {
+  const out = new Set<VisualLine>();
+  let inRefs = false;
+  for (const w of work) {
+    for (const l of w.remaining) {
+      const t = l.text.trim();
+      if (t.length <= 40 && !l.rotated) {
+        if (REFERENCE_HEADING_RE.test(t)) {
+          inRefs = true;
+          continue;
+        }
+        if (NOTES_HEADING_RE.test(t)) {
+          inRefs = false;
+          continue;
+        }
+      }
+      if (inRefs) out.add(l);
+    }
+  }
+  return out;
+}
+
 function detectEndnotes(
   pages: readonly PdfA11yPageInput[],
   work: WorkState[],
@@ -785,14 +861,17 @@ function detectEndnotes(
   if (n < 2) return;
 
   // Step 1: find candidate endnote-start lines across pages p > 0 BEFORE scanning all spans.
+  const underReferences = linesUnderReferenceHeading(work);
   const pageUnits: LineUnit[][] = [];
   const candidateStartsPerPage: Array<Map<LineUnit, LeadingMarker>> = [];
+  const plainStartsPerPage: Array<Map<LineUnit, LeadingMarker>> = [];
   const neededMarkers = new Set<string>();
 
   for (let p = 0; p < n; p++) {
     if (p === 0) {
       pageUnits.push([]);
       candidateStartsPerPage.push(new Map());
+      plainStartsPerPage.push(new Map());
       continue;
     }
     const page = pages[p] as PdfA11yPageInput;
@@ -800,12 +879,22 @@ function detectEndnotes(
     const w = work[p] as WorkState;
     const units = pairStandaloneMarkerLines(w.remaining, bodySize);
     const starts = new Map<LineUnit, LeadingMarker>();
+    const plainStarts = new Map<LineUnit, LeadingMarker>();
     for (const u of units) {
       const l = u.bodyLine;
       if (l.rotated || l.size > Math.max(12, bodySize * 1.05)) continue;
       if (u.markerLines.length === 0 && isPageNumberText(l.text) && (l.y <= 0.08 * H || l.y >= 0.92 * H)) continue;
       const lead = u.pairedLead ?? parseLeadingMarker(l, bodySize);
-      if (lead === undefined || !lead.raisedSuper) continue;
+      if (lead === undefined || !lead.raisedSuper) {
+        if (u.markerLines.length === 0 && !underReferences.has(l) && !looksLikeSectionHeading(l, bodySize, false)) {
+          const plain = parsePlainEndnoteLead(l);
+          if (plain !== undefined) {
+            plainStarts.set(u, plain);
+            neededMarkers.add(plain.marker);
+          }
+        }
+        continue;
+      }
       if (looksLikeSectionHeading(l, bodySize, true)) continue;
       if (!isProseLikeRest(lead.rest)) continue;
       starts.set(u, lead);
@@ -813,6 +902,7 @@ function detectEndnotes(
     }
     pageUnits.push(units);
     candidateStartsPerPage.push(starts);
+    plainStartsPerPage.push(plainStarts);
   }
 
   if (neededMarkers.size === 0) return;
@@ -880,12 +970,42 @@ function detectEndnotes(
     const w = work[p] as WorkState;
     const units = pageUnits[p] as LineUnit[];
     const candidates = candidateStartsPerPage[p] as Map<LineUnit, LeadingMarker>;
-    if (candidates.size === 0) continue;
+    const plainCandidates = plainStartsPerPage[p] as Map<LineUnit, LeadingMarker>;
+    if (candidates.size === 0 && plainCandidates.size === 0) continue;
 
     const matchedStarts = new Map<LineUnit, LeadingMarker>();
     for (const [u, lead] of candidates) {
       if (hasEarlierRef(lead.marker, p) !== undefined) {
         matchedStarts.set(u, lead);
+      }
+    }
+    // Plain numbered notes ("12 Ibid.") are accepted only as a sequential chain
+    // (..., n, n+1, n+2) in which every number has an earlier superscript reference.
+    if (plainCandidates.size > 0) {
+      const ordered: Array<{ u: LineUnit; lead: LeadingMarker; plain: boolean }> = [];
+      for (const u of units) {
+        const raised = matchedStarts.get(u);
+        const plain = plainCandidates.get(u);
+        if (raised !== undefined) ordered.push({ u, lead: raised, plain: false });
+        else if (plain !== undefined && hasEarlierRef(plain.marker, p) !== undefined) {
+          ordered.push({ u, lead: plain, plain: true });
+        }
+      }
+      let runStart = 0;
+      for (let i = 1; i <= ordered.length; i++) {
+        const cur = ordered[i];
+        const prevEntry = ordered[i - 1] as (typeof ordered)[number];
+        if (cur !== undefined && isNextMarker(prevEntry.lead.marker, cur.lead.marker)) continue;
+        const run = ordered.slice(runStart, i);
+        const first = run[0];
+        const startsSeq =
+          first !== undefined &&
+          (first.lead.marker === '1' ||
+            (prevEndnoteMarker !== undefined && isNextMarker(prevEndnoteMarker, first.lead.marker)));
+        if ((run.length >= 3 || (run.length >= 2 && startsSeq)) && !chainLooksLikeCode(run.map((e) => e.lead.rest))) {
+          for (const e of run) if (e.plain) matchedStarts.set(e.u, e.lead);
+        }
+        runStart = i;
       }
     }
     if (matchedStarts.size === 0) continue;

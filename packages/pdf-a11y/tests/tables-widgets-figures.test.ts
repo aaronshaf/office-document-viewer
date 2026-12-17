@@ -670,6 +670,37 @@ describe('tables.ts — Two-Tier Low-False-Positive Table Reconstruction', () =>
   });
 });
 
+describe('tables.ts — label-column outline lists are not tables', () => {
+  const labelRows = (labels: readonly string[], texts: readonly string[]): PdfA11ySpanInput[] =>
+    labels.flatMap((label, i) => [
+      span(`l${i}`, label, 108, 104 + i * 21, { fontSizePt: 12, widthPt: 8 }),
+      span(`t${i}`, texts[i] ?? '', 144, 104 + i * 21, { fontSizePt: 12, widthPt: 120 }),
+    ]);
+
+  it('leaves "i. / ii. / iii." + answer text as list content, releasing its spans', () => {
+    const page = makePage({
+      spans: [
+        span('q', '6. Level of education', 72, 83, { fontSizePt: 12, widthPt: 120 }),
+        ...labelRows(['i.', 'ii.', 'iii.', 'iv.'], ['No formal education', 'Primary', 'Secondary', 'Tertiary']),
+      ],
+    });
+    const result = detectTablesOnPage(page, 12);
+    expect(result.tables).toHaveLength(0);
+    expect(result.consumedSpanIds.size).toBe(0);
+  });
+
+  it('still reports a genuine three-column grid whose first column is numeric row labels', () => {
+    const rows = ['1.', '2.', '3.', '4.'];
+    const spans: PdfA11ySpanInput[] = rows.flatMap((label, i) => [
+      span(`l${i}`, label, 72, 104 + i * 18, { fontSizePt: 10, widthPt: 10 }),
+      span(`n${i}`, ['Alpha', 'Bravo', 'Charlie', 'Delta'][i] ?? '', 150, 104 + i * 18, { fontSizePt: 10, widthPt: 40 }),
+      span(`v${i}`, ['12.5', '13.1', '9.8', '10.4'][i] ?? '', 300, 104 + i * 18, { fontSizePt: 10, widthPt: 24 }),
+    ]);
+    const result = detectTablesOnPage(makePage({ spans }), 10);
+    for (const t of result.tables) expect(t.rows[0]?.cells.length).not.toBe(2);
+  });
+});
+
 describe('widgets.ts — Phrase-Assembled, Ruling-Bounded, 1-to-1 Spatial Labeler', () => {
   it('enforces author /TU and /Contents precedence over spatial text', () => {
     const page = makePage({

@@ -917,7 +917,8 @@ function tryCore(rows: readonly Row[], core: Core, ctx: CutContext, W: number): 
           const aLeft = (a.x0 + a.x1) / 2 < mid;
           const cLeft = (c.x0 + c.x1) / 2 < mid;
           if (aLeft === cLeft) continue;
-          if (c.x0 - a.x1 < Math.max(6, 0.55 * Math.max(a.size, c.size))) {
+          // Smaller of the two sizes: an oversized drop cap beside the gutter must not read as touching.
+          if (c.x0 - a.x1 < Math.max(6, 0.55 * Math.min(a.size, c.size))) {
             ok = false;
             break;
           }
