@@ -1,7 +1,7 @@
 {
   "repository": "https://github.com/aaronshaf/office-format-facts",
   "license": "Apache-2.0",
-  "commit": "f2d2c2ebe9b4797a5e3edc7fc4f5783909661ab8",
+  "commit": "8fe38469efdfe1ad4f23ca31a44a6e060cf55fb5",
   "excludedSuites": [
     "formula-semantics.json",
     "spreadsheet-cells.json",
@@ -83,9 +83,11 @@
     "odf-datapilot.json",
     "odf-openformula-calc-settings.json",
     "odf-openformula-complex-database-functions.json",
+    "odf-openformula-datetime-functions.json",
     "odf-openformula-errors-arrays.json",
     "odf-openformula-financial-functions.json",
     "odf-openformula-info-text-functions.json",
+    "odf-openformula-logical-functions.json",
     "odf-openformula-lookup-functions.json",
     "odf-openformula-mathematical-functions.json",
     "odf-openformula-rounding-functions.json",
