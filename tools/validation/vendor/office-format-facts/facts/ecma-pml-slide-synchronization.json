@@ -1,0 +1,251 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "ecma-pml-slide-synchronization",
+  "facts": [
+    {
+      "id": "ecma.pmlSync.chapterRole",
+      "kind": "content-model",
+      "subject": ["Slide Synchronization Data", "copied slides"],
+      "value": "PresentationML clause 19.6 records how a slide copy inside a deck ties back to a canonical slide held elsewhere so authoring tools can detect updates and optionally refresh copied content.",
+      "viewer_relevance": "Static renderers may ignore sync metadata, but preserve it for round-trip because it does not change on-slide drawing tree semantics.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §19.6 Slide Synchronization Data" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.pmlSync.partCardinality",
+      "kind": "packaging",
+      "subject": ["Slide Synchronization Data part", "Slide part"],
+      "value": "Each slide in the deck may carry at most one companion slideUpdateInfo stream; producers wire that stream to the slide XML through a one-way implicit packaging link rather than embedding sync fields inside the slide tree.",
+      "viewer_relevance": "At most one slideUpdateInfo stream pairs with each slides/slideN.xml; duplicate implicit rels signal a malformed package.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §13.3.11 Slide Synchronization Data Part, §13.3.8 Slide Part" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.pmlSync.partContentType",
+      "kind": "packaging",
+      "subject": ["Slide Synchronization Data part", "content type"],
+      "value": {
+        "content_type": "application/vnd.openxmlformats-officedocument.presentationml.slideUpdateInfo+xml",
+        "root_element": "sldSyncPr",
+        "vocabulary": "PresentationML main namespace (PURL-style presentationml/main host)"
+      },
+      "viewer_relevance": "Match the OPC part by its slideUpdateInfo content type and expect a single empty sldSyncPr root with only attributes.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §13.3.11 Slide Synchronization Data Part" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.pmlSync.slideImplicitRel",
+      "kind": "packaging",
+      "subject": ["Slide part", "slideUpdateInfo relationship"],
+      "value": {
+        "direction": "implicit from Slide part to Slide Synchronization Data part",
+        "relationship_kind": "officeDocument slideUpdateInfo (openxmlformats officeDocument relationships host)",
+        "target_mode": "Internal"
+      },
+      "viewer_relevance": "Discover sync metadata from the Slide part relationships item, typically under a slideUpdateInfo folder item in the ZIP layout.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §13.3.11 Slide Synchronization Data Part" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.pmlSync.internalOnly",
+      "kind": "invariant",
+      "subject": ["Slide Synchronization Data part", "TargetMode"],
+      "value": "The Slide Synchronization Data part must live inside the package (relationship TargetMode Internal); it cannot be an external OPC target.",
+      "viewer_relevance": "Reject packages that point slideUpdateInfo at an out-of-package URI; sync bytes always ship inside the PPTX.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §13.3.11 Slide Synchronization Data Part" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.pmlSync.serverLocationRel",
+      "kind": "packaging",
+      "subject": ["Slide Synchronization Server Location", "slideUpdateUrl"],
+      "value": {
+        "direction": "implicit external relationship from Slide Synchronization Data part",
+        "relationship_kind": "officeDocument slideUpdateUrl (openxmlformats officeDocument relationships host)",
+        "target_mode": "External",
+        "cardinality": "exactly one per synchronized slide when server linkage is recorded"
+      },
+      "viewer_relevance": "Resolve the canonical slide fetch location from the sync part relationships, not from the Slide part itself.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §13.5 Slide Synchronization Server Location, §13.3.11 allowed relationships" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.pmlSync.allowedRelationships",
+      "kind": "invariant",
+      "subject": ["Slide Synchronization Data part", "implicit relationships"],
+      "value": "Beyond the mandatory incoming implicit link from its Slide part, a Slide Synchronization Data part may only carry the implicit external relationship to a Slide Synchronization Server Location; no other ECMA-376 relationships are permitted.",
+      "viewer_relevance": "Unexpected child relationships on slideUpdateInfo parts are non-conformant and can be ignored or flagged.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §13.3.11 Slide Synchronization Data Part" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.pmlSync.sldSyncPrRole",
+      "kind": "content-model",
+      "subject": ["p:sldSyncPr", "CT_SlideSyncProperties"],
+      "value": "The sldSyncPr root element holds the pairing metadata between the copied slide and the server-hosted original; the complex type has no child elements, only attributes.",
+      "viewer_relevance": "Parse three date/id attributes on the root; there is no nested XML payload under sldSyncPr.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §19.6.1 sldSyncPr (Slide Synchronization Properties)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.pmlSync.serverSldId",
+      "kind": "attribute",
+      "subject": ["p:sldSyncPr/@serverSldId", "original slide identity"],
+      "value": "Required string token that, together with the external target of the slideUpdateUrl relationship from this part, uniquely identifies the canonical slide on the server.",
+      "viewer_relevance": "Treat serverSldId as an opaque server-assigned key; combine it with the resolved external URL when checking for newer originals.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §19.6.1 sldSyncPr, serverSldId (Server's Slide File ID)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.pmlSync.serverSldModifiedTime",
+      "kind": "attribute",
+      "subject": ["p:sldSyncPr/@serverSldModifiedTime"],
+      "value": "Optional dateTime in ISO 8601 lexical form recording when the server-hosted original slide was last modified at the external location.",
+      "viewer_relevance": "Compare against locally cached copies or clientInsertedTime to decide whether a server fetch might return fresher content.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §19.6.1 sldSyncPr, serverSldModifiedTime (Server's Slide File's modification date/time)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.pmlSync.clientInsertedTime",
+      "kind": "attribute",
+      "subject": ["p:sldSyncPr/@clientInsertedTime"],
+      "value": "Optional dateTime in ISO 8601 lexical form recording when the original slide copy was last updated inside the current presentation.",
+      "viewer_relevance": "Surface to users as last local refresh time and as the clock for scheduling the next server reconciliation poll.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §19.6.1 sldSyncPr, clientInsertedTime (Client Slide Insertion date/time)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.pmlSync.identityPairing",
+      "kind": "mapping",
+      "subject": ["serverSldId", "slideUpdateUrl target"],
+      "value": {
+        "server_key": "serverSldId string on sldSyncPr",
+        "location_key": "external relationship target URI on the Slide Synchronization Data part",
+        "together": "jointly identify one slide file on the synchronization server"
+      },
+      "viewer_relevance": "Never match slides on serverSldId alone when multiple servers or folders could collide; always include the external target base.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §19.6.1 serverSldId, §13.5 Slide Synchronization Server Location" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.pmlSync.typicalZipLayout",
+      "kind": "packaging",
+      "subject": ["slideUpdateInfo", "part item name"],
+      "value": "Producers commonly store each sync part as slideUpdateInfo/slideUpdateInfoN.xml beside the slides tree, but OPC identity is the content type and relationships, not the ZIP item path.",
+      "viewer_relevance": "Walk relationships from each Slide part rather than hard-coding slideUpdateInfo path patterns.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §13.3.11 Slide Synchronization Data Part (informative ZIP example)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.pmlSync.applicationDefinedBehavior",
+      "kind": "behavior",
+      "subject": ["slide synchronization", "auto-update"],
+      "value": "ECMA-376 defines storage and identifiers only; whether copies auto-refresh, prompt the user, or remain static is entirely application-defined functionality enabled by this metadata.",
+      "viewer_relevance": "Viewers that do not talk to servers should still write back unchanged sldSyncPr and external rels when saving.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §19.6 Slide Synchronization Data (introductory text)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.pmlSync.distinctFromHtmlPub",
+      "kind": "mapping",
+      "subject": ["§13.5 slideUpdateUrl", "§13.4 HTML Publish Location"],
+      "value": {
+        "slide_sync": "implicit external target from each Slide Synchronization Data part identifies the server slide repository",
+        "html_publish": "explicit external target from Presentation Properties publishes an optional HTML copy of the whole deck"
+      },
+      "viewer_relevance": "Do not confuse per-slide server URLs with deck-level HTML publish relationships on presProps.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §13.4 HTML Publish Location, §13.5 Slide Synchronization Server Location" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.pmlSync.dateTimeDatatype",
+      "kind": "value-space",
+      "subject": ["serverSldModifiedTime", "clientInsertedTime"],
+      "value": "Both timestamp attributes use the W3C XML Schema dateTime datatype lexical rules (ISO 8601 profile), including optional fractional seconds.",
+      "viewer_relevance": "Normalize parsed instants before comparing server versus client clocks; missing attributes mean the producer omitted that timestamp.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §19.6.1 sldSyncPr timestamp attributes" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.pmlSync.slidePartInGraph",
+      "kind": "packaging",
+      "subject": ["Slide part", "Slide Synchronization Data part", "Slide Synchronization Server Location"],
+      "value": "Packaging chain: Slide part → (implicit internal) Slide Synchronization Data part → (implicit external) server location URI; slide content itself remains in the Slide part tree.",
+      "viewer_relevance": "Editing slide shapes does not require opening slideUpdateInfo unless sync policy changes.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §13.3.8 Slide Part, §13.3.11, §13.5" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.pmlSync.noEcma376OtherRels",
+      "kind": "invariant",
+      "subject": ["Slide Synchronization Data part"],
+      "value": "The part shall not relate to charts, layouts, media, or any other ECMA-376 part type beyond the server-location external link.",
+      "viewer_relevance": "Keep sync parts tiny; spurious relationships indicate corruption or proprietary extensions outside ECMA-376.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §13.3.11 implicit relationship list" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.pmlSync.zeroOrOnePerSlide",
+      "kind": "invariant",
+      "subject": ["synchronized slide", "copied slide without server link"],
+      "value": "Slides that are authored locally without a server original omit the Slide Synchronization Data part entirely; presence of sldSyncPr implies the slide participates in a copy-update workflow.",
+      "viewer_relevance": "Absence of slideUpdateInfo on a slide is normal and must not be synthesized by viewers.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §13.3.11 zero or one part per slide" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.pmlSync.viewerChecklist",
+      "kind": "behavior",
+      "subject": ["viewer", "round-trip"],
+      "value": [
+        "Preserve slideUpdateInfo parts and their external server URLs even when not fetching updates.",
+        "Match each sync part to its Slide part through the implicit slideUpdateInfo relationship.",
+        "Read serverSldId with the external target as a composite key.",
+        "Compare serverSldModifiedTime and clientInsertedTime only when implementing sync, not for layout."
+      ],
+      "viewer_relevance": "Minimal compliance for read-only viewers: do not strip sync metadata on save.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §13.3.11, §13.5, §19.6.1" }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

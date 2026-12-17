@@ -1,7 +1,7 @@
 {
   "repository": "https://github.com/aaronshaf/office-format-facts",
   "license": "Apache-2.0",
-  "commit": "d96b3620a635a201455330bf92641a4d301974ec",
+  "commit": "b362062d7414c1c1769fdc958464e92b86d7903b",
   "excludedSuites": [
     "formula-semantics.json",
     "spreadsheet-cells.json",
@@ -125,6 +125,8 @@
     "dml-theme-colors.json",
     "ecma-conformance-application-descriptions.json",
     "ecma-conformance-document-strict.json",
+    "ecma-customxml-schema-library.json",
+    "ecma-pml-slide-synchronization.json",
     "ecma-supporting-ml-drawing.json",
     "ecma-supporting-ml-shared-services.json",
     "ecma-wml-document-background.json",
@@ -528,6 +530,8 @@
     "facts/dml-theme-colors.json": "9351dc430ef66cd452f73ee2c29fa52b8e777d6bfb43f5b4d6485cf90676d4d3",
     "facts/ecma-conformance-application-descriptions.json": "a16e452dbd6b81ab454e4e923a1feef19f768baa4f2a10fa9cf5178a2c7576e3",
     "facts/ecma-conformance-document-strict.json": "0ef5929b0703bff41a4db51a259223012b572e67307b9ace765289f496c004e6",
+    "facts/ecma-customxml-schema-library.json": "b89f4800d208914110e4fa44b7d79fc52dac5cfaa4e5fc6df6d7580cde1859f4",
+    "facts/ecma-pml-slide-synchronization.json": "9a38ae2e326c10f4e1fd42792d32f5a36db8bd324d4b442986d0b3460402efb2",
     "facts/ecma-supporting-ml-drawing.json": "6219a07ec68f61ffc377789d1ec890a868470f239e54e211800671a4b6903e48",
     "facts/ecma-supporting-ml-shared-services.json": "915f4062eb5a3c407a25f0653f3694b4501f90cbafe3b702dba79791f79cf063",
     "facts/ecma-wml-document-background.json": "bd04f84250c034deb24a96a2e54fa9d7d6fd1bcbb15b5376291f6b3f09de6946",

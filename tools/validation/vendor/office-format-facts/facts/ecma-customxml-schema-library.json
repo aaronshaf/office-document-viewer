@@ -1,0 +1,258 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "ecma-customxml-schema-library",
+  "facts": [
+    {
+      "id": "ecma.sl.chapterRole",
+      "kind": "content-model",
+      "subject": ["schema library", "custom XML namespaces"],
+      "value": "Chapter 23 defines metadata that tags each XML namespace used in a document's custom markup so applications can locate schemas and supplementary resources when the file is opened.",
+      "viewer_relevance": "Treat the library as an index keyed by namespace URI, not as the custom XML payload itself; storage parts remain in the packaging layer.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §23 Custom XML Schema References" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.sl.settingsPlacement",
+      "kind": "packaging",
+      "subject": ["Document Settings part", "sl:schemaLibrary"],
+      "value": {
+        "container": "optional sl:schemaLibrary child of the WordprocessingML settings root",
+        "cardinality": "at most one schemaLibrary per settings part",
+        "namespace": "PURL-style schemaLibrary main namespace imported into the WordprocessingML settings schema"
+      },
+      "note": "Spreadsheet and presentation hosts expose analogous settings surfaces; the schema-library elements share the sl prefix namespace defined in Annex A.",
+      "viewer_relevance": "Read custom XML schema metadata from the document settings part before scanning storage parts for validation hints.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §23.2.2 schemaLibrary, Annex A.7 schemaLibrary namespace, settings content model import" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.sl.distinctFromDatastoreRefs",
+      "kind": "mapping",
+      "subject": ["§23.2 schema library", "§22.5 datastore schemaRefs"],
+      "value": {
+        "schema_library": "lists namespaces and optional external schema or manifest locations for the whole document",
+        "datastore_schemaRefs": "per storage properties part, names target namespaces to validate that one storage part only"
+      },
+      "viewer_relevance": "Apply per-part schemaRefs when validating a single storage part; consult the settings library when resolving schemas document-wide or when a part has no schemaRefs.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §23.2 Elements, §22.5.2.2 schemaRef, §22.5.2.3 schemaRefs" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.sl.schemaLibraryContainer",
+      "kind": "content-model",
+      "subject": ["sl:schemaLibrary", "sl:schema"],
+      "value": "The library root holds zero or more schema children; each child describes one target namespace referenced by custom XML in the package.",
+      "viewer_relevance": "Enumerate schema elements under the single library root; absence of the library root means no embedded library metadata was saved.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §23.2.2 schemaLibrary (Embedded Custom XML Schema Supplementary Data)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.sl.oneEntryPerNamespace",
+      "kind": "invariant",
+      "subject": ["sl:schema", "namespace uniqueness"],
+      "value": "Regardless of how many physical schema documents define a namespace (including cross-imported modules), the library stores at most one schema element per distinct namespace used in the document's custom markup.",
+      "viewer_relevance": "Do not expect multiple library rows for the same URI; merge validation inputs from every schema document that shares that namespace offline.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §23.2.2 schemaLibrary" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.sl.schemaElementRole",
+      "kind": "content-model",
+      "subject": ["sl:schema", "Custom XML Schema Reference"],
+      "value": "Each schema element records discovery metadata for one namespace: where to download an XML schema, an optional supplementary manifest file, and which schema language applies.",
+      "viewer_relevance": "Parse all optional attributes together; any subset may be present and applications may still locate schemas through other means.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §23.2.1 schema (Custom XML Schema Reference)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.sl.uriAttribute",
+      "kind": "attribute",
+      "subject": ["sl:schema/@uri", "target namespace"],
+      "value": "Required logical key: the target namespace of the XML schema associated with this reference; matchers compare it to the root namespace of custom XML extracted from markup.",
+      "viewer_relevance": "Select the schema element whose uri equals the custom XML root namespace before reading location hints.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §23.2.1 schema, uri (Custom XML Schema Namespace)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.sl.schemaLocationAttribute",
+      "kind": "attribute",
+      "subject": ["sl:schema/@schemaLocation", "load-time fetch"],
+      "value": "Optional string giving a file path or other location of the XML schema to download and parse when the document loads; datatype is W3C XML Schema string.",
+      "viewer_relevance": "When present, treat it as the producer's preferred schema source for that namespace; absence does not forbid heuristic schema discovery.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §23.2.1 schema, schemaLocation (Custom XML Schema Location)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.sl.manifestLocationAttribute",
+      "kind": "attribute",
+      "subject": ["sl:schema/@manifestLocation", "supplementary XML"],
+      "value": "Optional string locating a supplementary XML file fetched on load to provide additional application-defined capabilities; contents are application-defined.",
+      "viewer_relevance": "Fetch and interpret the manifest only when your consumer understands the producer's extension format; it is not a substitute for the main schema file.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §23.2.1 schema, manifestLocation (Supplementary XML File Location)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.sl.schemaLanguageAttribute",
+      "kind": "attribute",
+      "subject": ["sl:schema/@schemaLanguage", "schema language token"],
+      "value": "Optional token naming the media type or root namespace of the schema language (examples in the spec include W3C XML Schema, RELAX NG, Schematron, and NVDL identifiers).",
+      "viewer_relevance": "Pick a validator implementation based on this token when resolving schemaLocation; when omitted, infer from the schema file format or application defaults.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §23.2.1 schema, schemaLanguage (Schema Language)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.sl.noMandatedSchemaLanguage",
+      "kind": "behavior",
+      "subject": ["validation", "schema language choice"],
+      "value": "The standard leaves schema language choice to producers; schemaLanguage and schemaLocation merely advertise which validator and artifact the author intended (grammars commonly named in the informative note include XSD, RELAX NG, rule-based pattern languages, and namespace routing dialects).",
+      "viewer_relevance": "A viewer that only implements XSD should still load custom XML for display even when the library points at a non-XSD language.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §23.2.1 schema (introductory note on schema languages)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.sl.strictConformanceNote",
+      "kind": "invariant",
+      "subject": ["strict conformance", "transitional schema"],
+      "value": "Library rows must not be used as a back door for legacy transitional-only grammar when the package claims strict markup conformance.",
+      "viewer_relevance": "Do not use library metadata to justify validating strict documents against obsolete transitional-only constructs.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §23.2.1 schema" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.sl.attachedSchemaContrast",
+      "kind": "mapping",
+      "subject": ["w:attachedSchema", "sl:schemaLibrary"],
+      "value": {
+        "attachedSchema": "zero or more settings children; each val attribute names a namespace to associate on load if the hosting application has that schema available",
+        "schema_library": "structured sl records with optional fetch locations and schema language per namespace"
+      },
+      "note": "Applications may load schemas beyond those explicitly listed for either mechanism.",
+      "viewer_relevance": "Union namespace hints from attachedSchema val attributes and from schema uri attributes; prefer explicit location attributes on sl:schema when fetching remote definitions.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.15.1.5 attachedSchema, §23.2 schema library elements" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.sl.validationToggle",
+      "kind": "behavior",
+      "subject": ["doNotValidateAgainstSchema", "custom XML validation"],
+      "value": "Whether validation runs after a schema is located is governed by the document settings doNotValidateAgainstSchema flag, not by the presence of library metadata alone.",
+      "viewer_relevance": "Honor doNotValidateAgainstSchema before failing the document on schema validation errors; the library still documents intended schemas for UI or optional checks.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.15.1.43 doNotValidateAgainstSchema, Annex informative custom XML validation walkthrough citing §23.2.1" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.sl.informativeResolutionFlow",
+      "kind": "behavior",
+      "subject": ["custom XML extraction", "namespace match"],
+      "value": {
+        "steps": [
+          "extract custom XML markup into a standalone document",
+          "find the schema element in the settings library whose uri matches the extracted root namespace",
+          "if schemaLocation is set, use that path to locate the schema file",
+          "run validation unless doNotValidateAgainstSchema disables it"
+        ]
+      },
+      "note": "Annex material describing this flow is informative; applications may use any equivalent algorithm.",
+      "viewer_relevance": "Implement display-first rendering even when schema files are missing; use this sequence only when validation is requested.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 Annex informative custom XML validation, §23.2.1 schema element lookup" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.sl.relatedSaveFlags",
+      "kind": "mapping",
+      "subject": ["settings", "invalid custom XML"],
+      "value": {
+        "saveInvalidXml": "whether invalid custom XML may be persisted",
+        "ignoreMixedContent": "mixed-content handling when mapping custom XML",
+        "saveXmlDataOnly": "strip wrapper markup and keep data only on save",
+        "showXMLTags": "surface custom XML boundaries in the editor view"
+      },
+      "viewer_relevance": "Pair library metadata with these flags when deciding whether to validate on open versus on save and how aggressively to surface errors to the user.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §17.15.1 settings children saveInvalidXml, ignoreMixedContent, saveXmlDataOnly, showXMLTags" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.sl.complexTypeSchema",
+      "kind": "content-model",
+      "subject": ["CT_Schema", "Annex A"],
+      "value": "The schema element content model is CT_Schema in the schemaLibrary annex; attributes are all optional except that uri is required for meaningful matching.",
+      "viewer_relevance": "Reject malformed library rows missing uri; tolerate unknown attributes only if markup compatibility permits.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §23.2.1 schema, Annex A.7 CT_Schema" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.sl.complexTypeLibrary",
+      "kind": "content-model",
+      "subject": ["CT_SchemaLibrary", "sequence"],
+      "value": "CT_SchemaLibrary is a sequence of schema elements with unbounded repetition in the XSD definition; prose examples show two namespaces as two schema siblings under one library root.",
+      "viewer_relevance": "Expect an ordered list of schema children; preserve order when round-tripping though validation does not depend on sibling order.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §23.2.2 schemaLibrary, Annex A.7 CT_SchemaLibrary" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.sl.multiNamespaceExample",
+      "kind": "behavior",
+      "subject": ["two namespaces", "six schema documents"],
+      "value": "When custom markup uses two namespaces and the second namespace is defined by five cross-referenced schema modules, the library still contains exactly two schema elements—one per namespace—not six.",
+      "viewer_relevance": "Count library entries by distinct namespaces appearing in custom XML, not by the number of XSD files on disk.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §23.2.2 schemaLibrary example" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ecma.sl.viewerChecklist",
+      "kind": "behavior",
+      "subject": ["viewer", "custom XML pipeline"],
+      "value": [
+        "load Document Settings and locate optional sl:schemaLibrary",
+        "collect attachedSchema namespace vals",
+        "for each storage part, read ds:schemaRefs if present",
+        "match extracted custom XML namespace to library uri",
+        "resolve schemaLocation and manifestLocation when validating",
+        "respect doNotValidateAgainstSchema and saveInvalidXml"
+      ],
+      "viewer_relevance": "Use this ordering so per-part rules override or refine document-wide hints without skipping storage-level mandates.",
+      "provenance": [
+        { "spec": "ECMA-376", "edition": "5th", "ref": "Part 1 §23.2, §17.15.1.5, §17.15.1.43, §22.5.2.3" }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

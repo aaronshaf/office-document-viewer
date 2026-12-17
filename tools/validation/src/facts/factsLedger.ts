@@ -936,6 +936,22 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
       'Set-level roll-up. OPC content types, a15 signatureLine parsing, and OLE embedded packages are partially inspected; InfoPath customXsn/DIP, ActiveX persistence, macro fraction types, and enforcement of digital signatures are not implemented.',
   },
   // --- Upstream a02b60b (Waves 27–38). Set-level roll-ups. ---
+  'ecma-customxml-schema-library.json': {
+    ownerFiles: [`${DOCX}/bibliography.ts`, `${DOCX}/index.ts`],
+    verificationKind: 'safe-ignore',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'Set-level roll-up (upstream 07757a8, ECMA-376 §23.2). customXml ds:schemaRefs item props are parsed; sl:schemaLibrary / w:attachedSchema are validation hints with no rendering effect and are ignored safely.',
+  },
+  'ecma-pml-slide-synchronization.json': {
+    ownerFiles: [`${PPTX}/index.ts`],
+    verificationKind: 'safe-ignore',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'Set-level roll-up (upstream b362062, ECMA-376 §19.6). p:sldSyncPr and slideUpdateInfo describe slide-library synchronization; ODV never contacts the slideUpdateUrl server and renders slides as stored.',
+  },
   'ooxml-oe376-normative-variations-part1.json': {
     ownerFiles: [`${CORE}/archive/opc.ts`, `${DOCX}/index.ts`],
     verificationKind: 'safe-ignore',
