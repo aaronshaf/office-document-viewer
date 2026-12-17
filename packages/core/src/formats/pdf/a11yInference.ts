@@ -336,6 +336,7 @@ function mapBlock(
       return [paragraphBlock(children, { styleId: 'FootnoteText' })];
     }
     case 'figure':
+    case 'formula':
       return [];
   }
 }
@@ -756,9 +757,11 @@ export function applyPdfA11yInference(
       let figureOrd = 0;
       let lastParaY: number | undefined;
       for (const block of pr.blocks) {
-        if (block.kind === 'figure') {
-          figureBlockIndex.set(figureOrd, blocks.length);
-          figureOrd += 1;
+        if (block.kind === 'figure' || block.kind === 'formula') {
+          if (block.kind === 'figure') {
+            figureBlockIndex.set(figureOrd, blocks.length);
+            figureOrd += 1;
+          }
           blockIdx += 1;
           continue;
         }

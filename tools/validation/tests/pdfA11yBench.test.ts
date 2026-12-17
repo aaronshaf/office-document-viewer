@@ -19,7 +19,7 @@ import {
   tableF1,
   type A11yMetrics,
 } from '../src/a11y/metrics.js';
-import { convertOdvPdfToA11yInput, flattenPdfOutline } from '../src/a11y/runPdfA11yBench.js';
+import { convertOdvPdfToA11yInput, flattenPdfOutline, pdfA11ySourceEntryUrl } from '../src/a11y/runPdfA11yBench.js';
 import { stripPdfAccessibilityTags } from '../src/a11y/stripPdfTags.js';
 import { svgPathToPrimitives } from '../../../packages/pdf-a11y/src/adapters/svgPaths.js';
 
@@ -658,5 +658,12 @@ describe('convertOdvPdfToA11yInput', () => {
     const widgets = convertOdvPdfToA11yInput(pdf).pages[0]?.widgets ?? [];
     expect(widgets[0]?.tuLabel).toBe('Author label');
     expect(widgets[1]?.tuLabel).toBe('Only contents');
+  });
+});
+
+describe('pdfA11ySourceEntryUrl', () => {
+  it('points validation benchmarks at TypeScript source instead of gitignored dist', () => {
+    expect(pdfA11ySourceEntryUrl()).toContain('/packages/pdf-a11y/src/index.ts');
+    expect(pdfA11ySourceEntryUrl()).not.toContain('/dist/');
   });
 });

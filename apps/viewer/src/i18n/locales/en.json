@@ -777,6 +777,7 @@
     "colBodyRecall": "Body Recall",
     "colReadingOrder": "Reading Order",
     "colHeadings": "Headings",
+    "colLists": "Lists",
     "colTables": "Tables",
     "colFootnotes": "Footnotes",
     "a11yUnavailable": "Accessibility benchmark data unavailable.",

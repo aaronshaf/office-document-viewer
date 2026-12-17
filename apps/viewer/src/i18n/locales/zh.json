@@ -777,6 +777,7 @@
     "colBodyRecall": "正文召回",
     "colReadingOrder": "阅读顺序",
     "colHeadings": "标题",
+    "colLists": "列表",
     "colTables": "表格",
     "colFootnotes": "脚注",
     "a11yUnavailable": "无障碍基准数据不可用。",

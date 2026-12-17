@@ -777,6 +777,7 @@
     "colBodyRecall": "本文の再現率",
     "colReadingOrder": "読み順",
     "colHeadings": "見出し",
+    "colLists": "リスト",
     "colTables": "表",
     "colFootnotes": "脚注",
     "a11yUnavailable": "アクセシビリティのベンチマークデータは利用できません。",

@@ -111,7 +111,7 @@ function renderBlock(block: PdfA11yBlockNode, minConfidence: number, includeProv
   if (block.kind === 'list' && meetsConfidence(p, minConfidence)) {
     const tag = block.ordered ? 'ol' : 'ul';
     const start = block.ordered && block.start !== undefined && block.start !== 1 ? ` start="${block.start}"` : '';
-    const items = block.items.map((item) => renderListItem(item)).join('');
+    const items = renderNestedListItems(block.items, block.ordered);
     return `<${tag}${attrs}${dir}${start}>${items}</${tag}>`;
   }
 
@@ -138,7 +138,13 @@ function renderBlock(block: PdfA11yBlockNode, minConfidence: number, includeProv
 
   if (block.kind === 'figure' && meetsConfidence(p, minConfidence)) {
     const cap = block.caption !== undefined ? `<figcaption>${escapeHtml(block.caption)}</figcaption>` : '';
-    return `<figure role="figure"${attrs} aria-label="${escapeAttr(block.alt)}">${cap}</figure>`;
+    const missing = block.altMissing === true ? ' data-alt-missing="true"' : '';
+    return `<figure role="figure"${attrs}${missing} aria-label="${escapeAttr(block.alt)}">${cap}</figure>`;
+  }
+
+  if (block.kind === 'formula' && meetsConfidence(p, minConfidence)) {
+    const role = block.display === 'block' ? 'math' : 'math';
+    return `<div role="${role}" aria-label="${escapeAttr(block.ariaLabel)}"${attrs}>${block.mathml}</div>`;
   }
 
   if (block.kind === 'figure' && !meetsConfidence(p, minConfidence)) {
@@ -156,8 +162,54 @@ function renderBlock(block: PdfA11yBlockNode, minConfidence: number, includeProv
   return '';
 }
 
-function renderListItem(item: PdfA11yListItem): string {
-  return `<li>${renderInlines(item.inlines.length > 0 ? item.inlines : [{ kind: 'text', text: item.text }])}</li>`;
+function renderListItemBody(item: PdfA11yListItem): string {
+  const marker =
+    item.markerText !== undefined && item.markerText !== ''
+      ? `<span class="pdf-a11y-lbl" aria-hidden="true">${escapeHtml(item.markerText)} </span>`
+      : '';
+  const body = renderInlines(item.inlines.length > 0 ? item.inlines : [{ kind: 'text', text: item.text }]);
+  return `${marker}<span class="pdf-a11y-lbody">${body}</span>`;
+}
+
+function listTagForItems(items: readonly PdfA11yListItem[], index: number, fallbackOrdered: boolean): 'ol' | 'ul' {
+  const item = items[index];
+  if (item?.markerText !== undefined && item.markerText !== '') {
+    const m = item.markerText.trim();
+    if (/^(\d+|[ivxlcdm]+|[a-z])([.)]|$)|^\([a-z0-9]+\)/i.test(m)) return 'ol';
+    return 'ul';
+  }
+  return fallbackOrdered ? 'ol' : 'ul';
+}
+
+function renderNestedListItemsFrom(
+  items: readonly PdfA11yListItem[],
+  start: number,
+  baseLevel: number,
+  ordered: boolean,
+): { readonly html: string; readonly next: number } {
+  const tag = listTagForItems(items, start, ordered);
+  const parts: string[] = [];
+  let i = start;
+  while (i < items.length && items[i]!.level >= baseLevel) {
+    const item = items[i]!;
+    if (item.level > baseLevel) break;
+    let inner = renderListItemBody(item);
+    i += 1;
+    if (i < items.length && items[i]!.level > baseLevel) {
+      const nested = renderNestedListItemsFrom(items, i, baseLevel + 1, ordered);
+      inner += nested.html;
+      i = nested.next;
+    }
+    parts.push(`<li>${inner}</li>`);
+  }
+  return { html: parts.length > 0 ? `<${tag}>${parts.join('')}</${tag}>` : '', next: i };
+}
+
+/** Emit nested `ul`/`ol` trees from flat items with PDF-style `level` indices. */
+function renderNestedListItems(items: readonly PdfA11yListItem[], ordered: boolean): string {
+  if (items.length === 0) return '';
+  const base = Math.min(...items.map((it) => it.level));
+  return renderNestedListItemsFrom(items, 0, base, ordered).html;
 }
 
 function renderTable(

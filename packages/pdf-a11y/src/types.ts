@@ -237,6 +237,15 @@ export type PdfA11yBlockNode =
       readonly figureKind: 'figure' | 'chart' | 'diagram';
       readonly alt: string;
       readonly caption?: string;
+      /** True when no author or image alt text was available for the graphic. */
+      readonly altMissing?: boolean;
+      readonly provenance: PdfA11yProvenance;
+    }
+  | {
+      readonly kind: 'formula';
+      readonly mathml: string;
+      readonly ariaLabel: string;
+      readonly display: 'inline' | 'block';
       readonly provenance: PdfA11yProvenance;
     }
   | {

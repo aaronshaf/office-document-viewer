@@ -35,6 +35,10 @@ import {
   PDF_A11Y_DOCUMENTS,
   type PdfA11yInferFn,
 } from './runPdfA11yBench.js';
+import {
+  groundTruthFromPdfA11yDocument,
+  taggedGroundTruthIsUsable,
+} from './groundTruthFromPdfA11y.js';
 import { stripPdfAccessibilityTags } from './stripPdfTags.js';
 import { EXTERNAL_CACHE_DIR, listCachedExternalEntries } from '../corpus/fetchExternalCorpus.js';
 
@@ -132,9 +136,35 @@ export interface RoundTripA11yAggregate {
   readonly meanReadingOrderTau: number | null;
   readonly medianReadingOrderTau: number | null;
   readonly meanHeadingF1: number | null;
+  readonly meanListF1: number | null;
   readonly meanTableF1: number | null;
   readonly meanFootnoteF1: number | null;
   readonly weakest: readonly { readonly id: string; readonly file: string; readonly compositeScore: number; readonly bodyPreservation: number }[];
+}
+
+export interface TaggedPdfA11yEvalDoc {
+  readonly id: string;
+  readonly file: string;
+  readonly pages: number;
+  readonly headingF1: number | null;
+  readonly listF1: number | null;
+  readonly tableF1: number | null;
+  readonly footnoteF1: number | null;
+  readonly bodyPreservation: number;
+  readonly readingOrderTau: number;
+  readonly artifactFalsePositiveRate: number;
+}
+
+export interface TaggedPdfA11yEvalSummary {
+  readonly structTreePresent: number;
+  readonly evaluated: number;
+  readonly skippedUnusableTags: number;
+  readonly meanHeadingF1: number | null;
+  readonly meanListF1: number | null;
+  readonly meanTableF1: number | null;
+  readonly meanFootnoteF1: number | null;
+  readonly meanBodyPreservation: number | null;
+  readonly docs: readonly TaggedPdfA11yEvalDoc[];
 }
 
 export interface ExternalA11ySummaryReport {
@@ -145,6 +175,7 @@ export interface ExternalA11ySummaryReport {
     readonly aggregate: RoundTripA11yAggregate;
   };
   readonly realPdfCorpus: RealPdfA11ySummary;
+  readonly taggedPdfEval?: TaggedPdfA11yEvalSummary;
 }
 
 export interface RoundTripCandidate {
@@ -226,6 +257,7 @@ export function aggregateRoundTripDocs(
   const fpr = docs.map((d) => d.artifactFalsePositiveRate);
   const tau = docs.map((d) => d.readingOrderTau);
   const heading = docs.map((d) => d.headingF1).filter((v): v is number => v !== null);
+  const list = docs.map((d) => d.listF1).filter((v): v is number => v !== null);
   const table = docs.map((d) => d.tableF1).filter((v): v is number => v !== null);
   const footnote = docs.map((d) => d.footnoteF1).filter((v): v is number => v !== null);
   const weakest = [...docs]
@@ -250,9 +282,62 @@ export function aggregateRoundTripDocs(
     meanReadingOrderTau: meanOf(tau),
     medianReadingOrderTau: medianOf(tau),
     meanHeadingF1: meanOf(heading),
+    meanListF1: meanOf(list),
     meanTableF1: meanOf(table),
     meanFootnoteF1: meanOf(footnote),
     weakest,
+  };
+}
+
+export function evaluateTaggedRealPdf(
+  id: string,
+  file: string,
+  pdfBytes: Uint8Array,
+  inferFn: PdfA11yInferFn,
+): TaggedPdfA11yEvalDoc | null {
+  if (!bytesContainStructTreeRoot(pdfBytes)) return null;
+  const pdfIr = parseDocument(pdfBytes);
+  if (pdfIr.kind !== 'pdf') return null;
+  const rawInput = convertOdvPdfToA11yInput(pdfIr);
+  const taggedGtDoc = inferFn({ ...rawInput, tagged: true });
+  const gtTagged = groundTruthFromPdfA11yDocument(taggedGtDoc, { authorOnly: true });
+  if (!taggedGroundTruthIsUsable(gtTagged)) return null;
+  const stripped = stripPdfAccessibilityTags(rawInput, { keepOutline: true });
+  const predicted = inferFn(stripped);
+  const metrics = evaluateA11y(gtTagged, predicted);
+  return {
+    id,
+    file,
+    pages: pdfPageCountFromIr(pdfIr),
+    headingF1: nullableCategoryF1(gtTagged.headings.length, metrics.headingF1),
+    listF1: nullableCategoryF1(gtTagged.listItems.length, metrics.listF1),
+    tableF1: nullableCategoryF1(gtTagged.tables.length, metrics.tableF1),
+    footnoteF1: nullableCategoryF1(gtTagged.footnotes.length, metrics.footnoteF1),
+    bodyPreservation: metrics.bodyPreservation,
+    readingOrderTau: metrics.readingOrderTau,
+    artifactFalsePositiveRate: metrics.artifactFalsePositiveRate,
+  };
+}
+
+export function aggregateTaggedPdfEval(
+  docs: readonly TaggedPdfA11yEvalDoc[],
+  structTreePresent: number,
+  skippedUnusableTags: number,
+): TaggedPdfA11yEvalSummary {
+  const heading = docs.map((d) => d.headingF1).filter((v): v is number => v !== null);
+  const list = docs.map((d) => d.listF1).filter((v): v is number => v !== null);
+  const table = docs.map((d) => d.tableF1).filter((v): v is number => v !== null);
+  const footnote = docs.map((d) => d.footnoteF1).filter((v): v is number => v !== null);
+  return {
+    structTreePresent,
+    evaluated: docs.length,
+    skippedUnusableTags,
+    meanHeadingF1: meanOf(heading),
+    meanListF1: meanOf(list),
+    meanTableF1: meanOf(table),
+    meanFootnoteF1: meanOf(footnote),
+    meanBodyPreservation: meanOf(docs.map((d) => d.bodyPreservation)),
+    docs,
   };
 }
 
@@ -297,7 +382,13 @@ export function collectPredictedAccessibleText(pred: PdfA11yDocument): string {
         for (const row of block.rows) for (const cell of row.cells) out += normalizeA11yText(cell.text);
         continue;
       }
-      out += normalizeA11yText(block.text);
+      if (block.kind === 'formula') {
+        out += normalizeA11yText(block.ariaLabel);
+        continue;
+      }
+      if (block.kind === 'code-block' || block.kind === 'footnote' || block.kind === 'paragraph' || block.kind === 'heading') {
+        out += normalizeA11yText(block.text);
+      }
     }
     for (const note of page.footnotes) out += normalizeA11yText(note.text);
     for (const fig of page.figures) {
@@ -609,6 +700,8 @@ export interface RunExternalPdfA11yOptions {
   readonly maxRoundTrip?: number;
   readonly allowConvert?: boolean;
   readonly soffice?: string | null;
+  /** When true, score tagged real-world PDFs using author `/StructTreeRoot` tags as ground truth. */
+  readonly taggedEval?: boolean;
 }
 
 export async function runExternalPdfA11y(
@@ -721,6 +814,31 @@ export async function runExternalPdfA11y(
     }
   }
   const realPdfMs = Math.round(performance.now() - realT0);
+
+  let taggedPdfEval: TaggedPdfA11yEvalSummary | undefined;
+  if (options.taggedEval === true) {
+    const taggedT0 = performance.now();
+    const taggedDocs: TaggedPdfA11yEvalDoc[] = [];
+    let structTreePresent = 0;
+    let skippedUnusableTags = 0;
+    for (const { id, file, path } of collectRealPdfPaths()) {
+      const bytes = new Uint8Array(readFileSync(path));
+      if (bytes.byteLength > MAX_PDF_BYTES) continue;
+      if (!bytesContainStructTreeRoot(bytes)) continue;
+      structTreePresent += 1;
+      const row = evaluateTaggedRealPdf(id, file, bytes, inferFn);
+      if (row === null) {
+        skippedUnusableTags += 1;
+        continue;
+      }
+      taggedDocs.push(row);
+    }
+    taggedPdfEval = aggregateTaggedPdfEval(taggedDocs, structTreePresent, skippedUnusableTags);
+    console.error(
+      `[a11y] tagged eval: ${taggedDocs.length}/${structTreePresent} usable (${Math.round(performance.now() - taggedT0)} ms)`,
+    );
+  }
+
   const totalMs = Math.round(performance.now() - t0);
 
   return {
@@ -735,6 +853,7 @@ export async function runExternalPdfA11y(
       }),
     },
     realPdfCorpus: aggregateRealPdfDocs(realDocs),
+    ...(taggedPdfEval !== undefined ? { taggedPdfEval } : {}),
   };
 }
 
@@ -753,8 +872,18 @@ export function formatExternalA11yReport(report: ExternalA11ySummaryReport): str
   lines.push(`  PUA-clean figures: ${rt.puaCleanCount}/${rt.measured}`);
   lines.push(`  Reading order τ mean/median: ${fmt(rt.meanReadingOrderTau)} / ${fmt(rt.medianReadingOrderTau)}`);
   lines.push(
-    `  Heading/Table/Footnote F1 means: ${fmt(rt.meanHeadingF1)} / ${fmt(rt.meanTableF1)} / ${fmt(rt.meanFootnoteF1)}`,
+    `  Heading/List/Table/Footnote F1 means: ${fmt(rt.meanHeadingF1)} / ${fmt(rt.meanListF1)} / ${fmt(rt.meanTableF1)} / ${fmt(rt.meanFootnoteF1)}`,
   );
+  if (report.taggedPdfEval !== undefined) {
+    const te = report.taggedPdfEval;
+    lines.push('');
+    lines.push(
+      `Tagged-PDF eval (author tags as GT, strip → infer): ${te.evaluated}/${te.structTreePresent} usable; skipped weak tags=${te.skippedUnusableTags}`,
+    );
+    lines.push(
+      `  Means: R_body=${fmt(te.meanBodyPreservation)} Headings=${fmt(te.meanHeadingF1)} Lists=${fmt(te.meanListF1)} Tables=${fmt(te.meanTableF1)} Footnotes=${fmt(te.meanFootnoteF1)}`,
+    );
+  }
   if (rt.weakest.length > 0) {
     lines.push('  Weakest round-trip docs:');
     for (const w of rt.weakest) {
@@ -790,6 +919,7 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
     options: {
       'max-roundtrip': { type: 'string' },
       convert: { type: 'boolean', default: false },
+      'tagged-eval': { type: 'boolean', default: false },
       out: { type: 'string' },
     },
     strict: true,
@@ -809,6 +939,7 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
     inferFn,
     maxRoundTrip: Number.isFinite(maxRoundTrip) ? maxRoundTrip : 250,
     allowConvert: values.convert === true,
+    taggedEval: values['tagged-eval'] === true,
   });
   mkdirSync(dirname(outPath), { recursive: true });
   writeFileSync(outPath, `${JSON.stringify(report, null, 2)}\n`, 'utf8');

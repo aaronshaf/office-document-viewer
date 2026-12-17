@@ -9,7 +9,7 @@ export type { PdfJsTextContentLike, PdfJsTextItemLike, PdfJsAnnotationLike } fro
 export { svgPathToPrimitives } from './adapters/svgPaths.js';
 
 import { buildDocumentSemanticBlocks } from './headingsAndLists.js';
-import { inferPageFigures, type FigureCaptionInput } from './figures.js';
+import { inferPageFigures, inferStandaloneImageFigures, type FigureCaptionInput } from './figures.js';
 import { partitionArtifactsAndFootnotes, type PagePartition } from './footnotesAndArtifacts.js';
 import { inferMathExpression } from './math.js';
 import {
@@ -127,6 +127,7 @@ function interleavePageBlocks(
   semantic: readonly PdfA11yBlockNode[],
   tables: readonly Extract<PdfA11yBlockNode, { readonly kind: 'table' }>[],
   figures: readonly Extract<PdfA11yBlockNode, { readonly kind: 'figure' }>[],
+  formulas: readonly Extract<PdfA11yBlockNode, { readonly kind: 'formula' }>[],
   footnotes: readonly Extract<PdfA11yBlockNode, { readonly kind: 'footnote' }>[],
 ): readonly PdfA11yBlockNode[] {
   const figureSpanSets = figures.map((f) => spanIdSet(f));
@@ -142,6 +143,7 @@ function interleavePageBlocks(
   for (const b of filtered) tagged.push({ y: y0(b), block: b });
   for (const t of tables) tagged.push({ y: y0(t), block: t });
   for (const f of figures) tagged.push({ y: y0(f), block: f });
+  for (const m of formulas) tagged.push({ y: y0(m), block: m });
   tagged.sort((a, b) => a.y - b.y || 0);
   return [...tagged.map((t) => t.block), ...footnotes];
 }
@@ -231,6 +233,7 @@ export function inferPdfAccessibility(
     const tables = pageTables[i] ?? [];
 
     let figures: Extract<PdfA11yBlockNode, { readonly kind: 'figure' }>[] = [];
+    let formulaBlocks: Extract<PdfA11yBlockNode, { readonly kind: 'formula' }>[] = [];
     if (inferFigures && partition !== undefined) {
       const captionInputs: FigureCaptionInput[] = [];
       for (const line of partition.contentLines) {
@@ -243,8 +246,38 @@ export function inferPdfAccessibility(
         });
       }
       figures = [...inferPageFigures(page, captionInputs)];
+      const consumedImages = new Set<string>();
+      for (const fig of figures) {
+        const b = fig.provenance.bbox;
+        for (const img of page.images ?? []) {
+          const cx = (img.bbox.x0 + img.bbox.x1) * 0.5;
+          const cy = (img.bbox.y0 + img.bbox.y1) * 0.5;
+          if (cx >= b.x0 - 2 && cx <= b.x1 + 2 && cy >= b.y0 - 2 && cy <= b.y1 + 2) {
+            consumedImages.add(img.id);
+          }
+        }
+      }
+      figures = [...figures, ...inferStandaloneImageFigures(page, consumedImages)];
       figuresInferred += figures.length;
     }
+
+    const math = inferMathExpression(page.spans, page.graphics ?? []);
+    formulaBlocks = math
+      .filter((expr) => expr.display === 'block')
+      .map((expr) => ({
+        kind: 'formula' as const,
+        mathml: expr.mathml,
+        ariaLabel: expr.ariaLabel,
+        display: expr.display,
+        provenance: {
+          source: 'inferred' as const,
+          confidence: expr.confidence,
+          rule: 'display-math-cluster',
+          pageNumber: page.pageNumber,
+          bbox: expr.bbox,
+          spanIds: [...expr.spanIds],
+        },
+      }));
 
     const widgets = inferWidgetLabels ? labelPageWidgets(page) : [];
     if (inferWidgetLabels) {
@@ -255,10 +288,10 @@ export function inferPdfAccessibility(
       sem.blocksByPage[i] ?? [],
       tables,
       figures,
+      formulaBlocks,
       partition?.footnotes ?? [],
     );
 
-    const math = inferMathExpression(page.spans, page.graphics ?? []);
     pages.push({
       pageNumber: page.pageNumber,
       widthPt: page.widthPt,

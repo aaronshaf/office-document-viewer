@@ -11,7 +11,7 @@ import { createHash } from 'node:crypto';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, isAbsolute, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 
 import { parseDocument, type PdfDocumentIR, type PdfOutlineItem } from '@office-document-viewer/core';
 
@@ -221,10 +221,14 @@ function convertToPdf(bytes: Uint8Array, ext: string, version: string): { readon
   }
 }
 
+/** Benchmarks load TypeScript source so scores never read stale gitignored `packages/pdf-a11y/dist`. */
+export function pdfA11ySourceEntryUrl(): string {
+  return pathToFileURL(join(repoRoot, 'packages/pdf-a11y/src/index.ts')).href;
+}
+
 export async function loadInferFn(): Promise<PdfA11yInferFn> {
-  const specifier: string = '@office-document-viewer/pdf-a11y';
   try {
-    const mod = (await import(specifier)) as { inferPdfAccessibility?: PdfA11yInferFn };
+    const mod = (await import(pdfA11ySourceEntryUrl())) as { inferPdfAccessibility?: PdfA11yInferFn };
     if (typeof mod.inferPdfAccessibility !== 'function') {
       throw new Error('inferPdfAccessibility is not exported');
     }

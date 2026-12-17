@@ -15,12 +15,13 @@ function doc(file: string, partial: Partial<A11yDoc> = {}): A11yDoc {
 }
 
 describe('computeA11yMetricDistributions', () => {
-  it('returns the five metrics in display order, even for an empty corpus', () => {
+  it('returns the six metrics in display order, even for an empty corpus', () => {
     const rows = computeA11yMetricDistributions([]);
     expect(rows.map((r) => r.metric)).toEqual([
       'bodyPreservation',
       'readingOrderTau',
       'headingF1',
+      'listF1',
       'tableF1',
       'footnoteF1',
     ]);
@@ -91,6 +92,7 @@ describe('computeA11yMetricDistributions', () => {
       'readingOrderTau',
       'tableF1',
       'headingF1',
+      'listF1',
       'footnoteF1',
     ]);
   });

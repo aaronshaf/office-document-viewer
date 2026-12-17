@@ -52,6 +52,7 @@ export interface A11yDoc {
   readonly bodyPreservation: number | null;
   readonly readingOrderTau: number | null;
   readonly headingF1: number | null;
+  readonly listF1?: number | null;
   readonly tableF1: number | null;
   readonly footnoteF1: number | null;
   readonly figurePuaClean?: boolean;

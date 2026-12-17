@@ -8,6 +8,7 @@ export type A11yMetricKey =
   | 'bodyPreservation'
   | 'readingOrderTau'
   | 'headingF1'
+  | 'listF1'
   | 'tableF1'
   | 'footnoteF1';
 
@@ -30,6 +31,7 @@ export const A11Y_METRICS: readonly { readonly key: A11yMetricKey; readonly labe
   { key: 'bodyPreservation', labelKey: 'status.colBodyRecall' },
   { key: 'readingOrderTau', labelKey: 'status.colReadingOrder' },
   { key: 'headingF1', labelKey: 'status.colHeadings' },
+  { key: 'listF1', labelKey: 'status.colLists' },
   { key: 'tableF1', labelKey: 'status.colTables' },
   { key: 'footnoteF1', labelKey: 'status.colFootnotes' },
 ];

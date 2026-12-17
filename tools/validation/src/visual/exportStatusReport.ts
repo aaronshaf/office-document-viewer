@@ -607,6 +607,7 @@ export interface StatusPdfA11yBenchmark {
   readonly p95ArtifactFalsePositiveRate: number | null;
   readonly meanReadingOrderTau: number | null;
   readonly meanHeadingF1: number | null;
+  readonly meanListF1: number | null;
   readonly meanTableF1: number | null;
   readonly meanFootnoteF1: number | null;
   readonly allPuaClean: boolean;
@@ -652,6 +653,7 @@ interface ExternalA11ySummaryJson {
       readonly puaCleanCount?: number;
       readonly meanReadingOrderTau?: number | null;
       readonly meanHeadingF1?: number | null;
+      readonly meanListF1?: number | null;
       readonly meanTableF1?: number | null;
       readonly meanFootnoteF1?: number | null;
     };
@@ -714,6 +716,7 @@ export function loadExternalA11yFromCache(
             p95ArtifactFalsePositiveRate: round4OrNull(agg?.p95ArtifactFpr),
             meanReadingOrderTau: round4OrNull(agg?.meanReadingOrderTau),
             meanHeadingF1: round4OrNull(agg?.meanHeadingF1),
+            meanListF1: round4OrNull(agg?.meanListF1),
             meanTableF1: round4OrNull(agg?.meanTableF1),
             meanFootnoteF1: round4OrNull(agg?.meanFootnoteF1),
             allPuaClean: measuredDocs > 0 && (agg?.puaCleanCount ?? 0) === measuredDocs,
@@ -1035,6 +1038,7 @@ function buildReportFromVisual(visual: VisualJsonPayload, withDeepPages: boolean
             p95ArtifactFalsePositiveRate: p95Fpr,
             meanReadingOrderTau: meanOrNull(measuredA11y.map((d) => d.metrics.readingOrderTau)),
             meanHeadingF1: meanOrNull(measuredA11y.map((d) => d.metrics.headingF1)),
+            meanListF1: meanOrNull(measuredA11y.map((d) => d.metrics.listF1)),
             meanTableF1: meanOrNull(measuredA11y.map((d) => d.metrics.tableF1)),
             meanFootnoteF1: meanOrNull(measuredA11y.map((d) => d.metrics.footnoteF1)),
             allPuaClean: measuredA11y.length > 0 && measuredA11y.every((d) => d.metrics.figurePuaClean),

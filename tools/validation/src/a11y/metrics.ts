@@ -138,6 +138,10 @@ function blockPlainText(block: PdfA11yBlockNode): string {
       return block.rows.flatMap((row) => row.cells.map((c) => c.text)).join(' ');
     case 'figure':
       return [block.alt, block.caption ?? ''].join(' ');
+    case 'formula':
+      return block.ariaLabel;
+    default:
+      return '';
   }
 }
 
@@ -145,7 +149,7 @@ function predContentBlocks(pred: PdfA11yDocument): { readonly kind: string; read
   const out: { kind: string; text: string }[] = [];
   for (const page of pred.pages) {
     for (const block of page.blocks) {
-      if (block.kind === 'footnote' || block.kind === 'figure') continue;
+      if (block.kind === 'footnote' || block.kind === 'figure' || block.kind === 'formula') continue;
       if (block.kind === 'list') {
         for (const item of block.items) {
           const text = normalizeA11yText(stripListMarker(item.text, item.markerText));
@@ -211,7 +215,7 @@ function predTables(pred: PdfA11yDocument): A11yTableAdjacency[][] {
   return out;
 }
 
-function tableRowAdjacencies(rows: readonly PdfA11yTableRow[]): A11yTableAdjacency[] {
+export function tableRowAdjacencies(rows: readonly PdfA11yTableRow[]): A11yTableAdjacency[] {
   const cells: { row: number; col: number; text: string; isHeader: boolean }[] = [];
   rows.forEach((row, r) => {
     let c = 0;
@@ -331,7 +335,7 @@ function predictedBodyBlockTexts(pred: PdfA11yDocument): string[] {
   const out: string[] = [];
   for (const page of pred.pages) {
     for (const block of page.blocks) {
-      if (block.kind === 'footnote' || block.kind === 'figure') continue;
+      if (block.kind === 'footnote' || block.kind === 'figure' || block.kind === 'formula') continue;
       if (block.kind === 'list') {
         for (const item of block.items) {
           const text = normalizeA11yText(stripListMarker(item.text, item.markerText));

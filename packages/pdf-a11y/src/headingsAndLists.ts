@@ -57,8 +57,9 @@ type TextInline = Extract<PdfA11yInlineNode, { readonly kind: 'text' }>;
 // List markers
 // ---------------------------------------------------------------------------
 
-const BULLET_RE = /^(?:[•●▪◦‣–—-]\s+|[・①-⑳]\s*)/;
-const ORDERED_RE = /^(?:(?:\d{1,3}[.)]|\([a-z0-9]{1,4}\)|[a-z]\))\s+|（[一二三四五六七八九十\d]+）\s*)/;
+const BULLET_RE = /^(?:[•●▪◦‣▸►○■□–—\-*+]\s+|[・①-⑳]\s*)/;
+const ORDERED_RE =
+  /^(?:(?:\d{1,3}[.)]|\([a-z0-9]{1,4}\)|[a-z][.)]|[ivxlcdm]{2,}[.)]|[ivxlcdm][.)]\s+|\([ivxlcdm]{1,6}\))\s+|（[一二三四五六七八九十\d]+）\s*)/;
 const LIST_ROLES: ReadonlySet<string> = new Set(['LI', 'Lbl', 'LBody']);
 
 interface ListMarker {
@@ -1824,12 +1825,18 @@ export function buildDocumentSemanticBlocks(
       if (u.kind === 'item') {
         const prev = pendingItems[pendingItems.length - 1];
         if (prev !== undefined) {
+          const l0 = u.lines[0] as VisualLine;
           const baseX = (pendingItems[0]!.lines[0] as VisualLine).x0;
-          const x = (u.lines[0] as VisualLine).x0;
+          const prevX = (prev.lines[0] as VisualLine).x0;
+          const x = l0.x0;
           const sameKind = prev.marker.ordered === u.marker.ordered;
-          const nested = x > baseX + 0.5 * (u.lines[0] as VisualLine).size;
+          const nested = x > baseX + 0.5 * l0.size;
+          const prevNested = prevX > baseX + 0.5 * l0.size;
+          const tol = Math.max(3, 0.35 * l0.size);
           // Mixed kinds only continue one container when nested deeper (e.g. 1. → • sub-bullets).
           if (!sameKind && !nested) flushList();
+          // Sibling at margin after a nested sub-list starts a new `L` container (matches separate Word lists).
+          if (prevNested && x <= baseX + tol && !nested) flushList();
         }
         pendingItems.push(u);
         continue;

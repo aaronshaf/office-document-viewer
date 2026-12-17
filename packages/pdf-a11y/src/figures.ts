@@ -484,6 +484,8 @@ export function inferPageFigures(
     }
 
     const spanIds = Array.from(new Set([...cap.spanIds, ...extraSpanIds]));
+    const hadImageAlt = clusterImages.some((img) => img.alt !== undefined && cleanLabel(img.alt) !== null);
+    const altMissing = !hadImageAlt && figureKind === 'figure';
 
     results.push({
       kind: 'figure',
@@ -491,6 +493,7 @@ export function inferPageFigures(
       figureKind,
       alt,
       caption: capText,
+      ...(altMissing ? { altMissing: true } : {}),
       provenance: {
         source: 'inferred',
         confidence,
@@ -504,3 +507,39 @@ export function inferPageFigures(
 
   return results;
 }
+
+/** Tag raster images not already consumed by caption pairing (large enough to be figures). */
+export function inferStandaloneImageFigures(
+  page: PdfA11yPageInput,
+  consumedImageIds: ReadonlySet<string>,
+): readonly FigureBlockNode[] {
+  const results: FigureBlockNode[] = [];
+  let idx = 0;
+  for (const img of page.images ?? []) {
+    if (consumedImageIds.has(img.id)) continue;
+    const w = Math.abs(img.bbox.x1 - img.bbox.x0);
+    const h = Math.abs(img.bbox.y1 - img.bbox.y0);
+    if (w < 28 || h < 28) continue;
+    const cleaned = img.alt !== undefined ? cleanLabel(img.alt) : null;
+    const altMissing = cleaned === null;
+    const alt = cleaned ?? 'Figure without alternative text';
+    results.push({
+      kind: 'figure',
+      id: `img-p${page.pageNumber}-${idx + 1}`,
+      figureKind: 'figure',
+      alt,
+      ...(altMissing ? { altMissing: true } : {}),
+      provenance: {
+        source: 'inferred',
+        confidence: altMissing ? 0.62 : 0.78,
+        rule: 'standalone-image',
+        pageNumber: page.pageNumber,
+        bbox: img.bbox,
+        spanIds: [],
+      },
+    });
+    idx += 1;
+  }
+  return results;
+}
+
