@@ -224,6 +224,18 @@ export function round4(n: number): number {
   return Math.round(n * 10000) / 10000;
 }
 
+/** Canonical lowercase format key for grouping (`oxps` → `xps`). */
+export function canonicalParityFormatKey(raw: string): string {
+  const lower = String(raw ?? '').trim().toLowerCase();
+  if (lower === '') return 'unknown';
+  return lower === 'oxps' ? 'xps' : lower;
+}
+
+/** Uppercase dashboard label (`XPS`, `KEY`, …) with OpenXPS folded into `XPS`. */
+export function displayParityFormat(raw: string): string {
+  return canonicalParityFormatKey(raw).toUpperCase();
+}
+
 function meanOrNull(values: readonly number[]): number | null {
   return values.length > 0 ? round4(values.reduce((a, b) => a + b, 0) / values.length) : null;
 }
@@ -310,10 +322,10 @@ export function loadExternalDissertationsFromCache(
       }
     }
 
-    const order = ['docx', 'odt', 'pages', 'pdf', 'pptx', 'odp', 'key'];
+    const order = ['docx', 'odt', 'pages', 'pdf', 'xps', 'pptx', 'odp', 'key'];
     const grouped = new Map<string, ExternalParityCacheRow[]>();
     for (const row of rows) {
-      const fmt = String(row.format ?? 'unknown').toLowerCase();
+      const fmt = canonicalParityFormatKey(String(row.format ?? 'unknown'));
       const list = grouped.get(fmt) ?? [];
       list.push(row);
       grouped.set(fmt, list);
@@ -336,7 +348,7 @@ export function loadExternalDissertationsFromCache(
       totalExactPageMatches += exactPageMatches;
       allSsims.push(...ssims);
       byFormat.push({
-        format: fmt,
+        format: fmt.toUpperCase(),
         total: list.length,
         parseOk,
         irClean,
@@ -473,7 +485,7 @@ export function loadExternalDocumentRowsFromCache(parityPath = EXTERNAL_PARITY_P
     // `zenodo-14265682-some-long-slug` → `zenodo-14265682` keeps the exported JSON small; fall back
     // to the full id for any row whose `(shortId, format)` would collide.
     const shortKeys = sourceRows.map((row) => {
-      const fmt = String(row.format ?? '').toLowerCase();
+      const fmt = canonicalParityFormatKey(String(row.format ?? ''));
       const shortId = /^[a-z]+-\d+/i.exec(row.id ?? '')?.[0] ?? row.id ?? '';
       return { shortId, key: `${shortId}.${fmt}` };
     });
@@ -482,8 +494,8 @@ export function loadExternalDocumentRowsFromCache(parityPath = EXTERNAL_PARITY_P
       keyCounts.set(entry.key, (keyCounts.get(entry.key) ?? 0) + 1);
     }
     for (const [index, row] of sourceRows.entries()) {
-      const format = String(row.format ?? '').toLowerCase();
-      if (format === '') continue;
+      const format = canonicalParityFormatKey(String(row.format ?? ''));
+      if (format === '' || format === 'unknown') continue;
       const entry = shortKeys[index]!;
       const id = ((keyCounts.get(entry.key) ?? 0) === 1 ? entry.shortId : row.id) || `external-${index}`;
       const ssims = (row.pageSsim ?? ([] as readonly number[])).filter((v: number) => Number.isFinite(v)).map(round4);
@@ -493,7 +505,7 @@ export function loadExternalDocumentRowsFromCache(parityPath = EXTERNAL_PARITY_P
       rows.push({
         file: `${id}.${format}`,
         title: cleanDocumentTitle(row.title ?? '', id),
-        format: format.toUpperCase(),
+        format: displayParityFormat(format),
         odvPages: row.odvPages ?? null,
         refPages: row.libreOfficePages ?? null,
         pageDelta,
@@ -840,8 +852,8 @@ export function summarizeUnifiedDocuments(documents: readonly StatusDocumentRow[
   };
 
   const byFormat: Record<string, StatusFormatSummary> = {};
-  for (const fmt of ['PDF', 'DOCX', 'ODT', 'PAGES', 'PPTX', 'ODP', 'KEY']) {
-    const group = documents.filter((d) => d.format === fmt);
+  for (const fmt of ['PDF', 'DOCX', 'ODT', 'PAGES', 'XPS', 'PPTX', 'ODP', 'KEY']) {
+    const group = documents.filter((d) => displayParityFormat(d.format) === fmt);
     if (group.length === 0) continue;
     const groupSsims = group.flatMap((d) => d.pageSsim);
     byFormat[fmt] = {
@@ -973,7 +985,7 @@ function buildReportFromVisual(visual: VisualJsonPayload, withDeepPages: boolean
     return {
       file,
       title: metaByFile.get(file)?.title ?? file,
-      format: extname(file).slice(1).toUpperCase(),
+      format: displayParityFormat(extname(file).slice(1)),
       odvPages: d.odvPages,
       refPages: d.loPages,
       pageDelta: d.pageDelta,

@@ -107,7 +107,7 @@ describe('Regression guards: status dashboard & vendored Apache-2.0 facts', () =
 
     for (const d of report.documents) {
       const fmt = d.format.toLowerCase();
-      expect(['docx', 'odt', 'pptx', 'odp', 'pdf']).toContain(fmt);
+      expect(['docx', 'odt', 'pptx', 'odp', 'pdf', 'pages', 'xps', 'key']).toContain(fmt);
       if (d.meanSsim !== null) {
         expect(Number.isFinite(d.meanSsim) && d.meanSsim > 0 && d.meanSsim <= 1).toBe(true);
       }

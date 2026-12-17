@@ -76,7 +76,7 @@ describe('computeA11yMetricDistributions', () => {
     expect(tau.max).toBe(1);
   });
 
-  it('sorts measured metrics ascending by mean with unmeasured metrics last', () => {
+  it('sorts measured metrics descending by mean with unmeasured metrics last', () => {
     const rows = computeA11yMetricDistributions([
       doc('a.pdf', {
         bodyPreservation: 0.94,
@@ -87,10 +87,10 @@ describe('computeA11yMetricDistributions', () => {
       }),
     ]);
     expect(rows.map((r) => r.metric)).toEqual([
-      'headingF1',
-      'tableF1',
-      'readingOrderTau',
       'bodyPreservation',
+      'readingOrderTau',
+      'tableF1',
+      'headingF1',
       'footnoteF1',
     ]);
   });

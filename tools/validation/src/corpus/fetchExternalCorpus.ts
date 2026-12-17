@@ -8,7 +8,7 @@
  *
  * Usage:
  *   bun tools/validation/src/corpus/fetchExternalCorpus.ts [options]
- *     --format <docx|odt|pdf|pptx|odp>  Filter by format (repeatable or comma-separated)
+ *     --format <docx|odt|pdf|pptx|odp|pages|key|xps>  Filter by format (repeatable or comma-separated)
  *     --limit <N>                       Fetch at most N entries
  *     --concurrency <N>                 Parallel downloads (default: 4)
  *     --ids <id1,id2>                   Fetch specific manifest entry IDs
@@ -25,7 +25,7 @@ export const VALIDATION_ROOT = resolve(here, '../..');
 export const EXTERNAL_MANIFEST_PATH = join(VALIDATION_ROOT, 'corpus/external-dissertations.json');
 export const EXTERNAL_CACHE_DIR = join(VALIDATION_ROOT, '.cache/external-corpus');
 
-export type ExternalCorpusFormat = 'docx' | 'odt' | 'pdf' | 'pptx' | 'odp' | 'pages' | 'key';
+export type ExternalCorpusFormat = 'docx' | 'odt' | 'pdf' | 'pptx' | 'odp' | 'pages' | 'key' | 'xps';
 
 export interface ExternalCorpusEntry {
   readonly id: string;
@@ -61,11 +61,34 @@ export function loadExternalCorpusManifest(
   return JSON.parse(raw) as ExternalCorpusManifest;
 }
 
+function xpsCacheExtension(entry: Pick<ExternalCorpusEntry, 'fileName'>): '.xps' | '.oxps' {
+  const match = entry.fileName?.match(/\.(oxps|xps)$/i)?.[1]?.toLowerCase();
+  return match === 'oxps' ? '.oxps' : '.xps';
+}
+
 export function externalCachePath(
-  entry: Pick<ExternalCorpusEntry, 'id' | 'format'>,
+  entry: Pick<ExternalCorpusEntry, 'id' | 'format' | 'fileName'>,
   cacheDir: string = EXTERNAL_CACHE_DIR,
 ): string {
+  if (entry.format === 'xps') {
+    return join(cacheDir, 'xps', `${entry.id}${xpsCacheExtension(entry)}`);
+  }
   return join(cacheDir, entry.format, `${entry.id}.${entry.format}`);
+}
+
+/** Resolves a cached external file, tolerating `.xps` / `.oxps` interchangeably for XPS entries. */
+export function resolveExternalCachePath(
+  entry: ExternalCorpusEntry,
+  cacheDir: string = EXTERNAL_CACHE_DIR,
+): string | null {
+  const primary = externalCachePath(entry, cacheDir);
+  if (existsSync(primary)) return primary;
+  if (entry.format === 'xps') {
+    const altExt = xpsCacheExtension(entry) === '.xps' ? '.oxps' : '.xps';
+    const alt = join(cacheDir, 'xps', `${entry.id}${altExt}`);
+    if (existsSync(alt)) return alt;
+  }
+  return null;
 }
 
 export function verifyFileChecksum(filePath: string, entry: Pick<ExternalCorpusEntry, 'md5' | 'sha256'>): boolean {
@@ -88,8 +111,8 @@ export function isEntryCached(
   cacheDir: string = EXTERNAL_CACHE_DIR,
   verifyHash = false,
 ): boolean {
-  const target = externalCachePath(entry, cacheDir);
-  if (!existsSync(target)) return false;
+  const target = resolveExternalCachePath(entry, cacheDir);
+  if (target === null) return false;
   if (verifyHash) return verifyFileChecksum(target, entry);
   const st = statSync(target);
   return st.isFile() && st.size > 0 && (entry.bytes <= 0 || st.size === entry.bytes);
@@ -102,8 +125,8 @@ export function listCachedExternalEntries(
   const manifest = loadExternalCorpusManifest(manifestPath);
   const out: Array<{ entry: ExternalCorpusEntry; localPath: string }> = [];
   for (const entry of manifest.entries) {
-    const localPath = externalCachePath(entry, cacheDir);
-    if (isEntryCached(entry, cacheDir, false)) {
+    const localPath = resolveExternalCachePath(entry, cacheDir);
+    if (localPath !== null && isEntryCached(entry, cacheDir, false)) {
       out.push({ entry, localPath });
     }
   }

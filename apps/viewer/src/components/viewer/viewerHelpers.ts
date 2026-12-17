@@ -19,7 +19,20 @@ export const MAX_ZOOM: number = ZOOM_STEPS[ZOOM_STEPS.length - 1] ?? 200;
 export const DEFAULT_ZOOM = 100;
 const RULER_STORAGE_KEY = 'odv-show-ruler';
 
+/**
+ * Smallest zoom Fit-to-Width may pick. Phones need it: a 1920pt Keynote slide (2560px) fits a 390px
+ * viewport only at ~14%, which a higher floor would push back into overflow.
+ */
+export const MIN_FIT_ZOOM = 10;
+/** Sub-{@link MIN_ZOOM} rungs, so stepping from a fit zoom such as 14% walks 15 → 20 → … → 40 instead of jumping. */
+const SUB_MIN_ZOOM_STEPS = [15, 20, 25, 30] as const;
+
 export function stepZoomValue(currentZoom: number, direction: -1 | 1): number {
+  if (currentZoom < MIN_ZOOM) {
+    return direction < 0
+      ? ([MIN_FIT_ZOOM, ...SUB_MIN_ZOOM_STEPS].reverse().find((step) => step < currentZoom) ?? MIN_FIT_ZOOM)
+      : ([...SUB_MIN_ZOOM_STEPS, ...ZOOM_STEPS].find((step) => step > currentZoom) ?? MIN_ZOOM);
+  }
   return direction < 0
     ? ([...ZOOM_STEPS].reverse().find((step) => step < currentZoom) ?? MIN_ZOOM)
     : (ZOOM_STEPS.find((step) => step > currentZoom) ?? MAX_ZOOM);
@@ -50,11 +63,114 @@ export function writeStoredRulerVisible(visible: boolean): void {
  */
 export const PRESENTATION_FIT_RESERVE_PX = 112;
 export const DOCUMENT_FIT_RESERVE_PX = 64;
-/** Extra horizontal slack on phones for page chrome (padding, hairline borders, zoom rounding). */
-export const MOBILE_DOCUMENT_FIT_EXTRA_PX = 20;
+/** Phone (≤ this width) Fit-to-Width slack for a slide stage: 8px × 2 side padding plus shadow/zoom-rounding slack. */
+export const MOBILE_PRESENTATION_FIT_RESERVE_PX = 28;
+/** Phone Fit-to-Width slack for paginated / page-sheet / PDF / XPS pages: 4px × 2 stage padding plus slack. */
+export const MOBILE_DOCUMENT_FIT_RESERVE_PX = 24;
+/** Widest viewport still treated as a phone for Fit-to-Width sizing (matches {@link MOBILE_BREAKPOINT_QUERY}). */
+export const MOBILE_FIT_MAX_WIDTH_PX = 768;
+/** Desktop cap on slide width so a 1920pt/960pt slide never sprawls wall-to-wall on a monitor. */
+export const DESKTOP_PRESENTATION_MAX_WIDTH_PX = 1020;
+/** Desktop cap on portrait page width: Letter (816px) and A4 (794px) stay at 100%, oversized A3 shrinks. */
+export const DESKTOP_PORTRAIT_DOCUMENT_MAX_WIDTH_PX = 860;
+/** Desktop cap on landscape page width (e.g. 720×540pt slide-aspect XPS/PDF = 960px). */
+export const DESKTOP_LANDSCAPE_DOCUMENT_MAX_WIDTH_PX = 960;
+/** Landscape pages whose width:height ratio is at least this also fit vertically on desktop. */
+const LANDSCAPE_FIT_HEIGHT_ASPECT = 1.2;
+/** Landscape pages must be wider than tall by this ratio to count as landscape for sizing. */
+const LANDSCAPE_DETECT_ASPECT = 1.1;
+/** Desktop presentations: vertical room kept free for slide chrome and workspace padding. */
+const PRESENTATION_FIT_VERTICAL_RESERVE_PX = 120;
+const PRESENTATION_FIT_MIN_HEIGHT_PX = 320;
+/** Desktop landscape documents: vertical room kept free, and the minimum height they fit into. */
+const LANDSCAPE_FIT_VERTICAL_RESERVE_PX = 96;
+const LANDSCAPE_FIT_MIN_HEIGHT_PX = 420;
+/** Fallback page size (US Letter, portrait) for flow documents that carry no section page setup. */
+const FLOW_FALLBACK_PAGE_PT = { widthPt: 612, heightPt: 792 } as const;
+const PT_TO_CSS_PX = 96 / 72;
 export const MOBILE_BREAKPOINT_QUERY = '(max-width: 768px)';
 export const PRESENTATION_SWIPE_MIN_PX = 48;
 export const PRESENTATION_SWIPE_HORIZONTAL_RATIO = 1.4;
+
+/**
+ * Natural page (or slide) size in points: the largest width and height across the document, so one
+ * oversized section or page sets the fit for the whole document. Flow documents without a section
+ * fall back to US Letter portrait.
+ */
+export function naturalPageSizePt(doc: OfficeDocumentIR): { readonly widthPt: number; readonly heightPt: number } {
+  if (doc.kind === 'presentation') {
+    return { widthPt: doc.slideWidthPt, heightPt: doc.slideHeightPt };
+  }
+  const sizes =
+    doc.kind === 'pdf'
+      ? doc.pages.map((page) => ({ widthPt: page.widthPt, heightPt: page.heightPt }))
+      : doc.sections.map((section) => ({
+          widthPt: section.pageSetup.widthPt,
+          heightPt: section.pageSetup.heightPt,
+        }));
+  if (sizes.length === 0) {
+    return FLOW_FALLBACK_PAGE_PT;
+  }
+  let widthPt = 0;
+  let heightPt = 0;
+  for (const size of sizes) {
+    widthPt = Math.max(widthPt, size.widthPt);
+    heightPt = Math.max(heightPt, size.heightPt);
+  }
+  return widthPt > 0 && heightPt > 0 ? { widthPt, heightPt } : FLOW_FALLBACK_PAGE_PT;
+}
+
+/**
+ * Default Fit-to-Width zoom (percent) for a document in a workspace of the given CSS-pixel size.
+ *
+ * - Phones (≤ {@link MOBILE_FIT_MAX_WIDTH_PX}): fill the width less a small reserve. Height is ignored.
+ * - Desktop presentations: cap the slide at {@link DESKTOP_PRESENTATION_MAX_WIDTH_PX} wide and fit it
+ *   vertically, so a whole slide is visible on a laptop without wall-to-wall stretching.
+ * - Desktop landscape pages: cap the width and, for slide-like aspect ratios, fit vertically.
+ * - Desktop portrait pages: cap the width so oversized paper shrinks while Letter/A4 stay at 100%.
+ *
+ * Never upscales above {@link DEFAULT_ZOOM}; never drops below {@link MIN_FIT_ZOOM}. A zero or unknown
+ * `workspaceHeight` skips the vertical constraint.
+ */
+export function computeSmartFitZoom(
+  doc: OfficeDocumentIR,
+  workspaceWidth: number,
+  workspaceHeight: number,
+): number {
+  if (!(workspaceWidth > 0)) {
+    return DEFAULT_ZOOM;
+  }
+  const { widthPt, heightPt } = naturalPageSizePt(doc);
+  const targetWidthPx = widthPt * PT_TO_CSS_PX;
+  const targetHeightPx = heightPt * PT_TO_CSS_PX;
+  const hasHeight = workspaceHeight > 0;
+  const isPresentation = doc.kind === 'presentation';
+
+  let scale: number;
+  if (workspaceWidth <= MOBILE_FIT_MAX_WIDTH_PX) {
+    const reservePx = isPresentation ? MOBILE_PRESENTATION_FIT_RESERVE_PX : MOBILE_DOCUMENT_FIT_RESERVE_PX;
+    scale = (workspaceWidth - reservePx) / targetWidthPx;
+  } else if (isPresentation) {
+    const maxWidthPx = Math.min(workspaceWidth - PRESENTATION_FIT_RESERVE_PX, DESKTOP_PRESENTATION_MAX_WIDTH_PX);
+    const maxHeightPx = hasHeight
+      ? Math.max(PRESENTATION_FIT_MIN_HEIGHT_PX, workspaceHeight - PRESENTATION_FIT_VERTICAL_RESERVE_PX)
+      : Number.POSITIVE_INFINITY;
+    scale = Math.min(maxWidthPx / targetWidthPx, maxHeightPx / targetHeightPx);
+  } else if (heightPt > 0 && widthPt > heightPt * LANDSCAPE_DETECT_ASPECT) {
+    const maxWidthPx = Math.min(workspaceWidth - DOCUMENT_FIT_RESERVE_PX, DESKTOP_LANDSCAPE_DOCUMENT_MAX_WIDTH_PX);
+    const fitsHeight = hasHeight && widthPt / heightPt >= LANDSCAPE_FIT_HEIGHT_ASPECT;
+    const maxHeightPx = fitsHeight
+      ? Math.max(LANDSCAPE_FIT_MIN_HEIGHT_PX, workspaceHeight - LANDSCAPE_FIT_VERTICAL_RESERVE_PX)
+      : Number.POSITIVE_INFINITY;
+    scale = Math.min(maxWidthPx / targetWidthPx, maxHeightPx / targetHeightPx);
+  } else {
+    const maxWidthPx = Math.min(workspaceWidth - DOCUMENT_FIT_RESERVE_PX, DESKTOP_PORTRAIT_DOCUMENT_MAX_WIDTH_PX);
+    scale = maxWidthPx / targetWidthPx;
+  }
+
+  const raw = Math.floor(scale * 100);
+  return Math.max(MIN_FIT_ZOOM, Math.min(DEFAULT_ZOOM, raw));
+}
 
 export function isMobileViewport(): boolean {
   return typeof window !== 'undefined' && typeof window.matchMedia === 'function'
@@ -736,6 +852,11 @@ export function initialRenderMode(
   doc: OfficeDocumentIR,
   viewState: ViewerUrlViewState | undefined,
 ): RenderMode {
+  // Slides are fixed-size and have no Reader layout (the Pages/Reader toggle is hidden for them), so they always
+  // open in Slides with fit-to-width. Reader would draw them at natural width and overflow a phone.
+  if (doc.kind === 'presentation') {
+    return 'paginated';
+  }
   if (viewState?.mode === 'reflow') {
     return 'reflow';
   }

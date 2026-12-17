@@ -427,6 +427,57 @@ interface PdfOutcome {
   readonly cached: boolean;
 }
 
+function resolveUvExecutable(): string | null {
+  if (commandAvailable('uv', ['--version'])) return 'uv';
+  const local = join(homedir(), '.local', 'bin', 'uv');
+  if (existsSync(local) && commandAvailable(local, ['--version'])) return local;
+  return null;
+}
+
+/** Converts XPS / OpenXPS bytes to a cached reference PDF via pymupdf (`uv run`). */
+function convertXpsToPdf(bytes: Uint8Array, ext: string): PdfOutcome | { readonly error: string } {
+  const uv = resolveUvExecutable();
+  if (uv === null) {
+    return { error: 'XPS reference renderer (pymupdf via uv) not available' };
+  }
+
+  const key = createHash('sha256').update(bytes).update('\npymupdf-xps\n').digest('hex').slice(0, 32);
+  const pdfPath = join(visualCacheDir, `${key}.pdf`);
+  if (existsSync(pdfPath)) return { pdfPath, cached: true };
+
+  mkdirSync(visualCacheDir, { recursive: true });
+  const work = join(visualCacheDir, `xps-work-${key}`);
+  mkdirSync(work, { recursive: true });
+  const inputExt = ext === '.oxps' || ext === '.xps' ? ext : '.xps';
+  const input = join(work, `${key}${inputExt}`);
+  const produced = join(work, `${key}.pdf`);
+  try {
+    writeFileSync(input, bytes);
+    execFileSync(
+      uv,
+      [
+        'run',
+        '--with',
+        'pymupdf',
+        'python',
+        '-c',
+        'import sys, pymupdf; doc = pymupdf.open(sys.argv[1]); open(sys.argv[2], "wb").write(doc.convert_to_pdf())',
+        input,
+        produced,
+      ],
+      { stdio: 'pipe', timeout: 120000 },
+    );
+    if (!existsSync(produced)) throw new Error('pymupdf did not produce a PDF');
+    copyFileSync(produced, pdfPath);
+    return { pdfPath, cached: false };
+  } catch (error) {
+    const reason = error instanceof Error ? error.message.split('\n')[0] : String(error);
+    return { error: `XPS to PDF conversion failed: ${reason}` };
+  } finally {
+    rmSync(work, { recursive: true, force: true });
+  }
+}
+
 /** Converts one document to PDF with LibreOffice, reusing `visualCacheDir` when the bytes and soffice build match. */
 function convertToPdf(bytes: Uint8Array, ext: string, version: string): PdfOutcome {
   const key = createHash('sha256').update(bytes).update('\n').update(version).digest('hex').slice(0, 32);
@@ -963,7 +1014,11 @@ async function measureDocument(
   if (!tools.pdfinfo) return withoutLo('pdfinfo not installed (needed to read the reference PDF page count)');
 
   let pdf: PdfOutcome;
-  if (doc.kind === 'pdf') {
+  if (doc.kind === 'pdf' && doc.format === 'oxps') {
+    const outcome = convertXpsToPdf(bytes, ext);
+    if ('error' in outcome) return withoutLo(outcome.error);
+    pdf = outcome;
+  } else if (doc.kind === 'pdf') {
     pdf = { pdfPath: filePath, cached: true };
   } else {
     if (tools.soffice === null) return withoutLo('soffice not installed');
@@ -983,7 +1038,8 @@ async function measureDocument(
   const contentPageDelta = Math.abs(odvContentPages - loPages);
   const notes: string[] = [];
   if (!tools.pdftoppm) notes.push('pdftoppm not installed: no page preview');
-  if (doc.kind !== 'pdf' && pdf.cached) notes.push('LibreOffice PDF from cache');
+  if (doc.kind === 'pdf' && doc.format === 'oxps' && pdf.cached) notes.push('XPS reference PDF from cache');
+  else if (doc.kind !== 'pdf' && pdf.cached) notes.push('LibreOffice PDF from cache');
 
   const rasterTotal =
     doc.kind === 'flow' && paginated !== undefined

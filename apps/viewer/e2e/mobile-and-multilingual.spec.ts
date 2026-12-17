@@ -36,8 +36,8 @@ async function expectNoSeriousAxeViolations(page: Page, context: string): Promis
   ).toEqual([]);
 }
 
-async function openDocument(page: Page, file: string): Promise<Locator> {
-  await page.goto(`/?file=/test-documents/${file}`);
+async function openDocument(page: Page, file: string, mode?: 'paginated' | 'reflow'): Promise<Locator> {
+  await page.goto(`/?file=/test-documents/${file}${mode ? `&mode=${mode}` : ''}`);
   const stage = page.getByTestId('document-stage');
   await expect(stage).toHaveAttribute('data-doc-loaded', 'true', { timeout: 45_000 });
   return stage;
@@ -641,5 +641,81 @@ test.describe('phone 390×844 landing, status and viewer', () => {
     await page.keyboard.press('Escape');
     await expect(page.getByTestId('mobile-more-sheet')).toHaveCount(0);
     await expectNoHorizontalPageOverflow(page);
+  });
+});
+
+/** Slides and fixed pages (KEY, PPTX, XPS, PDF, DOCX) must open inside a phone viewport with no horizontal overflow. */
+test.describe('smart Fit-to-Width sizing', () => {
+  const FIXED_PAGE_SELECTOR = 'section.odv-slide, .odv-page, .odv-pdf-page';
+
+  test('phone 390×844: KEY, PPTX, XPS, PDF and DOCX open with zero horizontal overflow and nothing past the right edge', async ({
+    page,
+  }) => {
+    test.skip(!isMobile(page), 'phone-only overflow assertions');
+    for (const [file, mode] of [
+      ['key-python-packaging.key', undefined],
+      ['sorbonne-theses-workflow.pptx', undefined],
+      ['preprints-phase1-report.xps', 'paginated'],
+      ['pdfjs-tracemonkey.pdf', 'paginated'],
+      ['ucl-thesis-template.docx', 'paginated'],
+    ] as const) {
+      await openDocument(page, file, mode);
+      const measured = await page.evaluate((selector) => {
+        const stage = document.querySelector('[data-testid="document-stage"]');
+        const ws = stage?.closest<HTMLElement>('main, [role="main"]');
+        const pages = [...(stage?.querySelectorAll<HTMLElement>(selector) ?? [])].filter(
+          (el) => el.getBoundingClientRect().width > 0,
+        );
+        return {
+          pageCount: pages.length,
+          wsScrollWidth: ws?.scrollWidth ?? -1,
+          wsClientWidth: ws?.clientWidth ?? -1,
+          docScrollWidth: document.documentElement.scrollWidth,
+          innerWidth: window.innerWidth,
+          maxRight: Math.max(0, ...pages.map((el) => el.getBoundingClientRect().right)),
+        };
+      }, FIXED_PAGE_SELECTOR);
+      expect(measured.pageCount, `${file} renders at least one page or slide`).toBeGreaterThan(0);
+      expect(
+        measured.wsScrollWidth,
+        `${file}: workspace must not scroll horizontally`,
+      ).toBeLessThanOrEqual(measured.wsClientWidth + 1);
+      expect(
+        measured.docScrollWidth,
+        `${file}: document must not scroll horizontally`,
+      ).toBeLessThanOrEqual(measured.innerWidth + 1);
+      expect(
+        measured.maxRight,
+        `${file}: rendered page edge must stay inside the phone viewport`,
+      ).toBeLessThanOrEqual(measured.innerWidth);
+    }
+  });
+
+  test('desktop: KEY and PPTX slides open at a comfortable width and fit the viewport height without clipping', async ({
+    page,
+  }) => {
+    test.skip(isMobile(page), 'desktop width and height assertions');
+    for (const file of ['key-python-packaging.key', 'sorbonne-theses-workflow.pptx']) {
+      await openDocument(page, file);
+      const slide = await page.evaluate(() => {
+        const first = document.querySelector<HTMLElement>('[data-testid="document-stage"] section.odv-slide');
+        const ws = first?.closest<HTMLElement>('main, [role="main"]');
+        const r = first?.getBoundingClientRect();
+        return {
+          width: r?.width ?? -1,
+          height: r?.height ?? -1,
+          top: r?.top ?? -1,
+          bottom: r?.bottom ?? -1,
+          workspaceHeight: ws?.clientHeight ?? -1,
+          viewportHeight: window.innerHeight,
+        };
+      });
+      expect(slide.width, `${file}: slide width stays comfortable on desktop`).toBeGreaterThan(0);
+      expect(slide.width, `${file}: slide width`).toBeLessThanOrEqual(1040);
+      expect(slide.height, `${file}: slide height fits the workspace`).toBeLessThanOrEqual(slide.workspaceHeight);
+      expect(slide.bottom, `${file}: slide bottom stays inside the viewport`).toBeLessThanOrEqual(
+        slide.viewportHeight,
+      );
+    }
   });
 });

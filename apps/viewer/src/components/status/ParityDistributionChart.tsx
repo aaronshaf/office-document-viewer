@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import styles from '../StatusPage.module.css';
+import { GlossaryTerm } from '../StatusTooltip';
 import {
   fmtScore,
   scoreTone,
@@ -26,6 +27,7 @@ export interface FormatDistribution {
 
 const CHART_FORMATS: readonly Exclude<FormatKey, 'all'>[] = [
   'pdf',
+  'xps',
   'odp',
   'pptx',
   'key',
@@ -33,6 +35,12 @@ const CHART_FORMATS: readonly Exclude<FormatKey, 'all'>[] = [
   'docx',
   'pages',
 ];
+
+function chartFormatKey(raw: string): Exclude<FormatKey, 'all'> | null {
+  const lower = String(raw ?? '').toLowerCase();
+  const key = (lower === 'oxps' ? 'xps' : lower) as Exclude<FormatKey, 'all'>;
+  return CHART_FORMATS.includes(key) ? key : null;
+}
 const AXIS_TICKS = [0, 0.25, 0.5, 0.75, 1] as const;
 
 export function percentileSorted(sorted: readonly number[], q: number): number {
@@ -56,7 +64,8 @@ export function computeFormatDistributions(
     buckets.set(fmt, { total: 0, pageMatches: 0, scores: [] });
   }
   for (const doc of docs) {
-    const key = String(doc.format || '').toLowerCase() as Exclude<FormatKey, 'all'>;
+    const key = chartFormatKey(doc.format);
+    if (key === null) continue;
     const bucket = buckets.get(key);
     if (!bucket) continue;
     bucket.total += 1;
@@ -104,11 +113,13 @@ export function ParityDistributionChart({
   corpusMean,
   activeFormat,
   onFormatClick,
+  ssimTooltip,
 }: {
   readonly docs: readonly ParityDocument[];
   readonly corpusMean: number | null;
   readonly activeFormat: FormatKey;
   readonly onFormatClick: (f: FormatKey) => void;
+  readonly ssimTooltip?: string;
 }) {
   const { t } = useTranslation();
   const [hoveredFormat, setHoveredFormat] = useState<Exclude<FormatKey, 'all'> | null>(null);
@@ -173,7 +184,20 @@ export function ParityDistributionChart({
     >
       <figcaption className={styles.distHeader}>
         <div className={styles.distHeadingGroup}>
-          <span className={styles.distTitle}>{t('status.chart.title')}</span>
+          <span className={styles.distTitle}>
+            {(() => {
+              const title = t('status.chart.title');
+              const idx = ssimTooltip ? title.indexOf('SSIM') : -1;
+              if (idx < 0 || !ssimTooltip) return title;
+              return (
+                <>
+                  {title.slice(0, idx)}
+                  <GlossaryTerm label="SSIM" definition={ssimTooltip} />
+                  {title.slice(idx + 4)}
+                </>
+              );
+            })()}
+          </span>
           <span className={styles.distLegend} aria-hidden="true">
             <span className={styles.distLegendItem}>
               <span className={styles.distLegendTick} />

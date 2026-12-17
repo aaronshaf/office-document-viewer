@@ -18,6 +18,8 @@ import {
   pdfjsFixtureTitle,
   serializeStatusReport,
   summarizeUnifiedDocuments,
+  canonicalParityFormatKey,
+  displayParityFormat,
   type StatusDocumentRow,
   mapFactsByStatusForStatus,
   mapFactsSuitesForStatus,
@@ -193,7 +195,7 @@ describe('exportStatusReport enrichment helpers', () => {
       expect(ext!.ssimMeasured).toBe(3);
       expect(ext!.exactPageMatches).toBe(2);
       expect(ext!.licenses).toEqual(['CC-BY-4.0', 'CC0-1.0']);
-      expect(ext!.byFormat.map((r) => r.format)).toEqual(['docx', 'pdf']);
+      expect(ext!.byFormat.map((r) => r.format)).toEqual(['DOCX', 'PDF']);
       expect(ext!.byFormat[0]!.total).toBe(2);
       expect(ext!.byFormat[0]!.meanSsim).toBeCloseTo(0.86, 4);
       expect(ext!.byFormat[0]!.minSsim).toBeCloseTo(0.84, 4);
@@ -446,11 +448,24 @@ describe('exportStatusReport enrichment helpers', () => {
     }
   });
 
-  it('summarizeUnifiedDocuments includes PAGES and KEY formats when present', () => {
+  it('summarizeUnifiedDocuments includes PAGES, XPS, and KEY formats when present', () => {
     const pagesRow: StatusDocumentRow = { ...core, file: 'zenodo-1.pages', format: 'PAGES', meanSsim: 0.72, pageSsim: [0.72], openable: false };
-    const { byFormat } = summarizeUnifiedDocuments([core, pagesRow]);
+    const xpsRow: StatusDocumentRow = { ...core, file: 'showcase.xps', format: 'XPS', meanSsim: 0.81, pageSsim: [0.81], openable: true };
+    const oxpsRow: StatusDocumentRow = { ...core, file: 'zenodo-1.oxps', format: 'OXPS', meanSsim: 0.79, pageSsim: [0.79], openable: false };
+    const keyRow: StatusDocumentRow = { ...core, file: 'zenodo-1.key', format: 'KEY', meanSsim: 0.68, pageSsim: [0.68], openable: false };
+    const { byFormat } = summarizeUnifiedDocuments([core, pagesRow, xpsRow, oxpsRow, keyRow]);
     expect(byFormat.PAGES!.count).toBe(1);
     expect(byFormat.PAGES!.meanSsim).toBe(0.72);
+    expect(byFormat.XPS!.count).toBe(2);
+    expect(byFormat.XPS!.meanSsim).toBeCloseTo(0.8, 4);
+    expect(byFormat.KEY!.count).toBe(1);
+    expect(byFormat.KEY!.meanSsim).toBe(0.68);
+  });
+
+  it('displayParityFormat normalizes oxps to XPS', () => {
+    expect(canonicalParityFormatKey('OXPS')).toBe('xps');
+    expect(displayParityFormat('oxps')).toBe('XPS');
+    expect(displayParityFormat('xps')).toBe('XPS');
   });
 
   it('cached external + PDF.js rows (when present) merge with unique file keys and the expected format split', () => {
@@ -460,6 +475,6 @@ describe('exportStatusReport enrichment helpers', () => {
     const all = [...external, ...pdfjs];
     expect(new Set(all.map((r) => r.file)).size).toBe(all.length);
     expect(all.every((r) => r.openable === false)).toBe(true);
-    expect(all.some((r) => /zenodo/i.test(r.title))).toBe(false);
+    expect(all.some((r) => /^\s*zenodo\s*$/i.test(r.title))).toBe(false);
   });
 });

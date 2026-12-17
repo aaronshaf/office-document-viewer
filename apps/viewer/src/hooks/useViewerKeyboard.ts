@@ -6,10 +6,8 @@ import type { ReadAloudApi } from '../components/StructureView';
 import { findNextStructuralTarget, resolveReaderNavKey } from '../lib/readerNav';
 import {
   DEFAULT_ZOOM,
-  MAX_ZOOM,
-  MIN_ZOOM,
-  ZOOM_STEPS,
   readerNavMessages,
+  stepZoomValue,
   type DocumentMenuId,
   type XrefPreview,
 } from '../components/viewer/viewerHelpers';
@@ -292,24 +290,11 @@ export function useViewerKeyboard({
           return;
         }
 
-        if (event.key === '-' || event.key === '+') {
+        if (event.key === '-' || event.key === '+' || event.key === '=') {
           event.preventDefault();
-          if (event.key === '-') {
-            const next = [...ZOOM_STEPS].reverse().find((step) => step < zoom) ?? MIN_ZOOM;
-            setFitToWidth(false);
-            setManualZoom(next);
-          } else {
-            const next = ZOOM_STEPS.find((step) => step > zoom) ?? MAX_ZOOM;
-            setFitToWidth(false);
-            setManualZoom(next);
-          }
-          return;
-        }
-        if (event.key === '=') {
-          event.preventDefault();
-          const next = ZOOM_STEPS.find((step) => step > zoom) ?? MAX_ZOOM;
+          const direction = event.key === '-' ? -1 : 1;
           setFitToWidth(false);
-          setManualZoom(next);
+          setManualZoom(stepZoomValue(zoom, direction));
           return;
         }
         if (event.key === '0') {

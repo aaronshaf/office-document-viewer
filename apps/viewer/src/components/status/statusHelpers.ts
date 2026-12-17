@@ -9,7 +9,7 @@ import styles from '../StatusPage.module.css';
 
 export const OFFICE_FORMAT_FACTS_REPO_URL = 'https://github.com/aaronshaf/office-format-facts';
 
-export const FORMATS = ['all', 'docx', 'odt', 'pages', 'pdf', 'pptx', 'odp', 'key'] as const;
+export const FORMATS = ['all', 'docx', 'odt', 'pages', 'pdf', 'xps', 'pptx', 'odp', 'key'] as const;
 export type FormatKey = (typeof FORMATS)[number];
 
 export const VISUAL_SORT_COLS = new Set<StatusSortCol>(['title', 'pages', 'ssim']);

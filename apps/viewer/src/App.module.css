@@ -2337,6 +2337,33 @@
   }
 }
 
+/*
+ * Phones: the slide stage keeps only a sliver of side padding so a Fit-to-Width slide uses the screen
+ * (the renderer's default is 1.5rem per side, 48px wasted on a 390px phone). The fit zoom reserves the
+ * matching horizontal slack in computeSmartFitZoom (viewerHelpers.ts), so the zoomed frame never overflows.
+ */
+@media (max-width: 768px) {
+  .stage :global(.odv-slide-stage) {
+    padding: 12px 8px 64px;
+    gap: 16px;
+  }
+
+  /* Fit-to-Width frames are sized by their content, then clamped to the workspace so zoom never widens the page. */
+  .workspace[data-fit-width='true'] .zoomFrame {
+    width: max-content;
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  /* Reader text wraps: code blocks, wide tables and display math scroll inside their own box, never the page. */
+  .workspace[data-render-mode='reflow'] .stage :global(pre),
+  .workspace[data-render-mode='reflow'] .stage :global(.odv-code-block) {
+    max-width: 100%;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
 /* ---------- Minimalist bottom status bar ---------- */
 
 .statusBar {

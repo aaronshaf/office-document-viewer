@@ -54,4 +54,26 @@ describe('ParityDistributionChart statistics', () => {
     expect(docx.pageMatches).toBe(1);
     expect(docx.mean).toBeCloseTo(0.6, 6);
   });
+
+  it('buckets all eight chart formats and folds OXPS into XPS', () => {
+    const rows = computeFormatDistributions([
+      doc('DOCX', 0.8),
+      doc('ODT', 0.75),
+      doc('PAGES', 0.7),
+      doc('PDF', 0.95),
+      doc('XPS', 0.88),
+      doc('OXPS', 0.82),
+      doc('PPTX', 0.77),
+      doc('ODP', 0.76),
+      doc('KEY', 0.74),
+    ]);
+
+    expect(rows.map((r) => r.format).sort()).toEqual(
+      ['docx', 'key', 'odp', 'odt', 'pages', 'pdf', 'pptx', 'xps'].sort(),
+    );
+    const xps = rows.find((r) => r.format === 'xps')!;
+    expect(xps.total).toBe(2);
+    expect(xps.measured).toBe(2);
+    expect(xps.mean).toBeCloseTo(0.85, 6);
+  });
 });

@@ -9,7 +9,6 @@ import { A11yDistributionChart } from './status/A11yDistributionChart';
 import { ParityDistributionChart } from './status/ParityDistributionChart';
 import { RealPdfA11yCard } from './status/RealPdfA11yCard';
 import { SpecFactsSection } from './status/SpecFactsSection';
-import { VisualSummaryBar } from './status/StatusSummaryBar';
 import {
   OFFICE_FORMAT_FACTS_REPO_URL,
   TERM_KEYS,
@@ -139,7 +138,6 @@ export function StatusPage() {
     [report],
   );
 
-  const favicon = `${import.meta.env.BASE_URL}favicon.svg`;
   const visualCount = docs.length;
   const a11yBench = report?.pdfA11yBenchmark;
   const a11yCount =
@@ -179,20 +177,34 @@ export function StatusPage() {
 
   return (
     <div className={styles.page}>
-      <header className={styles.topbar}>
-        <Link className={styles.brand} to="/">
-          <img src={favicon} alt="" width={20} height={20} />
-          <span>Office Document Viewer</span>
-        </Link>
-        <div className={styles.headerActions}>
-          <LanguageSelector />
-          <Link className={styles.backLink} to="/">
-            {t('status.backToViewer')}
+      <header className={styles.header}>
+        <div className={styles.topbar}>
+          <Link className={styles.brand} to="/">
+            <span className={styles.brandMark} aria-hidden="true">
+              <svg width="24" height="24" viewBox="0 0 32 32" fill="none">
+                <path
+                  d="M5 5.5A3.5 3.5 0 0 1 8.5 2H17v8.5A4.5 4.5 0 0 0 21.5 15H27v11.5a3.5 3.5 0 0 1-3.5 3.5h-15A3.5 3.5 0 0 1 5 26.5v-21Z"
+                  fill="#2563eb"
+                />
+                <path
+                  d="M20.25 2.75a.75.75 0 0 1 1.28-.53l5.75 5.75a.75.75 0 0 1-.53 1.28H22a1.75 1.75 0 0 1-1.75-1.75V2.75Z"
+                  fill="#60a5fa"
+                />
+              </svg>
+            </span>
+            <span className={styles.brandName}>Office Document Viewer</span>
           </Link>
+          <div className={styles.headerActions}>
+            <LanguageSelector />
+            <Link className={styles.backLink} to="/">
+              {t('status.backToViewer')}
+            </Link>
+          </div>
         </div>
       </header>
 
-      <main>
+      <div className={styles.content}>
+        <main>
         <h1 className={styles.title}>{t('status.title')}</h1>
 
         <div
@@ -236,7 +248,6 @@ export function StatusPage() {
           aria-labelledby="tab-visual"
           hidden={tab !== 'visual'}
         >
-          <VisualSummaryBar report={report} term={term} />
           {loadError !== null && (
             <p role="alert" className={styles.empty}>
               {t('status.loadError', { error: loadError })}
@@ -247,6 +258,7 @@ export function StatusPage() {
             corpusMean={report?.summary.meanSsim ?? null}
             activeFormat={format}
             onFormatClick={onFormatClick}
+            ssimTooltip={term('ssim')}
           />
           <WasmIslandsSection islands={report?.wasmIslands} />
           <SpecFactsSection facts={report?.facts} term={term} />
@@ -305,6 +317,7 @@ export function StatusPage() {
           </a>
         </span>
       </footer>
+      </div>
     </div>
   );
 }

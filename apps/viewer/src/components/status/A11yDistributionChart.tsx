@@ -65,7 +65,7 @@ export function computeA11yMetricDistributions(
     if (a.measured === 0 && b.measured === 0) return 0;
     if (a.measured === 0) return 1;
     if (b.measured === 0) return -1;
-    return a.mean - b.mean;
+    return b.mean - a.mean;
   });
 }
 

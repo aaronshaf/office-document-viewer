@@ -8,7 +8,7 @@
  *
  * Usage:
  *   bun tools/validation/src/corpus/runExternalParity.ts [options]
- *     --format <docx|odt|pdf|pptx|odp>  Filter by format (repeatable or comma-separated)
+ *     --format <docx|odt|pdf|pptx|odp|pages|key|xps>  Filter by format (repeatable or comma-separated)
  *     --filter <substring>              Case-insensitive match on entry id or title
  *     --limit <N>                       Audit at most N cached dissertations
  *     --visual                          Also run LibreOffice/Poppler vs ODV Chromium SSIM

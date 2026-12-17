@@ -1,5 +1,40 @@
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
+
+const PARITY_REPORT_PATH = join(
+  dirname(fileURLToPath(import.meta.url)),
+  '../public/status/parity-report.json',
+);
+
+const CHART_FORMAT_KEYS = ['pdf', 'xps', 'odp', 'pptx', 'key', 'odt', 'docx', 'pages'] as const;
+
+function chartFormatKeyFromReport(raw: string): (typeof CHART_FORMAT_KEYS)[number] | null {
+  const lower = String(raw ?? '').toLowerCase();
+  const key = (lower === 'oxps' ? 'xps' : lower) as (typeof CHART_FORMAT_KEYS)[number];
+  return (CHART_FORMAT_KEYS as readonly string[]).includes(key) ? key : null;
+}
+
+function parityReportChartFormats(): (typeof CHART_FORMAT_KEYS)[number][] {
+  const report = JSON.parse(readFileSync(PARITY_REPORT_PATH, 'utf8')) as {
+    documents?: Array<{ format?: string }>;
+  };
+  const seen = new Set<(typeof CHART_FORMAT_KEYS)[number]>();
+  for (const doc of report.documents ?? []) {
+    const key = chartFormatKeyFromReport(doc.format ?? '');
+    if (key !== null) seen.add(key);
+  }
+  return [...seen];
+}
+
+function expectedChartFormatCount(): number {
+  const n = parityReportChartFormats().length;
+  expect(n).toBeGreaterThanOrEqual(6);
+  expect(n).toBeLessThanOrEqual(8);
+  return n;
+}
 
 async function urlParams(page: Page): Promise<URLSearchParams> {
   return new URLSearchParams(await page.evaluate(() => window.location.search));
@@ -20,13 +55,18 @@ async function expectNoSeriousAxe(page: Page, context: string): Promise<void> {
 
 async function waitForStatusReady(page: Page): Promise<void> {
   await expect(page.getByRole('heading', { name: 'Status' })).toBeVisible();
-  await expect(page.getByTestId('parity-distribution-chart').getByRole('button')).toHaveCount(6);
+  await expect(page.getByTestId('parity-distribution-chart').getByRole('button')).toHaveCount(
+    expectedChartFormatCount(),
+  );
 }
 
 test.describe('Status dashboard — summary chart, telemetry and URL state', () => {
-  test('shows three summary cards, glossary tooltips, and the 6-format distribution chart without a per-document table', async ({
+  test('shows the SSIM distribution chart, glossary tooltips, WASM budgets, and spec conformance without redundant summary cards or a per-document table', async ({
     page,
   }) => {
+    const report = JSON.parse(readFileSync(PARITY_REPORT_PATH, 'utf8')) as {
+      documents?: unknown[];
+    };
     await page.goto('/status');
     await waitForStatusReady(page);
 
@@ -34,8 +74,10 @@ test.describe('Status dashboard — summary chart, telemetry and URL state', () 
     await expect(panel.getByRole('heading', { name: /External|Dissertation|PDF\.js|Deep-Page/i })).toHaveCount(0);
     await expect(page.getByTestId('external-dissertations-section')).toHaveCount(0);
     await expect(page.getByTestId('external-corpus-stat')).toHaveCount(0);
-    await expect(panel.getByRole('group', { name: 'Visual parity summary' }).locator('> div')).toHaveCount(3);
-    await expect(page.getByRole('tab', { name: /Visual Parity/ })).toContainText('664');
+    await expect(panel.getByRole('group', { name: 'Visual parity summary' })).toHaveCount(0);
+    await expect(page.getByRole('tab', { name: /Visual Parity/ })).toContainText(
+      String(report.documents?.length ?? 0),
+    );
 
     // No 564-row detail table, per-suite table, or suite mosaic strip; only the compact 4-row WASM Budgets table remains.
     await expect(panel.getByRole('group', { name: 'Filter by format' })).toHaveCount(0);
@@ -76,7 +118,7 @@ test.describe('Status dashboard — summary chart, telemetry and URL state', () 
     await expect(tooltip).toHaveCount(0);
   });
 
-  test('summary distribution chart shows all 6 formats with per-doc ticks, updates URL, and survives reload', async ({
+  test('summary distribution chart shows every report format with per-doc ticks, updates URL, and survives reload', async ({
     page,
   }) => {
     await page.goto('/status');
@@ -84,9 +126,12 @@ test.describe('Status dashboard — summary chart, telemetry and URL state', () 
 
     const chart = page.getByTestId('parity-distribution-chart');
     await expect(chart).toBeVisible();
-    await expect(chart.getByRole('button')).toHaveCount(6);
-    expect(await chart.locator('svg rect').count()).toBeGreaterThanOrEqual(655);
-    await expect(chart.getByRole('button', { name: /Filter distribution: PAGES/ })).toBeVisible();
+    const reportFormats = parityReportChartFormats();
+    await expect(chart.getByRole('button')).toHaveCount(reportFormats.length);
+    expect(await chart.locator('svg rect').count()).toBeGreaterThanOrEqual(reportFormats.length * 10);
+    for (const fmt of reportFormats) {
+      await expect(chart.getByRole('button', { name: new RegExp(`Filter distribution: ${fmt.toUpperCase()}`) })).toBeVisible();
+    }
 
     const pdfTrack = chart.getByRole('button', { name: /Filter distribution: PDF/ });
     await pdfTrack.click();

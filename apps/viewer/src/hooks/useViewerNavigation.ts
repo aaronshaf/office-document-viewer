@@ -22,9 +22,6 @@ import {
 import type { StructureJumpOptions } from '../components/StructureView';
 import {
   DEFAULT_ZOOM,
-  DOCUMENT_FIT_RESERVE_PX,
-  MOBILE_DOCUMENT_FIT_EXTRA_PX,
-  PRESENTATION_FIT_RESERVE_PX,
   STRUCTURE_JUMP_HIGHLIGHT_MS,
   STRUCTURE_JUMP_MAX_FRAMES,
   VIEW_SYNC_CHANGE_DEBOUNCE_MS,
@@ -33,6 +30,7 @@ import {
   focusRenderedElement,
   initialFitToWidth,
   initialManualZoom,
+  computeSmartFitZoom,
   initialRenderMode,
   isMobileViewport,
   slideNumberOf,
@@ -65,37 +63,12 @@ export interface UseViewerNavigationOptions {
   readonly announceViewer: (message: string) => void;
 }
 
-function computeFitZoomForWidth(doc: OfficeDocumentIR, workspaceWidth: number): number {
-  if (workspaceWidth <= 0) {
-    return DEFAULT_ZOOM;
-  }
-  const widthPt =
-    doc.kind === 'presentation'
-      ? doc.slideWidthPt
-      : doc.kind === 'pdf'
-        ? Math.max(1, ...doc.pages.map((page) => page.widthPt))
-        : Math.max(612, ...doc.sections.map((section) => section.pageSetup.widthPt));
-  const targetWidthPx = Math.max(1, widthPt * (96 / 72));
-  const isMobileFit = workspaceWidth <= 768;
-  const reservePx =
-    doc.kind === 'presentation'
-      ? isMobileFit
-        ? 24
-        : PRESENTATION_FIT_RESERVE_PX
-      : isMobileFit
-        ? MOBILE_DOCUMENT_FIT_EXTRA_PX
-        : DOCUMENT_FIT_RESERVE_PX;
-  const slackPx = isMobileFit && doc.kind !== 'presentation' ? MOBILE_DOCUMENT_FIT_EXTRA_PX : 0;
-  const raw = Math.floor(((workspaceWidth - reservePx - slackPx) / targetWidthPx) * 100);
-  // Shrink to fit narrow viewports, but default to 100% when there is room rather than upscaling.
-  return Math.max(28, Math.min(DEFAULT_ZOOM, raw));
-}
-
+/** Fit-to-Width zoom for the window at first paint, before the workspace is measured. */
 function computeInitialFitZoom(doc: OfficeDocumentIR): number {
   if (typeof window === 'undefined' || window.innerWidth <= 0) {
     return DEFAULT_ZOOM;
   }
-  return computeFitZoomForWidth(doc, window.innerWidth);
+  return computeSmartFitZoom(doc, window.innerWidth, Math.max(400, window.innerHeight - 64));
 }
 
 function initialPageTelemetry(
@@ -327,7 +300,7 @@ export function useViewerNavigation({
       if (workspaceWidth <= 0) {
         return;
       }
-      const next = computeFitZoomForWidth(doc, workspaceWidth);
+      const next = computeSmartFitZoom(doc, workspaceWidth, workspace.clientHeight);
       setFitZoom((prev) => (prev === next ? prev : next));
     };
 
@@ -665,7 +638,7 @@ export function useViewerNavigation({
       return;
     }
     if (effectiveFitToWidth && workspace.clientWidth > 0) {
-      const exactFit = computeFitZoomForWidth(doc, workspace.clientWidth);
+      const exactFit = computeSmartFitZoom(doc, workspace.clientWidth, workspace.clientHeight);
       if (fitZoom !== exactFit) {
         // Wait for the synchronous pre-paint re-render with exactFit before measuring scrollHeight.
         return;
