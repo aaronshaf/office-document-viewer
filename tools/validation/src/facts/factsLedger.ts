@@ -936,6 +936,14 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
       'Set-level roll-up. OPC content types, a15 signatureLine parsing, and OLE embedded packages are partially inspected; InfoPath customXsn/DIP, ActiveX persistence, macro fraction types, and enforcement of digital signatures are not implemented.',
   },
   // --- Upstream a02b60b (Waves 27–38). Set-level roll-ups. ---
+  'pml-pptx-media-structure-example.json': {
+    ownerFiles: [`${PPTX}/index.ts`, `${OOXML}/presentationShows.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'Set-level roll-up (upstream 2d08465, MS-PPTX §3.2). Video-on-picture poster frames and videoFile/p14:media links are parsed; trim, fade, bookmarks and show-event playback are not implemented.',
+  },
   'ecma-customxml-schema-library.json': {
     ownerFiles: [`${DOCX}/bibliography.ts`, `${DOCX}/index.ts`],
     verificationKind: 'safe-ignore',

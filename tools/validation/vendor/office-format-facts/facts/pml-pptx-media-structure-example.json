@@ -1,0 +1,251 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "pml-pptx-media-structure-example",
+  "facts": [
+    {
+      "id": "pml.pptxMediaEx.chapterRole",
+      "kind": "content-model",
+      "subject": ["MS-PPTX §3.2", "structure examples"],
+      "value": "Clause 3.2 walks through an embedded video on a picture shape, pairing the ISO video relationship on the shape with a 2010 media extension that records trim, fade-in, and bookmark metadata.",
+      "viewer_relevance": "Use the worked picture subtree to validate relationship wiring before reading the full media complex type in clause 2.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§3.2 Media" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxMediaEx.picHost",
+      "kind": "packaging",
+      "subject": ["pic", "nvPicPr", "nvPr"],
+      "value": "The sample roots on a picture element and nests non-visual properties under nvPicPr, placing both the ISO video hook and the extension block inside nvPr beneath the shape locks.",
+      "viewer_relevance": "When scanning slide spTree content, locate media extensions on picture nvPr nodes, not on group or connector shapes unless explicitly authored there.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§3.2 Media" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxMediaEx.elidedSections",
+      "kind": "behavior",
+      "subject": ["structure examples"],
+      "value": "Chapter 3 examples omit unrelated picture and slide children and mark gaps with an ellipsis placeholder so readers focus on the media subtree only.",
+      "viewer_relevance": "Do not treat ellipsis placeholders as required nodes when building a validating parser for real packages.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§3 Structure Examples" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxMediaEx.shapeIdentity",
+      "kind": "attributes",
+      "subject": ["cNvPr", "id", "name"],
+      "value": {
+        "id": "numeric shape identifier used elsewhere in slideshow scripting (sample value 4)",
+        "name": "human-readable label tied to the packaged media filename (sample video1.wmv)"
+      },
+      "viewer_relevance": "Match show-event objId attributes and user-visible names back to cNvPr on the hosting picture.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§3.2 Media" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxMediaEx.aspectLock",
+      "kind": "attributes",
+      "subject": ["picLocks", "noChangeAspect"],
+      "value": "The picture locks record noChangeAspect equal to 1 so layout edits cannot distort the video frame aspect ratio on the slide canvas.",
+      "viewer_relevance": "Preserve aspect when resizing picture frames that host linked or embedded video.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§3.2 Media" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxMediaEx.isoVideoLink",
+      "kind": "packaging",
+      "subject": ["videoFile", "r:link"],
+      "value": "An ISO-namespace videoFile child on nvPr carries r:link pointing at the primary video relationship (sample rId1) that supplies the bytes played during slideshow.",
+      "viewer_relevance": "Resolve the link relationship before rendering; the extension block does not replace the ISO video hook.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§3.2 Media" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxMediaEx.extShell",
+      "kind": "content-model",
+      "subject": ["extLst", "ext"],
+      "value": {
+        "host": "nvPr extLst on the picture",
+        "ext_uri": "{DAA4B4D4-6D71-4841-9C94-3DE7FCFB9230}",
+        "payload": "2010 media element subtree with trim, fade, and bookmark children"
+      },
+      "viewer_relevance": "Dispatch unknown ext URIs by token; only parse p14 media children when the well-known media extension URI is present.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§3.2 Media, §2.3.1.18 media" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxMediaEx.mediaEmbedRel",
+      "kind": "packaging",
+      "subject": ["p14:media", "r:embed"],
+      "value": "The extension media element uses r:embed (sample rId2) to locate a separate Media part that stores trim, fade, and bookmark authoring state distinct from the raw video bytes relationship.",
+      "viewer_relevance": "Follow embed for extension metadata; follow videoFile link for playback source unless the package maps both to coordinated targets.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§3.2 Media, §2.3.1.18 media" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxMediaEx.embedVsLinkSplit",
+      "kind": "behavior",
+      "subject": ["videoFile", "p14:media", "relationships"],
+      "value": "The example deliberately uses link on videoFile and embed on media so readers can distinguish the ISO playback hook from the Office 2010 media part that serializes editing chrome.",
+      "viewer_relevance": "Do not assume one relationship satisfies both roles; read both when present on the same nvPr.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§3.2 Media" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxMediaEx.trimWindow",
+      "kind": "attributes",
+      "subject": ["p14:trim", "st", "end"],
+      "value": {
+        "st": "offset from the start of the source video where playback begins (sample about 18.374 seconds)",
+        "end": "offset from the end of the source video where playback stops (sample about 29.597 seconds from the tail)",
+        "effect": "only frames inside the trimmed window play during slideshow"
+      },
+      "viewer_relevance": "Apply trim before fade and bookmark scheduling so all timeline math uses the clipped segment.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§3.2 Media, §2.3.1.18 media" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxMediaEx.trimUnits",
+      "kind": "behavior",
+      "subject": ["trim", "time offset"],
+      "value": "Trim attributes use the same universal time-offset simple type as other 2010 media timing fields, expressed as high-precision decimal milliseconds in the sample literals.",
+      "viewer_relevance": "Parse st and end as continuous media timelines, not frame indices.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.3.1.18 media" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxMediaEx.fadeIn",
+      "kind": "attributes",
+      "subject": ["p14:fade", "in"],
+      "value": "The fade child sets in to 1000 so the trimmed clip fades in over one second of playback time after the slide starts the media.",
+      "viewer_relevance": "Combine fade-in with trim so audible and visible ramps begin only after the effective start offset.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§3.2 Media" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxMediaEx.bookmarkList",
+      "kind": "content-model",
+      "subject": ["p14:bmkLst", "p14:bmk"],
+      "value": "A bookmark list wraps one or more bookmark elements; the sample defines a single named cue used to jump within the trimmed segment.",
+      "viewer_relevance": "Expose bookmarks to navigation UI and to slideshow seek events that reference media timelines.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§3.2 Media" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxMediaEx.bookmarkTiming",
+      "kind": "attributes",
+      "subject": ["p14:bmk", "name", "time"],
+      "value": {
+        "name": "stable bookmark label (sample Bookmark 1)",
+        "time": "offset from the start of the source media to the cue point (sample about 53.703 seconds)"
+      },
+      "viewer_relevance": "Seek operations and laser-pointer scripts can target bookmark time without re-encoding the video.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§3.2 Media" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxMediaEx.mediaPartRole",
+      "kind": "content-model",
+      "subject": ["Media part", "clause 2.3.1.18"],
+      "value": "The normative media complex type in clause 2 defines trim, fade, bookmarks, and related children; the §3.2 markup shows how those children appear when embedded through nvPr extLst on a slide picture.",
+      "viewer_relevance": "Validate slide-inline ext payloads against the same semantic rules as standalone media parts resolved through r:embed.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§3.2 Media, §2.3.1.18 media" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxMediaEx.distinctFromCatalog",
+      "kind": "behavior",
+      "subject": ["structure examples"],
+      "value": "Clause 3.2 is a single embedded-video walkthrough; the broader inventory of transition and media extensions lives in clause 2 (see also fact set pml-pptx-transitions-media-extensions).",
+      "viewer_relevance": "Use §3.2 for integration testing one picture; use clause 2 tables when building exhaustive validators.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§3.2 Media, §3 Structure Examples" }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "pml.pptxMediaEx.prefixBindings",
+      "kind": "packaging",
+      "subject": ["namespaces", "qualified names"],
+      "value": {
+        "p": "presentation main for pic and nvPicPr containers",
+        "a": "drawing main for cNvPr, picLocks, and videoFile",
+        "p14": "2010 PowerPoint main for media, trim, fade, and bookmark elements",
+        "r": "relationships attributes on videoFile and media"
+      },
+      "viewer_relevance": "Resolve prefixes from ancestor xmlns declarations on the picture or slide root before interpreting qualified media children.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§3.2 Media" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxMediaEx.emptyBookmarkList",
+      "kind": "content-model",
+      "subject": ["p14:bmkLst"],
+      "value": "An empty bookmark list element is valid on media parts used only for playback control elsewhere; §3.4 reuses the same ext URI with bmkLst present but childless.",
+      "viewer_relevance": "Do not require bookmarks on every media extension; distinguish empty lists from omitted fade or trim siblings.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§3.4 Slide Show, §3.2 Media" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxMediaEx.slideshowInteraction",
+      "kind": "behavior",
+      "subject": ["media", "show events"],
+      "value": "Clause 3.4 pairs the same video picture with showEvtLst play, pause, seek, resume, and stop events timed against slideshow clock; §3.2 authors the static trim, fade, and bookmark metadata those events manipulate.",
+      "viewer_relevance": "Keep cNvPr id stable between §3.2-style markup and timed show-event scripts on the same slide.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§3.2 Media, §3.4 Slide Show" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxMediaEx.viewerChecklist",
+      "kind": "behavior",
+      "subject": ["embedded video rendering"],
+      "value": [
+        "Resolve picture nvPr and read videoFile link relationship for source bytes",
+        "Locate media ext URI and follow media embed relationship for trim, fade, and bookmarks",
+        "Apply trim window before scheduling fade-in",
+        "Expose bookmark name and time for seek and animation triggers",
+        "Honor picLocks aspect constraints when layout changes"
+      ],
+      "viewer_relevance": "Minimal integration order for reproducing the §3.2 embedded video scenario during slideshow.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§3.2 Media" }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}
