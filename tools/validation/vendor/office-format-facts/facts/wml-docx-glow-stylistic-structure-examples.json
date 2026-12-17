@@ -1,0 +1,256 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "wml-docx-glow-stylistic-structure-examples",
+  "facts": [
+    {
+      "id": "wml.docxGlowStyEx.chapterRole",
+      "kind": "content-model",
+      "subject": ["MS-DOCX §3", "structure examples"],
+      "value": "Clause 3 pairs compact Main Document Part samples with explanations for Word 2010 extension run properties, showing how markup-compatibility Ignorable keeps ISO-oriented consumers stable while w14 children decorate text.",
+      "viewer_relevance": "Treat §3 as end-to-end wiring diagrams: validate namespace declarations, Ignorable tokens, and rPr children together before diving into clause 2 schema details.",
+      "provenance": [
+        { "spec": "MS-DOCX", "ref": "§3 Structure Examples" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.docxGlowStyEx.glowSampleScope",
+      "kind": "content-model",
+      "subject": ["MS-DOCX §3.1", "glowing text"],
+      "value": "§3.1 embeds a single-body Main Document Part where one run applies an outer glow and a following run holds plain trailing text separated by preserved whitespace.",
+      "viewer_relevance": "When testing glow, parse the full document root (not an isolated fragment) so namespace and Ignorable declarations match the worked sample.",
+      "provenance": [
+        { "spec": "MS-DOCX", "ref": "§3.1 Glowing Text" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.docxGlowStyEx.glowParentChain",
+      "kind": "content-model",
+      "subject": ["w14:glow", "w:rPr", "w:r"],
+      "value": "The glow extension sits under run properties on the decorated run; only that run receives the effect while sibling runs in the same paragraph stay unstyled unless they repeat the same rPr block.",
+      "viewer_relevance": "Apply glow per run boundary: splitting text into multiple runs is how mixed styled and plain spans are represented in the example.",
+      "provenance": [
+        { "spec": "MS-DOCX", "ref": "§3.1 Glowing Text, §2.2.1 r Extensions" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.docxGlowStyEx.glowRadiusSample",
+      "kind": "attribute",
+      "subject": ["w14:glow", "rad"],
+      "value": {
+        "attribute": "rad on glow",
+        "sample": 228600,
+        "units": "DrawingML positive coordinate (EMU) radius governing how far the halo extends beyond glyph edges"
+      },
+      "viewer_relevance": "Map rad through the same EMU-to-pixel scaling used for DrawingML effects elsewhere; zero or absence means no glow in normative types.",
+      "provenance": [
+        { "spec": "MS-DOCX", "ref": "§3.1 Glowing Text, §2.6.1.16 glow, §2.6.3.6 CT_Glow" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.docxGlowStyEx.glowColorChildren",
+      "kind": "content-model",
+      "subject": ["w14:schemeClr", "w14:alpha", "w14:satMod"],
+      "value": {
+        "container": "glow may carry a scheme color child",
+        "sample_sequence": "schemeClr val accent6, then alpha 60000 and satMod 175000 as scheme-color modifiers",
+        "effect": "tint the outer halo from the sixth accent theme slot with reduced opacity and increased saturation"
+      },
+      "viewer_relevance": "Resolve accent6 through the document theme before compositing the glow color; apply alpha and satMod in theme-color adjustment order.",
+      "provenance": [
+        { "spec": "MS-DOCX", "ref": "§3.1 Glowing Text, §2.6.3.27 CT_SchemeColor" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.docxGlowStyEx.glowIgnorableW14",
+      "kind": "behavior",
+      "subject": ["mc:Ignorable", "w14 prefix"],
+      "value": "The document root lists w14 in Ignorable and declares the Word 2010 main extension namespace so consumers that only understand ISO WordprocessingML can skip glow markup without failing the file.",
+      "viewer_relevance": "If Ignorable omits w14, strict validators may reject the extension; if Ignorable includes w14, ISO-only renderers should ignore glow but still display the literal text.",
+      "provenance": [
+        { "spec": "MS-DOCX", "ref": "§3.1 Glowing Text" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.docxGlowStyEx.glowPlainSiblingRun",
+      "kind": "behavior",
+      "subject": ["w:t", "xml:space"],
+      "value": "A second run with default rPr carries the trailing words; its text node uses preserve spacing so the space before plain text survives round-trip serialization.",
+      "viewer_relevance": "Do not merge the glowing and plain runs when preserving author spacing; xml:space preserve on the plain span is part of the demonstrated layout.",
+      "provenance": [
+        { "spec": "MS-DOCX", "ref": "§3.1 Glowing Text" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.docxGlowStyEx.stylisticSampleScope",
+      "kind": "content-model",
+      "subject": ["MS-DOCX §3.2", "stylistic sets"],
+      "value": "§3.2 shows one run whose rPr enables standard contextual ligatures and turns on two stylistic sets by numeric id inside a single paragraph body.",
+      "viewer_relevance": "Use §3.2 to verify OpenType feature toggles and stylistic-set ids on the same run before cross-checking font capability tables in clause 2.",
+      "provenance": [
+        { "spec": "MS-DOCX", "ref": "§3.2 Stylistic Sets" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.docxGlowStyEx.ligaturesToken",
+      "kind": "attribute",
+      "subject": ["w14:ligatures", "val"],
+      "value": {
+        "sample": "standardContextual",
+        "meaning": "request standard ligature substitutions plus contextual ligatures when the chosen font supports those features"
+      },
+      "viewer_relevance": "Map standardContextual to the corresponding OpenType layout lookups; absence of font support should fall back to unligated glyphs without invalidating the file.",
+      "provenance": [
+        { "spec": "MS-DOCX", "ref": "§3.2 Stylistic Sets, §2.6.1.9 ligatures" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.docxGlowStyEx.stylisticSetsWrapper",
+      "kind": "content-model",
+      "subject": ["w14:stylisticSets", "w14:styleSet"],
+      "value": "stylisticSets is a container; each enabled set is a styleSet child carrying an id attribute rather than repeating separate boolean flags on rPr.",
+      "viewer_relevance": "Iterate styleSet children to build the ss01..ss20 activation mask; unknown ids should be ignored or treated as off depending on product rules.",
+      "provenance": [
+        { "spec": "MS-DOCX", "ref": "§3.2 Stylistic Sets, §2.6.1.12 stylisticSets" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.docxGlowStyEx.stylisticSetIdsSample",
+      "kind": "content-model",
+      "subject": ["w14:styleSet", "id"],
+      "value": {
+        "enabled_ids": [1, 4],
+        "interpretation": "stylistic sets numbered 1 and 4 are active for the sample run, corresponding to font ss01 and ss04 features when supported"
+      },
+      "viewer_relevance": "When only subsets are on, still run shaping once per run: combine ligature settings with the union of enabled stylistic-set features.",
+      "provenance": [
+        { "spec": "MS-DOCX", "ref": "§3.2 Stylistic Sets" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.docxGlowStyEx.stylisticIgnorableW14",
+      "kind": "behavior",
+      "subject": ["mc:Ignorable", "ligatures", "stylisticSets"],
+      "value": "The §3.2 document root also marks w14 Ignorable because ligatures and stylisticSets are extension-namespace children of rPr, mirroring the glow sample compatibility pattern.",
+      "viewer_relevance": "ISO-only viewers should render the literal word without ligature or stylistic-set shaping but must not treat the file as corrupt solely due to w14 typography children.",
+      "provenance": [
+        { "spec": "MS-DOCX", "ref": "§3.2 Stylistic Sets" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.docxGlowStyEx.sharedMainDocumentEnvelope",
+      "kind": "content-model",
+      "subject": ["Main Document Part", "document", "body"],
+      "value": "Both §3 examples wrap content in the standard WordprocessingML document and body elements from ISO Part 1, adding only namespace declarations, Ignorable, and rPr extensions at the root.",
+      "viewer_relevance": "Structure-example validation should reuse normal document-part loaders; extensions are incremental decorations on the ISO envelope.",
+      "provenance": [
+        { "spec": "MS-DOCX", "ref": "§3.1 Glowing Text, §3.2 Stylistic Sets" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.docxGlowStyEx.clause2CrossLink",
+      "kind": "behavior",
+      "subject": ["§2.2.1", "r Extensions"],
+      "value": "Each example points readers to clause 2.2.1 for normative definitions of the same w14 elements; §3 does not introduce new element names beyond what clause 2 already registers.",
+      "viewer_relevance": "When a fact conflicts between §3 narrative and §2 schema, prefer clause 2 complex types and use §3 only for representative attribute values.",
+      "provenance": [
+        { "spec": "MS-DOCX", "ref": "§3.1 Glowing Text, §3.2 Stylistic Sets, §2.2.1 r Extensions" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.docxGlowStyEx.glowVsTypographySplit",
+      "kind": "behavior",
+      "subject": ["effect typography", "OpenType typography"],
+      "value": "Glow is a DrawingML-style outer effect applied after glyph color is chosen, while ligatures and stylistic sets are OpenType layout features applied during shaping; the two example families should not be mixed into one rPr block in the spec samples.",
+      "viewer_relevance": "Implement glow in the paint or effects stage and ligature or stylistic-set toggles in the text shaping stage even if both appear under rPr in XML.",
+      "provenance": [
+        { "spec": "MS-DOCX", "ref": "§3.1 Glowing Text, §3.2 Stylistic Sets" }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "wml.docxGlowStyEx.distinctFromStylesWithEffects",
+      "kind": "behavior",
+      "subject": ["stylesWithEffects", "rPr on run"],
+      "value": "These §3 samples apply extensions directly on an inline run property bag in the story, not via the stylesWithEffects auxiliary part that duplicates latent style definitions for pre-2010 viewers.",
+      "viewer_relevance": "Do not require a stylesWithEffects relationship to render §3.1 or §3.2; they demonstrate direct story markup instead.",
+      "provenance": [
+        { "spec": "MS-DOCX", "ref": "§3.1 Glowing Text, §3.2 Stylistic Sets, §2.1.1 stylesWithEffects" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.docxGlowStyEx.viewerGlowChecklist",
+      "kind": "behavior",
+      "subject": ["glow rendering"],
+      "value": [
+        "Confirm document root declares markup-compatibility and w14 namespaces",
+        "Verify Ignorable includes w14 before parsing glow",
+        "Resolve theme accent6 for schemeClr under glow",
+        "Apply alpha and satMod modifiers to the halo color",
+        "Scale rad from EMU to device units when rasterizing the halo",
+        "Leave sibling runs without glow unless they duplicate rPr"
+      ],
+      "viewer_relevance": "Minimal integration order for reproducing the §3.1 glowing run in a viewer.",
+      "provenance": [
+        { "spec": "MS-DOCX", "ref": "§3.1 Glowing Text" }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "wml.docxGlowStyEx.viewerStylisticChecklist",
+      "kind": "behavior",
+      "subject": ["OpenType shaping"],
+      "value": [
+        "Parse ligatures val token on the decorated run",
+        "Collect enabled styleSet id values under stylisticSets",
+        "Enable matching ssNN features on the font face",
+        "Shape the run once with combined ligature and stylistic-set features",
+        "If features are unsupported, render literal code points without error"
+      ],
+      "viewer_relevance": "Minimal integration order for reproducing the §3.2 Office sample string shaping.",
+      "provenance": [
+        { "spec": "MS-DOCX", "ref": "§3.2 Stylistic Sets" }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "wml.docxGlowStyEx.sampleLiteralStrings",
+      "kind": "content-model",
+      "subject": ["w:t", "sample text"],
+      "value": {
+        "glow_run": "single word demonstrating glow on the first run only",
+        "stylistic_run": "brand-like office product name used to show ligatures and stylistic sets on one token"
+      },
+      "viewer_relevance": "Golden tests can compare shaped output against these short literals without embedding full XML fixtures in the viewer repo.",
+      "provenance": [
+        { "spec": "MS-DOCX", "ref": "§3.1 Glowing Text, §3.2 Stylistic Sets" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.docxGlowStyEx.xsdVsStructureExample",
+      "kind": "behavior",
+      "subject": ["structure examples", "normative schema"],
+      "value": "The samples illustrate representative attribute values and namespace packaging; clause 5 schemas and clause 2 complex types remain authoritative for cardinality, defaults, and additional allowed children beyond what §3 prints.",
+      "viewer_relevance": "Use §3 for regression fixtures and onboarding walkthroughs, not as a substitute for validating against the full MS-DOCX XSD exports.",
+      "provenance": [
+        { "spec": "MS-DOCX", "ref": "§3 Structure Examples, §5 Appendix A Full XML Schemas" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

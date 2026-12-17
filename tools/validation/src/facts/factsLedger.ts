@@ -936,6 +936,14 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
       'Set-level roll-up. OPC content types, a15 signatureLine parsing, and OLE embedded packages are partially inspected; InfoPath customXsn/DIP, ActiveX persistence, macro fraction types, and enforcement of digital signatures are not implemented.',
   },
   // --- Upstream a02b60b (Waves 27–38). Set-level roll-ups. ---
+  'wml-docx-glow-stylistic-structure-examples.json': {
+    ownerFiles: [`${DOCX}/run.ts`, `${DOCX}/wordExtensions.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'Set-level roll-up (upstream 106b1e9, MS-DOCX §3.1-§3.2). w14:glow and w14:stylisticSets elements are tolerated inside rPr; glow rendering and OpenType stylistic-set feature application are not implemented.',
+  },
   'pml-pptx-slide-transition-structure-example.json': {
     ownerFiles: [`${PPTX}/index.ts`, `${OOXML}/presentationShows.ts`, `${OOXML}/mce.ts`],
     verificationKind: 'spec-clause',

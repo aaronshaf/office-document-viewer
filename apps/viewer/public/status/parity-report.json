@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-17T14:38:31.812Z",
+  "generatedAt": "2026-12-17T15:13:21.371Z",
   "dpi": 110,
   "maxPagesMeasuredPerDoc": 2,
   "referenceTools": {
@@ -17,17 +17,17 @@
     "minSsim": 0.1241
   },
   "facts": {
-    "upstreamCommit": "d97233bdb6ae0ef8b85258d33e9fee0041ef8328",
+    "upstreamCommit": "106b1e9e42a6fe9d074676aa480145c2e4baf637",
     "suitesTotal": 51,
     "vectorsPassed": 589,
     "vectorsTotal": 589,
-    "factSetsTotal": 187,
-    "factsMapped": 2838,
-    "factsTotal": 2838,
+    "factSetsTotal": 188,
+    "factsMapped": 2858,
+    "factsTotal": 2858,
     "unmappedFacts": 0,
     "byStatus": {
       "implemented": 1680,
-      "partial": 1033,
+      "partial": 1053,
       "unimplemented": 125
     },
     "suites": [
