@@ -1,0 +1,15 @@
+[project]
+name = "odv-ml"
+version = "0.1.0"
+description = "LightGBM line-role classifier for born-digital PDF accessibility tagging"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "lightgbm>=4.5.0",
+    "numpy>=2.0.0",
+    "optuna>=4.0.0",
+    "scikit-learn>=1.5.0",
+]
+
+[tool.uv]
+package = false

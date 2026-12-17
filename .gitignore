@@ -51,3 +51,8 @@ tools/validation/corpus/*.key
 .DS_Store
 *.log
 .env.local
+
+# Python ML trainer (artifacts live in ~/odv-ml-work)
+tools/validation/ml/.venv/
+tools/validation/ml/__pycache__/
+tools/validation/ml/*.pyc
