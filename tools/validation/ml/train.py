@@ -138,23 +138,25 @@ def oof_probas(
     params: dict[str, Any],
     n_iter: int,
     folds: int,
-) -> np.ndarray:
+) -> tuple[np.ndarray, np.ndarray]:
     """Out-of-fold class probabilities (grouped by document) with the final params and iteration count."""
     from sklearn.model_selection import GroupKFold
 
     docs = np.array([r["doc"] for r in rows])
     out = np.zeros((len(rows), NUM_CLASS), dtype=np.float64)
+    fold_ids = np.zeros(len(rows), dtype=np.int32)
     booster_params = dict(params)
     booster_params["num_leaves"] = min(int(booster_params.get("num_leaves", DEFAULT_NUM_LEAVES)), MAX_NUM_LEAVES)
     booster_params["num_class"] = NUM_CLASS
     booster_params["objective"] = "multiclass"
     booster_params["zero_as_missing"] = False
     w = balanced_sample_weights(y, power=ACTIVE_WEIGHT_POWER)
-    for tr, te in GroupKFold(n_splits=folds).split(x, y, groups=docs):
+    for fi, (tr, te) in enumerate(GroupKFold(n_splits=folds).split(x, y, groups=docs)):
         ds = lgb.Dataset(x[tr], label=y[tr], weight=w[tr], free_raw_data=False)
         b = lgb.train(booster_params, ds, num_boost_round=int(n_iter))
         out[te] = np.asarray(b.predict(x[te]), dtype=np.float64)
-    return out
+        fold_ids[te] = fi
+    return out, fold_ids
 
 
 def hybrid_report(
@@ -689,8 +691,8 @@ def main() -> None:
         tv_x = np.vstack([xs["train"], xs["val"]])
         tv_y = np.concatenate([ys["train"], ys["val"]])
         tv_h = np.concatenate([hs["train"], hs["val"]])
-        tv_proba = oof_probas(tv_rows, tv_x, tv_y, params, n_iter, args.oof_folds)
-        hyb_thr = tune_thresholds(tv_y, tv_h, tv_proba)
+        tv_proba, tv_folds = oof_probas(tv_rows, tv_x, tv_y, params, n_iter, args.oof_folds)
+        hyb_thr = tune_thresholds(tv_y, tv_h, tv_proba, tv_folds)
         tv_oof_macro = per_class_metrics(tv_y, tv_proba.argmax(axis=1))["macroF1"]
         print(f"hybrid thresholds tuned on {args.oof_folds}-fold grouped OOF over train+val ({len(tv_rows)} lines); OOF model macro-F1 {tv_oof_macro:.3f}")
     else:

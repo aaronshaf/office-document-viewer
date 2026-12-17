@@ -7,11 +7,13 @@ Policy (keep byte-for-byte equivalent to `combineRoles` in hybrid.ts):
   * m is a heading class (h1..h6):
       - heuristic is also a heading (levels disagree): model wins iff p >= minProb[m]
       - heuristic is not a heading:                    model wins iff p >= headingOverride
+  * m is a non-heading class and the heuristic IS a heading (demotion):  model wins iff p >= headingDemote
   * m is any other class:                  model wins iff p >= minProb[m]
   * otherwise the heuristic role stands.
 
-Thresholds are tuned on the VAL split (never test) by coordinate ascent on val macro-F1, subject to the
-level-agnostic heading F1 of the hybrid not falling below the heuristic's val heading F1.
+Thresholds are tuned on held-out data (grouped out-of-fold predictions over train+val, or the val split; never
+test) by coordinate ascent on macro-F1 with a penalty whenever the hybrid's level-agnostic heading F1 falls
+below the heuristic's in ANY fold/group.
 """
 
 from __future__ import annotations
@@ -28,7 +30,7 @@ DISABLED = 1.01
 
 
 def default_thresholds() -> dict[str, Any]:
-    return {"minProb": {c: DISABLED for c in CLASSES}, "headingOverride": DISABLED}
+    return {"minProb": {c: DISABLED for c in CLASSES}, "headingOverride": DISABLED, "headingDemote": DISABLED}
 
 
 def combine(heur: np.ndarray, proba: np.ndarray, thr: dict[str, Any]) -> np.ndarray:
@@ -38,6 +40,7 @@ def combine(heur: np.ndarray, proba: np.ndarray, thr: dict[str, Any]) -> np.ndar
     m_head = np.isin(m, HEADING_IDX)
     h_head = np.isin(heur, HEADING_IDX)
     need = np.where(m_head & ~h_head, float(thr["headingOverride"]), min_prob[m])
+    need = np.where(~m_head & h_head, float(thr.get("headingDemote", DISABLED)), need)
     use_model = (m != heur) & (p >= need)
     return np.where(use_model, m, heur)
 
@@ -63,24 +66,36 @@ def _f1_stats(y: np.ndarray, pred: np.ndarray) -> tuple[float, float]:
     return float(np.mean(f1s)) if f1s else 0.0, hf
 
 
-def tune_thresholds(y_val: np.ndarray, heur_val: np.ndarray, proba_val: np.ndarray, sweeps: int = 3) -> dict[str, Any]:
-    """Coordinate ascent on val macro-F1 with a heading-F1 floor equal to the heuristic's val heading F1."""
-    _, floor = _f1_stats(y_val, heur_val)
+def tune_thresholds(
+    y_val: np.ndarray,
+    heur_val: np.ndarray,
+    proba_val: np.ndarray,
+    groups: np.ndarray | None = None,
+    sweeps: int = 3,
+) -> dict[str, Any]:
+    """Coordinate ascent on macro-F1; penalty = summed per-group shortfall of heading F1 vs the heuristic."""
+    if groups is None:
+        groups = np.zeros(len(y_val), dtype=np.int32)
+    gids = np.unique(groups)
+    masks = [groups == g for g in gids]
+    floors = [_f1_stats(y_val[m], heur_val[m])[1] for m in masks]
     thr = default_thresholds()
 
     def score(t: dict[str, Any]) -> float:
-        macro, head = _f1_stats(y_val, combine(heur_val, proba_val, t))
-        penalty = max(0.0, floor - head) * 5.0
-        return macro - penalty
+        pred = combine(heur_val, proba_val, t)
+        macro, _ = _f1_stats(y_val, pred)
+        shortfall = sum(max(0.0, fl - _f1_stats(y_val[m], pred[m])[1]) for m, fl in zip(masks, floors))
+        return macro - 5.0 * shortfall
 
     best = score(thr)
     for _ in range(sweeps):
         changed = False
-        for key in [*CLASSES, "headingOverride"]:
+        for key in [*CLASSES, "headingOverride", "headingDemote"]:
             for g in GRID:
                 cand = {"minProb": dict(thr["minProb"]), "headingOverride": thr["headingOverride"]}
-                if key == "headingOverride":
-                    cand["headingOverride"] = g
+                cand["headingDemote"] = thr["headingDemote"]
+                if key in ("headingOverride", "headingDemote"):
+                    cand[key] = g
                 else:
                     cand["minProb"][key] = g
                 s = score(cand)
@@ -91,4 +106,5 @@ def tune_thresholds(y_val: np.ndarray, heur_val: np.ndarray, proba_val: np.ndarr
     return {
         "minProb": {c: round(float(v), 4) for c, v in thr["minProb"].items()},
         "headingOverride": round(float(thr["headingOverride"]), 4),
+        "headingDemote": round(float(thr["headingDemote"]), 4),
     }

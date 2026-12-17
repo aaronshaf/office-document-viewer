@@ -13,6 +13,7 @@ function probs(top: LineRoleLabel, p: number): number[] {
 const THR: HybridThresholds = {
   minProb: { body: 0.9, h1: 0.6, h2: 0.6, h3: 0.6, list_item: 0.5, artifact: 0.5, code: 0.5 },
   headingOverride: 0.95,
+  headingDemote: 0.9,
 };
 
 describe('combineRoles', () => {
@@ -36,9 +37,11 @@ describe('combineRoles', () => {
     expect(combineRoles('h3', probs('h2', 0.5), THR)).toBe('h3');
   });
 
-  it('can demote a heuristic heading to body only at the body threshold', () => {
+  it('demotes a heuristic heading only at the headingDemote threshold (never when it is absent)', () => {
     expect(combineRoles('h2', probs('body', 0.8), THR)).toBe('h2');
     expect(combineRoles('h2', probs('body', 0.95), THR)).toBe('body');
+    const { headingDemote: _omit, ...noDemote } = THR;
+    expect(combineRoles('h2', probs('body', 0.99), noDemote)).toBe('h2');
   });
 
   it('never overrides to a class with no threshold', () => {
@@ -50,6 +53,9 @@ describe('combineRoles', () => {
       minProb: { h1: 0.5 },
       headingOverride: 0.9,
     });
+    expect(
+      hybridThresholdsFromMeta({ hybrid: { minProb: {}, headingOverride: 0.9, headingDemote: 0.8 } })?.headingDemote,
+    ).toBe(0.8);
     expect(hybridThresholdsFromMeta(undefined)).toBeUndefined();
     expect(hybridThresholdsFromMeta({ hybrid: { minProb: {} } })).toBeUndefined();
   });

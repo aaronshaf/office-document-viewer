@@ -22,6 +22,7 @@ class HybridTests(unittest.TestCase):
         t = default_thresholds()
         t["minProb"].update({"body": 0.9, "h2": 0.6, "h3": 0.6, "list_item": 0.5})
         t["headingOverride"] = 0.95
+        t["headingDemote"] = 0.9
         return t
 
     def run_one(self, heur: str, top: str, p: float) -> str:

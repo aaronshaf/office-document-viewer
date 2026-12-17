@@ -10,6 +10,7 @@
  *    the model wins iff p >= minProb[m].
  *  - m is a heading but the heuristic is not: the model must be highly confident (p >= headingOverride);
  *    a heading the heuristic did not see needs more than agreement-free evidence.
+ *  - m is not a heading but the heuristic is (a demotion): the model wins iff p >= headingDemote.
  *  - m is any other class: the model wins iff p >= minProb[m].
  *  - otherwise the heuristic role stands.
  * A threshold above 1 disables overriding to that class.
@@ -20,6 +21,8 @@ export interface HybridThresholds {
   readonly minProb: Readonly<Partial<Record<LineRoleLabel, number>>>;
   /** Probability needed to introduce a heading where the heuristic found none. */
   readonly headingOverride: number;
+  /** Probability needed to turn a heuristic heading into a non-heading. Defaults to disabled when absent. */
+  readonly headingDemote?: number;
 }
 
 const HEADING_RE = /^h[1-6]$/;
@@ -41,7 +44,8 @@ export function hybridThresholdsFromMeta(meta: { readonly hybrid?: unknown } | u
     const v = (mp as Record<string, unknown>)[label];
     if (typeof v === 'number' && Number.isFinite(v)) minProb[label] = v;
   }
-  return { minProb, headingOverride: ho };
+  const hd = rec['headingDemote'];
+  return { minProb, headingOverride: ho, ...(typeof hd === 'number' && Number.isFinite(hd) ? { headingDemote: hd } : {}) };
 }
 
 /**
@@ -66,9 +70,13 @@ export function combineRoles(
   if (best < 0) return heuristicRole;
   const modelRole = LINE_ROLE_LABELS[best] as LineRoleLabel;
   if (modelRole === heuristicRole) return heuristicRole;
+  const modelHeading = isHeadingRole(modelRole);
+  const heuristicHeading = isHeadingRole(heuristicRole);
   const need =
-    isHeadingRole(modelRole) && !isHeadingRole(heuristicRole)
+    modelHeading && !heuristicHeading
       ? thresholds.headingOverride
-      : (thresholds.minProb[modelRole] ?? Number.POSITIVE_INFINITY);
+      : !modelHeading && heuristicHeading
+        ? (thresholds.headingDemote ?? Number.POSITIVE_INFINITY)
+        : (thresholds.minProb[modelRole] ?? Number.POSITIVE_INFINITY);
   return p >= need ? modelRole : heuristicRole;
 }
