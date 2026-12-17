@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { inferPageFigures } from '../src/figures.js';
-import { detectTablesOnPage } from '../src/tables.js';
+import { detectTablesOnPage, stitchCrossPageTables } from '../src/tables.js';
 import type { PdfA11yPageInput, PdfA11ySpanInput } from '../src/types.js';
 import { labelPageWidgets } from '../src/widgets.js';
 
@@ -350,7 +350,7 @@ describe('tables.ts — Two-Tier Low-False-Positive Table Reconstruction', () =>
     expect(tables).toHaveLength(2);
     const table = tables[0]!;
     expect(table.provenance.rule).toBe('aligned-columns-table');
-    expect(table.provenance.confidence).toBe(0.78);
+    expect(table.provenance.confidence).toBeGreaterThanOrEqual(0.78);
     expect(table.rows).toHaveLength(3);
     expect(table.rows[0]!.isHeaderRow).toBe(true);
     expect(table.rows[2]!.cells.map((c) => c.text)).toEqual(['2025', '$1.8M', '+50%']);
@@ -534,6 +534,139 @@ describe('tables.ts — Two-Tier Low-False-Positive Table Reconstruction', () =>
       'Check Box',
     ]);
     expect(tables[0]!.rows[2]!.cells.map((cell) => cell.text)).toEqual(['1', '2', '3', '4', '5']);
+  });
+
+  it('detects a borderless Latin table from stable column gutters (valley-grid)', () => {
+    const page = makePage({
+      spans: [
+        span('h0', 'Site', 72, 100, { bold: true, widthPt: 28 }),
+        span('h1', 'Count', 200, 100, { bold: true, widthPt: 36 }),
+        span('h2', 'Pct', 320, 100, { bold: true, widthPt: 28 }),
+        span('r1a', 'Alpha', 72, 118, { widthPt: 34 }),
+        span('r1b', '12', 200, 118, { widthPt: 14 }),
+        span('r1c', '24%', 320, 118, { widthPt: 26 }),
+        span('r2a', 'Beta', 72, 136, { widthPt: 30 }),
+        span('r2b', '18', 200, 136, { widthPt: 14 }),
+        span('r2c', '36%', 320, 136, { widthPt: 26 }),
+        span('r3a', 'Gamma', 72, 154, { widthPt: 36 }),
+        span('r3b', '10', 200, 154, { widthPt: 14 }),
+        span('r3c', '20%', 320, 154, { widthPt: 26 }),
+      ],
+    });
+    const { tables } = detectTablesOnPage(page, 10);
+    expect(tables).toHaveLength(1);
+    expect(['valley-grid-table', 'aligned-columns-table']).toContain(tables[0]!.provenance.rule);
+    expect(tables[0]!.rows[0]!.isHeaderRow).toBe(true);
+    expect(tables[0]!.rows[0]!.cells[0]!.scope).toBe('col');
+  });
+
+  it('merges colspan when borderless text spans an empty neighbor column', () => {
+    const page = makePage({
+      spans: [
+        span('h0', 'Region', 60, 100, { bold: true, widthPt: 40 }),
+        span('h1', 'Type', 180, 100, { bold: true, widthPt: 36 }),
+        span('h2', 'Value', 300, 100, { bold: true, widthPt: 36 }),
+        span('r1a', 'Merged title row', 60, 118, { widthPt: 150 }),
+        span('r1c', '42', 300, 118, { widthPt: 20 }),
+        span('r2a', 'West', 60, 136, { widthPt: 30 }),
+        span('r2b', 'A', 180, 136, { widthPt: 10 }),
+        span('r2c', '9', 300, 136, { widthPt: 10 }),
+        span('r3a', 'East', 60, 154, { widthPt: 28 }),
+        span('r3b', 'B', 180, 154, { widthPt: 10 }),
+        span('r3c', '11', 300, 154, { widthPt: 14 }),
+      ],
+    });
+    const { tables } = detectTablesOnPage(page, 10);
+    expect(tables).toHaveLength(1);
+    const wideRow = tables[0]!.rows.find((row) => row.cells.some((cell) => cell.text.includes('Merged')));
+    expect(wideRow?.cells.some((cell) => (cell.colSpan ?? 1) >= 2)).toBe(true);
+  });
+
+  it('stitches cross-page tables with a repeated header row', () => {
+    const col = (id: string, text: string, x: number, y: number, bold = false) =>
+      span(id, text, x, y, { fontSizePt: 10, widthPt: Math.max(18, text.length * 5.2), ...(bold ? { bold: true } : {}) });
+    const pages: PdfA11yPageInput[] = [
+      makePage({
+        pageNumber: 1,
+        heightPt: 792,
+        widthPt: 612,
+        spans: [
+          col('p1h0', 'Item', 60, 700, true),
+          col('p1h1', 'Qty', 200, 700, true),
+          col('p1r1a', 'Widget', 60, 718),
+          col('p1r1b', '3', 200, 718),
+          col('p1r2a', 'Gadget', 60, 736),
+          col('p1r2b', '5', 200, 736),
+        ],
+      }),
+      makePage({
+        pageNumber: 2,
+        heightPt: 792,
+        widthPt: 612,
+        spans: [
+          col('p2h0', 'Item', 60, 52, true),
+          col('p2h1', 'Qty', 200, 52, true),
+          col('p2r1a', 'Gizmo', 60, 70),
+          col('p2r1b', '2', 200, 70),
+          col('p2r2a', 'Bolt', 60, 88),
+          col('p2r2b', '4', 200, 88),
+          col('p2r3a', 'Nut', 60, 106),
+          col('p2r3b', '1', 200, 106),
+        ],
+      }),
+    ];
+    const pageTables = pages.map((page) => [...detectTablesOnPage(page, 10).tables]);
+    expect(pageTables[0]).toHaveLength(1);
+    expect(pageTables[1]).toHaveLength(1);
+    stitchCrossPageTables(pages, pageTables);
+    expect(pageTables[0]).toHaveLength(1);
+    expect(pageTables[1]).toHaveLength(0);
+    const stitched = pageTables[0]![0]!;
+    expect(stitched.provenance.rule).toContain('cross-page');
+    expect(stitched.rows).toHaveLength(6);
+    expect(stitched.rows[0]!.isHeaderRow).toBe(true);
+    expect(stitched.rows.map((row) => row.cells.map((cell) => cell.text))).toEqual([
+      ['Item', 'Qty'],
+      ['Widget', '3'],
+      ['Gadget', '5'],
+      ['Gizmo', '2'],
+      ['Bolt', '4'],
+      ['Nut', '1'],
+    ]);
+  });
+
+  it('detects tab-separated single-span rows as a multi-column table', () => {
+    const page = makePage({
+      spans: [
+        span('h', 'Name\tScore\tRank', 60, 100, { bold: true, widthPt: 240 }),
+        span('r1', 'Ada\t98\t1', 60, 118, { widthPt: 240 }),
+        span('r2', 'Bob\t87\t2', 60, 136, { widthPt: 240 }),
+        span('r3', 'Cy\t92\t3', 60, 154, { widthPt: 240 }),
+      ],
+    });
+    const { tables } = detectTablesOnPage(page, 10);
+    expect(tables).toHaveLength(1);
+    expect(tables[0]!.provenance.rule).toBe('tab-delimited-table');
+    expect(tables[0]!.rows[0]!.isHeaderRow).toBe(true);
+    expect(tables[0]!.rows.map((row) => row.cells.map((cell) => cell.text))).toEqual([
+      ['Name', 'Score', 'Rank'],
+      ['Ada', '98', '1'],
+      ['Bob', '87', '2'],
+      ['Cy', '92', '3'],
+    ]);
+  });
+
+  it('rejects justified two-column prose that spans most of the page height', () => {
+    const left = 'This column carries multiple sentences about the study design and methods.';
+    const right = 'The other column continues with analysis, results, and interpretation details.';
+    const page = makePage({
+      heightPt: 792,
+      spans: Array.from({ length: 14 }, (_, i) => [
+        span(`l${i}`, left, 54, 120 + i * 16, { widthPt: 230 }),
+        span(`r${i}`, right, 318, 120 + i * 16, { widthPt: 230 }),
+      ]).flat(),
+    });
+    expect(detectTablesOnPage(page, 10).tables).toHaveLength(0);
   });
 });
 

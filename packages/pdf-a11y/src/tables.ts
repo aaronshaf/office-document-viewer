@@ -926,6 +926,210 @@ function gridIsProseFrame(
   return prose / texts.length >= 0.5;
 }
 
+/** Fraction of columns whose first-span x0 stays within 5pt across ≥3 populated rows. */
+function columnStartStability(run: readonly VisualLine[], colBounds: readonly number[]): number {
+  const numCols = colBounds.length - 1;
+  if (numCols < 2 || run.length < 3) return 0;
+  let stable = 0;
+  let checks = 0;
+  for (let c = 0; c < numCols; c++) {
+    const cx0 = colBounds[c] ?? 0;
+    const cx1 = colBounds[c + 1] ?? cx0;
+    const xs: number[] = [];
+    for (const line of run) {
+      const cellSpans = line.spans.filter((s) => s.cx >= cx0 && s.cx < cx1);
+      if (cellSpans.length === 0) continue;
+      xs.push(Math.min(...cellSpans.map((s) => s.x0)));
+    }
+    if (xs.length < 3) continue;
+    checks++;
+    const mean = xs.reduce((acc, x) => acc + x, 0) / xs.length;
+    const dev = Math.sqrt(xs.reduce((acc, x) => acc + (x - mean) ** 2, 0) / xs.length);
+    if (dev <= 5) stable++;
+  }
+  return checks > 0 ? stable / checks : 0;
+}
+
+/**
+ * Two full-height prose columns: each side has long, sentence-shaped lines
+ * for most of the page — not a grid of short cells.
+ */
+function looksLikeFullHeightTwoColumnProse(
+  run: readonly VisualLine[],
+  page: PdfA11yPageInput,
+  colBounds: readonly number[],
+): boolean {
+  if (colBounds.length !== 3 || run.length < 4 || !(page.heightPt > 0)) return false;
+  const y0 = Math.min(...run.map((line) => line.bbox.y0));
+  const y1 = Math.max(...run.map((line) => line.bbox.y1));
+  if (y1 - y0 < 0.42 * page.heightPt) return false;
+
+  let filled = 0;
+  let sentenceLike = 0;
+  for (const line of run) {
+    for (let c = 0; c < 2; c++) {
+      const cx0 = colBounds[c] ?? 0;
+      const cx1 = colBounds[c + 1] ?? cx0;
+      const text = line.spans
+        .filter((s) => s.cx >= cx0 && s.cx < cx1)
+        .map((s) => s.text.trim())
+        .join(' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (text.length === 0) continue;
+      filled++;
+      const words = text.split(/\s+/).filter((w) => w.length > 0);
+      if (words.length >= 7 || /[.!?][)"']?\s*$/.test(text) || (words.length >= 5 && text.includes(', '))) {
+        sentenceLike++;
+      }
+    }
+  }
+  return filled >= 6 && sentenceLike / filled >= 0.55;
+}
+
+type RawGridRow = {
+  cells: { spans: SpanMetrics[]; bbox: PdfA11yBBox; colSpan?: number; rowSpan?: number }[];
+};
+
+/** Collapse consecutive empty buckets absorbed by a wide cell (borderless colspan). */
+function applyColSpansToRawRows(rawRows: readonly RawGridRow[]): void {
+  for (const row of rawRows) {
+    const collapsed: RawGridRow['cells'] = [];
+    let c = 0;
+    while (c < row.cells.length) {
+      const cell = row.cells[c]!;
+      if (cell.spans.length === 0) {
+        c++;
+        continue;
+      }
+      let colSpan = 1;
+      while (c + colSpan < row.cells.length) {
+        const slot = row.cells[c + colSpan]!;
+        if (slot.spans.length > 0) break;
+        if (cell.bbox.x1 < slot.bbox.x1 - 8) break;
+        colSpan++;
+      }
+      if (colSpan > 1) cell.colSpan = colSpan;
+      collapsed.push(cell);
+      c += colSpan;
+    }
+    row.cells.length = 0;
+    row.cells.push(...collapsed);
+  }
+  for (const row of rawRows) {
+    const nonEmpty = row.cells.filter((cell) => cell.spans.length > 0);
+    if (nonEmpty.length !== 1 || nonEmpty[0]!.colSpan !== undefined) continue;
+    const only = nonEmpty[0]!;
+    const start = row.cells.indexOf(only);
+    let colSpan = 1;
+    for (let c = start + 1; c < row.cells.length; c++) {
+      if (row.cells[c]!.spans.length > 0) break;
+      colSpan++;
+    }
+    if (colSpan > 1) {
+      only.colSpan = colSpan;
+      const kept: RawGridRow['cells'] = [];
+      let skip = 0;
+      for (const cell of row.cells) {
+        if (skip > 0) {
+          skip--;
+          continue;
+        }
+        if (cell === only && colSpan > 1) skip = colSpan - 1;
+        kept.push(cell);
+      }
+      row.cells.length = 0;
+      row.cells.push(...kept);
+    }
+  }
+}
+
+function tableLogicalColumnCount(table: TableBlockNode): number {
+  let max = 0;
+  for (const row of table.rows) {
+    let cols = 0;
+    for (const cell of row.cells) cols += Math.max(1, cell.colSpan ?? 1);
+    max = Math.max(max, cols);
+  }
+  return max;
+}
+
+function normalizeTableRowTexts(row: PdfA11yTableRow): string[] {
+  return row.cells
+    .map((cell) => cell.text.replace(/\s+/g, ' ').trim().toLowerCase())
+    .filter((text) => text.length > 0);
+}
+
+function repeatedHeaderRow(a: PdfA11yTableRow, b: PdfA11yTableRow): boolean {
+  const ta = normalizeTableRowTexts(a);
+  const tb = normalizeTableRowTexts(b);
+  if (ta.length < 2 || ta.length !== tb.length) return false;
+  let hits = 0;
+  for (let i = 0; i < ta.length; i++) {
+    if (ta[i] === tb[i]) hits++;
+  }
+  return hits / ta.length >= 0.85;
+}
+
+function tableXAlignmentSimilar(a: PdfA11yBBox, b: PdfA11yBBox, tolerancePt = 16): boolean {
+  return Math.abs(a.x0 - b.x0) <= tolerancePt && Math.abs(a.x1 - b.x1) <= tolerancePt;
+}
+
+/**
+ * Join tables split across a page break when column geometry matches and the
+ * next page repeats (or continues) the same header band.
+ */
+export function stitchCrossPageTables(
+  pages: readonly PdfA11yPageInput[],
+  pageTables: TableBlockNode[][],
+): void {
+  for (let p = 0; p + 1 < pages.length && p + 1 < pageTables.length; p++) {
+    const tailPage = pages[p]!;
+    const headPage = pages[p + 1]!;
+    const tailList = pageTables[p];
+    const headList = pageTables[p + 1];
+    if (tailList === undefined || headList === undefined || tailList.length === 0 || headList.length === 0) {
+      continue;
+    }
+
+    const tail = tailList[tailList.length - 1]!;
+    const head = headList[0]!;
+    if (!tableXAlignmentSimilar(tail.provenance.bbox, head.provenance.bbox)) continue;
+    if (tableLogicalColumnCount(tail) !== tableLogicalColumnCount(head)) continue;
+
+    const tailNearBottom =
+      tail.provenance.bbox.y1 >= tailPage.heightPt * 0.58 ||
+      tail.provenance.bbox.y1 >= tailPage.heightPt - Math.max(64, tailPage.heightPt * 0.1);
+    const headNearTop =
+      head.provenance.bbox.y0 <= headPage.heightPt * 0.32 ||
+      head.provenance.bbox.y0 <= Math.max(64, headPage.heightPt * 0.1);
+    let skipHead = 0;
+    const tailHeader = tail.rows[0];
+    const headHeader = head.rows[0];
+    if (tailHeader !== undefined && headHeader !== undefined && repeatedHeaderRow(tailHeader, headHeader)) {
+      skipHead = 1;
+    }
+    if (skipHead === 0 && (!tailNearBottom || !headNearTop)) continue;
+
+    const mergedRows = [...tail.rows, ...head.rows.slice(skipHead)];
+    if (mergedRows.length <= tail.rows.length) continue;
+
+    const mergedBBox = unionBBox([tail.provenance.bbox, head.provenance.bbox]);
+    const spanIds = [...new Set([...tail.provenance.spanIds, ...head.provenance.spanIds])];
+    tailList[tailList.length - 1] = {
+      ...tail,
+      rows: mergedRows,
+      provenance: {
+        ...tail.provenance,
+        bbox: mergedBBox,
+        spanIds,
+        rule: `${tail.provenance.rule}+cross-page`,
+      },
+    };
+    headList.shift();
+  }
+}
+
 function detectVectorGridTables(
   page: PdfA11yPageInput,
   hSegments: readonly HSegment[],
@@ -1081,7 +1285,17 @@ function detectVectorGridTables(
       }
     }
     const tableRtlEarly = isPredominantlyRtl(compSpans.map((s) => s.text).join(' '));
-    if (!hasInternalVEdge && !(tableRtlEarly && numCols >= 3 && numRows >= 3)) continue;
+    const compLines = groupSpansIntoLines(compSpans, pageIsVisual);
+    const textColStable = columnStartStability(compLines, xCoords);
+    const borderlessTextGridCandidate =
+      !hasInternalVEdge && numCols >= 3 && numRows >= 3 && textColStable >= 0.7;
+    if (
+      !hasInternalVEdge &&
+      !(tableRtlEarly && numCols >= 3 && numRows >= 3) &&
+      !borderlessTextGridCandidate
+    ) {
+      continue;
+    }
 
     const covered: boolean[][] = Array.from({ length: numRows }, () =>
       Array.from({ length: numCols }, () => false),
@@ -1200,9 +1414,10 @@ function detectVectorGridTables(
     const row0IsHeader =
       (row0Bold || row0Shaded || row0DoubleRule || row0ThickerRule) && !firstRowRepeatsDown(rawGridRows);
 
-    // A bordered text frame (a callout or two-column prose box) has sentence-length
-    // cells and no header. Real grids have short cells or a header row.
+  // A bordered text frame (a callout or two-column prose box) has sentence-length
+  // cells and no header. Real grids have short cells or a header row.
     if (!row0IsHeader && gridIsProseFrame(rawGridRows)) continue;
+    if (borderlessTextGridCandidate && gridIsProseFrame(rawGridRows)) continue;
 
     const combinedText = compSpans.map((s) => s.text).join(' ');
     const rtl = isPredominantlyRtl(combinedText);
@@ -1643,6 +1858,80 @@ interface LineSegment {
   readonly y1: number;
 }
 
+function parseTabColumns(text: string): string[] {
+  return text.split('\t').map((part) => part.replace(/\s+/g, ' ').trim()).filter((part) => part.length > 0);
+}
+
+function lineTabPlainText(line: VisualLine): string {
+  return line.spans.map((span) => span.span.text).join('');
+}
+
+function lineHasTabField(line: VisualLine): boolean {
+  return lineTabPlainText(line).includes('\t');
+}
+
+/**
+ * LibreOffice often emits table rows as one span with literal tab separators.
+ * Rebuild those lines with stable synthetic column boxes shared across the run.
+ */
+function expandTabularLineRun(run: readonly VisualLine[]): VisualLine[] | null {
+  if (run.length < 3 || !run.every(lineHasTabField)) return null;
+  const colCount = Math.max(...run.map((line) => parseTabColumns(lineTabPlainText(line)).length));
+  if (colCount < 2) return null;
+  const anchor = run[0]?.spans[0];
+  if (anchor === undefined) return null;
+  const gap = Math.max(10, anchor.span.fontSizePt * 1.2);
+  const width = Math.max(anchor.x1 - anchor.x0, anchor.span.widthPt ?? 0, colCount * 24);
+  const innerW = Math.max(1, width - gap * (colCount - 1));
+  const slotW = innerW / colCount;
+  const colX0 = Array.from({ length: colCount }, (_, c) => anchor.x0 + c * (slotW + gap));
+
+  return run.map((line) => {
+    const cols = parseTabColumns(lineTabPlainText(line));
+    const host = line.spans[0] ?? anchor;
+    const spans = cols.map((text, c) => {
+      const x0 = colX0[c] ?? host.x0;
+      const x1 = x0 + slotW;
+      return {
+        ...host,
+        text,
+        x0,
+        x1,
+        cx: (x0 + x1) * 0.5,
+        span: { ...host.span, text },
+      };
+    });
+    const bbox = unionBBox(spans.map((m) => ({ x0: m.x0, y0: m.y0, x1: m.x1, y1: m.y1 })));
+    return { ...line, spans, bbox, text: joinLineSpansText(spans) };
+  });
+}
+
+function expandTabDelimitedRuns(lines: readonly VisualLine[]): VisualLine[] {
+  if (lines.length === 0) return [];
+  const out: VisualLine[] = [];
+  let i = 0;
+  while (i < lines.length) {
+    if (!lineHasTabField(lines[i]!)) {
+      out.push(lines[i]!);
+      i++;
+      continue;
+    }
+    let j = i + 1;
+    while (j < lines.length && lineHasTabField(lines[j]!)) {
+      const prev = lines[j - 1]!;
+      const cur = lines[j]!;
+      const dy = cur.yPt - prev.yPt;
+      if (dy > Math.max(34, 2.8 * prev.fontSizePt)) break;
+      j++;
+    }
+    const expanded = expandTabularLineRun(lines.slice(i, j));
+    if (expanded !== null) out.push(...expanded);
+    else for (let k = i; k < j; k++) out.push(lines[k]!);
+    i = j;
+  }
+  return out;
+}
+
 function splitLineIntoSegments(line: VisualLine, pageRtl = false): LineSegment[] {
   const ordered = pageRtl ? [...line.spans].sort((a, b) => b.x0 - a.x0) : line.spans;
   if (ordered.length === 0) return [];
@@ -1750,6 +2039,75 @@ function clusterColumnAnchors(linesSegments: readonly LineSegment[][]): number[]
     .map((a) => a.x0Mean);
 }
 
+function detectTabDelimitedTables(
+  page: PdfA11yPageInput,
+  allLines: readonly VisualLine[],
+  consumedSpanIds: Set<string>,
+  pageRtl: boolean,
+): TableBlockNode[] {
+  const tables: TableBlockNode[] = [];
+  const rawFree = allLines.filter((line) =>
+    line.spans.some((span) => !consumedSpanIds.has(span.span.id)),
+  );
+  let i = 0;
+  while (i < rawFree.length) {
+    if (!lineHasTabField(rawFree[i]!)) {
+      i++;
+      continue;
+    }
+    let j = i + 1;
+    while (j < rawFree.length && lineHasTabField(rawFree[j]!)) {
+      const prev = rawFree[j - 1]!;
+      const cur = rawFree[j]!;
+      const dy = cur.yPt - prev.yPt;
+      if (dy > Math.max(34, 2.8 * prev.fontSizePt)) break;
+      j++;
+    }
+    const expanded = expandTabularLineRun(rawFree.slice(i, j));
+    i = j;
+    if (expanded === null || expanded.length < 3) continue;
+
+    const colCount = Math.max(...expanded.map((line) => line.spans.length));
+    if (colCount < 2) continue;
+    const rawRows: RawGridRow[] = expanded.map((line) => ({
+      cells: line.spans.map((piece) => ({
+        spans: [piece],
+        bbox: { x0: piece.x0, y0: piece.y0, x1: piece.x1, y1: piece.y1 },
+      })),
+    }));
+    if (looksLikeMarginToc(rawRows, page) || looksLikeDefinitionList(rawRows)) continue;
+
+    const row0 = rawRows[0];
+    const row0Bold =
+      row0 !== undefined &&
+      rowAllNonEmptyCellsBold(row0.cells) &&
+      !firstColumnBodyIsBoldStub(rawRows) &&
+      !firstRowRepeatsDown(rawRows);
+    const tableSpans = rawRows.flatMap((row) => row.cells.flatMap((cell) => cell.spans));
+    const rtl = isPredominantlyRtl(tableSpans.map((span) => span.text).join(' '));
+    const rows = finalizeRowsWithHeaderAndRtl(rawRows, rtl, row0Bold, pageRtl);
+    for (const span of tableSpans) consumedSpanIds.add(span.span.id);
+    const tableBBox = unionBBox(expanded.map((line) => line.bbox));
+  const { caption, captionSpanIds } = pairTableCaption(tableBBox, allLines, consumedSpanIds);
+    for (const id of captionSpanIds) consumedSpanIds.add(id);
+    tables.push({
+      kind: 'table',
+      rows,
+      ...(caption !== undefined ? { caption } : {}),
+      ...(rtl ? { dir: 'rtl' as const } : {}),
+      provenance: {
+        source: 'inferred',
+        confidence: 0.86,
+        rule: 'tab-delimited-table',
+        pageNumber: page.pageNumber,
+        bbox: tableBBox,
+        spanIds: [...tableSpans.map((span) => span.span.id), ...captionSpanIds],
+      },
+    });
+  }
+  return tables;
+}
+
 function detectValleyGridTables(
   page: PdfA11yPageInput,
   allLines: readonly VisualLine[],
@@ -1757,7 +2115,9 @@ function detectValleyGridTables(
   pageRtl: boolean,
 ): TableBlockNode[] {
   const tables: TableBlockNode[] = [];
-  const freeLines = allLines.filter((l) => l.spans.some((s) => !consumedSpanIds.has(s.span.id)));
+  const freeLines = expandTabDelimitedRuns(
+    allLines.filter((l) => l.spans.some((s) => !consumedSpanIds.has(s.span.id))),
+  );
   if (freeLines.length < 3) return tables;
 
   let i = 0;
@@ -1807,16 +2167,23 @@ function detectValleyGridTables(
       }
       if (cols >= 2) populatedRows++;
     }
-    if (populatedRows < 3) continue;
+    const gutterStability = columnStartStability(run, colBounds);
+    const populatedEnough =
+      populatedRows >= 3 || (populatedRows >= 2 && numCols >= 3 && gutterStability >= 0.75);
+    if (!populatedEnough) continue;
 
     const avgChars = nonEmptyCells > 0 ? totalChars / nonEmptyCells : 0;
     const runText = run.flatMap((l) => l.spans).map((s) => s.text).join('');
     const cjkHeavy = cjkCharRatio(runText) >= 0.15;
-    if (!cjkHeavy) continue;
+    const borderlessTableLike =
+      (cjkHeavy && avgChars <= 52) ||
+      (gutterStability >= 0.65 && avgChars <= 38 && populatedEnough);
+    if (!borderlessTableLike) continue;
     if (avgChars > 52) continue;
-    if (!cjkHeavy && numCols === 2 && avgChars > 26) continue;
+    if (!cjkHeavy && numCols === 2 && avgChars > 32) continue;
+    if (looksLikeFullHeightTwoColumnProse(run, page, colBounds)) continue;
 
-    const rawRows = run.map((line) => {
+    const rawRows: RawGridRow[] = run.map((line) => {
       const cells = Array.from({ length: numCols }, (_, c) => {
         const cx0 = colBounds[c] ?? tx0;
         const cx1 = colBounds[c + 1] ?? tx1;
@@ -1836,11 +2203,21 @@ function detectValleyGridTables(
       return { cells };
     });
 
+    if (gridIsProseFrame(rawRows)) continue;
+    if (looksLikeMarginToc(rawRows, page)) continue;
+    if (looksLikeDefinitionList(rawRows)) continue;
+    applyColSpansToRawRows(rawRows);
+
     const tableSpans = rawRows.flatMap((r) => r.cells.flatMap((c) => c.spans));
     if (tableSpans.length < 6) continue;
 
     const tableBBox = unionBBox(run.map((l) => l.bbox));
-    const row0Bold = rowAllNonEmptyCellsBold(rawRows[0]?.cells ?? []);
+    const row0 = rawRows[0];
+    const row0Bold =
+      row0 !== undefined &&
+      rowAllNonEmptyCellsBold(row0.cells) &&
+      !firstColumnBodyIsBoldStub(rawRows) &&
+      !firstRowRepeatsDown(rawRows);
     const rtl = isPredominantlyRtl(tableSpans.map((s) => s.text).join(' '));
     const rows = finalizeRowsWithHeaderAndRtl(rawRows, rtl, row0Bold, pageRtl);
 
@@ -1855,7 +2232,7 @@ function detectValleyGridTables(
       ...(rtl ? { dir: 'rtl' as const } : {}),
       provenance: {
         source: 'inferred',
-        confidence: 0.82,
+        confidence: gutterStability >= 0.8 ? 0.84 : 0.82,
         rule: 'valley-grid-table',
         pageNumber: page.pageNumber,
         bbox: tableBBox,
@@ -1877,7 +2254,7 @@ function detectAlignedColumnTables(
 ): TableBlockNode[] {
   const tables: TableBlockNode[] = [];
   const remainingSpans = allSpans.filter((s) => !consumedSpanIds.has(s.span.id));
-  const lines = groupSpansIntoLines(remainingSpans, pageRtl);
+  const lines = expandTabDelimitedRuns(groupSpansIntoLines(remainingSpans, pageRtl));
   if (lines.length < 3) return tables;
 
   const lineEntries = lines.map((line) => ({
@@ -2008,6 +2385,24 @@ function detectAlignedColumnTables(
             return { cells };
           });
 
+          applyColSpansToRawRows(rawRows);
+
+          const tableLeft = Math.min(...run.map((r) => r.line.bbox.x0));
+          const tableRight = Math.max(...run.map((r) => r.line.bbox.x1));
+          const gutterBounds: number[] = [tableLeft];
+          for (let c = 0; c + 1 < anchors.length; c++) {
+            gutterBounds.push((anchors[c]! + anchors[c + 1]!) / 2);
+          }
+          gutterBounds.push(tableRight);
+          const lineRun = run.map((r) => r.line);
+          const runText = run.flatMap((r) => r.line.spans).map((s) => s.text).join('');
+          const cjkHeavy = cjkCharRatio(runText) >= 0.2;
+          const gutterStable = columnStartStability(lineRun, gutterBounds);
+          if (!cjkHeavy && colCount <= 3 && gutterStable < 0.55) {
+            idx = j;
+            continue;
+          }
+
           // Ensure at least 3 rows have >= 2 aligned columns populated
           const populatedMultiColRows = rawRows.filter(
             (row) => row.cells.filter((cell) => cell.spans.length > 0).length >= 2,
@@ -2029,14 +2424,19 @@ function detectAlignedColumnTables(
             }
           }
           const avgCharsPerCell = nonEmptyCells > 0 ? totalChars / nonEmptyCells : 0;
-          const runText = run.flatMap((r) => r.line.spans).map((s) => s.text).join('');
-          const cjkHeavy = cjkCharRatio(runText) >= 0.2;
           let isTwoColProse = false;
           // 1. Long cells in a 2-column table are prose regardless of row count (3, 4, 5+ rows).
           const proseCharLimit = cjkHeavy ? 42 : 26;
           if (colCount === 2 && avgCharsPerCell > proseCharLimit) isTwoColProse = true;
           // 2. A column gap near the page centre across most of the page width is a 2-column
           //    PAGE layout (also catches reference lists whose text splits into 3 "columns").
+          if (
+            !isTwoColProse &&
+            colCount === 2 &&
+            looksLikeFullHeightTwoColumnProse(lineRun, page, gutterBounds)
+          ) {
+            isTwoColProse = true;
+          }
           if (!isTwoColProse && page.widthPt > 0) {
             const tableBBoxForGuard = unionBBox(run.map((r) => r.line.bbox));
             const widthFrac = (tableBBoxForGuard.x1 - tableBBoxForGuard.x0) / page.widthPt;
@@ -2062,7 +2462,7 @@ function detectAlignedColumnTables(
             }
           }
 
-          const minRows = cjkHeavy && colCount >= 2 ? 2 : 3;
+          const minRows = colCount >= 4 && gutterStable >= 0.7 ? 2 : cjkHeavy && colCount >= 2 ? 2 : 3;
           if (
             populatedMultiColRows >= minRows &&
             !isTwoColProse &&
@@ -2075,7 +2475,8 @@ function detectAlignedColumnTables(
             const row0Bold =
               row0 !== undefined &&
               rowAllNonEmptyCellsBold(row0.cells) &&
-              !firstColumnBodyIsBoldStub(rawRows);
+              !firstColumnBodyIsBoldStub(rawRows) &&
+              !firstRowRepeatsDown(rawRows);
             const rtl = isPredominantlyRtl(runSpans.map((s) => s.text).join(' '));
             const rows = finalizeRowsWithHeaderAndRtl(rawRows, rtl, row0Bold, pageRtl);
 
@@ -2095,7 +2496,7 @@ function detectAlignedColumnTables(
               ...(rtl ? { dir: 'rtl' as const } : {}),
               provenance: {
                 source: 'inferred',
-                confidence: 0.78,
+                confidence: gutterStable >= 0.8 ? 0.8 : 0.78,
                 rule: 'aligned-columns-table',
                 pageNumber: page.pageNumber,
                 bbox: tableBBox,
@@ -2171,7 +2572,10 @@ function looksLikeMarginToc(
     const text = cell.spans.map((s) => s.text.trim()).join('');
     if (PAGE_NUM_TOKEN_RE.test(text)) {
       pageNums++;
-      numX += cell.bbox.x0;
+      numX +=
+        cell.spans.length > 0
+          ? cell.spans.reduce((max, s) => Math.max(max, s.x0), cell.bbox.x0)
+          : cell.bbox.x0;
     }
     for (let c = 0; c < last; c++) {
       const t = row.cells[c]?.spans.map((s) => s.text.trim()).join(' ') ?? '';
@@ -2557,6 +2961,8 @@ export function detectTablesOnPage(
   const vSegments = snapAndMergeVSegments([...rawV, ...cellRules.v]);
   const consumedHSegmentIds = new Set<number>();
 
+  const tabDelimitedTables = detectTabDelimitedTables(page, allLines, consumedSpanIds, pageRtl);
+
   const tier1ATables = detectVectorGridTables(
     page,
     hSegments,
@@ -2594,7 +3000,15 @@ export function detectTablesOnPage(
 
   const tier1CTables = detectValleyGridTables(page, allLines, consumedSpanIds, pageRtl);
 
-  const tables = [...tier1ATables, ...tier1BTables, ...underlineTables, ...colonLabelTables, ...tier2Tables, ...tier1CTables].sort(
+  const tables = [
+    ...tabDelimitedTables,
+    ...tier1ATables,
+    ...tier1BTables,
+    ...underlineTables,
+    ...colonLabelTables,
+    ...tier2Tables,
+    ...tier1CTables,
+  ].sort(
     (a, b) => a.provenance.bbox.y0 - b.provenance.bbox.y0 || a.provenance.bbox.x0 - b.provenance.bbox.x0,
   );
 

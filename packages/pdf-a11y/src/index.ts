@@ -18,7 +18,7 @@ import {
   lineBBox,
   type VisualLine,
 } from './layout.js';
-import { detectTablesOnPage } from './tables.js';
+import { detectTablesOnPage, stitchCrossPageTables } from './tables.js';
 import { labelPageWidgets } from './widgets.js';
 import type {
   PdfA11yBlockNode,
@@ -181,7 +181,7 @@ export function inferPdfAccessibility(
 
   const pageLines: VisualLine[][] = [];
   const pageSpanOrders: string[][] = [];
-  const pageTables: Array<readonly Extract<PdfA11yBlockNode, { readonly kind: 'table' }>[]> = [];
+  const pageTables: Array<Extract<PdfA11yBlockNode, { readonly kind: 'table' }>[]> = [];
   const pageMultiColumn: boolean[] = [];
   let tablesInferred = 0;
   let multiColumnPages = 0;
@@ -200,8 +200,10 @@ export function inferPdfAccessibility(
     pageMultiColumn.push(multiColumn);
     pageLines.push([...lines]);
     pageSpanOrders.push(mergeSpanOrderWithTables(spanOrder, tables, page));
-    pageTables.push(tables);
+    pageTables.push([...tables]);
   }
+
+  stitchCrossPageTables(doc.pages, pageTables);
 
   const partitions = partitionArtifactsAndFootnotes(doc.pages, pageLines, bodySizePt, {
     filterRunningArtifacts,
