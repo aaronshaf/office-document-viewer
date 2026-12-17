@@ -17,9 +17,9 @@ const ALLOWED_PERMISSIVE_LICENSES = new Set([
 describe('external open-license dissertations manifest', () => {
   const manifest = loadExternalCorpusManifest(EXTERNAL_MANIFEST_PATH);
 
-  it('contains 800 real open-licensed entries, 100 per DOCX, ODT, PDF, PPTX, ODP, Pages, XPS, and Keynote', () => {
+  it('contains 774 real permissively licensed entries: 100 per DOCX/ODT/PDF/PPTX/ODP/Pages, 99 Keynote, 75 XPS', () => {
     expect(manifest.version).toBe(1);
-    expect(manifest.entries.length).toBe(800);
+    expect(manifest.entries.length).toBe(774);
     expect(manifest.count).toBe(manifest.entries.length);
     expect(manifest.byFormat['docx']).toBe(100);
     expect(manifest.byFormat['odt']).toBe(100);
@@ -27,15 +27,19 @@ describe('external open-license dissertations manifest', () => {
     expect(manifest.byFormat['pptx']).toBe(100);
     expect(manifest.byFormat['odp']).toBe(100);
     for (const fmt of ['docx', 'odt', 'pdf', 'pptx', 'odp', 'pages', 'xps', 'key']) {
-      expect(manifest.entries.filter((e) => e.format === fmt).length, `${fmt} entries`).toBe(100);
+      // XPS: only 75 permissive (CC-BY/CC0) open-access files exist on Zenodo; KEY: 99 after dropping one CC-BY-NC-ND deck.
+      const expected = fmt === 'xps' ? 75 : fmt === 'key' ? 99 : 100;
+      expect(manifest.entries.filter((e) => e.format === fmt).length, `${fmt} entries`).toBe(expected);
     }
   });
 
   it('uses strictly permissive open-access licenses, HTTPS URLs, unique IDs, and checksums', () => {
     const ids = new Set<string>();
     for (const entry of manifest.entries) {
-      expect(ids.has(entry.id), `duplicate id ${entry.id}`).toBe(false);
-      ids.add(entry.id);
+      // Cache directories are per-format, so ids only need to be unique within a format.
+      const key = `${entry.format}:${entry.id}`;
+      expect(ids.has(key), `duplicate id ${key}`).toBe(false);
+      ids.add(key);
       expect(
         ALLOWED_PERMISSIVE_LICENSES.has(entry.license),
         `${entry.id} has disallowed license ${entry.license}`,

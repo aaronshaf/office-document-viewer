@@ -10,7 +10,7 @@
     "CC0-1.0",
     "MIT"
   ],
-  "count": 679,
+  "count": 774,
   "byFormat": {
     "docx": 100,
     "odt": 100,
@@ -18,7 +18,8 @@
     "pptx": 100,
     "odp": 100,
     "pages": 100,
-    "key": 79
+    "xps": 75,
+    "key": 99
   },
   "entries": [
     {
@@ -11546,84 +11547,6 @@
       "sha256": "fa0d23c1aa8662388d5bdbe707fb5258c2148e92f506366aa40fad17b0ccb64f"
     },
     {
-      "id": "zenodo-1403302-the-history-of-success-of-central-asian-company-",
-      "title": "The History of Success of Central Asian Company in Automobile Industry",
-      "format": "xps",
-      "degree": "paper",
-      "license": "CC-BY-NC-4.0",
-      "source": "zenodo",
-      "recordUrl": "https://zenodo.org/records/1403302",
-      "url": "https://zenodo.org/api/records/1403302/files/20.4.xps/content",
-      "fileName": "20.4.xps",
-      "bytes": 1146585,
-      "sha256": "30d67f5c1199d39ce4a5f59228fd7fe4266aaa38a8cb0be995ab368b70470b4b"
-    },
-    {
-      "id": "zenodo-1454515-empowering-women-through-e-business-a-study-on-w",
-      "title": "Empowering Women through E-Business: A Study on Women Entrepreneurs in Dhaka City",
-      "format": "xps",
-      "degree": "paper",
-      "license": "CC-BY-NC-4.0",
-      "source": "zenodo",
-      "recordUrl": "https://zenodo.org/records/1454515",
-      "url": "https://zenodo.org/api/records/1454515/files/21.9.xps/content",
-      "fileName": "21.9.xps",
-      "bytes": 990571,
-      "sha256": "33d9f2b901724a48363a19a543a47d9604681008c20ef2d027010ffd4e9ee11a"
-    },
-    {
-      "id": "zenodo-1454513-materiality-of-non-financial-sustainability-disc",
-      "title": "Materiality of Non-financial Sustainability Disclosures: Implications for the Business Enterprises in Bangladesh",
-      "format": "xps",
-      "degree": "paper",
-      "license": "CC-BY-NC-4.0",
-      "source": "zenodo",
-      "recordUrl": "https://zenodo.org/records/1454513",
-      "url": "https://zenodo.org/api/records/1454513/files/21.8.xps/content",
-      "fileName": "21.8.xps",
-      "bytes": 1123398,
-      "sha256": "e4f0b6f8d427bf845a02dacc0fbda8518f8a4f75cc78b7072f3e6b6013e9a229"
-    },
-    {
-      "id": "zenodo-1343859-determining-bank-performance-using-camel-rating-",
-      "title": "Determining Bank performance using CAMEL rating: A comparative study on selected Islamic and Conventional Banks in Bangladesh",
-      "format": "xps",
-      "degree": "paper",
-      "license": "CC-BY-NC-4.0",
-      "source": "zenodo",
-      "recordUrl": "https://zenodo.org/records/1343859",
-      "url": "https://zenodo.org/api/records/1343859/files/15.4.xps/content",
-      "fileName": "15.4.xps",
-      "bytes": 1142462,
-      "sha256": "e136bc0f031cf44d16bf39de4790a1ac8bb6851595baa4f440ab1da085fb6e2d"
-    },
-    {
-      "id": "zenodo-1343926-relationship-between-liquidity-risk-and-net-inte",
-      "title": "Relationship between Liquidity Risk and Net Interest Margin of Conventional Banks in Bangladesh",
-      "format": "xps",
-      "degree": "paper",
-      "license": "CC-BY-NC-4.0",
-      "source": "zenodo",
-      "recordUrl": "https://zenodo.org/records/1343926",
-      "url": "https://zenodo.org/api/records/1343926/files/15.7.xps/content",
-      "fileName": "15.7.xps",
-      "bytes": 996497,
-      "sha256": "3a477486e048138a4867b66d43f321f10b413cca8638ac37afd9496a539654e3"
-    },
-    {
-      "id": "zenodo-1344746-factors-contributing-to-the-entrepreneurial-deve",
-      "title": "Factors Contributing to the Entrepreneurial Development in Bangladesh: A Study on Rajshahi City",
-      "format": "xps",
-      "degree": "paper",
-      "license": "CC-BY-NC-4.0",
-      "source": "zenodo",
-      "recordUrl": "https://zenodo.org/records/1344746",
-      "url": "https://zenodo.org/api/records/1344746/files/20.1.xps/content",
-      "fileName": "20.1.xps",
-      "bytes": 1257085,
-      "sha256": "8d8c219cfedd7fc0b748664d6d6c76e80ba83426bef0b29028493382653bdab3"
-    },
-    {
       "id": "zenodo-3699521-the-effect-of-reinforcement-and-punishment-on-em",
       "title": "The Effect of Reinforcement and Punishment on Employee Performance",
       "format": "xps",
@@ -11663,19 +11586,6 @@
       "sha256": "4683608df00bf550106183dd63b87747baa0ce04e4f9cbc673cfffdb054b0b23"
     },
     {
-      "id": "zenodo-1342304-factors-affecting-customers-brand-switching-beha",
-      "title": "Factors Affecting Customers Brand Switching Behavior in Mobile Telecommunication Industry: A Study of Pabna District in Bangladesh",
-      "format": "xps",
-      "degree": "paper",
-      "license": "CC-BY-NC-4.0",
-      "source": "zenodo",
-      "recordUrl": "https://zenodo.org/records/1342304",
-      "url": "https://zenodo.org/api/records/1342304/files/15.1.xps/content",
-      "fileName": "15.1.xps",
-      "bytes": 799302,
-      "sha256": "dabb3d2872f244d34656bb307b6a11bc1140f96075eabd6d3771503340fb2d42"
-    },
-    {
       "id": "zenodo-4110309-influence-of-cloud-computing-in-business-are-the",
       "title": "Influence of Cloud Computing in Business: Are They Robust?",
       "format": "xps",
@@ -11713,32 +11623,6 @@
       "fileName": "18.6.xps",
       "bytes": 695431,
       "sha256": "b9a221a8a5c94d81ec9143c83da77bade804d6547c481cda5acb005c771d1fcf"
-    },
-    {
-      "id": "zenodo-1467815-human-resource-is-being-trafficked-by-luring-in-",
-      "title": "Human Resource is being Trafficked by Luring in the World instead of Using as a Resource: An Empirical Study of Human Trafficking in Bangladesh",
-      "format": "xps",
-      "degree": "paper",
-      "license": "CC-BY-NC-4.0",
-      "source": "zenodo",
-      "recordUrl": "https://zenodo.org/records/1467815",
-      "url": "https://zenodo.org/api/records/1467815/files/21.11.xps/content",
-      "fileName": "21.11.xps",
-      "bytes": 984112,
-      "sha256": "eb05ec60babd7fd1a145da022490bc7ecabfe46db34263491b81c26773a8161d"
-    },
-    {
-      "id": "zenodo-1454455-socio-economic-factors-affecting-the-perception-",
-      "title": "Socio-Economic Factors Affecting the Perception of Women Entrepreneurs towards Bank Loan: A Study on Rajshahi City",
-      "format": "xps",
-      "degree": "paper",
-      "license": "CC-BY-NC-4.0",
-      "source": "zenodo",
-      "recordUrl": "https://zenodo.org/records/1454455",
-      "url": "https://zenodo.org/api/records/1454455/files/21.3.xps/content",
-      "fileName": "21.3.xps",
-      "bytes": 1293996,
-      "sha256": "a7d6b3cde4acc2d3026b16110f7515513fc5e9e535492eef5e1a585b1a3f8d05"
     },
     {
       "id": "zenodo-2553148-private-investment-demand-function-in-bangladesh",
@@ -11832,19 +11716,6 @@
       "sha256": "d253c28cf52ead262bc82e0076563331bef8cebe0da1f7ff943c8ff3187a3795"
     },
     {
-      "id": "zenodo-1342267-performance-evaluation-of-private-commercial-ban",
-      "title": "Performance Evaluation of Private Commercial Banks of Bangladesh: A Trend Analysis",
-      "format": "xps",
-      "degree": "paper",
-      "license": "CC-BY-NC-4.0",
-      "source": "zenodo",
-      "recordUrl": "https://zenodo.org/records/1342267",
-      "url": "https://zenodo.org/api/records/1342267/files/19.5.xps/content",
-      "fileName": "19.5.xps",
-      "bytes": 1042256,
-      "sha256": "18df75f33f9b257d69693c86f8324304f4b8ce64a7f6249cf01e39cbbce36242"
-    },
-    {
       "id": "zenodo-322229-theorem-of-the-formation-of-convex-polygons-with",
       "title": "Theorem of the formation of convex polygons with congruent and symmetrical obtuse triangles",
       "format": "xps",
@@ -11897,32 +11768,6 @@
       "sha256": "338365e79d04596a8d3126a3345002bae12e3d7a369a9725f2ef233702fb585c"
     },
     {
-      "id": "zenodo-1454497-online-purchasing-behavior-among-bangladeshi-you",
-      "title": "Online Purchasing Behavior among Bangladeshi Young Generation: Influencing Factors and Impact",
-      "format": "xps",
-      "degree": "paper",
-      "license": "CC-BY-NC-4.0",
-      "source": "zenodo",
-      "recordUrl": "https://zenodo.org/records/1454497",
-      "url": "https://zenodo.org/api/records/1454497/files/21.5.xps/content",
-      "fileName": "21.5.xps",
-      "bytes": 1021209,
-      "sha256": "55015b42aa994c14990fa8852758aa29b440d1a78670c5c198ecafa39e78dd0f"
-    },
-    {
-      "id": "zenodo-1462054-enhancing-management-accounting-practices-in-man",
-      "title": "Enhancing Management Accounting Practices in Manufacturing Companies: A Special Reference to Top-level Management",
-      "format": "xps",
-      "degree": "paper",
-      "license": "CC-BY-NC-4.0",
-      "source": "zenodo",
-      "recordUrl": "https://zenodo.org/records/1462054",
-      "url": "https://zenodo.org/api/records/1462054/files/21.10.xps/content",
-      "fileName": "21.10.xps",
-      "bytes": 1122245,
-      "sha256": "d2c13f7ebb4833d91e8de89fccffe4ecb6fd1de1492aabdfded736478479f993"
-    },
-    {
       "id": "zenodo-3697456-disclosure-of-non-financial-material-sustainabil",
       "title": "Disclosure of Non-financial Material Sustainability Information: Evidence from Australian Listed Companies in the Materials Sector",
       "format": "xps",
@@ -11936,19 +11781,6 @@
       "sha256": "68ca62fa81a6fbd789f2899e2c3d813aea927900967d6aad9a18a57b1e84b9d4"
     },
     {
-      "id": "zenodo-1343855-the-impact-of-human-resource-development-hrd-pra",
-      "title": "The Impact of Human Resource Development (HRD) Practices on Organizational Effectiveness: A Review",
-      "format": "xps",
-      "degree": "paper",
-      "license": "CC-BY-NC-4.0",
-      "source": "zenodo",
-      "recordUrl": "https://zenodo.org/records/1343855",
-      "url": "https://zenodo.org/api/records/1343855/files/15.2.xps/content",
-      "fileName": "15.2.xps",
-      "bytes": 990634,
-      "sha256": "e0b0716ba892bc50c640da7d8a657b5f55279729fd488440d62c2f4c8ffbedc9"
-    },
-    {
       "id": "zenodo-2540716-inorganic-effect-pigment-binger-system-pigment-p",
       "title": "Inorganic Effect Pigment-binger System: Pigment Pickup% of Sol-gel Processed Cotton Textile",
       "format": "xps",
@@ -11960,32 +11792,6 @@
       "fileName": "21.2.xps",
       "bytes": 1604028,
       "sha256": "94ac516c582a5fc1f3cf74686810df12ef3077dff7f008c6644835884b2a8fb9"
-    },
-    {
-      "id": "zenodo-1403341-satisfaction-and-service-quality-of-using-high-s",
-      "title": "Satisfaction and Service Quality of Using High-Speed 4G Wireless Broadband in University Campus",
-      "format": "xps",
-      "degree": "paper",
-      "license": "CC-BY-NC-4.0",
-      "source": "zenodo",
-      "recordUrl": "https://zenodo.org/records/1403341",
-      "url": "https://zenodo.org/api/records/1403341/files/20.5.xps/content",
-      "fileName": "20.5.xps",
-      "bytes": 1085670,
-      "sha256": "c9e3dec2010be8aed2e0c67bd713b2eb73d747518d5db6cf4c11835850d54ed1"
-    },
-    {
-      "id": "zenodo-1454499-determinants-of-watching-a-film-a-case-study-on-",
-      "title": "Determinants of Watching a Film: A Case Study on Dhallywood Film Industry, Bangladesh",
-      "format": "xps",
-      "degree": "paper",
-      "license": "CC-BY-NC-4.0",
-      "source": "zenodo",
-      "recordUrl": "https://zenodo.org/records/1454499",
-      "url": "https://zenodo.org/api/records/1454499/files/21.6.xps/content",
-      "fileName": "21.6.xps",
-      "bytes": 1143922,
-      "sha256": "2cf9f094d2cf9f2bdfc881953061c945f6188d2eee006b1931a1148314cb973b"
     },
     {
       "id": "zenodo-3697396-usefulness-of-the-corporate-annual-reports-evide",
@@ -12027,19 +11833,6 @@
       "sha256": "b20241e6ccebaf7472db88f8b19c542ac30a94eada57e56ca36beb28f4b7d815"
     },
     {
-      "id": "zenodo-1403343-the-socio-economic-effects-of-medical-unions-str",
-      "title": "The Socio-Economic Effects of Medical Unions Strikes on the Health Sector of Akwa Ibom State of Nigeria",
-      "format": "xps",
-      "degree": "paper",
-      "license": "CC-BY-NC-4.0",
-      "source": "zenodo",
-      "recordUrl": "https://zenodo.org/records/1403343",
-      "url": "https://zenodo.org/api/records/1403343/files/20.6.xps/content",
-      "fileName": "20.6.xps",
-      "bytes": 1006213,
-      "sha256": "040fdf1c897d155f84641a306f2b76a5114210c1335568bb52773529ef444cc7"
-    },
-    {
       "id": "zenodo-21125891-neurosoftosv1",
       "title": "NeuroSoftOSV1",
       "format": "xps",
@@ -12053,19 +11846,6 @@
       "sha256": "0008cab3c50e49333ff309f3a26ff247ed1ff65c0f9d2b260bc7bab0646d9e70"
     },
     {
-      "id": "zenodo-1454487-information-sharing-and-strategic-supplier-partn",
-      "title": "Information Sharing and Strategic Supplier Partnership in Supply Chain Management: A Study on Pharmaceutical Companies of Pakistan",
-      "format": "xps",
-      "degree": "paper",
-      "license": "CC-BY-NC-4.0",
-      "source": "zenodo",
-      "recordUrl": "https://zenodo.org/records/1454487",
-      "url": "https://zenodo.org/api/records/1454487/files/21.4.xps/content",
-      "fileName": "21.4.xps",
-      "bytes": 1139224,
-      "sha256": "c0f1ecbff3ed14b05e88dd8551cfd215fc4bf7cab8ee77631a0fc194a2ef5cd9"
-    },
-    {
       "id": "zenodo-21474549-raw-nmr-and-mass-spectrometry-experimental-data-",
       "title": "Raw NMR and Mass Spectrometry Experimental Data for the Submitted Manuscript to Analytical Methods",
       "format": "xps",
@@ -12077,19 +11857,6 @@
       "fileName": "HBT-QN-2 + NTR.xps",
       "bytes": 240506,
       "sha256": "d599ea6ead82254b45498067ade31ee036b27b061d8b4bf21c2ca86573aeb571"
-    },
-    {
-      "id": "zenodo-1343922-socio-economic-impact-of-csr-activities-of-an-is",
-      "title": "Socio-economic impact of CSR activities of an Islamic Banking: A Case of Islami Bank Bangladesh Limited",
-      "format": "xps",
-      "degree": "paper",
-      "license": "CC-BY-NC-4.0",
-      "source": "zenodo",
-      "recordUrl": "https://zenodo.org/records/1343922",
-      "url": "https://zenodo.org/api/records/1343922/files/15.5.xps/content",
-      "fileName": "15.5.xps",
-      "bytes": 881142,
-      "sha256": "49193acfcbb1aefe989f2e5bbc19350158ec003d88274636dc5e4a899d5d3bfb"
     },
     {
       "id": "zenodo-3711283-creditors-attitude-towards-clients-sustainabilit",
@@ -12131,19 +11898,6 @@
       "sha256": "c9da0a2df573911b92b708e3634257f93826a10c18fed97ab7fc7cfb0da2e4c1"
     },
     {
-      "id": "zenodo-1454507-socio-economic-responsibility-of-pharmaceutical-",
-      "title": "Socio-Economic Responsibility of Pharmaceutical Companies: Bangladesh Case",
-      "format": "xps",
-      "degree": "paper",
-      "license": "CC-BY-NC-4.0",
-      "source": "zenodo",
-      "recordUrl": "https://zenodo.org/records/1454507",
-      "url": "https://zenodo.org/api/records/1454507/files/21.7.xps/content",
-      "fileName": "21.7.xps",
-      "bytes": 1001362,
-      "sha256": "e33a8284d49c64072789c3bf587aed38ce5506ff8524f8bfd631c87bdfce78a6"
-    },
-    {
       "id": "zenodo-21305246-multi-mechanism-guidance-and-personalization-pla",
       "title": "Multi-Mechanism Guidance and Personalization Platform (MMGPE): A Computational Framework for Multi-Pathway Disease Modeling, Therapeutic Prioritization, Precision Medicine, and Translational Drug Discovery",
       "format": "xps",
@@ -12155,19 +11909,6 @@
       "fileName": "Chu MB - Multi-Mechanism Guidance and Personalization Platform - MMGPE - Computational Framework and Platform.xps",
       "bytes": 2187885,
       "sha256": "2a917450abb666789ebeb0b430ce444d4a7acff5ab965d21c942562029bd504b"
-    },
-    {
-      "id": "zenodo-1343857-human-resource-management-hrm-practices-of-the-b",
-      "title": "Human Resource Management (HRM) Practices of the Banking Sector in Bangladesh: A Study on Private Commercial Bank",
-      "format": "xps",
-      "degree": "paper",
-      "license": "CC-BY-NC-4.0",
-      "source": "zenodo",
-      "recordUrl": "https://zenodo.org/records/1343857",
-      "url": "https://zenodo.org/api/records/1343857/files/15.3.xps/content",
-      "fileName": "15.3.xps",
-      "bytes": 1282575,
-      "sha256": "fc96ea6977e13ea209af3a6a0c31474e7424090c04b71feb4f4f366378f54527"
     },
     {
       "id": "zenodo-3697388-relationship-between-organizational-strategy-and",
@@ -12209,45 +11950,6 @@
       "sha256": "dfc9f691675e1b2b6026e0ed4ddd5199ee09fee172eaf3066d38dce62c4497ee"
     },
     {
-      "id": "zenodo-1454343-factors-influencing-the-employee-job-satisfactio",
-      "title": "Factors Influencing the Employee Job Satisfaction and Organizational Commitment: A Study of Selected Commercial Banks in Bangladesh",
-      "format": "xps",
-      "degree": "paper",
-      "license": "CC-BY-NC-4.0",
-      "source": "zenodo",
-      "recordUrl": "https://zenodo.org/records/1454343",
-      "url": "https://zenodo.org/api/records/1454343/files/21.2.xps/content",
-      "fileName": "21.2.xps",
-      "bytes": 1232157,
-      "sha256": "1f99fb0a220853cb9e2c7a05a54700ac2accf3952023d3964f23fa57c1e4525e"
-    },
-    {
-      "id": "zenodo-1403298-employees-perception-about-social-accounting-pra",
-      "title": "Employees' Perception about Social Accounting Practice by Commercial Banks of Bangladesh",
-      "format": "xps",
-      "degree": "paper",
-      "license": "CC-BY-NC-4.0",
-      "source": "zenodo",
-      "recordUrl": "https://zenodo.org/records/1403298",
-      "url": "https://zenodo.org/api/records/1403298/files/20.3.xps/content",
-      "fileName": "20.3.xps",
-      "bytes": 1061254,
-      "sha256": "e39f924bef6a8aae956609c1ee8474e3f4b57bad2850473afa79424ad6506bdf"
-    },
-    {
-      "id": "zenodo-1454153-working-capital-management-of-selected-power-sec",
-      "title": "Working Capital Management of Selected Power Sector Companies in Bangladesh: Evidence from Dhaka Stock Exchange Ltd.",
-      "format": "xps",
-      "degree": "paper",
-      "license": "CC-BY-NC-4.0",
-      "source": "zenodo",
-      "recordUrl": "https://zenodo.org/records/1454153",
-      "url": "https://zenodo.org/api/records/1454153/files/21.1.xps/content",
-      "fileName": "21.1.xps",
-      "bytes": 993780,
-      "sha256": "503f70eb300fef5ca4814b29046d3ef11e89e148e6f1d782a5ed59f4c77b5aae"
-    },
-    {
       "id": "zenodo-21030312-neurothought-v2",
       "title": "NeuroThought V2",
       "format": "xps",
@@ -12259,19 +11961,6 @@
       "fileName": "NeuroThought python.xps",
       "bytes": 5420890,
       "sha256": "30f14861171016c43048d8d084146c3c453410d3416d277294c7fbbd4498cbba"
-    },
-    {
-      "id": "zenodo-1343924-sustainability-of-a-social-business-a-case-study",
-      "title": "Sustainability of a Social Business: A Case Study on Grameen Danone Foods Limited",
-      "format": "xps",
-      "degree": "paper",
-      "license": "CC-BY-NC-4.0",
-      "source": "zenodo",
-      "recordUrl": "https://zenodo.org/records/1343924",
-      "url": "https://zenodo.org/api/records/1343924/files/15.6.xps/content",
-      "fileName": "15.6.xps",
-      "bytes": 1203123,
-      "sha256": "f9b9cbe32463ca293d8ed6982275615c3f94e86548cfd4db615d079fc84c5b58"
     },
     {
       "id": "zenodo-4113988-machine-learning-and-artificial-intelligence-in-",
@@ -12298,19 +11987,6 @@
       "fileName": "13.4.xps",
       "bytes": 1198162,
       "sha256": "a8288a737bdfe637e89a9ce47595d52e69ec1b5208d0a2e40af2046ba0c7bee5"
-    },
-    {
-      "id": "zenodo-1342269-global-oil-price-and-its-economic-impact-in-bang",
-      "title": "Global Oil Price and Its Economic Impact in Bangladesh",
-      "format": "xps",
-      "degree": "paper",
-      "license": "CC-BY-NC-4.0",
-      "source": "zenodo",
-      "recordUrl": "https://zenodo.org/records/1342269",
-      "url": "https://zenodo.org/api/records/1342269/files/19.6.xps/content",
-      "fileName": "19.6.xps",
-      "bytes": 1104831,
-      "sha256": "ec639138c8106f49131d304b5b3ff3624d71207a85c93aced3ab0dbb5cf30c5e"
     },
     {
       "id": "zenodo-25231096-e-book",
@@ -13214,7 +12890,7 @@
       "title": "Revenue design thinking: implementing enterprise tableau reporting at UC San Diego Health",
       "format": "key",
       "degree": "presentation",
-      "license": "CC-ZERO",
+      "license": "CC0-1.0",
       "source": "zenodo",
       "recordUrl": "https://zenodo.org/records/5017345",
       "url": "https://zenodo.org/api/records/5017345/files/2018%2013%20088%20m086%20revenue%20design%20thinking.key/content",
@@ -13227,7 +12903,7 @@
       "title": "Data design thinking: data cleaning improvements using tableau prep",
       "format": "key",
       "degree": "presentation",
-      "license": "CC-ZERO",
+      "license": "CC0-1.0",
       "source": "zenodo",
       "recordUrl": "https://zenodo.org/records/5002620",
       "url": "https://zenodo.org/api/records/5002620/files/2018%2020%20136%20m140%20promoting%20metrics%20incorporating%20operations%20experience.key/content",
@@ -13275,24 +12951,11 @@
       "sha256": "91a08a0e3307d1a10c31215404e6fc2b77b8f9c3120e32c0653e868ba5a936a9"
     },
     {
-      "id": "zenodo-4020344-what-innovations-in-medicine-do-we-need-after-co",
-      "title": "What innovations in medicine do we need after COVID-19 to guarantee fair access but also the safety and efficacy of health services",
-      "format": "key",
-      "degree": "presentation",
-      "license": "CC-BY-NC-ND-4.0",
-      "source": "zenodo",
-      "recordUrl": "https://zenodo.org/records/4020344",
-      "url": "https://zenodo.org/api/records/4020344/files/ESOF2020_MANCA.key/content",
-      "fileName": "ESOF2020_MANCA.key",
-      "bytes": 9732665,
-      "sha256": "349eefbe55b89825c70b8d3c21b1c14d27f1d02bbfc525826a06db8b73401dc4"
-    },
-    {
       "id": "zenodo-3975844-data-from-diverse-nucleosome-site-selectivity-am",
       "title": "Data from: Diverse nucleosome site-selectivity among histone deacetylase complexes",
       "format": "key",
       "degree": "presentation",
-      "license": "CC-ZERO",
+      "license": "CC0-1.0",
       "source": "zenodo",
       "recordUrl": "https://zenodo.org/records/3975844",
       "url": "https://zenodo.org/api/records/3975844/files/HMMR_activity_assay_over_H4K16ac_NCP.key/content",
@@ -13526,7 +13189,7 @@
       "title": "Data Citation  in Solar Physics:  2015 Update & Recommendations",
       "format": "key",
       "degree": "presentation",
-      "license": "CC-ZERO",
+      "license": "CC0-1.0",
       "source": "zenodo",
       "recordUrl": "https://zenodo.org/records/2654582",
       "url": "https://zenodo.org/api/records/2654582/files/2015TESS_SolarPhysCitation2015Update.key/content",
@@ -13539,7 +13202,7 @@
       "title": "Identifiers & Relationships",
       "format": "key",
       "degree": "presentation",
-      "license": "CC-ZERO",
+      "license": "CC0-1.0",
       "source": "zenodo",
       "recordUrl": "https://zenodo.org/records/2654644",
       "url": "https://zenodo.org/api/records/2654644/files/2015_BESSIG_identifiers_v2.key/content",
@@ -13552,7 +13215,7 @@
       "title": "Lithium depletion is a strong test of core-envelope recoupling",
       "format": "key",
       "degree": "presentation",
-      "license": "CC-ZERO",
+      "license": "CC0-1.0",
       "source": "zenodo",
       "recordUrl": "https://zenodo.org/records/58986",
       "url": "https://zenodo.org/api/records/58986/files/SomersTalk2.key/content",
