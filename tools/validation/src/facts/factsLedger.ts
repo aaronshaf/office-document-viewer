@@ -936,6 +936,14 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
       'Set-level roll-up. OPC content types, a15 signatureLine parsing, and OLE embedded packages are partially inspected; InfoPath customXsn/DIP, ActiveX persistence, macro fraction types, and enforcement of digital signatures are not implemented.',
   },
   // --- Upstream a02b60b (Waves 27–38). Set-level roll-ups. ---
+  'ooxml-oe376-normative-variations-part1.json': {
+    ownerFiles: [`${CORE}/archive/opc.ts`, `${DOCX}/index.ts`],
+    verificationKind: 'safe-ignore',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'Set-level roll-up (upstream d96b362, MS-OE376 §2.1). Office-vs-ECMA-376 variations (whitespace/float tolerance, supplemental Word parts, SpreadsheetML part deltas) are handled by the tolerant OPC and DOCX readers; spreadsheet deltas are out of scope.',
+  },
   'wml-docx-glow-stylistic-structure-examples.json': {
     ownerFiles: [`${DOCX}/run.ts`, `${DOCX}/wordExtensions.ts`],
     verificationKind: 'spec-clause',

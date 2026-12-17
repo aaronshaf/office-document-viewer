@@ -1,0 +1,255 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "ooxml-oe376-normative-variations-part1",
+  "facts": [
+    {
+      "id": "ooxml.oe376.conf.atomicWhitespaceNormalization",
+      "kind": "behavior",
+      "subject": ["atomic XML values", "whitespace", "application conformance"],
+      "value": "Office accepts atomic attribute and element content only when leading and trailing whitespace is already removed. It does not normalize stray space during load the way the base standard describes for string-valued atomic data.",
+      "viewer_relevance": "When validating or round-tripping Office-produced packages, treat whitespace inside atomic values as fixed literal text rather than as something a consumer may rewrite.",
+      "provenance": [
+        { "spec": "MS-OE376", "ref": "§2.1.1 Part 1 Section 2.5, Application Conformance" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ooxml.oe376.conf.floatNonFiniteRejected",
+      "kind": "value-space",
+      "subject": ["xsd:double", "xsd:float", "INF", "NaN"],
+      "value": "Positive and negative infinity and not-a-number spellings are not treated as legal double or float values in Office-produced XML, even though the underlying schema types allow them.",
+      "viewer_relevance": "Reject or flag documents that encode non-finite floats with symbolic infinity or NaN tokens; Office writers never emit them.",
+      "provenance": [
+        { "spec": "MS-OE376", "ref": "§2.1.1 Part 1 Section 2.5, Application Conformance" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ooxml.oe376.conf.pmlCommentAuthorsPartModel",
+      "kind": "packaging",
+      "subject": ["comment authors", "PresentationML parts"],
+      "value": "When the base standard separates comment-author metadata from per-slide comment storage, Office reads the comment-authors part name as referring to author records rather than to slide-scoped comment bodies.",
+      "viewer_relevance": "Map presentation comment authoring to a single authors part and keep slide parts for comment content only, matching Office partitioning.",
+      "provenance": [
+        { "spec": "MS-OE376", "ref": "§2.1.2 Part 1 Section 8.5, PresentationML" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ooxml.oe376.conf.vmlShapeWithoutShapeData",
+      "kind": "content-model",
+      "subject": ["VML", "shape", "shapeData"],
+      "value": "Legacy vector markup shape definitions are carried with the shape element alone. The paired shapeData wrapper described in the base standard is not written by Office 2007-era products.",
+      "viewer_relevance": "Parse VML shape geometry directly from shape children; do not require a shapeData indirection to be present.",
+      "provenance": [
+        { "spec": "MS-OE376", "ref": "§2.1.3 Part 1 Section 8.6.2, VML" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ooxml.oe376.conf.mathOfficeRoots",
+      "kind": "content-model",
+      "subject": ["Office Math ML", "oMath", "oMathPara"],
+      "value": "Inline and display equations use oMath and oMathPara document roots instead of the single math root element named in the base standard.",
+      "viewer_relevance": "Accept both roots when locating equations in WordprocessingML; treat oMathPara as the block container and oMath as the inline fragment root.",
+      "provenance": [
+        { "spec": "MS-OE376", "ref": "§2.1.4 Part 1 Section 8.6.5, Math" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ooxml.oe376.conf.signatureOfficeObjectId",
+      "kind": "packaging",
+      "subject": ["digital signature", "SignatureInfo", "object ID"],
+      "value": "The digital-signature object identifier reserved for Office is idOfficeObject. Office claims that identifier exclusively for its signature manifest objects.",
+      "viewer_relevance": "When interpreting OPC signature manifests, treat idOfficeObject as the Office signature block rather than as an application-neutral placeholder.",
+      "provenance": [
+        { "spec": "MS-OE376", "ref": "§2.1.5 Part 1 Section 9, Packages" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ooxml.oe376.conf.wordDocumentSettingDefinition",
+      "kind": "behavior",
+      "subject": ["document setting", "WordprocessingML glossary"],
+      "value": "Office defines a document setting as a document-level property that affects appearance, editing behavior, and stored document state, rather than only as a reusable template element.",
+      "viewer_relevance": "Apply settings from the settings part to runtime behavior and rendering, not merely as static template defaults.",
+      "provenance": [
+        { "spec": "MS-OE376", "ref": "§2.1.6 Part 1 Section 11.1, Glossary of WordprocessingML-Specific Terms" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ooxml.oe376.conf.wordSupplementalParts",
+      "kind": "packaging",
+      "subject": ["Customizations part", "Attached Toolbars part", "Mail Merge Recipient Data part"],
+      "value": {
+        "customizations": "Word adds a keyboard and toolbar customization part absent from the base part summary",
+        "attached_toolbars": "Word adds a binary attached-toolbar part referenced from customizations",
+        "mail_merge_recipients": "Word adds a mail-merge recipient list part linked from document settings"
+      },
+      "viewer_relevance": "Recognize these three optional Word parts when walking relationships from the main document, glossary, or settings parts.",
+      "provenance": [
+        { "spec": "MS-OE376", "ref": "§2.1.7 Part 1 Section 11.3, Part Summary" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ooxml.oe376.conf.wordMainDocumentContentType",
+      "kind": "packaging",
+      "subject": ["Main Document part", "content type"],
+      "value": "The main Word document body uses the document.main content type suffix rather than the shorter main suffix listed in the base standard for the same part.",
+      "viewer_relevance": "Accept both content-type strings when sniffing parts, because older Office builds emit the longer document.main variant.",
+      "provenance": [
+        { "spec": "MS-OE376", "ref": "§2.1.8 Part 1 Section 11.3.10, Main Document Part" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ooxml.oe376.conf.smlToolbarAndCommentTargets",
+      "kind": "packaging",
+      "subject": ["Attached Toolbars part", "Comment part", "Chartsheet part", "Dialogsheet part"],
+      "value": {
+        "excel_toolbars": "Spreadsheet packages may include an Excel attached-toolbar binary part like Word",
+        "comment_on_chartsheet_or_dialog": "Comment parts are not valid relationship targets from chartsheet or dialogsheet parts in Office"
+      },
+      "viewer_relevance": "Do not expect threaded or legacy comment parts hanging directly off chartsheets or dialogsheets in Office workbooks.",
+      "provenance": [
+        { "spec": "MS-OE376", "ref": "§2.1.9 Part 1 Section 12.3, Part Summary" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ooxml.oe376.conf.smlCustomPropertyOnWorksheet",
+      "kind": "packaging",
+      "subject": ["Custom Property part", "Worksheet part", "Workbook part"],
+      "value": "Custom property parts link from individual worksheets through explicit relationships. A package may hold several such parts, not the single workbook-level implicit link described in the base standard.",
+      "viewer_relevance": "Enumerate custom properties per sheet by following worksheet outgoing relationships instead of assuming one workbook-global part.",
+      "provenance": [
+        { "spec": "MS-OE376", "ref": "§2.1.9 Part 1 Section 12.3, Part Summary; §2.1.11 Part 1 Section 12.3.5, Custom Property Part" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ooxml.oe376.conf.smlDialogsheetPartRules",
+      "kind": "content-model",
+      "subject": ["Dialogsheet part", "Single Cell Table Definitions part", "Table Definition part"],
+      "value": {
+        "disallowed_targets": "Single-cell table definition parts and table definition parts cannot be related from a dialogsheet",
+        "root_element": "The dialogsheet root element name uses lower camel case dialogsheet rather than dialogSheet",
+        "embedded_controls": "Dialogsheets do not relate to embedded control persistence parts even though the base standard permits that link"
+      },
+      "viewer_relevance": "Validate dialogsheet relationship sets and root tags against these stricter Office rules before accepting a legacy dialog sheet.",
+      "provenance": [
+        { "spec": "MS-OE376", "ref": "§2.1.9 Part 1 Section 12.3, Part Summary; §2.1.13 Part 1 Section 12.3.7, Dialogsheet Part" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ooxml.oe376.conf.smlExternalLinkRoot",
+      "kind": "content-model",
+      "subject": ["External Workbook References part", "externalLink"],
+      "value": "The external workbook link part root element is externalLink, not externalReference as named in the base part summary.",
+      "viewer_relevance": "Open external link parts by the externalLink root regardless of the alternate name in the ECMA part table.",
+      "provenance": [
+        { "spec": "MS-OE376", "ref": "§2.1.9 Part 1 Section 12.3, Part Summary" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ooxml.oe376.conf.smlSortMapAndQueryOnTable",
+      "kind": "packaging",
+      "subject": ["Worksheet Sort Map part", "Query Table part", "Table Definition part"],
+      "value": {
+        "sort_map": "Office defines a worksheet sort map part to reconcile competing sort orders in shared workbooks",
+        "query_on_table": "Query table parts may be targeted from table definition parts, which the base relationship table does not list"
+      },
+      "viewer_relevance": "Follow sort-map and query-table relationships from their Office-specific owners when reconstructing shared-workbook state or table-linked queries.",
+      "provenance": [
+        { "spec": "MS-OE376", "ref": "§2.1.9 Part 1 Section 12.3, Part Summary" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ooxml.oe376.conf.chartsheetVmlAndImages",
+      "kind": "packaging",
+      "subject": ["Chartsheet part", "VML Drawing part", "Images part"],
+      "value": "Chartsheet parts may have explicit relationships to VML drawing parts and to image parts, links the base chartsheet relationship set omits.",
+      "viewer_relevance": "Render chart sheets with legacy VML overlays or standalone images by resolving these extra relationships when present.",
+      "provenance": [
+        { "spec": "MS-OE376", "ref": "§2.1.10 Part 1 Section 12.3.2, Chartsheet Part" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ooxml.oe376.conf.customXmlMapInfoCasing",
+      "kind": "content-model",
+      "subject": ["Custom XML Mappings part", "MapInfo", "mapInfo"],
+      "value": "The custom XML mapping part root uses the mixed-case MapInfo element rather than the all-lowercase mapInfo spelling in the base standard.",
+      "viewer_relevance": "Match the MapInfo root when validating spreadsheet custom XML maps produced by Excel.",
+      "provenance": [
+        { "spec": "MS-OE376", "ref": "§2.1.12 Part 1 Section 12.3.6, Custom XML Mappings Part" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ooxml.oe376.conf.dialogsheetVmlAllowed",
+      "kind": "packaging",
+      "subject": ["Dialogsheet part", "VML Drawing part"],
+      "value": "Dialogsheet parts may explicitly relate to VML drawing parts even though the base dialogsheet relationship inventory does not include that target.",
+      "viewer_relevance": "Load dialog UI graphics from an optional VML drawing relationship when rendering Excel dialog sheets.",
+      "provenance": [
+        { "spec": "MS-OE376", "ref": "§2.1.13 Part 1 Section 12.3.7, Dialogsheet Part" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ooxml.oe376.conf.singleXmlCellsRoot",
+      "kind": "content-model",
+      "subject": ["Single Cell Table Definitions part", "singleXmlCells"],
+      "value": "The single-cell XML table definitions part uses the singleXmlCells root element instead of the singleCells name in the base standard.",
+      "viewer_relevance": "Bind XML maps to individual cells by parsing singleXmlCells children under the Office root spelling.",
+      "provenance": [
+        { "spec": "MS-OE376", "ref": "§2.1.14 Part 1 Section 12.3.19, Single Cell Table Definitions Part" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ooxml.oe376.conf.stylesPartNamespaceTypo",
+      "kind": "packaging",
+      "subject": ["Styles part", "root namespace"],
+      "value": "Office requires the spreadsheet styles part default namespace URI to use the misspelled spreadhseetml segment rather than the correctly spelled spreadsheetml token from the base standard.",
+      "viewer_relevance": "Namespace-aware parsers must accept the legacy misspelled URI on styles parts saved by Office 2007-era builds.",
+      "provenance": [
+        { "spec": "MS-OE376", "ref": "§2.1.15 Part 1 Section 12.3.20, Styles Part" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ooxml.oe376.conf.workbookContentTypeSuffix",
+      "kind": "packaging",
+      "subject": ["Workbook part", "content type"],
+      "value": "The workbook part content type uses the sheet.main suffix instead of the spreadsheetml.main suffix given in the base standard.",
+      "viewer_relevance": "Treat sheet.main as the Office workbook part MIME type when classifying package parts.",
+      "provenance": [
+        { "spec": "MS-OE376", "ref": "§2.1.16 Part 1 Section 12.3.23, Workbook Part" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "ooxml.oe376.conf.worksheetImplicitSortAndQuery",
+      "kind": "packaging",
+      "subject": ["Worksheet part", "Worksheet Sort Map part", "Query Table part", "Custom Property part"],
+      "value": {
+        "sort_map_implicit": "Worksheets may carry an implicit relationship to a worksheet sort map part",
+        "query_table_implicit": "Worksheets may carry an implicit relationship to a query table part",
+        "custom_property_explicit": "Worksheets may explicitly relate to custom property parts"
+      },
+      "viewer_relevance": "Scan both implicit and explicit worksheet relationships when rebuilding query connections, per-sheet metadata, or shared-workbook sort state.",
+      "provenance": [
+        { "spec": "MS-OE376", "ref": "§2.1.17 Part 1 Section 12.3.24, Worksheet Part" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}
