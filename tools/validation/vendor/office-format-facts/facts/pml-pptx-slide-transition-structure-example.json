@@ -1,0 +1,242 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "pml-pptx-slide-transition-structure-example",
+  "facts": [
+    {
+      "id": "pml.pptxTransEx.chapterRole",
+      "kind": "content-model",
+      "subject": ["MS-PPTX §3.1", "structure examples"],
+      "value": "Clause 3.1 walks through a ripple slide transition packaged inside markup-compatibility AlternateContent on a slide part, showing how extension timing and effect children pair with a down-level fade fallback.",
+      "viewer_relevance": "Use the worked slide markup to validate branch selection before diving into the full transition catalog in clause 2.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§3.1 Slide Transitions" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxTransEx.slideHost",
+      "kind": "packaging",
+      "subject": ["sld", "transition"],
+      "value": "The sample roots on a slide element and places the transition markup as a direct child of that slide, matching how slide, layout, and master parts host transitions in the normative extension rules.",
+      "viewer_relevance": "When scanning a slide part, locate AlternateContent siblings near other slide-level settings rather than inside shape trees.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§3.1 Slide Transitions, §2.2.1 Slide Transition Extensions" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxTransEx.elidedSections",
+      "kind": "behavior",
+      "subject": ["structure examples"],
+      "value": "Chapter 3 examples omit unrelated slide children and mark gaps with an ellipsis comment so readers focus on the transition subtree only.",
+      "viewer_relevance": "Do not treat ellipsis placeholders as required nodes when building a validating parser for real packages.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§3 Structure Examples" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxTransEx.alternateContentShell",
+      "kind": "content-model",
+      "subject": ["AlternateContent", "Choice", "Fallback"],
+      "value": "Markup compatibility wraps the transition: a Choice branch carries the Office 2010 extension transition while a Fallback branch carries a plain ISO transition for consumers that ignore the extension namespaces.",
+      "viewer_relevance": "Parse AlternateContent before interpreting transition children; never merge Choice and Fallback effects into one simultaneous animation.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§3.1 Slide Transitions, §2.2.1 Slide Transition Extensions" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxTransEx.choiceRequiresP14",
+      "kind": "attributes",
+      "subject": ["Choice", "Requires"],
+      "value": "The Choice element lists Requires equal to the p14 prefix token so only hosts that understand the 2010 PowerPoint main namespace evaluate the ripple branch.",
+      "viewer_relevance": "Gate extension parsing on declared Requires tokens and namespace availability on the slide root.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§3.1 Slide Transitions" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxTransEx.choiceTransitionPayload",
+      "kind": "content-model",
+      "subject": ["transition", "ripple"],
+      "value": {
+        "wrapper": "presentation transition element in the ISO namespace with extension attributes",
+        "child": "ripple element in the 2010 PowerPoint main namespace",
+        "speed": "spd attribute set to slow on the transition wrapper"
+      },
+      "viewer_relevance": "Read ISO transition attributes on the wrapper and dispatch the visual effect from the single extension child element.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§3.1 Slide Transitions, §2.3.1.24 ripple" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxTransEx.durSemantics",
+      "kind": "attributes",
+      "subject": ["dur", "transition duration"],
+      "value": "The extension dur attribute on the transition wrapper measures how long the effect runs from start to finish using the universal time offset simple type from the 2010 schema set.",
+      "viewer_relevance": "When dur is present on the extension branch, prefer it over implicit speed presets for scheduling the transition timeline.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.3.2.3 dur, §2.2.1 Slide Transition Extensions" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxTransEx.durExampleValue",
+      "kind": "behavior",
+      "subject": ["dur", "milliseconds"],
+      "value": "The §3.1 sample sets dur to 1500 on the transition wrapper, which the accompanying explanation interprets as a one-and-a-half second playback window for the ripple.",
+      "viewer_relevance": "Treat numeric dur values in examples as milliseconds unless your host maps universal time offsets differently.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§3.1 Slide Transitions" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxTransEx.spdSlowCompanion",
+      "kind": "attributes",
+      "subject": ["spd", "dur"],
+      "value": "Both the Choice and Fallback transition wrappers keep spd at slow while only the extension branch adds dur, showing that speed tokens and explicit duration can coexist on the same element.",
+      "viewer_relevance": "If dur is absent, fall back to speed-driven defaults; when both appear, reconcile using product-specific precedence tables.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§3.1 Slide Transitions" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxTransEx.rippleDirectionLd",
+      "kind": "attributes",
+      "subject": ["ripple", "dir"],
+      "value": "The ripple child carries dir with the token ld, meaning the ripple originates toward the lower-left corner rather than from the center default.",
+      "viewer_relevance": "Map dir tokens through ST_TransitionCornerAndCenterDirectionType before choosing ripple origin geometry.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§3.1 Slide Transitions, §2.3.1.24 ripple, §2.3.4.2 ST_TransitionCornerAndCenterDirectionType" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxTransEx.fallbackBranch",
+      "kind": "content-model",
+      "subject": ["Fallback", "transition"],
+      "value": "The Fallback subtree uses the same slow spd on a plain ISO transition element without extension duration or ripple children.",
+      "viewer_relevance": "Down-level viewers that skip AlternateContent Choice must still render Fallback transition markup when present.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§3.1 Slide Transitions, §2.2.1 Slide Transition Extensions" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxTransEx.fallbackFadeChild",
+      "kind": "content-model",
+      "subject": ["fade", "transition effect"],
+      "value": "Inside Fallback, a fade child under the transition element supplies a baseline cross-fade that approximates the extension ripple for hosts without Office 2010 transition effects.",
+      "viewer_relevance": "Select fade when parsing Fallback; do not search for extension-only element names in that branch.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§3.1 Slide Transitions" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxTransEx.branchExclusivity",
+      "kind": "behavior",
+      "subject": ["AlternateContent", "compatibility"],
+      "value": "Only one AlternateContent branch runs per consumer: ripple with timed extension on the Choice path, fade on the Fallback path, never both stacked during slide change.",
+      "viewer_relevance": "Implement mutual exclusion between Choice and Fallback transition rendering to avoid double-playing effects.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.2.1 Slide Transition Extensions" }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "pml.pptxTransEx.isoHostSection",
+      "kind": "mapping",
+      "subject": ["transition", "ISO/IEC 29500-1"],
+      "value": "The presentation transition element referenced in the example corresponds to clause 19.3.1.50 of ISO/IEC 29500-1, which remains the attachment point for both base and extension effect children.",
+      "viewer_relevance": "Start transition parsing from the ISO complex type, then layer MS-PPTX extension children when namespaces resolve.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§3.1 Slide Transitions, §2.2.1 Slide Transition Extensions" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxTransEx.distinctFromCatalog",
+      "kind": "behavior",
+      "subject": ["structure examples", "§2.2.1"],
+      "value": "Clause 3.1 illustrates one ripple instance with concrete attribute values, while clause 2.2.1 lists every extension effect type and AlternateContent table—readers should treat the example as wiring, not as the exhaustive effect inventory.",
+      "viewer_relevance": "Cross-link to the transition catalog facts when building UI pickers, but use §3.1 for end-to-end XML shape validation.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§3.1 Slide Transitions, §2.2.1 Slide Transition Extensions" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxTransEx.prefixBindings",
+      "kind": "packaging",
+      "subject": ["namespace prefixes", "slide root"],
+      "value": {
+        "p": "presentation main markup on the slide root",
+        "p14": "2010 PowerPoint main extension namespace for ripple and dur",
+        "mc": "markup compatibility wrapper elements",
+        "a": "drawing main (present on the slide root in the sample)",
+        "r": "relationships namespace on the slide root"
+      },
+      "viewer_relevance": "Resolve prefixes from the slide root declarations before interpreting Qualified names in the transition subtree.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§3.1 Slide Transitions" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxTransEx.rippleVsDefaultCenter",
+      "kind": "behavior",
+      "subject": ["ripple", "default direction"],
+      "value": "Normative ripple definitions illustrate a center dir sample figure, while §3.1 deliberately sets ld to show a corner-directed variant on the same effect type.",
+      "viewer_relevance": "Do not assume center when dir is omitted in other files; honor the token present on each ripple element.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.3.1.24 ripple, §3.1 Slide Transitions" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxTransEx.extensionDurOnWrapper",
+      "kind": "content-model",
+      "subject": ["dur", "transition element"],
+      "value": "Extension dur attaches to the ISO transition wrapper in the sample, not to the ripple child, matching the complex-type extension that adds duration at the slide transition level.",
+      "viewer_relevance": "Apply duration scaling to the whole transition effect sequence driven by the wrapper plus its chosen child.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.2.1 Slide Transition Extensions, §2.3.2.3 dur" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxTransEx.compatibilityRequirement",
+      "kind": "behavior",
+      "subject": ["AlternateContent", "Ignorable", "extLst"],
+      "value": "MS-PPTX requires slide-family extensions that alter ISO elements to use markup-compatibility AlternateContent, an Ignorable declaration, or an extension list so strict ISO consumers can ignore unfamiliar markup safely.",
+      "viewer_relevance": "When authoring extension transitions, always ship a Fallback ISO transition as the example does.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2 Extensions, §2.2.1 Slide Transition Extensions" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxTransEx.viewerChecklist",
+      "kind": "behavior",
+      "subject": ["slide transition rendering"],
+      "value": [
+        "Resolve slide root namespaces and mc Requires tokens",
+        "If the 2010 PowerPoint main namespace is active, parse Choice transition and ripple dir",
+        "Read spd and extension dur on the transition wrapper for timing",
+        "Otherwise render Fallback transition with fade child only",
+        "Never mix Choice ripple and Fallback fade in one slide change"
+      ],
+      "viewer_relevance": "Minimal integration order for reproducing the §3.1 ripple scenario during slide show.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§3.1 Slide Transitions" }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

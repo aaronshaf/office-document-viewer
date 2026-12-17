@@ -936,6 +936,14 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
       'Set-level roll-up. OPC content types, a15 signatureLine parsing, and OLE embedded packages are partially inspected; InfoPath customXsn/DIP, ActiveX persistence, macro fraction types, and enforcement of digital signatures are not implemented.',
   },
   // --- Upstream a02b60b (Waves 27–38). Set-level roll-ups. ---
+  'pml-pptx-slide-transition-structure-example.json': {
+    ownerFiles: [`${PPTX}/index.ts`, `${OOXML}/presentationShows.ts`, `${OOXML}/mce.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'Set-level roll-up (upstream d97233b, MS-PPTX §3.1). mc:AlternateContent transition selection with fallback is handled; p14/p15 ripple transition rendering is not implemented.',
+  },
   'ecma-wml-paragraphs-rich-formatting.json': {
     ownerFiles: [`${DOCX}/paragraph.ts`, `${DOCX}/run.ts`, `${DOCX}/body.ts`],
     verificationKind: 'spec-clause',
