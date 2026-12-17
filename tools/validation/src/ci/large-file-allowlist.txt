@@ -1,0 +1,11 @@
+# Glob patterns (forward slashes). Staged paths matching any pattern skip extension/size/jsonl rules.
+# Existing tracked binaries and office fixtures (see `git ls-files`).
+
+tools/validation/vendor/office-format-facts/corpus/**
+apps/viewer/public/samples/**
+tools/validation/ml/uv.lock
+tools/validation/ml/fixtures/**
+packages/wasm-crypto/wasm/**
+packages/wasm-jpx/wasm/**
+packages/wasm-media/wasm/**
+packages/wasm-shaper/wasm/**

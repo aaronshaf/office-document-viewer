@@ -15,6 +15,19 @@ export {
   predictProba,
   predict,
 } from './model/gbdt.js';
+export { LINE_ROLE_LABELS, headingLevelToLineRole, isLineRoleLabel } from './model/lineRoleLabels.js';
+export type { LineRoleLabel } from './model/lineRoleLabels.js';
+export {
+  analyzeDocumentLineRoles,
+  type DocumentLineRoleAnalysis,
+  type LineRoleAssignment,
+} from './model/lineRoleInference.js';
+export {
+  buildTextKeyPageCounts,
+  computeLineFeatures,
+  staticLineFeatureNames,
+  type LineFeatureVector,
+} from './model/lineFeatures.js';
 export type {
   GbdtModel,
   GbdtModelSpec,

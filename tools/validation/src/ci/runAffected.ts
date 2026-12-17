@@ -17,6 +17,7 @@ import { realpathSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { runStagedLargeFileGuard } from './stagedLargeFileGuard.js';
 
 export type Mode = 'precommit' | 'pr' | 'main' | 'nightly';
 
@@ -549,6 +550,18 @@ export function main(argv: readonly string[]): number {
   if (values.base !== undefined && mode === 'precommit') {
     console.error('--base is only valid with --mode pr, main, or nightly');
     return 2;
+  }
+
+  if (mode === 'precommit' && values['dry-run'] !== true && values['plan-json'] !== true) {
+    const guard = runStagedLargeFileGuard(REPO_ROOT);
+    if (!guard.ok) {
+      console.error('== Staged file guard failed (large binaries/datasets must not be committed):');
+      for (const v of guard.violations) {
+        console.error(`  - ${v.path}: ${v.reason}`);
+      }
+      console.error('Allowlist: tools/validation/src/ci/large-file-allowlist.txt');
+      return 1;
+    }
   }
 
   const skipStages = new Set(values['skip-stage'] ?? []);

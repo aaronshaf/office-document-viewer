@@ -27,6 +27,7 @@ import type {
 } from '../../../../packages/pdf-a11y/src/types.js';
 import { svgPathToPrimitives } from '../../../../packages/pdf-a11y/src/adapters/svgPaths.js';
 
+import { dumpMlLineFeatures, DEFAULT_ML_FEATURES_PATH } from './dumpMlLineFeatures.js';
 import { extractGroundTruth, isMonoFontFamily, type A11yGroundTruth } from './extractGroundTruth.js';
 import { evaluateA11y, type A11yMetrics } from './metrics.js';
 import { stripPdfAccessibilityTags } from './stripPdfTags.js';
@@ -241,7 +242,7 @@ export async function loadInferFn(): Promise<PdfA11yInferFn> {
   }
 }
 
-function resolveSourcePath(label: string): string {
+export function resolveSourcePath(label: string): string {
   if (isAbsolute(label)) return label;
   const direct = join(testDocsDir, label);
   if (existsSync(direct)) return direct;
@@ -373,7 +374,38 @@ function jsonPayload(result: PdfA11yBenchResult): unknown {
   };
 }
 
-export async function main(): Promise<number> {
+async function runFeatureDump(outPath: string): Promise<number> {
+  const soffice = sofficeVersion();
+  if (soffice === null) {
+    console.error('soffice not installed; cannot convert round-trip sources');
+    return 1;
+  }
+  const result = await dumpMlLineFeatures(
+    (bytes, ext) => convertToPdf(bytes, ext, soffice).pdfPath,
+    { outPath },
+  );
+  console.log(`Wrote ${result.rows} rows to ${result.jsonlPath}`);
+  console.log(`Schema: ${result.schemaPath}`);
+  if (result.errors.length > 0) {
+    for (const err of result.errors) console.error(err);
+    return 1;
+  }
+  return 0;
+}
+
+export async function main(argv: readonly string[] = process.argv.slice(2)): Promise<number> {
+  const hasDumpFlag = argv.some((a) => a === '--dump-features' || a.startsWith('--dump-features='));
+  if (hasDumpFlag) {
+    const eq = argv.find((a) => a.startsWith('--dump-features='));
+    const path =
+      eq !== undefined
+        ? eq.slice('--dump-features='.length)
+        : argv.includes('--dump-features')
+          ? DEFAULT_ML_FEATURES_PATH
+          : DEFAULT_ML_FEATURES_PATH;
+    return runFeatureDump(path.length > 0 ? path : DEFAULT_ML_FEATURES_PATH);
+  }
+
   let inferFn: PdfA11yInferFn | undefined;
   try {
     inferFn = await loadInferFn();
