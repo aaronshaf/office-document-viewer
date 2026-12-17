@@ -12,6 +12,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
+import { ROLLUP_FACT_OVERRIDES } from './factsLedgerRollupFacts.js';
 import { REPO_ROOT, UPSTREAM_MANIFEST_PATH, VENDOR_DIR, type UpstreamManifest } from './syncFacts.js';
 
 export type FactVerificationKind = 'conformance-vector' | 'spec-clause' | 'unit-test' | 'safe-ignore';
@@ -942,7 +943,7 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     verifiedBy: [T_SPEC],
     implementationStatus: 'partial',
     notes:
-      'Set-level roll-up (upstream 9d9812a, MS-PPTX §3.3). p14:sectionLst is tolerated in the presentation extension list; section names and slide grouping are not surfaced in navigation.',
+      'Set default only: every fact of this set has an explicit per-fact row in factsLedgerRollupFacts.ts (enforced by factsLedger.test.ts), so this row is never consulted for status.',
   },
   'pml-pptx-slideshow-structure-example.json': {
     ownerFiles: [`${PPTX}/index.ts`, `${OOXML}/presentationShows.ts`],
@@ -950,7 +951,7 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     verifiedBy: [T_SPEC],
     implementationStatus: 'partial',
     notes:
-      'Set-level roll-up (upstream 9d9812a, MS-PPTX §3.4). Custom shows and show properties are parsed; laser traces, show-event records and browse-mode playback behaviour are not implemented.',
+      'Set default only: every fact of this set has an explicit per-fact row in factsLedgerRollupFacts.ts (enforced by factsLedger.test.ts), so this row is never consulted for status.',
   },
   'pml-pptx-media-structure-example.json': {
     ownerFiles: [`${PPTX}/index.ts`, `${OOXML}/presentationShows.ts`],
@@ -958,7 +959,7 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     verifiedBy: [T_SPEC],
     implementationStatus: 'partial',
     notes:
-      'Set-level roll-up (upstream 2d08465, MS-PPTX §3.2). Video-on-picture poster frames and videoFile/p14:media links are parsed; trim, fade, bookmarks and show-event playback are not implemented.',
+      'Set default only: every fact of this set has an explicit per-fact row in factsLedgerRollupFacts.ts (enforced by factsLedger.test.ts), so this row is never consulted for status.',
   },
   'ecma-customxml-schema-library.json': {
     ownerFiles: [`${DOCX}/bibliography.ts`, `${DOCX}/index.ts`],
@@ -966,7 +967,7 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     verifiedBy: [T_SPEC],
     implementationStatus: 'partial',
     notes:
-      'Set-level roll-up (upstream 07757a8, ECMA-376 §23.2). customXml ds:schemaRefs item props are parsed; sl:schemaLibrary / w:attachedSchema are validation hints with no rendering effect and are ignored safely.',
+      'Set default only: every fact of this set has an explicit per-fact row in factsLedgerRollupFacts.ts (enforced by factsLedger.test.ts), so this row is never consulted for status.',
   },
   'ecma-pml-slide-synchronization.json': {
     ownerFiles: [`${PPTX}/index.ts`],
@@ -974,7 +975,7 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     verifiedBy: [T_SPEC],
     implementationStatus: 'partial',
     notes:
-      'Set-level roll-up (upstream b362062, ECMA-376 §19.6). p:sldSyncPr and slideUpdateInfo describe slide-library synchronization; ODV never contacts the slideUpdateUrl server and renders slides as stored.',
+      'Set default only: every fact of this set has an explicit per-fact row in factsLedgerRollupFacts.ts (enforced by factsLedger.test.ts), so this row is never consulted for status.',
   },
   'ooxml-oe376-normative-variations-part1.json': {
     ownerFiles: [`${CORE}/archive/opc.ts`, `${DOCX}/index.ts`],
@@ -982,7 +983,7 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     verifiedBy: [T_SPEC],
     implementationStatus: 'partial',
     notes:
-      'Set-level roll-up (upstream d96b362, MS-OE376 §2.1). Office-vs-ECMA-376 variations (whitespace/float tolerance, supplemental Word parts, SpreadsheetML part deltas) are handled by the tolerant OPC and DOCX readers; spreadsheet deltas are out of scope.',
+      'Set default only: every fact of this set has an explicit per-fact row in factsLedgerRollupFacts.ts (enforced by factsLedger.test.ts), so this row is never consulted for status.',
   },
   'wml-docx-glow-stylistic-structure-examples.json': {
     ownerFiles: [`${DOCX}/run.ts`, `${DOCX}/wordExtensions.ts`],
@@ -990,7 +991,7 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     verifiedBy: [T_SPEC],
     implementationStatus: 'partial',
     notes:
-      'Set-level roll-up (upstream 106b1e9, MS-DOCX §3.1-§3.2). w14:glow and w14:stylisticSets elements are tolerated inside rPr; glow rendering and OpenType stylistic-set feature application are not implemented.',
+      'Set default only: every fact of this set has an explicit per-fact row in factsLedgerRollupFacts.ts (enforced by factsLedger.test.ts), so this row is never consulted for status.',
   },
   'pml-pptx-slide-transition-structure-example.json': {
     ownerFiles: [`${PPTX}/index.ts`, `${OOXML}/presentationShows.ts`, `${OOXML}/mce.ts`],
@@ -998,7 +999,7 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     verifiedBy: [T_SPEC],
     implementationStatus: 'partial',
     notes:
-      'Set-level roll-up (upstream d97233b, MS-PPTX §3.1). mc:AlternateContent transition selection with fallback is handled; p14/p15 ripple transition rendering is not implemented.',
+      'Set default only: every fact of this set has an explicit per-fact row in factsLedgerRollupFacts.ts (enforced by factsLedger.test.ts), so this row is never consulted for status.',
   },
   'ecma-wml-paragraphs-rich-formatting.json': {
     ownerFiles: [`${DOCX}/paragraph.ts`, `${DOCX}/run.ts`, `${DOCX}/body.ts`],
@@ -1006,7 +1007,7 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     verifiedBy: [T_SPEC],
     implementationStatus: 'partial',
     notes:
-      'Set-level roll-up (upstream a02b60b). Paragraph/run/text/break/tab/sym/field-run content and pPr/rPr layering are parsed by the DOCX body, paragraph and run parsers; informational chapter-reference facts have no separate code path.',
+      'Set default only: every fact of this set has an explicit per-fact row in factsLedgerRollupFacts.ts (enforced by factsLedger.test.ts), so this row is never consulted for status.',
   },
   'ecma-wml-main-story-structure.json': {
     ownerFiles: [`${DOCX}/body.ts`, `${DOCX}/sections.ts`, `${DOCX}/index.ts`],
@@ -1014,7 +1015,7 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     verifiedBy: [T_SPEC],
     implementationStatus: 'partial',
     notes:
-      'Set-level roll-up (upstream a02b60b). w:document/w:body and trailing sectPr are parsed; w:conformance and strict-literal handling are not surfaced.',
+      'Set default only: every fact of this set has an explicit per-fact row in factsLedgerRollupFacts.ts (enforced by factsLedger.test.ts), so this row is never consulted for status.',
   },
   'ecma-wml-document-background.json': {
     ownerFiles: [`${DOCX}/body.ts`, `${DOCX}/index.ts`],
@@ -1022,7 +1023,7 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     verifiedBy: [T_SPEC],
     implementationStatus: 'partial',
     notes:
-      'Set-level roll-up (upstream a02b60b). w:background color and displayBackgroundShape are read where present; theme tint/shade resolution and drawing-fill backgrounds are partial.',
+      'Set default only: every fact of this set has an explicit per-fact row in factsLedgerRollupFacts.ts (enforced by factsLedger.test.ts), so this row is never consulted for status.',
   },
   'ecma-conformance-document-strict.json': {
     ownerFiles: [`${OOXML}/mce.ts`, `${CORE}/archive/opc.ts`],
@@ -1030,7 +1031,7 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     verifiedBy: [T_SPEC],
     implementationStatus: 'partial',
     notes:
-      'Set-level roll-up. mc:AlternateContent selection and OPC integrity are implemented; Strict vs Transitional validation pipeline (Appendix A schemas) is not run, since ODV is a tolerant consumer.',
+      'Set default only: every fact of this set has an explicit per-fact row in factsLedgerRollupFacts.ts (enforced by factsLedger.test.ts), so this row is never consulted for status.',
   },
   'ecma-conformance-application-descriptions.json': {
     ownerFiles: [`${CORE}/archive/opc.ts`],
@@ -1038,7 +1039,7 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     verifiedBy: [T_SPEC],
     implementationStatus: 'implemented',
     notes:
-      'Normative statements about application roles and Base/Full descriptions; ODV acts as a viewer consumer that never rejects on non-conformance, so no code path is required.',
+      'Set default only: every fact of this set has an explicit per-fact row in factsLedgerRollupFacts.ts (enforced by factsLedger.test.ts), so this row is never consulted for status.',
   },
   'ecma-supporting-ml-drawing.json': {
     ownerFiles: [`${OOXML}/theme.ts`, `${OOXML}/smartArt.ts`, `${DOCX}/chart.ts`],
@@ -1046,7 +1047,7 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     verifiedBy: [T_SPEC],
     implementationStatus: 'partial',
     notes:
-      'Set-level roll-up. Chart, theme and diagram (SmartArt) parts are parsed and rendered; remaining facts are informational pointers and part-role descriptions.',
+      'Set default only: every fact of this set has an explicit per-fact row in factsLedgerRollupFacts.ts (enforced by factsLedger.test.ts), so this row is never consulted for status.',
   },
   'ecma-supporting-ml-shared-services.json': {
     ownerFiles: [`${DOCX}/bibliography.ts`, `${DOCX}/math.ts`],
@@ -1054,7 +1055,7 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     verifiedBy: [T_SPEC],
     implementationStatus: 'partial',
     notes:
-      'Set-level roll-up. Bibliography, math and customXml item props are parsed; core/extended/custom file properties are only partly surfaced as metadata.',
+      'Set default only: every fact of this set has an explicit per-fact row in factsLedgerRollupFacts.ts (enforced by factsLedger.test.ts), so this row is never consulted for status.',
   },
   'shared-extended-custom-properties.json': {
     ownerFiles: [`${DOCX}/index.ts`],
@@ -1062,7 +1063,7 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     verifiedBy: [T_SPEC],
     implementationStatus: 'partial',
     notes:
-      'Set-level roll-up. docProps/core and app metadata are read for document info; custom properties (vt: variants) are not exposed.',
+      'Set default only: every fact of this set has an explicit per-fact row in factsLedgerRollupFacts.ts (enforced by factsLedger.test.ts), so this row is never consulted for status.',
   },
   'shared-variant-types-relationships.json': {
     ownerFiles: [`${CORE}/archive/opc.ts`],
@@ -1070,7 +1071,7 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     verifiedBy: [T_SPEC],
     implementationStatus: 'partial',
     notes:
-      'Set-level roll-up. r:id relationship resolution against .rels is implemented; vt: variant types are not decoded because custom properties are not exposed.',
+      'Set default only: every fact of this set has an explicit per-fact row in factsLedgerRollupFacts.ts (enforced by factsLedger.test.ts), so this row is never consulted for status.',
   },
   'opc-abstract-package-vocabulary.json': {
     ownerFiles: [`${CORE}/archive/opc.ts`],
@@ -1078,7 +1079,7 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     verifiedBy: [T_SPEC],
     implementationStatus: 'implemented',
     notes:
-      'Terminology-level facts (parts, relationships, part names, target modes) realized by the OPC reader in archive/opc.ts.',
+      'Set default only: every fact of this set has an explicit per-fact row in factsLedgerRollupFacts.ts (enforced by factsLedger.test.ts), so this row is never consulted for status.',
   },
   'opc-physical-package-vocabulary.json': {
     ownerFiles: [`${CORE}/archive/zip.ts`, `${CORE}/archive/opc.ts`],
@@ -1086,7 +1087,7 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     verifiedBy: [T_SPEC],
     implementationStatus: 'implemented',
     notes:
-      'ZIP physical mapping (items, case-insensitive names, [Content_Types].xml) is handled by the zip and OPC readers.',
+      'Set default only: every fact of this set has an explicit per-fact row in factsLedgerRollupFacts.ts (enforced by factsLedger.test.ts), so this row is never consulted for status.',
   },
   'opc-pack-iri-scheme.json': {
     ownerFiles: [`${CORE}/archive/opc.ts`],
@@ -1094,7 +1095,7 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     verifiedBy: [T_SPEC],
     implementationStatus: 'implemented',
     notes:
-      'pack: IRIs are only meaningful for in-package cross references; ODV resolves part-relative targets directly and never dereferences pack: IRIs over a network.',
+      'Set default only: every fact of this set has an explicit per-fact row in factsLedgerRollupFacts.ts (enforced by factsLedger.test.ts), so this row is never consulted for status.',
   },
   'opc-pack-iri-resolution.json': {
     ownerFiles: [`${CORE}/archive/opc.ts`],
@@ -1102,7 +1103,7 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     verifiedBy: [T_SPEC],
     implementationStatus: 'partial',
     notes:
-      'Relative-to-absolute part-name resolution is implemented in opc.ts; the pack: IRI compose/equivalence algorithms are not needed by a viewer.',
+      'Set default only: every fact of this set has an explicit per-fact row in factsLedgerRollupFacts.ts (enforced by factsLedger.test.ts), so this row is never consulted for status.',
   },
   'ole2-cfb-binary-layout.json': {
     ownerFiles: [CFB_ARCHIVE],
@@ -1110,7 +1111,7 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     verifiedBy: [T_WAVE18F_CFB],
     implementationStatus: 'partial',
     notes:
-      'Set-level roll-up. archive/cfb.ts is a bounded MS-CFB v3/v4 reader (sector chains, DIFAT, mini streams, directory tree) covered by wave18f-ole2-cfb.test.ts; red-black balancing and range-lock checks are not enforced.',
+      'Set default only: every fact of this set has an explicit per-fact row in factsLedgerRollupFacts.ts (enforced by factsLedger.test.ts), so this row is never consulted for status.',
   },
   'ovba-project-storage-compression.json': {
     ownerFiles: [CFB_ARCHIVE],
@@ -1134,7 +1135,7 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     verifiedBy: [T_SPEC],
     implementationStatus: 'partial',
     notes:
-      'customXml item props and OMML math are handled; ActiveX persistence and SignatureInfoV1 are not interpreted.',
+      'Set default only: every fact of this set has an explicit per-fact row in factsLedgerRollupFacts.ts (enforced by factsLedger.test.ts), so this row is never consulted for status.',
   },
   'dml-command-monikers-changes.json': {
     ownerFiles: [`${CORE}/archive/opc.ts`],
@@ -1150,7 +1151,7 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     verifiedBy: [T_SPEC],
     implementationStatus: 'partial',
     notes:
-      'Set-level roll-up. Integration structures for chart styles, content parts, ink, diagram and picture effects are partly handled; security-consideration facts are satisfied by non-execution.',
+      'Set default only: every fact of this set has an explicit per-fact row in factsLedgerRollupFacts.ts (enforced by factsLedger.test.ts), so this row is never consulted for status.',
   },
   'pml-pptx-transitions-media-extensions.json': {
     ownerFiles: [`${PPTX}/index.ts`, `${OOXML}/presentationShows.ts`, `${OOXML}/animations.ts`],
@@ -1158,7 +1159,7 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     verifiedBy: [T_SPEC],
     implementationStatus: 'partial',
     notes:
-      'Set-level roll-up. Transition choice/fallback and media elements are parsed; p14/p15/p159 transition catalog rendering and morph are not fully implemented.',
+      'Set default only: every fact of this set has an explicit per-fact row in factsLedgerRollupFacts.ts (enforced by factsLedger.test.ts), so this row is never consulted for status.',
   },
   'pml-pptx-part-extensions-registry.json': {
     ownerFiles: [`${PPTX}/index.ts`, `${OOXML}/mce.ts`],
@@ -1166,8 +1167,9 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     verifiedBy: [T_SPEC],
     implementationStatus: 'partial',
     notes:
-      'Set-level roll-up. ext/@uri GUID carriage and MCE fallback are handled; most registered extension payloads are ignored safely.',
+      'Set default only: every fact of this set has an explicit per-fact row in factsLedgerRollupFacts.ts (enforced by factsLedger.test.ts), so this row is never consulted for status.',
   },
+  // @scaffold-ledger — `bun tools/validation/src/facts/syncFacts.ts --scaffold-ledger --write` inserts stub rows for new fact sets above this line. Keep it last.
 };
 
 // ---------------------------------------------------------------------------
@@ -2357,6 +2359,8 @@ const UPSTREAM_C45FFA9_FACT_OVERRIDES: Readonly<Record<string, FactCoverageSpec>
 ;
 
 export const FACT_ID_OVERRIDES: Readonly<Record<string, FactCoverageSpec>> = {
+  // Honest per-fact rows that replaced the Waves 27-47 set-level roll-ups (see factsLedgerRollupFacts.ts).
+  ...ROLLUP_FACT_OVERRIDES,
   ...UPSTREAM_B5FCCFF_FACT_OVERRIDES,
   ...UPSTREAM_33B4E00_FACT_OVERRIDES,
   ...UPSTREAM_26D57B7_FACT_OVERRIDES,

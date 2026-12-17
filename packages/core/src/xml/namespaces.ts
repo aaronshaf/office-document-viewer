@@ -80,6 +80,8 @@ export const NS = {
   wpc: 'http://schemas.microsoft.com/office/word/2010/wordprocessingCanvas',
   /** WordprocessingDrawing 2010 extensions (wp14:pctPosHOffset, sizeRelH, …) */
   wp14: 'http://schemas.microsoft.com/office/word/2010/wordprocessingDrawing',
+  /** PowerPoint 2010 extensions (`p14:ripple`, `p14:dur`, `p14:sectionLst`, `p14:media`). */
+  p14: 'http://schemas.microsoft.com/office/powerpoint/2010/main',
   /** DrawingML 2014 chart extensions (c16) */
   c16: 'http://schemas.microsoft.com/office/drawing/2014/chart',
   /** DrawingML 2014 chart cached-data companion (c16ac) */

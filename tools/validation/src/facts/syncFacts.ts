@@ -5,6 +5,7 @@
  *
  * Usage:
  *   bun tools/validation/src/facts/syncFacts.ts [--from <path>] [--ref <git-ref>] [--fetch] [--worktree] [--check]
+ *                                                [--scaffold-ledger [--write]]
  *
  * - Default `--from` resolves sibling `../office-format-facts` relative to this repo root.
  * - By default, when `--from` is a git repo, reads committed files from `--ref` (default `origin/main`,
@@ -12,6 +13,17 @@
  *   never accidentally vendored. Pass `--worktree` to read directly from the filesystem instead.
  * - Pass `--fetch` to run `git fetch origin --prune` in the facts repo before syncing.
  * - `--check` verifies the vendored files match `UPSTREAM.json` SHA-256 checksums offline (no upstream checkout needed).
+ * - `--scaffold-ledger` lists in-scope fact sets that have no `FACT_SET_COVERAGE` row in `factsLedger.ts` and prints
+ *   stub rows for them (`unimplemented`, `spec-clause`, `TODO triage`). Add `--write` to insert the stubs at the
+ *   `@scaffold-ledger` marker in `factsLedger.ts`. Runs after a sync when combined with it, or alone against the
+ *   already-vendored snapshot when no sync option (`--from`/`--ref`/`--fetch`/`--worktree`) is given.
+ *
+ * Per-wave workflow (see `docs/verification.md`):
+ *   1. `bun tools/validation/src/facts/syncFacts.ts --fetch --scaffold-ledger --write`
+ *   2. Triage each `TODO triage` row in `factsLedger.ts` (status, owner files, verifiedBy, notes).
+ *   3. `bunx vitest run tools/validation/tests/factsLedger.test.ts tools/validation/tests/factsCompliance.test.ts`
+ *      (no hardcoded totals to bump: counts derive from the snapshot; lower the ratchet ceilings if you improved them).
+ *   4. Commit.
  */
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
@@ -39,6 +51,8 @@ export interface UpstreamManifest {
   readonly license: string;
   readonly commit: string;
   readonly excludedSuites?: readonly string[];
+  /** Case counts of the out-of-scope suites (not vendored), so `vendored + excluded` can be reconciled with upstream totals offline. */
+  readonly excludedSuiteCases?: Readonly<Record<string, number>>;
   readonly conformanceSuites: readonly string[];
   readonly excludedFactSets?: readonly string[];
   readonly factSets?: readonly string[];
@@ -51,12 +65,12 @@ export interface UpstreamManifest {
 }
 
 /** Suites out of scope for ODV (spreadsheets are intentionally excluded). */
-function isExcludedSuite(file: string): boolean {
+export function isExcludedSuite(file: string): boolean {
   return file.startsWith('spreadsheet-') || file === 'formula-semantics.json';
 }
 
 /** Structured fact sets out of scope for ODV (schema file and spreadsheets). */
-function isExcludedFactSet(file: string): boolean {
+export function isExcludedFactSet(file: string): boolean {
   return (
     file === 'facts.schema.json' ||
     file === 'formula-evaluator-semantics.json' ||
@@ -85,6 +99,15 @@ function gitText(dir: string, args: readonly string[]): string | undefined {
 function gitBytes(dir: string, args: readonly string[]): Buffer | undefined {
   const res = spawnSync('git', ['-C', dir, ...args]);
   return res.status === 0 ? res.stdout : undefined;
+}
+
+/** Number of cases in a conformance suite JSON document (`cases`, or legacy `vectors`). */
+export function countSuiteCases(bytes: Uint8Array | string): number {
+  const doc = JSON.parse(typeof bytes === 'string' ? bytes : Buffer.from(bytes).toString('utf8')) as {
+    cases?: unknown[];
+    vectors?: unknown[];
+  };
+  return (doc.cases ?? doc.vectors ?? []).length;
 }
 
 function sortedFiles(dir: string, suffix: string): string[] {
@@ -192,11 +215,18 @@ export function syncFromCheckout(
     for (const file of odpFiles) writeFromGit(`corpus/odp/${file}`);
     for (const file of pdfFiles) writeFromGit(`corpus/pdf/${file}`);
 
+    const excludedSuiteCases: Record<string, number> = {};
+    for (const file of excludedSuites) {
+      const buf = gitBytes(sourceDir, ['show', `${commit}:conformance/${file}`]);
+      if (buf) excludedSuiteCases[file] = countSuiteCases(buf);
+    }
+
     const manifest: UpstreamManifest = {
       repository: 'https://github.com/aaronshaf/office-format-facts',
       license: 'Apache-2.0',
       commit,
       excludedSuites,
+      excludedSuiteCases,
       conformanceSuites: suites,
       ...(excludedFactSets.length > 0 ? { excludedFactSets } : {}),
       ...(factSets.length > 0 ? { factSets } : {}),
@@ -289,11 +319,15 @@ export function syncFromCheckout(
     sha256[`corpus/pdf/${file}`] = sha256Of(dst);
   }
 
+  const excludedSuiteCases: Record<string, number> = {};
+  for (const file of excludedSuites) excludedSuiteCases[file] = countSuiteCases(readFileSync(join(conformanceSrc, file)));
+
   const manifest: UpstreamManifest = {
     repository: 'https://github.com/aaronshaf/office-format-facts',
     license: 'Apache-2.0',
     commit: gitText(sourceDir, ['rev-parse', 'HEAD']) ?? 'unknown',
     excludedSuites,
+    excludedSuiteCases,
     conformanceSuites: suites,
     ...(excludedFactSets.length > 0 ? { excludedFactSets } : {}),
     ...(factSets.length > 0 ? { factSets } : {}),
@@ -309,7 +343,7 @@ export function syncFromCheckout(
   return manifest;
 }
 
-function main(argv: readonly string[]): number {
+export async function main(argv: readonly string[]): Promise<number> {
   const { values } = parseArgs({
     args: [...argv],
     options: {
@@ -318,6 +352,8 @@ function main(argv: readonly string[]): number {
       fetch: { type: 'boolean' },
       worktree: { type: 'boolean' },
       check: { type: 'boolean' },
+      'scaffold-ledger': { type: 'boolean' },
+      write: { type: 'boolean' },
     },
     strict: true,
     allowPositionals: false,
@@ -333,6 +369,19 @@ function main(argv: readonly string[]): number {
     return 0;
   }
 
+  const scaffold = values['scaffold-ledger'] === true;
+  if (values.write && !scaffold) {
+    console.error('--write only applies together with --scaffold-ledger');
+    return 2;
+  }
+  const wantsSync = values.from !== undefined || values.ref !== undefined || values.fetch === true || values.worktree === true;
+
+  // `--scaffold-ledger` alone: no sync, just scaffold against the already-vendored snapshot.
+  if (scaffold && !wantsSync) {
+    const { scaffoldLedger } = await import('./scaffoldLedger.js');
+    return scaffoldLedger({ scaffold: true, write: values.write === true });
+  }
+
   const sourceDir = resolve(values.from ?? join(REPO_ROOT, '../office-format-facts'));
   const manifest = syncFromCheckout(sourceDir, VENDOR_DIR, {
     ...(values.ref !== undefined ? { ref: values.ref } : {}),
@@ -342,9 +391,12 @@ function main(argv: readonly string[]): number {
   console.log(
     `Synced office-format-facts @ ${manifest.commit.slice(0, 12)}: ${manifest.conformanceSuites.length} conformance suites, ${manifest.factSets?.length ?? 0} fact sets, ${manifest.corpusDocx.length} DOCX + ${manifest.corpusOdt.length} ODT + ${manifest.corpusPptx?.length ?? 0} PPTX + ${manifest.corpusOdp?.length ?? 0} ODP + ${manifest.corpusPdf?.length ?? 0} PDF fixtures`,
   );
-  return 0;
+
+  // Always tell the operator whether the ledger needs new rows; scaffold them on request.
+  const { scaffoldLedger } = await import('./scaffoldLedger.js');
+  return scaffoldLedger({ scaffold, write: values.write === true });
 }
 
 if (import.meta.url === `file://${process.argv[1]}` || process.argv[1]?.endsWith('syncFacts.ts')) {
-  process.exit(main(process.argv.slice(2)));
+  process.exit(await main(process.argv.slice(2)));
 }

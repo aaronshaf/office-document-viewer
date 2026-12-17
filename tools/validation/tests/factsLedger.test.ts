@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -10,7 +10,20 @@ import {
   verifyFactsLedger,
   type FactImplementationStatus,
 } from '../src/facts/factsLedger.js';
-import { REPO_ROOT, VENDOR_DIR } from '../src/facts/syncFacts.js';
+import { REPO_ROOT, VENDOR_DIR, type UpstreamManifest } from '../src/facts/syncFacts.js';
+import { ROLLUP_FACT_OVERRIDES, ROLLUP_REPLACED_SETS } from '../src/facts/factsLedgerRollupFacts.js';
+import { TODO_TRIAGE } from '../src/facts/scaffoldLedger.js';
+
+/** Counts read straight from the vendored snapshot (independent of the ledger code under test); never hardcode these. */
+const manifest = JSON.parse(readFileSync(join(VENDOR_DIR, 'UPSTREAM.json'), 'utf8')) as UpstreamManifest;
+const factFiles = readdirSync(join(VENDOR_DIR, 'facts'))
+  .filter((f) => f.endsWith('.json') && f !== 'facts.schema.json')
+  .sort();
+const SNAPSHOT_FACT_SETS = factFiles.length;
+const SNAPSHOT_FACTS = factFiles.reduce(
+  (n, f) => n + (JSON.parse(readFileSync(join(VENDOR_DIR, 'facts', f), 'utf8')) as { facts?: unknown[] }).facts!.length,
+  0,
+);
 
 /** The 19 fact sets upgraded in Round 30 (#30); each has explicit per-fact overrides. */
 const R30_FACT_SETS = [
@@ -86,8 +99,9 @@ describe('facts compliance ledger', () => {
   it('verifies cleanly against the vendored snapshot', () => {
     expect(report.errors).toEqual([]);
     expect(report.ok).toBe(true);
-    expect(report.totalFactSets).toBe(194);
-    expect(report.totalFacts).toBe(2979);
+    expect(report.totalFactSets).toBe(SNAPSHOT_FACT_SETS);
+    expect(report.totalFactSets).toBe(manifest.factSets?.length);
+    expect(report.totalFacts).toBe(SNAPSHOT_FACTS);
     expect(report.errors).toHaveLength(0);
     expect(report.unmappedFactIds).toHaveLength(0);
     expect(report.staleFactIds).toHaveLength(0);
@@ -292,6 +306,53 @@ describe('facts compliance ledger', () => {
     }
   });
 
+  it('has no un-triaged scaffold stubs (syncFacts.ts --scaffold-ledger rows must be triaged before commit)', () => {
+    const stubs = Object.entries({ ...FACT_SET_COVERAGE, ...FACT_ID_OVERRIDES })
+      .filter(([, spec]) => spec.notes?.startsWith(TODO_TRIAGE))
+      .map(([key]) => key);
+    expect(stubs, 'triage these rows: replace the "TODO triage" note with a real status/owner/verifiedBy').toEqual([]);
+  });
+
+  it('replaces the Waves 27-47 set-level roll-ups with an explicit per-fact row for every fact of each in-scope set', () => {
+    const sets = loadVendoredFactSets();
+    let total = 0;
+    for (const [set, rowIds] of Object.entries(ROLLUP_REPLACED_SETS)) {
+      const ids = sets.get(set);
+      expect(ids, `${set} missing from the vendored snapshot`).toBeDefined();
+      expect([...rowIds].sort(), `${set}: per-fact rows must cover exactly the vendored facts`).toEqual([...ids!].sort());
+      for (const id of ids!) {
+        const spec = FACT_ID_OVERRIDES[id];
+        expect(spec, `${id} has no explicit row`).toBe(ROLLUP_FACT_OVERRIDES[id]);
+        expect(spec?.implementationStatus, id).toMatch(/^(implemented|partial|unimplemented)$/);
+        expect(spec?.notes?.length ?? 0, `${id} needs a note saying what the code does or does not do`).toBeGreaterThan(20);
+        expect(spec?.ownerFiles.length ?? 0, id).toBeGreaterThan(0);
+        total++;
+      }
+    }
+    expect(total).toBeGreaterThan(500);
+  });
+
+  it('keeps the remaining out-of-scope roll-ups explicitly set-level safe-ignore', () => {
+    for (const set of ['ovba-project-storage-compression.json', 'ooxml-oe376-app-parts-formulas.json', 'dml-command-monikers-changes.json']) {
+      expect(FACT_SET_COVERAGE[set]?.verificationKind, set).toBe('safe-ignore');
+      expect(FACT_SET_COVERAGE[set]?.notes?.length ?? 0, set).toBeGreaterThan(20);
+    }
+  });
+
+  it('never marks a per-fact row implemented unless it cites a real owner file and (for behavioural facts) a test', () => {
+    for (const [id, spec] of Object.entries(ROLLUP_FACT_OVERRIDES)) {
+      if (spec.implementationStatus !== 'implemented') continue;
+      const code = spec.ownerFiles.filter((p) => p.startsWith('packages/') && !/\/tests?\/|\.test\./.test(p));
+      expect(code.length, `${id} implemented without a packages/ code owner`).toBeGreaterThan(0);
+      if (spec.verificationKind !== 'safe-ignore') {
+        expect(
+          spec.verifiedBy.some((p) => /\/tests?\/|\.test\./.test(p)),
+          `${id} implemented without a cited test`,
+        ).toBe(true);
+      }
+    }
+  });
+
   it('flags a fact with no ledger entry (ratchet self-check)', () => {
     expect(resolveFactCoverage('not-a-real-set.json', 'not.a.real.fact')).toBeUndefined();
   });
@@ -301,12 +362,19 @@ describe('facts compliance ledger', () => {
    * added without an explicit status, raises the count and fails here. Lower the ceiling only when a fact is promoted.
    */
   describe('implementation status ratchet', () => {
-    /** Post-a02b60b sync count (65 + 60 out-of-scope editing/macro/app-part facts) of facts whose resolved status is `unimplemented`. */
-    const CURRENT_UNIMPLEMENTED_CEILING = 125;
+    /**
+     * Ceilings; each only moves down. Post-#17 honest per-fact classification of the Waves 27-47 sets (was 125 unimplemented
+     * under set-level roll-ups that over-claimed): 275 unimplemented, of which 122 are `safe-ignore` facts a viewer needn't act
+     * on (pack: IRIs, ActiveX/InfoPath parts, out-of-scope macros/command monikers) and 153 are real gaps.
+     * A sync that adds in-scope facts scaffolds them `unimplemented`, so triage them (or consciously bump with a reason).
+     */
+    const CURRENT_UNIMPLEMENTED_CEILING = 275;
+    const CURRENT_UNIMPLEMENTED_REAL_GAP_CEILING = 153;
+    const CURRENT_PARTIAL_CEILING = 833;
 
-    it('computes byStatus across all 2,979 facts using FACT_ID_OVERRIDES with FACT_SET_COVERAGE defaults', () => {
+    it('computes byStatus across every vendored fact using FACT_ID_OVERRIDES with FACT_SET_COVERAGE defaults', () => {
       const report = verifyFactsLedger();
-      expect(report.totalFacts).toBe(2979);
+      expect(report.totalFacts).toBe(SNAPSHOT_FACTS);
       const counts: Record<FactImplementationStatus, number> = { implemented: 0, partial: 0, unimplemented: 0 };
       for (const [set, ids] of loadVendoredFactSets()) {
         for (const id of ids) {
@@ -315,12 +383,28 @@ describe('facts compliance ledger', () => {
         }
       }
       expect(report.byStatus).toEqual(counts);
-      expect(report.byStatus.implemented + report.byStatus.partial + report.byStatus.unimplemented).toBe(2979);
+      expect(report.byStatus.implemented + report.byStatus.partial + report.byStatus.unimplemented).toBe(SNAPSHOT_FACTS);
     });
 
-    it('ratchets unimplemented facts to the post-Wave-19B ceiling', () => {
+    it('ratchets unimplemented facts to the current ceiling', () => {
       const report = verifyFactsLedger();
       expect(report.byStatus.unimplemented).toBeLessThanOrEqual(CURRENT_UNIMPLEMENTED_CEILING);
+    });
+
+    it('ratchets unimplemented facts that are real gaps (not safe-ignore) to the current ceiling', () => {
+      let realGaps = 0;
+      for (const [set, ids] of loadVendoredFactSets()) {
+        for (const id of ids) {
+          const spec = FACT_ID_OVERRIDES[id] ?? FACT_SET_COVERAGE[set];
+          if (spec?.implementationStatus === 'unimplemented' && spec.verificationKind !== 'safe-ignore') realGaps++;
+        }
+      }
+      expect(realGaps).toBeLessThanOrEqual(CURRENT_UNIMPLEMENTED_REAL_GAP_CEILING);
+    });
+
+    it('ratchets partial facts to the current ceiling (promote to implemented, never grow)', () => {
+      const report = verifyFactsLedger();
+      expect(report.byStatus.partial).toBeLessThanOrEqual(CURRENT_PARTIAL_CEILING);
     });
 
     it('cites at least one existing non-test implementation file under packages/ or apps/ for every explicit implemented row', () => {

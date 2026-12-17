@@ -29,8 +29,20 @@ Every layer of the engine has a dedicated, repeatable verification gate. Run ind
 | `pnpm validate:spec` | Run the executable ECMA-376 / ODF spec suite |
 | `pnpm validate:facts` | Run the `office-format-facts` Lean conformance harness |
 | `pnpm sync:facts --check` | Verify SHA-256 checksums of vendored facts fixtures |
+| `pnpm sync:facts --fetch --scaffold-ledger --write` | Sync a new `office-format-facts` wave and insert stub ledger rows for new fact sets (see below) |
 | `pnpm validate:coverage` | Run corpus integrity & recall telemetry against baseline |
 | `pnpm validate:bench` | Run parse + render latency benchmarks |
 | `pnpm validate:oracle` | Run LibreOffice text-order recall oracle (requires LibreOffice) |
 | `pnpm validate:visual` | Run pure-TS SSIM visual parity comparison |
 | `pnpm test:e2e` | Run Playwright + `axe-core` E2E suite |
+
+## Syncing a new `office-format-facts` wave
+
+Counts (fact sets, facts, suites, cases) and the commit SHA in the facts tests are derived from the vendored snapshot, so a wave sync no longer needs hand-edited totals:
+
+1. `bun tools/validation/src/facts/syncFacts.ts --fetch --scaffold-ledger --write` — fetches the sibling `../office-format-facts`, re-vendors `origin/main`, rewrites `UPSTREAM.json`, and inserts a stub `FACT_SET_COVERAGE` row (`unimplemented`, `spec-clause`, `verifiedBy: [T_SPEC]`, note `TODO triage`) for every new in-scope fact set at the `@scaffold-ledger` marker in `tools/validation/src/facts/factsLedger.ts`. Drop `--write` to only print the stubs; run `--scaffold-ledger` alone to scaffold against the already-vendored snapshot.
+2. Triage each stub: read the new fact set, check the code in `packages/core/src` (and the renderer), and give each fact an honest `implemented | partial | unimplemented` row with real owner files and an existing test (see `factsLedgerRollupFacts.ts` for the per-fact style). `factsLedger.test.ts` fails while any `TODO triage` note remains.
+3. `pnpm typecheck && bunx vitest run tools/validation/tests/factsLedger.test.ts tools/validation/tests/factsCompliance.test.ts tools/validation/tests/factsConformance.test.ts` — any new conformance suite must pass through the viewer oracle (`tools/validation/src/facts/viewerOracle.ts`). Lower the `*_CEILING` ratchets in `factsLedger.test.ts` if you improved them; they only move down.
+4. `bun tools/validation/src/visual/exportStatusReport.ts --no-deep-pages` to refresh `apps/viewer/public/status/parity-report.json`, then commit.
+
+Out-of-scope suites (`spreadsheet-*`, `formula-semantics`) are excluded at sync time; `UPSTREAM.json` records their names and case counts (`excludedSuites`, `excludedSuiteCases`) so `vendored + excluded` reconciles with the upstream totals.

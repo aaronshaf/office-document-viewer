@@ -12,6 +12,16 @@
     "spreadsheet-validation.json",
     "spreadsheet-views-outlines.json"
   ],
+  "excludedSuiteCases": {
+    "formula-semantics.json": 22,
+    "spreadsheet-cells.json": 11,
+    "spreadsheet-formats.json": 12,
+    "spreadsheet-page-setup.json": 10,
+    "spreadsheet-pivottables.json": 10,
+    "spreadsheet-tables-filters.json": 10,
+    "spreadsheet-validation.json": 10,
+    "spreadsheet-views-outlines.json": 10
+  },
   "conformanceSuites": [
     "animations-timing.json",
     "charts.json",

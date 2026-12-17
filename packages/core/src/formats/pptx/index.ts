@@ -30,6 +30,7 @@ import { parseChartPartDetailed } from '../docx/chart.js';
 import { detectImageMime, parseSrcRectCrop } from '../docx/drawing.js';
 import type { ParseOptions } from '../docx/index.js';
 import { parsePptxTiming } from '../ooxml/animations.js';
+import { preprocessMce } from '../ooxml/mce.js';
 import { deobfuscateOdttf } from '../ooxml/fonts.js';
 import { isHeaderFooterEnabled, isSlideHidden } from '../ooxml/formControls.js';
 import {
@@ -875,14 +876,40 @@ function parseSlideComments(
   return out;
 }
 
+/**
+ * `mc:AlternateContent` wrapping `p:transition` (MS-PPTX §3.1): the first `mc:Choice` whose `Requires` prefixes are all
+ * understood wins (e.g. `p14:ripple`), otherwise the `mc:Fallback` transition. The branches are never merged. MCE
+ * resolution runs on a shell that keeps the slide root's namespace declarations, so prefixes bind as in the document.
+ */
+function resolveAlternateContentTransition(root: XmlElement): XmlElement | undefined {
+  for (const ac of childElements(root, NS.mc, 'AlternateContent')) {
+    const holdsTransition = ac.children.some(
+      (branch) => branch.type === 'element' && branch.children.some((c) => c.type === 'element' && c.ns === PML_NS && c.localName === 'transition'),
+    );
+    if (!holdsTransition) continue;
+    try {
+      const resolved = preprocessMce({ ...root, children: [ac] }, { strictIgnorable: false });
+      const chosen = childElements(resolved, PML_NS, 'transition')[0];
+      if (chosen !== undefined) return chosen;
+    } catch (error) {
+      if (!(error instanceof DocumentParseError)) throw error;
+    }
+  }
+  return undefined;
+}
+
 /** Slide transition (`p:transition`): `spd` maps fast→500ms, med→750ms (default), slow→1000ms. */
 function parseTransition(root: XmlElement): SlideTransition | undefined {
-  const tr = childElements(root, PML_NS, 'transition')[0];
+  const tr = childElements(root, PML_NS, 'transition')[0] ?? resolveAlternateContentTransition(root);
   if (tr === undefined) return undefined;
   const spd = getAttr(tr, null, 'spd');
   const speed: 'fast' | 'med' | 'slow' | undefined = spd === 'fast' || spd === 'med' || spd === 'slow' ? spd : undefined;
-  const durationMs = speed === 'fast' ? 500 : speed === 'slow' ? 1000 : 750;
-  const kind = childElements(tr, PML_NS).find((c) => c.localName !== 'sndAc')?.localName;
+  // `p14:dur` (MS-PPTX §2.3.1, milliseconds) on an extension transition wins over the `spd` presets.
+  const dur = getAttr(tr, NS.p14, 'dur');
+  const extDurationMs = dur === undefined || dur.trim() === '' ? NaN : Number(dur);
+  const durationMs = Number.isFinite(extDurationMs) && extDurationMs >= 0 ? extDurationMs : speed === 'fast' ? 500 : speed === 'slow' ? 1000 : 750;
+  // The effect element is a `p:` ISO transition or an extension such as `p14:ripple` / `p159:morph`.
+  const kind = childElements(tr).find((c) => c.localName !== 'sndAc' && c.localName !== 'extLst')?.localName;
   const advClick = parseOnOffToken(getAttr(tr, null, 'advClick') ?? '');
   const advTm = Number(getAttr(tr, null, 'advTm'));
   return {

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-17T21:33:36.183Z",
+  "generatedAt": "2026-12-17T21:56:20.358Z",
   "dpi": 110,
   "maxPagesMeasuredPerDoc": 2,
   "referenceTools": {
@@ -26,9 +26,9 @@
     "factsTotal": 2979,
     "unmappedFacts": 0,
     "byStatus": {
-      "implemented": 1680,
-      "partial": 1174,
-      "unimplemented": 125
+      "implemented": 1871,
+      "partial": 833,
+      "unimplemented": 275
     },
     "suites": [
       {
