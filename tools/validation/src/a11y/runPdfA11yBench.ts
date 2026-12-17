@@ -13,13 +13,14 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSyn
 import { dirname, isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { parseDocument, type PdfDocumentIR } from '@office-document-viewer/core';
+import { parseDocument, type PdfDocumentIR, type PdfOutlineItem } from '@office-document-viewer/core';
 
 import type {
   PdfA11yDocument,
   PdfA11yDocumentInput,
   PdfA11yFieldType,
   PdfA11yImageInput,
+  PdfA11yOutlineEntry,
   PdfA11yPageInput,
   PdfA11ySpanInput,
   PdfA11yWidgetInput,
@@ -159,12 +160,30 @@ export function convertOdvPdfToA11yInput(pdfDoc: PdfDocumentIR): PdfA11yDocument
     };
   });
 
+  const outline = flattenPdfOutline(pdfDoc.outlines);
   return {
     ...(pdfDoc.metadata.title !== undefined ? { title: pdfDoc.metadata.title } : {}),
     ...(pdfDoc.metadata.language !== undefined ? { lang: pdfDoc.metadata.language } : {}),
     ...(pdfDoc.tagged === true ? { tagged: true } : {}),
     pages,
+    ...(outline.length > 0 ? { outline } : {}),
   };
+}
+
+/** Flattens the `/Outlines` bookmark tree into document-order entries with 1-based depth. */
+export function flattenPdfOutline(
+  items: readonly PdfOutlineItem[] | undefined,
+  level = 1,
+): PdfA11yOutlineEntry[] {
+  const out: PdfA11yOutlineEntry[] = [];
+  for (const item of items ?? []) {
+    const title = item.title.replace(/\s+/g, ' ').trim();
+    if (title !== '') {
+      out.push({ title, level, ...(item.targetPage !== undefined ? { pageNumber: item.targetPage } : {}) });
+    }
+    out.push(...flattenPdfOutline(item.children, level + 1));
+  }
+  return out;
 }
 
 function sofficeVersion(): string | null {

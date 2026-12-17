@@ -42,16 +42,30 @@ function stripPage(page: PdfA11yPageInput): PdfA11yPageInput {
   };
 }
 
+export interface StripPdfTagsOptions {
+  /**
+   * Keep the `/Outlines` bookmarks. Round-trip PDFs exported by LibreOffice carry bookmarks generated
+   * from the very heading styles the ground truth is built from, so they are stripped there like any
+   * other author hint; real-world PDFs keep theirs because a bookmark tree is an ordinary signal.
+   */
+  readonly keepOutline?: boolean;
+}
+
 /**
  * Strips document-level `tagged`, page-level `structRoles`, and every span /
  * widget / image accessibility hint so a tagged LibreOffice PDF cannot leak
- * `/StructTreeRoot` or BDC artifact marks into the inferencer.
+ * `/StructTreeRoot` or BDC artifact marks into the inferencer. The bookmark tree
+ * is stripped too unless `keepOutline` is set.
  */
-export function stripPdfAccessibilityTags(input: PdfA11yDocumentInput): PdfA11yDocumentInput {
-  const { tagged: _tagged, ...rest } = input;
+export function stripPdfAccessibilityTags(
+  input: PdfA11yDocumentInput,
+  options: StripPdfTagsOptions = {},
+): PdfA11yDocumentInput {
+  const { tagged: _tagged, outline: _outline, ...rest } = input;
   return {
     ...rest,
     tagged: false,
     pages: input.pages.map(stripPage),
+    ...(options.keepOutline === true && input.outline !== undefined ? { outline: input.outline } : {}),
   };
 }

@@ -7,6 +7,7 @@ import {
   type PdfA11yBlockNode,
   type PdfA11yDocument,
   type PdfA11yInlineNode,
+  type PdfA11yOutlineEntry,
   type PdfA11yPageInput,
   type PdfA11yPageResult,
 } from '@office-document-viewer/pdf-a11y';
@@ -19,6 +20,7 @@ import type {
   PdfA11yInferenceSummary,
   PdfInferredFigure,
   PdfInferredMath,
+  PdfOutlineItem,
   PdfPage,
   PdfPageSemanticBlock,
   PdfPageSemanticListItem,
@@ -49,6 +51,19 @@ function widgetId(pageIndex: number, annIndex: number, ann: PdfAnnotation): stri
   return `p${pageIndex}-w${annIndex}`;
 }
 
+/** Flattens the `/Outlines` bookmark tree into document-order entries with 1-based depth. */
+export function flattenOutline(items: readonly PdfOutlineItem[] | undefined, level = 1): PdfA11yOutlineEntry[] {
+  const out: PdfA11yOutlineEntry[] = [];
+  for (const item of items ?? []) {
+    const title = item.title.replace(/\s+/g, ' ').trim();
+    if (title !== '') {
+      out.push({ title, level, ...(item.targetPage !== undefined ? { pageNumber: item.targetPage } : {}) });
+    }
+    out.push(...flattenOutline(item.children, level + 1));
+  }
+  return out;
+}
+
 function buildA11yInput(
   tagged: boolean | undefined,
   built: ReadonlyArray<{
@@ -56,6 +71,7 @@ function buildA11yInput(
     readonly partial: Omit<PdfPage, 'blocks'>;
     readonly roles: ReadonlyMap<number, string> | undefined;
   }>,
+  outline?: readonly PdfOutlineItem[],
 ): Parameters<typeof inferPdfAccessibility>[0] {
   const pages: PdfA11yPageInput[] = built.map((b, pageIndex) => {
     const p = b.partial;
@@ -145,7 +161,12 @@ function buildA11yInput(
     };
   });
 
-  return { ...(tagged === true ? { tagged: true } : {}), pages };
+  const flatOutline = flattenOutline(outline);
+  return {
+    ...(tagged === true ? { tagged: true } : {}),
+    pages,
+    ...(flatOutline.length > 0 ? { outline: flatOutline } : {}),
+  };
 }
 
 function dominantFontSizePt(
@@ -720,8 +741,9 @@ export interface BuiltPageA11yInput {
 export function applyPdfA11yInference(
   tagged: boolean | undefined,
   built: readonly BuiltPageA11yInput[],
+  options: { readonly outline?: readonly PdfOutlineItem[] } = {},
 ): { readonly pages: PdfPage[]; readonly a11yInference: PdfA11yInferenceSummary } {
-  const input = buildA11yInput(tagged, built);
+  const input = buildA11yInput(tagged, built, options.outline);
   const result = inferPdfAccessibility(input);
 
   const pages: PdfPage[] = built.map((b, pageIndex) => {

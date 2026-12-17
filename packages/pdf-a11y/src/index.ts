@@ -213,7 +213,10 @@ export function inferPdfAccessibility(
     doc.pages,
     partitions.map((p) => p.contentLines),
     bodySizePt,
-    { noteRefs: partitions.map((p) => p.noteRefs) },
+    {
+      noteRefs: partitions.map((p) => p.noteRefs),
+      ...(doc.outline !== undefined && doc.outline.length > 0 ? { outline: doc.outline } : {}),
+    },
   );
 
   const pages: PdfA11yPageResult[] = [];

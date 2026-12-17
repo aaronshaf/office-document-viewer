@@ -109,11 +109,25 @@ export interface PdfA11yPageInput {
   readonly links?: readonly PdfA11yLinkInput[];
 }
 
+/** One PDF `/Outlines` bookmark, flattened in document order. */
+export interface PdfA11yOutlineEntry {
+  readonly title: string;
+  /** 1-based nesting depth in the bookmark tree (top-level entries are 1). */
+  readonly level: number;
+  /** 1-based page the bookmark jumps to, when its destination resolves. */
+  readonly pageNumber?: number;
+}
+
 export interface PdfA11yDocumentInput {
   readonly title?: string;
   readonly lang?: string;
   readonly tagged?: boolean;
   readonly pages: readonly PdfA11yPageInput[];
+  /**
+   * Author-supplied bookmarks (`/Outlines`). A strong signal for heading text + level: a line that
+   * matches a bookmark title on its target page is a heading at the bookmark's depth.
+   */
+  readonly outline?: readonly PdfA11yOutlineEntry[];
 }
 
 // ---------------------------------------------------------------------------

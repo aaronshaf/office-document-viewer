@@ -3,7 +3,9 @@
  * headings (font-tier clustering across the WHOLE document), lists, code
  * blocks and paragraphs.
  *
- * - Author `/StructTreeRoot` heading roles always win.
+ * - Author `/StructTreeRoot` heading roles always win; PDF `/Outlines` bookmarks come next (text + level).
+ * - Heading size is clustered relative to the dominant body size; numbering depth spreads levels inside a tier.
+ * - Page numbers, running headers/footers, contents rows and captions are never headings.
  * - Heading levels are clamped monotonically (`level <= previous + 1`).
  * - Every bullet/ordered marker line starts a NEW list item; the literal marker
  *   is stripped from the item body and stored in `markerText`.
@@ -20,11 +22,13 @@ import {
   type VisualLine,
 } from './layout.js';
 import type { NoteRefInfo } from './footnotesAndArtifacts.js';
+import { matchOutlineToLines } from './outline.js';
 import { appendScriptProjection, dehyphenateProseJoin, isCjkChar, joinWrappedLines, sanitizeA11yText } from './scripts.js';
 import type {
   PdfA11yInlineNode,
   PdfA11yListItem,
   PdfA11yBlockNode,
+  PdfA11yOutlineEntry,
   PdfA11yPageInput,
   PdfA11yProvenance,
 } from './types.js';
@@ -32,6 +36,8 @@ import type {
 export interface SemanticBlockOptions {
   /** Per-page `span.id` → footnote link maps (from `partitionArtifactsAndFootnotes`). */
   readonly noteRefs?: readonly (ReadonlyMap<string, NoteRefInfo> | undefined)[];
+  /** Flattened `/Outlines` bookmarks: matching lines are headings at the bookmark's depth. */
+  readonly outline?: readonly PdfA11yOutlineEntry[];
 }
 
 export interface DocumentSemanticBlocks {
@@ -100,9 +106,21 @@ function isCodeLikeLine(line: VisualLine): boolean {
 
 function detectListMarker(line: VisualLine, bodySize: number): ListMarker | undefined {
   if (line.rotated || line.role === 'Code' || (line.isMono && !isCjkProseLine(line))) return undefined;
-  // Large numbered lines ("1. Introduction" at heading size) are headings, not list items.
-  const bigHeading = line.size >= bodySize * 1.12 && /^\d{1,3}[.)]\s/.test(line.text);
-  if (bigHeading) return undefined;
+  // Large numbered lines ("1. Introduction" at heading size) are headings, not list items. A modest size
+  // step counts too when the whole line is bold and title-shaped ("2. Abstract" in 12 pt bold over 11 pt body).
+  if (/^\d{1,3}[.)]\s/.test(line.text)) {
+    if (line.size >= bodySize * 1.12) return undefined;
+    const t = line.text.trim();
+    if (
+      line.size >= bodySize * MID_STEP_RATIO &&
+      line.size >= bodySize + MID_STEP_PT &&
+      isLineAllBold(line) &&
+      t.length <= 100 &&
+      !/[.,;:!?]$/.test(t)
+    ) {
+      return undefined;
+    }
+  }
   const text = sanitizeA11yText(line.text);
   const author = line.role !== undefined && LIST_ROLES.has(line.role);
   const b = BULLET_RE.exec(text);
@@ -308,6 +326,10 @@ interface LineInfo {
   authorLevel?: number;
   tierKey?: string;
   boldBodyTier?: boolean;
+  /** Bookmark depth when the line spells an `/Outlines` entry. */
+  outlineLevel?: number;
+  /** Flattened bookmark index (lines of one wrapped bookmark title share it). */
+  outlineEntry?: number;
 }
 
 function authorHeadingLevel(role: string | undefined): number | undefined {
@@ -429,6 +451,7 @@ function buildCodeBlock(
 
 const ACAD_ROMAN_KEY = 'academic-roman';
 const ACAD_LETTER_KEY = 'academic-letter';
+const NUMBERED_KEY = 'word-section';
 
 const MONTHS = 'January|February|March|April|May|June|July|August|September|October|November|December|Jan|Feb|Mar|Apr|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec';
 const COVER_META_LABEL_RE =
@@ -792,6 +815,7 @@ interface HeadingUnit {
   readonly kind: 'heading';
   readonly lines: VisualLine[];
   readonly authorLevel: number | undefined;
+  readonly outlineLevel: number | undefined;
   readonly tierKey: string | undefined;
   readonly boldBody: boolean;
   level: number;
@@ -1069,6 +1093,184 @@ function startsNewParagraph(
   }
   return false;
 }
+// ---------------------------------------------------------------------------
+// Same-size word-pattern section headings, numbering depth, and false-heading rejection
+// ---------------------------------------------------------------------------
+
+/** `Chapter 3`, `CHAPTER IV`, `Appendix A`, `Part II`, `Kapitel 2`, `Anhang B` (optionally followed by a title). */
+const CHAPTER_WORD_RE =
+  /^(?:chapter|chapitre|kapitel|cap[ií]tulo|capitolo|part|partie|teil|parte|appendix|annex|anhang|ap[eé]ndice|appendice)\s+(?:\d{1,3}|[IVXLC]{1,6}|[A-Z])(?![\p{L}\p{N}])/iu;
+/** Whole-line section names that head a block of text in nearly every thesis / paper. */
+const SECTION_KEYWORD_RE = new RegExp(
+  '^(?:\\d{1,2}\\.?\\s+)?(?:abstract|summary|executive summary|introduction|background|literature review|related work|methods?|methodology|materials and methods|results?|results and discussion|discussion|conclusions?|concluding remarks|references|bibliography|acknowledge?ments?|acknowledgements?|appendix|appendices|contents|table of contents|list of figures|list of tables|preface|foreword|glossary|index|declaration|' +
+    'zusammenfassung|einleitung|literaturverzeichnis|inhaltsverzeichnis|fazit|' +
+    'resumen|introducci[oó]n|conclusi[oó]n|conclusiones|bibliograf[ií]a|referencias|' +
+    'r[eé]sum[eé]|conclusion|bibliographie|remerciements|sommaire|' +
+    'riassunto|introduzione|conclusioni|bibliografia|sommario|' +
+    'resumo|introdu[cç][aã]o|conclus[aã]o|refer[eê]ncias|sum[aá]rio)$',
+  'iu',
+);
+
+export interface NumberedHeadingInfo {
+  /** Always top level: `Chapter 4`, `Appendix A`, `Abstract` open a section. */
+  readonly depth: 1;
+  readonly kind: 'chapter' | 'keyword';
+}
+
+const HEADING_NUMBER_RE = /^(\d{1,2}(?:\.\d{1,2})*)\.?[:)]?\s+\p{L}/u;
+/** Depth of a section number at the start of a heading (`1 Intro` → 1, `2.1.1. Foo` → 3), else undefined. */
+export function headingNumberDepth(text: string): number | undefined {
+  const m = HEADING_NUMBER_RE.exec(text.trim());
+  return m?.[1] !== undefined ? m[1].split('.').length : undefined;
+}
+
+/**
+ * Word-pattern top-level heading for a line set in BODY size and weight (so no font tier can find it):
+ * `Chapter 3`, `Appendix A`, `Abstract`, `References`. It must stand alone as a short block with real
+ * vertical air above it (a heading is never run into the paragraph above), must not read as a sentence
+ * or a TOC row, and must not share a baseline with other text.
+ *
+ * Same-size DECIMAL numbering (`2.1.1 Scope`) is deliberately not promoted here: at body size and weight it is
+ * indistinguishable from numbered body text (auto-numbered notes, pasted outlines), and on the round-trip corpus
+ * promoting it cost more F1 than it won. Decimal numbering still sets heading LEVELS (`headingNumberDepth`).
+ */
+export function numberedHeadingInfo(
+  l: VisualLine,
+  prev: VisualLine | undefined,
+  next: VisualLine | undefined,
+  leading: number,
+): NumberedHeadingInfo | undefined {
+  if (l.rotated || l.isMono) return undefined;
+  const text = l.text.trim().replace(/\s+/g, ' ');
+  if (text.length < 3 || text.length > 110) return undefined;
+  const words = text.split(' ').length;
+  if (words > 14) return undefined;
+  // Terminal punctuation (other than a label colon) marks a sentence, not a title.
+  if (/[.,;!?。]$/.test(text) || /^[^\p{L}\p{N}]/u.test(text)) return undefined;
+  if (lineHasLeaderGap(l) || DOT_LEADER_RE.test(text)) return undefined;
+  let info: NumberedHeadingInfo | undefined;
+  // `Chapter 3`, `Appendix A: Survey`: the word + number + at most a short title. A longer tail
+  // (`Chapter 3: Some experiments were performed with …`) is a sentence that merely starts that way.
+  if (CHAPTER_WORD_RE.test(text) && words <= 7 && !isProseText(text) && !/\.\s+\S/.test(text)) {
+    info = { depth: 1, kind: 'chapter' };
+  } else if (SECTION_KEYWORD_RE.test(text)) {
+    info = { depth: 1, kind: 'keyword' };
+  }
+  if (info === undefined) return undefined;
+  // Alone on its baseline: `Table 1 | Method | Score` rows and tab-split glossary rows are not headings.
+  const sameRow = (m: VisualLine | undefined): boolean =>
+    m !== undefined && !m.rotated && Math.abs(m.y - l.y) <= Math.max(1.2, 0.3 * l.size);
+  if (sameRow(prev) || sameRow(next)) return undefined;
+  // Vertical air: more space above than the page's own leading, or the first thing in its column.
+  const normal = Math.max(1.05, leading) * l.size;
+  const airAbove = prev === undefined || prev.rotated || l.y <= prev.y || l.y - prev.y >= 1.22 * normal || Math.abs(prev.x0 - l.x0) > 6 * l.size;
+  if (!airAbove) return undefined;
+  return info;
+}
+
+/** Smallest relative / absolute size step over the body that can mark a heading tier. */
+const MID_STEP_RATIO = 1.045;
+const MID_STEP_PT = 0.9;
+/** A tier above the usual line cap is still headings when it holds at most this share of the document's characters. */
+const DENSE_TIER_MAX_CHAR_SHARE = 0.1;
+/** Top / bottom fraction of the page height that holds running headers and footers. */
+const MARGIN_BAND = 0.09;
+
+const PAGE_NUMBER_RE = /^(?:(?:page|p\.|pag\.?|seite|página|pagina)\s*)?\d{1,4}(?:\s*(?:of|\/|von|de|sur)\s*\d{1,4})?$/i;
+const ROMAN_NUMERAL_RE = /^(?=[ivxlcdm])m{0,3}(?:cm|cd|d?c{0,3})(?:xc|xl|l?x{0,3})(?:ix|iv|v?i{0,3})$/i;
+
+/**
+ * `3`, `Page 3 of 10`, `iv`, `- 12 -`: a folio, not a heading. Roman numerals only count in the page margin,
+ * where folios live (a `XXX` placeholder title in the body is not page 30).
+ */
+export function isPageNumberText(text: string, inMargin = false): boolean {
+  const t = text.trim().replace(/^[-–—\s]+|[-–—\s]+$/g, '');
+  if (t === '') return false;
+  if (PAGE_NUMBER_RE.test(t)) return true;
+  if (!inMargin) return false;
+  // Page numerals are set in one case (`iv` / `IV`); `Mix` is a word.
+  if (t !== t.toLowerCase() && t !== t.toUpperCase()) return false;
+  return t.length <= 7 && /^[ivxlcdm]+$/i.test(t) && ROMAN_NUMERAL_RE.test(t) && !/^[mdcl]$/i.test(t);
+}
+
+const TOC_ROW_RE = /^\S.{1,90}?[\s.…]\s*\d{1,4}$/;
+
+/**
+ * Indices of lines that sit in a run of at least three consecutive rows each ending in a bare page
+ * number (`1.6.1: Content scope 5`, `Chapter Two 9`): a table of contents, whose rows are not headings
+ * even when they are set in a heading size. A single title that happens to end in a number is not a run.
+ */
+export function findContentsRows(lines: readonly VisualLine[]): ReadonlySet<number> {
+  const out = new Set<number>();
+  let run: number[] = [];
+  const flush = (): void => {
+    if (run.length >= 3) for (const i of run) out.add(i);
+    run = [];
+  };
+  lines.forEach((l, i) => {
+    const t = l.text.trim().replace(/\s+/g, ' ');
+    const prev = run.length > 0 ? (lines[run[run.length - 1] as number] as VisualLine) : undefined;
+    const rowish = !l.rotated && TOC_ROW_RE.test(t) && /\p{L}/u.test(t.replace(/\d+$/, ''));
+    if (rowish && (prev === undefined || (l.y > prev.y && l.y - prev.y <= 4 * l.size))) run.push(i);
+    else {
+      flush();
+      if (rowish) run.push(i);
+    }
+  });
+  flush();
+  return out;
+}
+
+/**
+ * A page number at either edge collapses so `Thesis title | 14` and `Thesis title | 15` read as the same
+ * running line, while section numbers inside the text (`2.1 Methods` vs `3.1 Methods`) stay distinct.
+ */
+function runningTextKey(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^\d{1,4}(?![.\d])(?=\s|$)/, '#')
+    .replace(/(?<=^|\s)\d{1,4}$/, '#');
+}
+
+/**
+ * Lines (`"page:index"`) that repeat verbatim (digits collapsed) at the same vertical position on at
+ * least 3 pages and a quarter of the pages: running headers / footers that survived artifact
+ * filtering. A real heading does not recur at a fixed offset page after page.
+ */
+export function findRunningTextLines(
+  pages: readonly PdfA11yPageInput[],
+  pageLines: readonly (readonly VisualLine[])[],
+  bodySize: number,
+): ReadonlySet<string> {
+  const out = new Set<string>();
+  if (pageLines.length < 4) return out;
+  const groups = new Map<string, { inMargin: boolean; members: Array<{ p: number; i: number }> }>();
+  pageLines.forEach((lines, p) => {
+    const height = pages[p]?.heightPt ?? 0;
+    lines.forEach((l, i) => {
+      const t = l.text.trim();
+      if (t.length < 3 || t.length > 120 || l.rotated) return;
+      const key = `${Math.round(l.y / 3)}|${runningTextKey(t)}`;
+      // Headers / footers are set at or below body size; a display-size line in the margin is a chapter opener.
+      const inMargin =
+        height > 0 && l.size <= 1.15 * bodySize && (l.y < MARGIN_BAND * height || l.y > (1 - MARGIN_BAND) * height);
+      const g = groups.get(key);
+      if (g) g.members.push({ p, i });
+      else groups.set(key, { inMargin, members: [{ p, i }] });
+    });
+  });
+  const minPages = Math.max(3, Math.ceil(0.25 * pageLines.length));
+  for (const g of groups.values()) {
+    const distinct = new Set(g.members.map((m) => m.p));
+    // Chapter-titled headers only span the pages of one chapter: in the top / bottom margin band two
+    // pages at the same height are already a running line.
+    if (distinct.size < (g.inMargin ? 2 : minPages)) continue;
+    for (const m of g.members) out.add(`${m.p}:${m.i}`);
+  }
+  return out;
+}
 
 export function buildDocumentSemanticBlocks(
   pages: readonly PdfA11yPageInput[],
@@ -1078,9 +1280,17 @@ export function buildDocumentSemanticBlocks(
 ): DocumentSemanticBlocks {
   const body = bodySize > 0 ? bodySize : 10;
 
+  // Bookmarks name headings exactly: they are matched against the lines first and win over every geometric cue.
+  const outlineMatches = matchOutlineToLines(
+    options.outline,
+    pages.map((pg) => pg.pageNumber),
+    pageLines,
+  );
+
   // ---- Pass 1: per-line classification -------------------------------------------------
   const infos: LineInfo[][] = [];
   let totalTextLines = 0;
+  let totalTextChars = 0;
   let boldBodyChars = 0;
   let bodyChars = 0;
   for (let p = 0; p < pages.length; p++) {
@@ -1098,12 +1308,18 @@ export function buildDocumentSemanticBlocks(
         inf.authorLevel = al;
         return;
       }
-      const lm = detectListMarker(l, body);
+      const om = outlineMatches.get(`${p}:${i}`);
+      if (om !== undefined) {
+        inf.outlineLevel = om.level;
+        inf.outlineEntry = om.entry;
+      }
+      const lm = om === undefined ? detectListMarker(l, body) : undefined;
       if (lm !== undefined) {
         inf.list = lm;
         return;
       }
       totalTextLines++;
+      totalTextChars += l.text.length;
       if (!l.rotated && Math.abs(l.size - body) <= 0.75) {
         const chars = l.text.replace(/\s+/g, '').length;
         bodyChars += chars;
@@ -1113,6 +1329,7 @@ export function buildDocumentSemanticBlocks(
   }
   const boldBodyAllowed = bodyChars === 0 || boldBodyChars / bodyChars < 0.25;
 
+  const runningTextKeys = findRunningTextLines(pages, pageLines, body);
   // Heading-tier candidates (document-wide).
   interface Tier {
     size: number;
@@ -1129,21 +1346,40 @@ export function buildDocumentSemanticBlocks(
   /** Every styled line per tier, including the ones rejected below: a style used this often is body styling. */
   const tierTotals = new Map<string, number>();
   let academicCount = 0;
+  let numberedCount = 0;
   const candidates: Candidate[] = [];
   for (let p = 0; p < pages.length; p++) {
     const lines = pageLines[p] ?? [];
     const figureRegions = figureRegionsForPage(pages[p], lines);
+    const leading = dominantBaselineRatio(lines);
+    const contentsRows = findContentsRows(lines);
     lines.forEach((l, i) => {
       const inf = (infos[p] as LineInfo[])[i] as LineInfo;
       if (inf.codeGroup !== undefined || inf.list !== undefined || inf.authorLevel !== undefined) return;
       if (l.rotated || (l.isMono && !isCjkProseLine(l))) return;
       if (!/\p{L}/u.test(l.text) || isNonHeadingMetadata(l.text)) return;
       const trimmed = l.text.trim();
+      // Page numbers ("Page 3 of 10", `iv`) and running header/footer text repeated at the same
+      // position on many pages are never section headings.
+      const pageHeight = pages[p]?.heightPt ?? 0;
+      const inMarginBand = pageHeight > 0 && (l.y < MARGIN_BAND * pageHeight || l.y > (1 - MARGIN_BAND) * pageHeight);
+      if (isPageNumberText(trimmed, inMarginBand) || runningTextKeys.has(`${p}:${i}`) || contentsRows.has(i)) return;
       // Terminal punctuation that landed at the start is a wrapped RTL sentence, not a title.
       if (trimmed.length > 48 && /^[^\p{L}\p{N}]{0,4}[.!?。]/u.test(trimmed)) return;
       const bold = isLineAllBold(l);
-      const big = l.size >= body * 1.12;
       const sizeRatio = l.size / body;
+      // A mid-step line is only trusted when it is short, starts like a title and is not a `Label:` run-in.
+      const compactTitle =
+        trimmed.length <= 80 &&
+        trimmed.split(/\s+/).length <= 10 &&
+        /^[\p{Lu}\p{N}\p{Lo}"“(\[]/u.test(trimmed) &&
+        !/:$/.test(trimmed);
+      // Heading size is relative to the document's dominant body size: a clear step up (>= 12 %),
+      // or a smaller but measurable step (>= MID_STEP_RATIO and >= MID_STEP_PT, e.g. 13 pt over
+      // 12 pt body) that is only trusted for short, title-shaped lines.
+      const big =
+        l.size >= body * 1.12 ||
+        (l.size >= body * MID_STEP_RATIO && l.size >= body + MID_STEP_PT && compactTitle && !/[.,;]$/.test(trimmed));
       // Bold lines at body size qualify as headings; slightly smaller bold lines (a 10 pt bold
       // region label over 11 pt body text) only when they are short standalone labels.
       const compactLabel = l.text.length <= 48 && trimmed.split(/\s+/).length <= 6;
@@ -1160,6 +1396,13 @@ export function buildDocumentSemanticBlocks(
       // adjacent same-style lines it belongs to (a bold paragraph wrapped over several lines).
       const orphanClosed = (boldBodyShape && closed) || (big && /[.。]$/.test(trimmed) && l.text.length > 60);
       if (!big && !boldBody && !orphanClosed) {
+        const numbered = sizeRatio >= 0.85 && sizeRatio < 1.12 ? numberedHeadingInfo(l, lines[i - 1], lines[i + 1], leading) : undefined;
+        if (numbered !== undefined && !figureRegions.some((r) => overlapFraction(lineBox(l), r) >= 0.6)) {
+          inf.tierKey = NUMBERED_KEY;
+          inf.boldBodyTier = false;
+          numberedCount++;
+          return;
+        }
         const kind = academicHeadingKind(l, lines[i - 1], body, pages[p]?.widthPt);
         if (kind !== undefined) {
           inf.tierKey = kind === 'roman' ? ACAD_ROMAN_KEY : ACAD_LETTER_KEY;
@@ -1187,7 +1430,14 @@ export function buildDocumentSemanticBlocks(
     });
   }
 
-  for (const c of candidates) if (c.reject !== 'terminal') tierTotals.set(c.key, (tierTotals.get(c.key) ?? 0) + 1);
+  /** Characters carried by each styled tier, rejected lines included (same population as `tierTotals`). */
+  const tierChars = new Map<string, number>();
+  for (const c of candidates) {
+    if (c.reject === 'terminal') continue;
+    tierTotals.set(c.key, (tierTotals.get(c.key) ?? 0) + 1);
+    const cl = (pageLines[c.p] as readonly VisualLine[])[c.i] as VisualLine;
+    tierChars.set(c.key, (tierChars.get(c.key) ?? 0) + cl.text.length);
+  }
   // A run of adjacent same-style candidate lines is ONE heading block (a wrapped title). If the
   // run reads as prose / an equation, or any of its lines is not heading material, the whole
   // run is a large-print / bold paragraph and none of it is a heading.
@@ -1250,7 +1500,14 @@ export function buildDocumentSemanticBlocks(
   // Tiers carrying too many lines are body styling, not headings.
   const maxTierLines = Math.max(15, Math.floor(0.15 * Math.max(1, totalTextLines)));
   const validTiers = [...tiers.entries()]
-    .filter(([key]) => (tierTotals.get(key) ?? 0) <= maxTierLines)
+    .filter(([key]) => {
+      const n = tierTotals.get(key) ?? 0;
+      if (n <= maxTierLines) return true;
+      // A short document can legitimately hold many headings of one style (a 7-page paper with 21 numbered
+      // 24 pt section titles). Body styling is told apart by weight: it carries a large share of the text.
+      const share = (tierChars.get(key) ?? 0) / Math.max(1, totalTextChars);
+      return share <= DENSE_TIER_MAX_CHAR_SHARE && n <= 0.35 * Math.max(1, totalTextLines);
+    })
     .sort((a, b) => b[1].size - a[1].size || Number(b[1].bold) - Number(a[1].bold));
   const tierLevel = new Map<string, number>();
   validTiers.forEach(([key], idx) => tierLevel.set(key, Math.min(idx + 1, 4)));
@@ -1259,6 +1516,35 @@ export function buildDocumentSemanticBlocks(
     const romanLevel = validTiers.some(([, t]) => t.size >= body * 1.25) ? 2 : 1;
     tierLevel.set(ACAD_ROMAN_KEY, romanLevel);
     tierLevel.set(ACAD_LETTER_KEY, romanLevel + 1);
+  }
+  // Same-size `Chapter N` / `Appendix A` / `Abstract` headings are top-level, below any document-title tier.
+  if (numberedCount > 0 && numberedCount <= Math.max(60, Math.floor(0.2 * Math.max(1, totalTextLines)))) {
+    tierLevel.set(NUMBERED_KEY, validTiers.some(([, t]) => t.size >= body * 1.25) ? 2 : 1);
+  }
+  // A tier whose members are bookmarked takes the bookmarks' level, so its unbookmarked siblings agree.
+  {
+    const votes = new Map<string, Map<number, number>>();
+    for (const info of infos) {
+      for (const inf of info) {
+        if (inf.outlineLevel === undefined || inf.tierKey === undefined || !tierLevel.has(inf.tierKey)) continue;
+        const v = votes.get(inf.tierKey) ?? new Map<number, number>();
+        v.set(inf.outlineLevel, (v.get(inf.outlineLevel) ?? 0) + 1);
+        votes.set(inf.tierKey, v);
+      }
+    }
+    for (const [key, v] of votes) {
+      let best = 0;
+      let bestN = 0;
+      let total = 0;
+      for (const [lvl, n] of v) {
+        total += n;
+        if (n > bestN) {
+          best = lvl;
+          bestN = n;
+        }
+      }
+      if (total >= 2 && bestN / total >= 0.6) tierLevel.set(key, Math.min(best, 6));
+    }
   }
   const headingTiers = validTiers.map(([key, t]) => ({
     size: t.size,
@@ -1278,7 +1564,7 @@ export function buildDocumentSemanticBlocks(
     const isHeadingLine = (i: number): boolean => {
       const inf = info[i] as LineInfo | undefined;
       if (inf === undefined) return false;
-      if (inf.authorLevel !== undefined) return true;
+      if (inf.authorLevel !== undefined || inf.outlineLevel !== undefined) return true;
       return inf.tierKey !== undefined && tierLevel.has(inf.tierKey);
     };
     let i = 0;
@@ -1305,11 +1591,15 @@ export function buildDocumentSemanticBlocks(
           const sameTier =
             ai.authorLevel !== undefined || bi.authorLevel !== undefined
               ? ai.authorLevel === bi.authorLevel && a.role === b.role
-              : ai.tierKey === bi.tierKey;
+              : ai.outlineEntry !== undefined || bi.outlineEntry !== undefined
+                ? ai.outlineEntry === bi.outlineEntry
+                : ai.tierKey === bi.tierKey;
           const dy = b.y - a.y;
           // Adjacent TOC stubs are separate blocks. A single leader row may still
           // join a continuation line that is not itself a stub.
           if (isShortOutlineStub(a) || isShortOutlineStub(b)) break;
+          // Numbered / keyword headings are one line each; the next numbered line is a new section.
+          if (ai.tierKey === NUMBERED_KEY || bi.tierKey === NUMBERED_KEY) break;
           // A multi-line document title split across two tiers (e.g. "… TRANSACTIONS and" / "JOURNALS (2022)").
           const titleMerge =
             !sameTier &&
@@ -1344,9 +1634,13 @@ export function buildDocumentSemanticBlocks(
           kind: 'heading',
           lines: grp,
           authorLevel: inf.authorLevel,
+          outlineLevel: inf.outlineLevel,
           tierKey: inf.tierKey,
           boldBody: inf.boldBodyTier === true,
-          level: inf.authorLevel ?? (inf.tierKey !== undefined ? (tierLevel.get(inf.tierKey) ?? 1) : 1),
+          level:
+            inf.authorLevel ??
+            inf.outlineLevel ??
+            (inf.tierKey !== undefined ? (tierLevel.get(inf.tierKey) ?? 1) : 1),
         });
         i = j + 1;
         continue;
@@ -1415,13 +1709,36 @@ export function buildDocumentSemanticBlocks(
     unitsByPage.push(units);
   }
 
-  // ---- Heading levels: document-wide monotonic clamp -----------------------------------
+  // ---- Heading levels -------------------------------------------------------------------
+  // Numbering depth (`2.1.1` → 3) is the author's own statement of nesting. Headings that share one font tier
+  // but differ in numbering depth (every section title set in the same bold 13 pt) are spread over consecutive
+  // levels, relative to the shallowest numbered heading of the tier.
+  {
+    const byTier = new Map<string, Array<{ u: HeadingUnit; depth: number }>>();
+    for (const units of unitsByPage) {
+      for (const u of units) {
+        if (u.kind !== 'heading' || u.authorLevel !== undefined || u.outlineLevel !== undefined) continue;
+        if (u.tierKey === undefined) continue;
+        const depth = headingNumberDepth((u.lines[0] as VisualLine).text);
+        if (depth === undefined) continue;
+        const group = byTier.get(u.tierKey) ?? [];
+        group.push({ u, depth });
+        byTier.set(u.tierKey, group);
+      }
+    }
+    for (const group of byTier.values()) {
+      const minDepth = Math.min(...group.map((g) => g.depth));
+      const maxDepth = Math.max(...group.map((g) => g.depth));
+      if (group.length < 3 || maxDepth === minDepth) continue;
+      for (const { u, depth } of group) u.level = Math.min(6, u.level + (depth - minDepth));
+    }
+  }
   let prevLevel = 0;
   for (const units of unitsByPage) {
     for (const u of units) {
       if (u.kind !== 'heading') continue;
-      if (u.authorLevel !== undefined) {
-        u.level = u.authorLevel;
+      if (u.authorLevel !== undefined || u.outlineLevel !== undefined) {
+        u.level = (u.authorLevel ?? u.outlineLevel) as number;
       } else {
         u.level = Math.max(1, Math.min(u.level, prevLevel + 1));
       }
@@ -1540,11 +1857,15 @@ export function buildDocumentSemanticBlocks(
           provenance: provenance(
             u.lines,
             page.pageNumber,
-            author ? 'author' : 'inferred',
-            confidence,
+            author ? 'author' : u.outlineLevel !== undefined ? 'hybrid' : 'inferred',
+            u.outlineLevel !== undefined ? 0.95 : confidence,
             author
               ? `struct-tree:${l0.role}`
-              : u.tierKey?.endsWith('|caps') === true
+              : u.outlineLevel !== undefined
+                ? 'pdf-outline'
+                : u.tierKey === NUMBERED_KEY
+                ? 'numbered-section'
+                : u.tierKey?.endsWith('|caps') === true
                 ? 'caps-line-tier'
                 : u.boldBody
                   ? 'bold-line-tier'

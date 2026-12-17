@@ -528,6 +528,7 @@ function parsePdfInner(bytes: Uint8Array, options: PdfParseOptions): PdfDocument
     for (const s of b.spans) detector.add(s.span.text);
   }
   const pdfA11yMode = options.pdfA11y ?? 'auto';
+  const outlines = readOutlines(nav, catalog);
   let pages: PdfPage[];
   let a11yInference: PdfDocumentIR['a11yInference'];
   if (pdfA11yMode === 'off') {
@@ -538,15 +539,10 @@ function parsePdfInner(bytes: Uint8Array, options: PdfParseOptions): PdfDocument
       partial: b.partial,
       roles: struct === undefined ? undefined : mergeRoles(struct.roles, b.node.num),
     }));
-    const runA11y = applyPdfA11yInference as (
-      taggedArg: boolean | undefined,
-      builtArg: typeof builtForA11y,
-      a11yOpts?: PdfParseOptions['pdfA11yOptions'],
-    ) => ReturnType<typeof applyPdfA11yInference>;
-    const a11y =
-      options.pdfA11yOptions !== undefined
-        ? runA11y(tagged, builtForA11y, options.pdfA11yOptions)
-        : applyPdfA11yInference(tagged, builtForA11y);
+    // Bookmarks name headings exactly; the inferencer matches them against the page text.
+    const a11y = applyPdfA11yInference(tagged, builtForA11y, {
+      ...(outlines !== undefined ? { outline: outlines } : {}),
+    });
     pages = a11y.pages;
     a11yInference = a11y.a11yInference;
   }
@@ -610,7 +606,6 @@ function parsePdfInner(bytes: Uint8Array, options: PdfParseOptions): PdfDocument
   const pdfProfiles = readPdfProfiles(reader, catalog);
 
   reportDocumentActions(reader, catalog, nav);
-  const outlines = readOutlines(nav, catalog);
 
   let doc: PdfDocumentIR = {
     kind: 'pdf',

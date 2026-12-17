@@ -19,7 +19,7 @@ import {
   tableF1,
   type A11yMetrics,
 } from '../src/a11y/metrics.js';
-import { convertOdvPdfToA11yInput } from '../src/a11y/runPdfA11yBench.js';
+import { convertOdvPdfToA11yInput, flattenPdfOutline } from '../src/a11y/runPdfA11yBench.js';
 import { stripPdfAccessibilityTags } from '../src/a11y/stripPdfTags.js';
 import { svgPathToPrimitives } from '../../../packages/pdf-a11y/src/adapters/svgPaths.js';
 
@@ -354,6 +354,37 @@ describe('stripPdfAccessibilityTags', () => {
     const image = stripped.pages[0]!.images![0]!;
     expect('alt' in image).toBe(false);
     expect(image.id).toBe('img0');
+  });
+});
+
+describe('PDF outline plumbing', () => {
+  const input: PdfA11yDocumentInput = {
+    pages: [{ pageNumber: 1, widthPt: 612, heightPt: 792, spans: [] }],
+    outline: [{ title: 'Introduction', level: 1, pageNumber: 1 }],
+  };
+
+  it('stripPdfAccessibilityTags drops bookmarks by default (LibreOffice builds them from the ground-truth heading styles)', () => {
+    expect('outline' in stripPdfAccessibilityTags(input)).toBe(false);
+  });
+
+  it('stripPdfAccessibilityTags keeps bookmarks on request (real-world PDFs)', () => {
+    expect(stripPdfAccessibilityTags(input, { keepOutline: true }).outline).toEqual(input.outline);
+  });
+
+  it('flattenPdfOutline walks the bookmark tree in document order with 1-based depth', () => {
+    const flat = flattenPdfOutline([
+      {
+        title: ' 1  Intro ',
+        targetPage: 2,
+        children: [{ title: '1.1 Scope', targetPage: 3, children: [] }, { title: '', children: [] }],
+      },
+      { title: 'Methods', children: [] },
+    ]);
+    expect(flat).toEqual([
+      { title: '1 Intro', level: 1, pageNumber: 2 },
+      { title: '1.1 Scope', level: 2, pageNumber: 3 },
+      { title: 'Methods', level: 1 },
+    ]);
   });
 });
 

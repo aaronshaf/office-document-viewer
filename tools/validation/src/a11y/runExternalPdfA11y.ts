@@ -504,7 +504,7 @@ export function measureRealPdf(
     const { text: inputText, spanCount, hasTextLayer } = nonArtifactInputText(rawInput);
     const pages = pdfPageCountFromIr(pdfIr);
     try {
-      const stripped = stripPdfAccessibilityTags(rawInput);
+      const stripped = stripPdfAccessibilityTags(rawInput, { keepOutline: true });
       const predicted = inferFn(stripped) ?? { pages: [], summary: emptyInferSummary() };
       const predictedText = collectPredictedAccessibleText(predicted);
       const retention = nonArtifactRetentionRatio(inputText, predictedText);
