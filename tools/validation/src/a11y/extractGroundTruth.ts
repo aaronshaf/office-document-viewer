@@ -37,6 +37,8 @@ export type A11yBodyBlockKind = 'paragraph' | 'heading' | 'list' | 'table' | 'co
 export interface A11yBodyBlock {
   readonly kind: A11yBodyBlockKind;
   readonly text: string;
+  /** Paragraph carries the word-processor `Title` style (not a heading in the benchmark's ground truth). */
+  readonly isTitle?: boolean;
 }
 
 export interface A11yHeading {
@@ -390,7 +392,13 @@ function walkTopLevel(
     }
     flushCode(codeBuffer, codeBlocks, bodyBlocks);
     const text = normalizeA11yText(inlineText(para.children, { template: false }));
-    if (text !== '') bodyBlocks.push({ kind: 'paragraph', text });
+    if (text !== '') {
+      bodyBlocks.push({
+        kind: 'paragraph',
+        text,
+        ...(para.styleId !== undefined && /^title$/i.test(para.styleId) ? { isTitle: true } : {}),
+      });
+    }
   }
   flushCode(codeBuffer, codeBlocks, bodyBlocks);
 }

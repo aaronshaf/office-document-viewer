@@ -374,23 +374,54 @@ function jsonPayload(result: PdfA11yBenchResult): unknown {
   };
 }
 
-async function runFeatureDump(outPath: string): Promise<number> {
+async function runFeatureDump(outPath: string, argv: readonly string[]): Promise<number> {
   const soffice = sofficeVersion();
   if (soffice === null) {
     console.error('soffice not installed; cannot convert round-trip sources');
     return 1;
   }
-  const result = await dumpMlLineFeatures(
-    (bytes, ext) => convertToPdf(bytes, ext, soffice).pdfPath,
-    { outPath },
-  );
-  console.log(`Wrote ${result.rows} rows to ${result.jsonlPath}`);
-  console.log(`Schema: ${result.schemaPath}`);
-  if (result.errors.length > 0) {
-    for (const err of result.errors) console.error(err);
+  const setArg = argv.find((a) => a.startsWith('--set='))?.slice('--set='.length) ?? 'roundtrip';
+  if (setArg !== 'roundtrip' && setArg !== 'core') {
+    console.error(`--set must be roundtrip|core (got ${setArg})`);
     return 1;
   }
-  return 0;
+  const maxDocsArg = argv.find((a) => a.startsWith('--max-docs='))?.slice('--max-docs='.length);
+  const maxDocs = maxDocsArg !== undefined ? Number.parseInt(maxDocsArg, 10) : Number.POSITIVE_INFINITY;
+
+  // Lazy import: runExternalPdfA11y imports this module.
+  const ext = await import('./runExternalPdfA11y.js');
+  const inferFn = await loadInferFn();
+  const candidates =
+    setArg === 'core'
+      ? undefined
+      : ext.collectRoundTripCandidates().map((c) => ({ id: c.id, file: c.file, sourcePath: c.sourcePath }));
+  const result = await dumpMlLineFeatures((bytes, e) => convertToPdf(bytes, e, soffice).pdfPath, {
+    outPath,
+    inferFn,
+    skipPdf: (pdfPath, pdfIr) => ext.shouldSkipHugePdf(pdfPath, pdfIr),
+    ...(candidates !== undefined ? { candidates: candidates.slice(0, maxDocs) } : {}),
+  });
+  console.log(`Wrote ${result.rows} rows from ${result.docs.length} docs to ${result.jsonlPath}`);
+  console.log(`Schema: ${result.schemaPath}`);
+  console.log(`Report: ${result.reportPath}`);
+  const totalLines = result.docs.reduce((s, d) => s + d.lines, 0);
+  const totalUnmatched = result.docs.reduce((s, d) => s + d.unmatched, 0);
+  console.log(`Unmatched lines: ${totalUnmatched}/${totalLines} (${((100 * totalUnmatched) / Math.max(1, totalLines)).toFixed(2)}%)`);
+  const mean = (xs: number[]): number => (xs.length === 0 ? NaN : xs.reduce((a, b) => a + b, 0) / xs.length);
+  const inf = result.docs.map((d) => d.headingF1Infer).filter((v): v is number => v !== null);
+  const heu = result.docs.map((d) => d.headingF1Heuristic).filter((v): v is number => v !== null);
+  console.log(`Mean heading F1 (benchmark scorer, ${inf.length} docs with GT headings): infer=${mean(inf).toFixed(3)} heuristic-column=${mean(heu).toFixed(3)}`);
+  const rl = result.docs.reduce((a, d) => a + d.realHeadingLines, 0);
+  const ra = result.docs.reduce((a, d) => a + d.realHeadingLinesAgree, 0);
+  console.log(`Heuristic column vs real heading blocks: ${ra}/${rl} heading-block lines carry the same hN`);
+  console.log(`Label counts: ${JSON.stringify(result.labelCounts)}`);
+  // Skipped-as-huge docs are expected (same filter as the benchmark); real failures are not.
+  // Individual soffice failures on uncached sources are skips (the benchmark counts them as skippedNoCache);
+  // only fail when a meaningful share of candidates broke or nothing was written.
+  const hard = result.errors.filter((e) => !e.includes('skipped (huge pdf)'));
+  for (const err of result.errors) console.error(err);
+  const total = result.docs.length + result.errors.length;
+  return result.rows === 0 || hard.length > Math.max(3, 0.05 * total) ? 1 : 0;
 }
 
 export async function main(argv: readonly string[] = process.argv.slice(2)): Promise<number> {
@@ -403,7 +434,7 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
         : argv.includes('--dump-features')
           ? DEFAULT_ML_FEATURES_PATH
           : DEFAULT_ML_FEATURES_PATH;
-    return runFeatureDump(path.length > 0 ? path : DEFAULT_ML_FEATURES_PATH);
+    return runFeatureDump(path.length > 0 ? path : DEFAULT_ML_FEATURES_PATH, argv);
   }
 
   let inferFn: PdfA11yInferFn | undefined;

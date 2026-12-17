@@ -20,10 +20,14 @@ import numpy as np
 from classes import CLASSES, NUM_CLASS
 
 FORMAT = "odv-gbdt-v1"
-SIG_DIGITS = 6
+# Leaf values may be rounded (error is additive and tiny); split thresholds must NOT be: LightGBM thresholds
+# are midpoints between adjacent distinct training values, so rounding them to a few significant digits can
+# move real feature values to the other side of a split and flip whole trees (parity maxAbsDiff ~0.15 on the
+# first real run). Thresholds are exported at full float64 precision (shortest round-trip repr).
+LEAF_SIG_DIGITS = 9
 
 
-def round_sig(value: float, sig: int = SIG_DIGITS) -> float:
+def round_sig(value: float, sig: int = LEAF_SIG_DIGITS) -> float:
     if value == 0 or not math.isfinite(value):
         return 0.0 if value == 0 else float(value)
     return float(f"{value:.{sig}g}")
@@ -47,11 +51,18 @@ def _is_leaf(node: dict[str, Any]) -> bool:
 
 
 def _as_default_left(node: dict[str, Any]) -> int:
-    """Map LightGBM missing_type / default_left onto 0|1.
+    """Map LightGBM missing handling onto the single `defaultLeft` bit used for null/NaN.
 
-    With zero_as_missing off, NaN/null is the only missing sentinel. LightGBM
-    sends missing values left when default_left is true.
+    * missing_type "NaN": NaN follows `default_left`.
+    * missing_type "None" (the feature had no NaN when the tree was grown): LightGBM converts NaN to 0.0 and
+      then applies the ordinary `value <= threshold` test, so NaN goes left iff 0.0 <= threshold.
+    * missing_type "Zero" only occurs with zero_as_missing=true, which this exporter does not support.
     """
+    missing = str(node.get("missing_type", "NaN"))
+    if missing == "None":
+        return 1 if 0.0 <= float(node["threshold"]) else 0
+    if missing == "Zero":
+        raise ValueError("missing_type=Zero (zero_as_missing) cannot be exported as odv-gbdt-v1")
     raw = node.get("default_left", True)
     if isinstance(raw, str):
         return 1 if raw.lower() == "true" else 0
@@ -90,7 +101,7 @@ def flatten_tree_structure(tree_structure: dict[str, Any]) -> dict[str, Any]:
     right = [0] * n_internal
     for idx, node in internals.items():
         split[idx] = int(node["split_feature"])
-        threshold[idx] = round_sig(float(node["threshold"]))
+        threshold[idx] = float(node["threshold"])
         default_left[idx] = _as_default_left(node)
         left[idx] = _child_code(node["left_child"])
         right[idx] = _child_code(node["right_child"])

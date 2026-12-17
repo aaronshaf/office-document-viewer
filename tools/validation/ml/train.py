@@ -95,6 +95,25 @@ def per_class_metrics(y_true: np.ndarray, y_pred: np.ndarray) -> dict[str, Any]:
     return {"macroF1": macro, "perClass": per_class}
 
 
+def heading_any_f1(y_true: np.ndarray, y_pred: np.ndarray) -> dict[str, float]:
+    """Level-agnostic heading quality (h1..h6 merged): isolates heading detection from heading level."""
+    heading = np.arange(1, 7)
+    t = np.isin(y_true, heading)
+    p = np.isin(y_pred, heading)
+    tp = float(np.sum(t & p))
+    prec = tp / p.sum() if p.sum() else 0.0
+    rec = tp / t.sum() if t.sum() else 0.0
+    f1 = 2 * prec * rec / (prec + rec) if prec + rec else 0.0
+    return {"precision": prec, "recall": rec, "f1": f1, "support": int(t.sum())}
+
+
+def label_counts(rows: list[dict[str, Any]]) -> dict[str, int]:
+    counts = {name: 0 for name in CLASSES}
+    for row in rows:
+        counts[row["label"]] += 1
+    return counts
+
+
 def print_table(model_m: dict[str, Any], heur_m: dict[str, Any]) -> None:
     header = (
         f"{'class':<12} {'P':>7} {'R':>7} {'F1':>7} {'n':>6}  |"
@@ -304,18 +323,50 @@ def check_parity(
     x: np.ndarray,
     atol: float = 1e-5,
 ) -> dict[str, Any]:
+    """Compare exported-JSON scoring with LightGBM `predict` over the SAME number of iterations."""
     n_iter = exported["meta"]["numTrees"] // NUM_CLASS
     lgb_proba = np.asarray(booster.predict(x, num_iteration=n_iter), dtype=np.float64)
     exp_proba = predict_proba_rows(exported, rows)
-    max_abs = float(np.max(np.abs(lgb_proba - exp_proba))) if len(rows) else 0.0
+    row_diff = np.max(np.abs(lgb_proba - exp_proba), axis=1) if len(rows) else np.zeros(0)
+    max_abs = float(row_diff.max()) if len(rows) else 0.0
     ok = bool(max_abs <= atol)
     return {
         "ok": ok,
         "maxAbsDiff": max_abs,
         "atol": atol,
         "nRows": len(rows),
+        "nRowsOverAtol": int((row_diff > atol).sum()),
         "numIteration": n_iter,
+        "argmaxAgreement": float(np.mean(lgb_proba.argmax(axis=1) == exp_proba.argmax(axis=1))) if len(rows) else 1.0,
     }
+
+
+PARITY_EXTRA_SAMPLE = 3000
+
+
+def check_parity_all_splits(
+    booster: lgb.Booster,
+    exported: dict[str, Any],
+    splits: dict[str, list[dict[str, Any]]],
+    xs: dict[str, np.ndarray],
+    seed: int,
+) -> dict[str, Any]:
+    """Full test split plus a seeded sample of train/val rows (the exporter must be exact everywhere)."""
+    rng = np.random.default_rng(seed)
+    picked_rows: list[dict[str, Any]] = []
+    picked_x: list[np.ndarray] = []
+    for name in ("test", "val", "train"):
+        rows = splits[name]
+        if not rows:
+            continue
+        if name == "test":
+            idx = np.arange(len(rows))
+        else:
+            k = min(PARITY_EXTRA_SAMPLE, len(rows))
+            idx = np.sort(rng.choice(len(rows), size=k, replace=False))
+        picked_rows.extend(rows[i] for i in idx)
+        picked_x.append(xs[name][idx])
+    return check_parity(booster, exported, picked_rows, np.vstack(picked_x))
 
 
 def pick_parity_rows(
@@ -403,8 +454,13 @@ def main() -> None:
     rows, splits, feature_names = load_dataset(args.data)
     print(f"loaded {len(rows)} rows, {len(feature_names)} features from {args.data}")
     print(f"features: {feature_names}")
+    split_label_counts = {s: label_counts(splits[s]) for s in ("train", "val", "test")}
     for split in ("train", "val", "test"):
         print(f"  {split}: {len(splits[split])} lines, {len({r['doc'] for r in splits[split]})} docs")
+        print(f"    labels: { {k: v for k, v in split_label_counts[split].items() if v} }")
+    n_unmatched = sum(1 for r in rows if r.get("matched") == 0)
+    if any("matched" in r for r in rows):
+        print(f"  ground-truth unmatched lines (label 'other' fallback): {n_unmatched}/{len(rows)} ({100 * n_unmatched / len(rows):.2f}%)")
 
     xs, ys, hs = make_datasets(splits, feature_names)
     params = dict(DEFAULT_PARAMS)
@@ -450,6 +506,12 @@ def main() -> None:
     model_m, heur_m, cm = evaluate_split(y_test, y_pred, h_test)
     print()
     print_table(model_m, heur_m)
+    head_model = heading_any_f1(y_test, y_pred)
+    head_heur = heading_any_f1(y_test, h_test)
+    print(
+        f"heading (any level) F1: model {head_model['f1']:.3f} (P {head_model['precision']:.3f} R {head_model['recall']:.3f})"
+        f"  heuristic {head_heur['f1']:.3f} (P {head_heur['precision']:.3f} R {head_heur['recall']:.3f})  n={head_model['support']}"
+    )
     print_confusion(np.array(cm))
 
     export_metrics = {
@@ -469,6 +531,7 @@ def main() -> None:
         test_proba = np.asarray(booster.predict(x_test, num_iteration=n_iter), dtype=np.float64)
         y_pred = test_proba.argmax(axis=1)
         model_m, heur_m, cm = evaluate_split(y_test, y_pred, h_test)
+        head_model = heading_any_f1(y_test, y_pred)
         exported["meta"]["metrics"] = round_metrics(
             {
                 "macroF1": model_m["macroF1"],
@@ -483,11 +546,14 @@ def main() -> None:
     if written > args.max_export_bytes:
         print(f"WARNING: export exceeds {args.max_export_bytes} bytes", file=sys.stderr)
 
-    parity = check_parity(booster, exported, test_rows, x_test)
+    parity = check_parity_all_splits(booster, exported, splits, xs, args.seed)
     status = "PASS" if parity["ok"] else "FAIL"
-    print(f"parity vs LightGBM predict_proba: {status}  maxAbsDiff={parity['maxAbsDiff']:.3e}  atol={parity['atol']}")
+    print(
+        f"parity vs LightGBM predict_proba ({parity['nRows']} rows, {parity['numIteration']} iterations): {status}"
+        f"  maxAbsDiff={parity['maxAbsDiff']:.3e}  atol={parity['atol']}  rowsOverAtol={parity['nRowsOverAtol']}"
+    )
     if not parity["ok"]:
-        print("parity check failed", file=sys.stderr)
+        print("parity check failed: exported JSON does not reproduce LightGBM; not emitting fixtures", file=sys.stderr)
 
     all_proba = predict_proba_rows(exported, rows)
     suspect_path = args.work_dir / "suspect-labels.jsonl"
@@ -510,8 +576,11 @@ def main() -> None:
         "nTrain": int(len(splits["train"])),
         "nVal": int(len(splits["val"])),
         "nTest": int(len(splits["test"])),
+        "labelCounts": split_label_counts,
+        "unmatchedLines": n_unmatched,
         "model": round_metrics(model_m),
         "heuristic": round_metrics(heur_m),
+        "headingAnyLevel": round_metrics({"model": head_model, "heuristic": head_heur}),
         "confusionMatrix": {"labels": CLASSES, "matrix": cm},
         "featureImportance": {k: round(v, 6) for k, v in importance.items()},
         "export": {
@@ -526,6 +595,10 @@ def main() -> None:
     metrics_path = args.out / "metrics.json"
     metrics_path.write_text(json.dumps(round_metrics(metrics), indent=2) + "\n", encoding="utf-8")
     print(f"metrics -> {metrics_path}")
+
+    if not parity["ok"]:
+        # Never publish fixtures from a model whose export disagrees with LightGBM.
+        raise SystemExit(1)
 
     if args.emit_fixtures:
         fixture_model = exported
@@ -557,9 +630,6 @@ def main() -> None:
             if not tiny_parity["ok"]:
                 raise SystemExit(1)
         emit_fixtures(fixture_model, test_rows, args.emit_fixtures)
-
-    if not parity["ok"]:
-        raise SystemExit(1)
 
 
 if __name__ == "__main__":

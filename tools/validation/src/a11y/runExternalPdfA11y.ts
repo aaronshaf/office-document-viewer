@@ -505,7 +505,7 @@ function pdfPageCountFromFile(pdfPath: string): number | null {
   }
 }
 
-function shouldSkipHugePdf(pdfPath: string, pdfIr?: PdfDocumentIR): boolean {
+export function shouldSkipHugePdf(pdfPath: string, pdfIr?: PdfDocumentIR): boolean {
   try {
     const size = statSync(pdfPath).size;
     if (size > MAX_PDF_BYTES) return true;
