@@ -1,0 +1,245 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "pml-pptx-sections-structure-example",
+  "facts": [
+    {
+      "id": "pml.pptxSectEx.chapterRole",
+      "kind": "content-model",
+      "subject": ["MS-PPTX §3.3", "structure examples"],
+      "value": "Clause 3.3 walks through presentation-level section metadata: a 2010 section list extension hung on the presentation root extLst that groups slide ids into named sections for navigation and authoring.",
+      "viewer_relevance": "Use the worked presentation markup to validate section grouping before reading the full sectionLst complex type in clause 2.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§3.3 Sections" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxSectEx.presentationHost",
+      "kind": "packaging",
+      "subject": ["presentation", "sldIdLst", "extLst"],
+      "value": "The sample roots on a presentation element with a canonical slide id list and places the section extension alongside that list inside presentation extLst, not inside individual slide parts.",
+      "viewer_relevance": "Read section metadata once per deck from the presentation part; slides reference membership only by numeric slide id.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§3.3 Sections" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxSectEx.elidedSections",
+      "kind": "behavior",
+      "subject": ["structure examples"],
+      "value": "Chapter 3 examples omit unrelated presentation children and mark gaps with an ellipsis placeholder so readers focus on sldIdLst and sectionLst only.",
+      "viewer_relevance": "Do not treat ellipsis placeholders as required nodes when building a validating parser for real packages.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§3 Structure Examples" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxSectEx.canonicalSlideIds",
+      "kind": "content-model",
+      "subject": ["p:sldIdLst", "p:sldId"],
+      "value": {
+        "entries": "four slides with ids 256–259",
+        "relationship": "each sldId pairs a stable numeric id with an r:id relationship target to a slide part",
+        "order": "259 appears before 258 in the list, showing deck order can differ from numeric id sort"
+      },
+      "viewer_relevance": "Section membership references the numeric id attribute, not the relationship id or list position alone.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§3.3 Sections" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxSectEx.extShell",
+      "kind": "content-model",
+      "subject": ["extLst", "ext"],
+      "value": {
+        "host": "presentation extLst ext child",
+        "ext_uri": "{521415D9-36F7-43E2-AB2F-B90AF26B5E84}",
+        "payload": "2010 sectionLst with one or more section elements"
+      },
+      "viewer_relevance": "Dispatch unknown ext URIs by token; only parse p14 section children when the well-known sections extension URI is present.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§3.3 Sections, §2.3.1.25 sectionLst" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxSectEx.sectionLstRoot",
+      "kind": "content-model",
+      "subject": ["p14:sectionLst", "p14:section"],
+      "value": "sectionLst wraps an ordered sequence of section elements; the sample defines three sections named Introduction, Content, and Conclusion.",
+      "viewer_relevance": "Preserve section order for UI navigation; each section is a sibling under sectionLst, not nested.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§3.3 Sections, §2.3.1.25 sectionLst" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxSectEx.sectionName",
+      "kind": "attributes",
+      "subject": ["p14:section", "name"],
+      "value": "Each section carries a name attribute with a human-readable label shown in authoring UI and section navigator surfaces.",
+      "viewer_relevance": "Display name strings to users; do not infer membership from name text alone.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§3.3 Sections" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxSectEx.sectionStableId",
+      "kind": "attributes",
+      "subject": ["p14:section", "id"],
+      "value": "Each section also carries an id attribute formatted as a GUID string so renames do not break cross-part references to the same section object.",
+      "viewer_relevance": "Key internal maps on section id, not display name, when synchronizing collaborative edits.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§3.3 Sections, §2.3.1.25 sectionLst" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxSectEx.sectionSlideList",
+      "kind": "content-model",
+      "subject": ["p14:sldIdLst", "p14:sldId"],
+      "value": "Every section nests a sldIdLst containing one or more sldId children whose id attribute matches a slide id from the presentation sldIdLst.",
+      "viewer_relevance": "Cross-check each p14:sldId id against the canonical presentation list before building section ranges.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§3.3 Sections" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxSectEx.introductionMembership",
+      "kind": "behavior",
+      "subject": ["Introduction section"],
+      "value": "The first section includes only slide id 256, mapping the opening slide of the deck into the Introduction group.",
+      "viewer_relevance": "Single-slide sections are valid; do not collapse them into the next section automatically.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§3.3 Sections" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxSectEx.contentMembership",
+      "kind": "behavior",
+      "subject": ["Content section"],
+      "value": "The second section lists slide ids 257 and 259 together, demonstrating that section membership can be non-contiguous in presentation sldIdLst order.",
+      "viewer_relevance": "Render section navigator from membership ids, not from contiguous runs in the slide list.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§3.3 Sections" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxSectEx.conclusionMembership",
+      "kind": "behavior",
+      "subject": ["Conclusion section"],
+      "value": "The third section assigns slide id 258 alone, showing a closing section that may appear before another slide in list order but still belongs to a distinct group.",
+      "viewer_relevance": "Walk show order using sldIdLst sequence; apply section labels using p14 membership without reordering slides.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§3.3 Sections" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxSectEx.clauseTwoAnchor",
+      "kind": "content-model",
+      "subject": ["§2.3.1.25 sectionLst"],
+      "value": "The normative sectionLst complex type in clause 2 defines the section and nested sldIdLst semantics; clause 3.3 shows how that subtree appears on the presentation extLst extension point.",
+      "viewer_relevance": "Validate inline ext payloads against the same rules as the clause 2 type table when building exhaustive validators.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§3.3 Sections, §2.3.1.25 sectionLst" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxSectEx.saveSubsetFonts",
+      "kind": "attributes",
+      "subject": ["presentation", "saveSubsetFonts"],
+      "value": "The sample presentation root sets saveSubsetFonts to 1, illustrating a common presentation flag coexisting with section extensions but unrelated to section grouping logic.",
+      "viewer_relevance": "Do not couple font subsetting decisions to section parsing; treat as independent presentation settings.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§3.3 Sections" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxSectEx.prefixBindings",
+      "kind": "packaging",
+      "subject": ["namespaces", "qualified names"],
+      "value": {
+        "p": "presentation main for sldIdLst and extLst",
+        "p14": "2010 PowerPoint main for sectionLst, section, and nested sldId elements",
+        "a": "drawing main prefix declared on the presentation root in the sample",
+        "r": "relationships attributes on presentation sldId entries"
+      },
+      "viewer_relevance": "Resolve prefixes from presentation xmlns declarations before interpreting p14 section children.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§3.3 Sections" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxSectEx.idVsRel",
+      "kind": "behavior",
+      "subject": ["slide identification"],
+      "value": "Section sldId children carry only the numeric slide id; they omit relationship ids, so viewers must join through the presentation sldIdLst to resolve part targets.",
+      "viewer_relevance": "Build a map from slide id to part path first, then attach section labels from p14 sldIdLst membership.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§3.3 Sections" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxSectEx.distinctFromZoom",
+      "kind": "behavior",
+      "subject": ["structure examples"],
+      "value": "Clause 3.3 covers linear deck sections for navigation; summary zoom and slide-zoom extensions documented elsewhere group slides for zoom transitions rather than named section lists on the presentation root.",
+      "viewer_relevance": "Do not confuse sectionLst membership with zoom summary slide objects when rendering modern zoom features.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§3.3 Sections, §3 Structure Examples" }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "pml.pptxSectEx.emptySectionList",
+      "kind": "content-model",
+      "subject": ["sectionLst"],
+      "value": "A presentation may omit the sections extension entirely; when present, sectionLst may contain any positive number of section siblings including just one.",
+      "viewer_relevance": "Treat missing section metadata as a single implicit section spanning all slides for read-only viewers.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.3.1.25 sectionLst" }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "pml.pptxSectEx.authoringInvariant",
+      "kind": "behavior",
+      "subject": ["section membership"],
+      "value": "Each slide id should appear in at most one section sldIdLst in well-authored decks; the example partitions ids 256–259 without overlap.",
+      "viewer_relevance": "When duplicates appear in the wild, prefer first section in document order or surface a validation warning rather than silently duplicating slides.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§3.3 Sections" }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "pml.pptxSectEx.viewerChecklist",
+      "kind": "behavior",
+      "subject": ["section navigation"],
+      "value": [
+        "Parse presentation sldIdLst and index slides by numeric id",
+        "Locate sections ext URI on presentation extLst",
+        "Read each section name, stable id, and nested sldIdLst",
+        "Join membership to slide parts without reordering canonical list",
+        "Expose section boundaries in navigator while honoring non-contiguous membership"
+      ],
+      "viewer_relevance": "Minimal integration order for reproducing the §3.3 three-section deck scenario.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§3.3 Sections" }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

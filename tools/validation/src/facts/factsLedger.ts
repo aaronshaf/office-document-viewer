@@ -936,6 +936,22 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
       'Set-level roll-up. OPC content types, a15 signatureLine parsing, and OLE embedded packages are partially inspected; InfoPath customXsn/DIP, ActiveX persistence, macro fraction types, and enforcement of digital signatures are not implemented.',
   },
   // --- Upstream a02b60b (Waves 27–38). Set-level roll-ups. ---
+  'pml-pptx-sections-structure-example.json': {
+    ownerFiles: [`${PPTX}/index.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'Set-level roll-up (upstream 9d9812a, MS-PPTX §3.3). p14:sectionLst is tolerated in the presentation extension list; section names and slide grouping are not surfaced in navigation.',
+  },
+  'pml-pptx-slideshow-structure-example.json': {
+    ownerFiles: [`${PPTX}/index.ts`, `${OOXML}/presentationShows.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'Set-level roll-up (upstream 9d9812a, MS-PPTX §3.4). Custom shows and show properties are parsed; laser traces, show-event records and browse-mode playback behaviour are not implemented.',
+  },
   'pml-pptx-media-structure-example.json': {
     ownerFiles: [`${PPTX}/index.ts`, `${OOXML}/presentationShows.ts`],
     verificationKind: 'spec-clause',

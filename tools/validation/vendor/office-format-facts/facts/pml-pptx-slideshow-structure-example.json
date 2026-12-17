@@ -1,0 +1,253 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "pml-pptx-slideshow-structure-example",
+  "facts": [
+    {
+      "id": "pml.pptxShowEx.chapterRole",
+      "kind": "content-model",
+      "subject": ["MS-PPTX §3.4", "structure examples"],
+      "value": "Clause 3.4 walks through slide-level slideshow playback annotations: laser pointer traces and a timed show-event list stored in 2010 extensions on the slide root extLst alongside shape content that supplies objId targets.",
+      "viewer_relevance": "Use the worked slide markup to correlate timed scripts with shape ids before reading laserTraceLst and showEvtLst tables in clause 2.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§3.4 Slide Show" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxShowEx.slideHost",
+      "kind": "packaging",
+      "subject": ["sld", "cSld", "extLst"],
+      "value": "The sample roots on a slide element with a content slide subtree containing shapes and hangs both laser and show-event extensions on slide-level extLst after cSld.",
+      "viewer_relevance": "Read slideshow telemetry from the slide part that is currently presenting, not from layout or master extLst unless copied by inheritance rules.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§3.4 Slide Show" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxShowEx.elidedSections",
+      "kind": "behavior",
+      "subject": ["structure examples"],
+      "value": "Chapter 3 examples omit unrelated slide and shape children and mark gaps with an ellipsis placeholder so readers focus on media, laser traces, and show events.",
+      "viewer_relevance": "Do not treat ellipsis placeholders as required nodes when building a validating parser for real packages.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§3 Structure Examples" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxShowEx.mediaPictureAnchor",
+      "kind": "packaging",
+      "subject": ["pic", "videoFile", "p14:media"],
+      "value": "The slide reuses the §3.2-style video picture with cNvPr id 4 and name video1.wmv, linking ISO video bytes and a media extension with an empty bookmark list before show events reference objId 4.",
+      "viewer_relevance": "Resolve media playback targets on the picture before applying play, pause, seek, resume, and stop scripts keyed to the same shape id.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§3.4 Slide Show, §3.2 Media" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxShowEx.rectangleTrigger",
+      "kind": "content-model",
+      "subject": ["sp", "cNvPr"],
+      "value": "A rectangle shape with cNvPr id 6 and name Rectangle 5 supplies the clickable target for the first show event in the sample.",
+      "viewer_relevance": "Map triggerEvt objId attributes to cNvPr id on ordinary shapes as well as picture hosts.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§3.4 Slide Show" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxShowEx.laserExtShell",
+      "kind": "content-model",
+      "subject": ["extLst", "ext", "p14:laserTraceLst"],
+      "value": {
+        "ext_uri": "{3A86A75C-4F4B-4683-9AE1-C65F6400EC91}",
+        "payload": "laserTraceLst grouping one or more tracePtLst segments"
+      },
+      "viewer_relevance": "Only interpret laser children when the laser extension URI matches; ignore unknown ext payloads on the same extLst.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§3.4 Slide Show, §2.3.1.17 laserTraceLst" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxShowEx.showEvtExtShell",
+      "kind": "content-model",
+      "subject": ["extLst", "ext", "p14:showEvtLst"],
+      "value": {
+        "ext_uri": "{E180D4A7-C9FB-4DFB-919C-405C955672EB}",
+        "payload": "showEvtLst containing ordered playback and input events"
+      },
+      "viewer_relevance": "Dispatch show scripts from the show-events extension URI separately from laser traces even when both share slide extLst.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§3.4 Slide Show, §2.3.1.26 showEvtLst" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxShowEx.traceSegments",
+      "kind": "content-model",
+      "subject": ["p14:tracePtLst"],
+      "value": "laserTraceLst contains two tracePtLst siblings, each representing one continuous laser stroke that ends when the pointer moves to the hide sentinel.",
+      "viewer_relevance": "Replay strokes independently; do not merge distinct tracePtLst elements into one polyline.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§3.4 Slide Show, §2.3.1.17 laserTraceLst" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxShowEx.tracePointFields",
+      "kind": "attributes",
+      "subject": ["p14:tracePt", "t", "x", "y"],
+      "value": {
+        "t": "show clock offset in milliseconds when the pointer reaches the coordinate",
+        "x": "horizontal EMU position on the slide canvas",
+        "y": "vertical EMU position on the slide canvas"
+      },
+      "viewer_relevance": "Interpolate pointer motion between trace points using t ordering within each tracePtLst.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§3.4 Slide Show" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxShowEx.laserHideSentinel",
+      "kind": "behavior",
+      "subject": ["tracePt", "origin hide"],
+      "value": "A trace point with x and y both zero marks disappearance of the laser pointer at time t, ending the current tracePtLst segment.",
+      "viewer_relevance": "Stop drawing after a hide sentinel even if another tracePtLst begins later on the slideshow timeline.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§3.4 Slide Show" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxShowEx.firstTraceTimeline",
+      "kind": "behavior",
+      "subject": ["first laser trace"],
+      "value": "The first trace shows the pointer at roughly 48.796 seconds, moves after about one second, then hides roughly half a second later using the zero coordinate sentinel.",
+      "viewer_relevance": "Validate EMU scaling and millisecond clock against slide show recording playback.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§3.4 Slide Show" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxShowEx.secondTraceTimeline",
+      "kind": "behavior",
+      "subject": ["second laser trace"],
+      "value": "The second trace reappears about 1.7 seconds after the first ends, holds a new coordinate, then hides three seconds later via another zero sentinel.",
+      "viewer_relevance": "Support multiple disjoint laser strokes per slide without implying continuity between segments.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§3.4 Slide Show" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxShowEx.showEvtOrdering",
+      "kind": "content-model",
+      "subject": ["p14:showEvtLst"],
+      "value": "showEvtLst serializes six sibling events in chronological order: trigger, play, pause, seek, resume, and stop.",
+      "viewer_relevance": "Replay events sorted by time attribute when reconstructing recorded slideshows; preserve original order for round-trip fidelity.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§3.4 Slide Show, §2.3.1.26 showEvtLst" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxShowEx.triggerEvt",
+      "kind": "attributes",
+      "subject": ["p14:triggerEvt", "type", "time", "objId"],
+      "value": {
+        "type": "onClick for pointer-driven activation",
+        "time": "6950 milliseconds on the show clock when the click occurred",
+        "objId": "6 referencing the rectangle shape cNvPr id"
+      },
+      "viewer_relevance": "Surface click hit targets using objId during interactive rehearsal playback.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§3.4 Slide Show" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxShowEx.playEvt",
+      "kind": "attributes",
+      "subject": ["p14:playEvt", "time", "objId"],
+      "value": "playEvt at time 12722 with objId 4 starts video playback on the hosting picture identified in §3.2.",
+      "viewer_relevance": "Begin media playback on the shape whose cNvPr id matches objId.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§3.4 Slide Show" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxShowEx.pauseEvt",
+      "kind": "attributes",
+      "subject": ["p14:pauseEvt", "time", "objId"],
+      "value": "pauseEvt at time 38839 with objId 4 freezes the same video at the recorded show timestamp.",
+      "viewer_relevance": "Hold decoded frames and audio state when pausing scripted media during replay.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§3.4 Slide Show" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxShowEx.seekEvt",
+      "kind": "attributes",
+      "subject": ["p14:seekEvt", "time", "objId", "seek"],
+      "value": {
+        "time": "38839 milliseconds aligning with the pause event in the sample",
+        "objId": "4 on the video picture",
+        "seek": "10379 milliseconds offset from the start of the media stream"
+      },
+      "viewer_relevance": "Apply seek relative to media timeline, not slideshow slide index, when objId targets embedded video.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§3.4 Slide Show" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxShowEx.resumeAndStop",
+      "kind": "attributes",
+      "subject": ["p14:resumeEvt", "p14:stopEvt"],
+      "value": {
+        "resumeEvt": "time 38859 objId 4 continues playback twenty milliseconds after the seek",
+        "stopEvt": "time 49628 objId 4 ends playback on the same media shape"
+      },
+      "viewer_relevance": "Chain pause, seek, resume, and stop to reproduce authored kiosk or rehearsal timing without user input.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§3.4 Slide Show" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxShowEx.clauseTwoAnchors",
+      "kind": "content-model",
+      "subject": ["§2.3.1.17", "§2.3.1.26"],
+      "value": "Normative laserTraceLst and showEvtLst complex types in clause 2 define event and trace children; clause 3.4 shows both extensions coexisting on one slide with shared shape ids.",
+      "viewer_relevance": "Validate ext payloads against clause 2 tables while testing integration using the §3.4 shape tree.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§3.4 Slide Show, §2.3.1.17 laserTraceLst, §2.3.1.26 showEvtLst" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxShowEx.viewerChecklist",
+      "kind": "behavior",
+      "subject": ["slideshow replay"],
+      "value": [
+        "Index shapes on the slide by cNvPr id for objId dispatch",
+        "Parse laser extension and replay tracePtLst segments with hide sentinels",
+        "Parse show-events extension and schedule trigger and media events by time",
+        "Correlate media events with §3.2 trim and bookmark metadata when present",
+        "Keep laser overlay separate from media clock except at shared show timestamps"
+      ],
+      "viewer_relevance": "Minimal integration order for reproducing the §3.4 recorded slideshow scenario.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§3.4 Slide Show" }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}
