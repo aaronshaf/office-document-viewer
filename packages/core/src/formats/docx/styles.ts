@@ -15,6 +15,7 @@ import { resolveColor, type Theme } from '../ooxml/theme.js';
 import { clampBorderEighths, eighthsOfPointToPt, halfPointsToPt, parseIntAttr, parseOnOffToken, parseToggleAttr, twipsToPt, type ToggleValue } from '../ooxml/units.js';
 import { wAttr, wChild, wChildren, wVal } from '../ooxml/wml.js';
 import { sanitizeCssColor } from '../../security/sanitize.js';
+import { resolveTrackedFormatValue } from './modern.js';
 
 // ---------------------------------------------------------------------------
 // Property models (mutable, sparse; later layers override earlier ones)
@@ -629,7 +630,14 @@ function effectiveHtmlAutoSpacingPt(options?: ParsePropsOptions): number {
 
 function mergeTrackedRunProps(accepted: RunProps, change: RunProps | undefined, showOriginal: boolean): RunProps {
   if (!showOriginal || change === undefined) return accepted;
-  return { ...accepted, ...change };
+  const out: RunProps = { ...accepted };
+  const bag = out as Record<keyof RunProps, RunProps[keyof RunProps] | undefined>;
+  for (const key of Object.keys(change) as (keyof RunProps)[]) {
+    const merged = resolveTrackedFormatValue(accepted[key], change[key], showOriginal);
+    if (merged === undefined) Reflect.deleteProperty(bag, key);
+    else bag[key] = merged;
+  }
+  return out;
 }
 
 /** Parses `w:rPr` into sparse `RunProps`. */
@@ -844,7 +852,14 @@ function parseTabStops(tabs: XmlElement | undefined): ParaTab[] | undefined {
 
 function mergeTrackedParaProps(accepted: ParaProps, change: ParaProps | undefined, showOriginal: boolean): ParaProps {
   if (!showOriginal || change === undefined) return accepted;
-  return { ...accepted, ...change };
+  const out: ParaProps = { ...accepted };
+  const bag = out as Record<keyof ParaProps, ParaProps[keyof ParaProps] | undefined>;
+  for (const key of Object.keys(change) as (keyof ParaProps)[]) {
+    const merged = resolveTrackedFormatValue(accepted[key], change[key], showOriginal);
+    if (merged === undefined) Reflect.deleteProperty(bag, key);
+    else bag[key] = merged;
+  }
+  return out;
 }
 
 /** Parses `w:pPr` into sparse `ParaProps` (the nested `w:rPr` and `w:sectPr` are ignored here). */

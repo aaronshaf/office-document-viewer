@@ -12,6 +12,7 @@ import {
   OLE2_OBJECT_ROOT_STORAGE,
   OLE2_OBJECT_STORAGE,
   OLE2_OBJECT_STREAM,
+  parseOle10NativeInfo,
   parseOle2CfbSummary,
   readOle2Stream,
 } from '../src/archive/cfb.js';
@@ -307,6 +308,15 @@ function makePatternBytes(length: number, seed: number): Uint8Array {
 }
 
 describe('Wave 18F: OLE2 CFB sniffer, directory reader, and bounded stream reader', () => {
+  it('parses Ole10Native embedded short file names', () => {
+    const enc = new TextEncoder();
+    const name = enc.encode('sheet.xlsx');
+    const buf = new Uint8Array(8 + name.length + 1);
+    writeU32LE(buf, 4, 2);
+    buf.set(name, 8);
+    expect(parseOle10NativeInfo(buf)?.embeddedFileName).toBe('sheet.xlsx');
+  });
+
   it('detects the exact 8-byte MS-CFB magic signature', () => {
     expect(isOle2Cfb(new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]))).toBe(true);
     expect(isOle2Cfb(new Uint8Array([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a]))).toBe(false);

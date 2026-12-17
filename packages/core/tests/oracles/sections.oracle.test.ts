@@ -812,7 +812,18 @@ oracleProperty({
     const bg = `<w:background${attr('color', plan.color)}${attr('themeColor', plan.themeColor)}${attr('themeTint', plan.themeTint)}${attr('themeShade', plan.themeShade)}/>`;
     const body = plan.background === 'present' ? bg : plan.background === 'nested' ? `<w:body>${bg}</w:body>` : '';
     const root = parseXml(`<w:document ${NS_DECL}>${body}</w:document>`, 'word/document.xml');
-    observe('background', attempt(() => parseDocumentBackground(root, plan.theme ? THEME : undefined) ?? null));
+    const bgCtx = {
+      theme: plan.theme ? THEME : undefined,
+      archive: {} as never,
+      rels: { byId: new Map(), byType: new Map() },
+      partPath: 'word/document.xml',
+      assets: {},
+      diagnostics: { warn: () => {}, info: () => {} } as never,
+    };
+    observe(
+      'background',
+      attempt(() => parseDocumentBackground(root, bgCtx)?.backgroundColor ?? null),
+    );
   },
   check(plan: BackgroundPlan, observations: ReadonlyArray<Observation>): Verdict {
     const actual = observed(observations, 'background');

@@ -911,3 +911,83 @@ export function readOle2Stream(
 
   return written === outputLength ? out : out.subarray(0, written);
 }
+
+/** Parsed metadata from a `\u0001Ole10Native` stream (MS-OLEDS embedded-object wrapper). */
+export interface Ole10NativeInfo {
+  /** Object flags in the Ole10Native header (`2` = embedded, `1` = linked). */
+  readonly flags: number;
+  /** Short ANSI file name embedded in the wrapper, when present. */
+  readonly embeddedFileName?: string;
+}
+
+/**
+ * Reads the embedded short file name from an Ole10Native stream payload.
+ * Returns `undefined` when the buffer is too short or not a recognized embedded-object layout.
+ */
+export function parseOle10NativeInfo(bytes: Uint8Array): Ole10NativeInfo | undefined {
+  if (bytes.length < 8) return undefined;
+  const flags = readU32LE(bytes, 4);
+  if (flags !== 1 && flags !== 2 && flags !== 3) return undefined;
+  let offset = 8;
+  const readAsciiZ = (): string | undefined => {
+    if (offset >= bytes.length) return undefined;
+    let end = offset;
+    while (end < bytes.length && bytes[end]! !== 0) end++;
+    const slice = bytes.subarray(offset, end);
+    offset = Math.min(bytes.length, end + 1);
+    if (slice.length === 0) return undefined;
+    let s = '';
+    for (let i = 0; i < slice.length; i++) s += String.fromCharCode(slice[i]!);
+    return s.length > 0 ? s : undefined;
+  };
+  const embeddedFileName = readAsciiZ();
+  return {
+    flags,
+    ...(embeddedFileName !== undefined ? { embeddedFileName } : {}),
+  };
+}
+
+/** High-level inspection of an OOXML OLE package part (`embeddings/oleObjectN.bin`). */
+export interface OleEmbedPackageSummary {
+  readonly progId?: string;
+  readonly knownKind?: Ole2KnownClsidKind;
+  readonly knownLabel?: string;
+  readonly embeddedFileName?: string;
+  readonly streamNames: readonly string[];
+  readonly hasOle10Native: boolean;
+  readonly hasEquationNative: boolean;
+}
+
+/**
+ * Identifies legacy Office streams inside an OLE package without activating COM servers.
+ * `progId` may come from the host `o:OLEObject/@ProgID` or `p:oleObj/@progId`.
+ */
+export function inspectOleEmbedPackage(bytes: Uint8Array, progId?: string): OleEmbedPackageSummary | undefined {
+  if (!isOle2Cfb(bytes)) return undefined;
+  const summary = parseOle2CfbSummary(bytes);
+  if (summary === null) return undefined;
+  const known = summary.knownClsids[0];
+  const nativeBytes = readOle2Stream(bytes, 'Ole10Native', 64 * 1024);
+  const ole10 = nativeBytes !== null ? parseOle10NativeInfo(nativeBytes) : undefined;
+  const trimmedProg = progId !== undefined && progId.trim() !== '' ? progId.trim() : undefined;
+  return {
+    ...(trimmedProg !== undefined ? { progId: trimmedProg } : {}),
+    ...(known !== undefined ? { knownKind: known.kind, knownLabel: known.label } : {}),
+    ...(ole10?.embeddedFileName !== undefined ? { embeddedFileName: ole10.embeddedFileName } : {}),
+    streamNames: summary.streamNames,
+    hasOle10Native: summary.hasOle10Native,
+    hasEquationNative: summary.hasEquationNative,
+  };
+}
+
+/** Human-readable label for diagnostics and image alt text. */
+export function formatOleEmbedLabel(summary: OleEmbedPackageSummary): string {
+  const parts: string[] = [];
+  if (summary.embeddedFileName !== undefined) parts.push(summary.embeddedFileName);
+  const type =
+    summary.progId ??
+    summary.knownLabel ??
+    (summary.hasEquationNative ? 'Equation' : summary.hasOle10Native ? 'OLE package' : undefined);
+  if (type !== undefined) parts.push(`(${type})`);
+  return parts.length > 0 ? parts.join(' ') : 'Embedded OLE object';
+}

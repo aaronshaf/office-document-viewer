@@ -9,8 +9,11 @@ import { resolveColor, type Theme } from '../ooxml/theme.js';
 import { parseIntAttr, parseToggleAttr, twipsToPt } from '../ooxml/units.js';
 import { wAttr, wChild } from '../ooxml/wml.js';
 import { withPart, type DocxContext, type NoteNumbering, type NoteProps } from './context.js';
+import { parseGradientFill, parseSolidFill } from '../pptx/shapes.js';
+import { blipEmbedId } from './drawing.js';
 import { parseBorderEdge } from './styles.js';
 import { applyWordExtensionMarkup } from './wordExtensions.js';
+import { findDescendant } from '../../xml/parser.js';
 
 /**
  * ECMA-376 Part 1 §17.6.4: when `w:equalWidth` is false and `w:col` children specify `@w:space`,
@@ -61,6 +64,8 @@ export interface SectPrExtras {
   readonly theme?: Theme | undefined;
   /** Document-level page background (`w:document/w:background`) applied to the section. */
   readonly backgroundColor?: string | undefined;
+  readonly backgroundGradient?: string | undefined;
+  readonly backgroundImageAssetId?: string | undefined;
   /** Document-wide default tab-stop interval in pt (`w:settings/w:defaultTabStop`). */
   readonly defaultTabStopPt?: number | undefined;
   /** `w:settings/w:autoHyphenation` (§17.15.1.10); `undefined` when the setting is absent. */
@@ -132,23 +137,71 @@ function parsePageBorders(pgBorders: XmlElement | undefined, theme: Theme | unde
   return Object.keys(out).length > 0 ? out : undefined;
 }
 
-/** Reads `w:document/w:background/@w:color` (or its theme color) as `#rrggbb`. */
-export function parseDocumentBackground(documentRoot: XmlElement, theme: Theme | undefined): string | undefined {
+export interface DocumentPageBackground {
+  readonly backgroundColor?: string;
+  readonly backgroundGradient?: string;
+  readonly backgroundImageAssetId?: string;
+}
+
+function parseBackgroundDrawing(drawing: XmlElement, ctx: DocxContext): DocumentPageBackground | undefined {
+  const container = findDescendant(drawing, NS.wp, 'inline') ?? findDescendant(drawing, NS.wp, 'anchor');
+  if (container === undefined) return undefined;
+  const spPr =
+    findDescendant(container, NS.a, 'spPr') ??
+    findDescendant(container, NS.wps, 'spPr') ??
+    findDescendant(container, NS.wpg, 'grpSpPr');
+  const paintParent = spPr ?? container;
+  const backgroundGradient = parseGradientFill(paintParent, ctx.theme);
+  const blip = findDescendant(container, NS.a, 'blip');
+  const assetId = blipEmbedId(blip, ctx);
+  const solid = parseSolidFill(paintParent, ctx.theme);
+  const backgroundColor = solid !== undefined ? sanitizeCssColor(solid) : undefined;
+  if (backgroundGradient === undefined && assetId === undefined && backgroundColor === undefined) return undefined;
+  return {
+    ...(backgroundColor !== undefined ? { backgroundColor } : {}),
+    ...(backgroundGradient !== undefined ? { backgroundGradient } : {}),
+    ...(assetId !== undefined ? { backgroundImageAssetId: assetId } : {}),
+  };
+}
+
+/**
+ * Resolves `w:document/w:background`: themed or RGB `@w:color` and, when present, the `w:drawing`
+ * rich fill (gradient or blip). Attribute colour is kept as a fallback under a drawing child.
+ */
+export function parseDocumentBackground(documentRoot: XmlElement, ctx: DocxContext): DocumentPageBackground | undefined {
   const bg = wChild(documentRoot, 'background');
   if (bg === undefined) return undefined;
-  const color = resolveColor(theme, {
+  const drawing = wChild(bg, 'drawing');
+  const fromDrawing = drawing === undefined ? undefined : parseBackgroundDrawing(drawing, ctx);
+  const color = resolveColor(ctx.theme, {
     val: wAttr(bg, 'color'),
     themeColor: wAttr(bg, 'themeColor'),
     themeTint: wAttr(bg, 'themeTint'),
     themeShade: wAttr(bg, 'themeShade'),
   });
-  return sanitizeCssColor(color);
+  const attributeColor = sanitizeCssColor(color);
+  if (fromDrawing !== undefined) {
+    return {
+      ...(attributeColor !== undefined && fromDrawing.backgroundColor === undefined ? { backgroundColor: attributeColor } : {}),
+      ...fromDrawing,
+    };
+  }
+  if (attributeColor === undefined) return undefined;
+  return { backgroundColor: attributeColor };
+}
+
+/** When `w:displayBackgroundShape` is explicitly off, document backdrops are suppressed (default on). */
+export function documentBackgroundEnabled(settingsRoot: XmlElement | undefined): boolean {
+  const toggle = parseSettingsToggle(settingsRoot, 'displayBackgroundShape');
+  return toggle !== false;
 }
 
 /** Parses a `w:sectPr` (or `undefined` for documents without one) into page setup and header/footer references. */
 export function parseSectPr(sectPr: XmlElement | undefined, evenAndOddHeaders = false, extras: SectPrExtras = {}): ParsedSection {
   const d = DEFAULT_PAGE_SETUP;
   const backgroundColor = extras.backgroundColor;
+  const backgroundGradient = extras.backgroundGradient;
+  const backgroundImageAssetId = extras.backgroundImageAssetId;
   const defaultTabStopPt = extras.defaultTabStopPt;
   const settingsFlags = {
     ...(extras.autoHyphenation !== undefined ? { autoHyphenation: extras.autoHyphenation } : {}),
@@ -172,6 +225,8 @@ export function parseSectPr(sectPr: XmlElement | undefined, evenAndOddHeaders = 
         marginsPt: { ...d.marginsPt },
         evenAndOddHeaders,
         ...(backgroundColor !== undefined ? { backgroundColor } : {}),
+        ...(backgroundGradient !== undefined ? { backgroundGradient } : {}),
+        ...(backgroundImageAssetId !== undefined ? { backgroundImageAssetId } : {}),
         ...(defaultTabStopPt !== undefined ? { defaultTabStopPt } : {}),
         ...settingsFlags,
         ...footnoteLayout,
@@ -279,6 +334,8 @@ export function parseSectPr(sectPr: XmlElement | undefined, evenAndOddHeaders = 
       ...(pageBorders !== undefined ? { pageBorders } : {}),
       ...(lineGridPitchPt !== undefined && gridMode !== undefined ? { lineGridPitchPt, lineGridMode: gridMode } : {}),
       ...(backgroundColor !== undefined ? { backgroundColor } : {}),
+      ...(backgroundGradient !== undefined ? { backgroundGradient } : {}),
+      ...(backgroundImageAssetId !== undefined ? { backgroundImageAssetId } : {}),
       ...(defaultTabStopPt !== undefined ? { defaultTabStopPt } : {}),
       ...settingsFlags,
       ...footnoteLayout,

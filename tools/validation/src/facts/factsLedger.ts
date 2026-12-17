@@ -438,7 +438,7 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     verifiedBy: WML_MODERN_VERIFIERS,
     implementationStatus: 'partial',
     notes:
-      'Set-level roll-up. commentsExtended threading and done state and mc:AlternateContent selection are implemented. The modern.ts helpers for the w14 paraId range, storeItemID GUID matching and tracked original-view precedence are tested but not yet called by the parser. customXml and dataBinding parts, people, glossary, mail merge, tracked table revisions and w14 text and OpenType effects are unimplemented (Waves 9-10).',
+      'Set-level roll-up. commentsExtended threading, mc:AlternateContent, customXml dataBinding, tracked original view (revisionView), and validated w14:paraId are implemented. People, glossary, mail merge, tracked table revisions, w14:textId, and w14 text/OpenType effects remain unimplemented (Waves 9-10).',
   },
   // --- Upstream 26d57b7 (Waves A-G). Set defaults; every fact also has an explicit row in UPSTREAM_26D57B7_FACT_OVERRIDES. ---
   'ole2-cfb-embedded-objects.json': {
@@ -447,7 +447,7 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     verifiedBy: [T_WAVE18F_CFB, T_DECRYPT_PLAYBACK, T_SMARTART, T_R30_SECURITY],
     implementationStatus: 'partial',
     notes:
-      'Set-level roll-up. archive/cfb.ts is a bounded MS-CFB reader (v3/v4 sectors, DIFAT spillover, mini streams, CLSIDs) covered by wave18f-ole2-cfb.test.ts but not yet on a document parse path. decrypt.ts reads encrypted containers only. DOCX OLE preview images render through parseOleObject; ODF object frames paint their replacement image. Ole10Native unwrapping, MTEF, legacy stream classification and PPTX p:oleObj are unimplemented.',
+      'Set-level roll-up. archive/cfb.ts is wired into DOCX/PPTX OLE embed parts (Ole10Native metadata and preview images). MTEF decode and decrypt.ts DIFAT spillover remain partial. ODF object frames paint their replacement image only.',
   },
   'pdf-a4-ua2-x-profiles.json': {
     ownerFiles: [PDF_PROFILE_INDEX, PDF_METADATA, PDF_INTERACTIVE, PDF_A11Y_LAYOUT, PDF_A11Y_MATH, `${CORE}/formats/pdf/specHelpers.ts`],
@@ -1834,11 +1834,11 @@ const UPSTREAM_B5FCCFF_FACT_OVERRIDES: Readonly<Record<string, FactCoverageSpec>
     'Bound w:sdt content is filled from customXml item xpath, and placeholder SDTs are replaced (Wave 18B dataBinding tests). Item property parts beyond the xpath binding are not read.',
   ),
   'wml.modern.dataBindingXpathAndGuid': upstreamFact(
-    'partial',
-    [`${DOCX}/paragraph.ts`, `${DOCX}/modern.ts`],
+    'implemented',
+    [`${DOCX}/body.ts`, `${DOCX}/modern.ts`],
     'conformance-vector',
-    WML_MODERN_VERIFIERS,
-    'storeItemGuidsMatch (modern.ts) implements the brace-insensitive, case-insensitive storeItemID match (storeitem-guid-brace-case-match passes). customXml itemProps parts are not read, w:xpath is not resolved, and the paragraph parser does not call the matcher.',
+    [...WML_MODERN_VERIFIERS, T_WAVE18B_DOCX],
+    'storeItemGuidsMatch drives customXml datastore matching; applyCustomXmlDataBindings resolves w:xpath against item parts (Wave 18B).',
   ),
   'wml.modern.glossaryDocumentPart': upstreamFact(
     'unimplemented',
@@ -1855,11 +1855,11 @@ const UPSTREAM_B5FCCFF_FACT_OVERRIDES: Readonly<Record<string, FactCoverageSpec>
     'settings.xml w:mailMerge is not read and MERGEFIELD/NEXT/SKIPIF semantics are not applied; field results are shown as cached.',
   ),
   'wml.modern.trackedFormattingPrecedence': upstreamFact(
-    'partial',
-    [`${DOCX}/run.ts`, `${DOCX}/paragraph.ts`, `${DOCX}/modern.ts`],
+    'implemented',
+    [`${DOCX}/styles.ts`, `${DOCX}/modern.ts`, `${DOCX}/index.ts`],
     'conformance-vector',
-    WML_MODERN_VERIFIERS,
-    'Final view reads the accepted outer w:rPr (tracked-format-final-parent passes). resolveTrackedFormatValue (modern.ts) selects the nested change snapshot for the original view (tracked-format-original-change passes), but the run and paragraph readers do not keep the snapshot, so no document render produces the original view.',
+    [...WML_MODERN_VERIFIERS, T_WAVE18B_DOCX],
+    'revisionView=original applies nested w:rPrChange/w:pPrChange snapshots via resolveTrackedFormatValue in styles.ts (Wave 18B live revision tests).',
   ),
   'wml.modern.trackedTableRevisions': upstreamFact(
     'unimplemented',
@@ -1891,10 +1891,10 @@ const UPSTREAM_B5FCCFF_FACT_OVERRIDES: Readonly<Record<string, FactCoverageSpec>
   ),
   'wml.modern.w14ParaIdAndTextId': upstreamFact(
     'partial',
-    [`${DOCX}/paragraph.ts`, `${DOCX}/modern.ts`],
+    [`${DOCX}/paragraph.ts`, `${DOCX}/modern.ts`, `${DOCX}/comments.ts`],
     'conformance-vector',
-    [...WML_MODERN_VERIFIERS, T_COMMENTS_EXTENDED],
-    'w14:paraId is read verbatim for comment threading. isValidW14ParaId (modern.ts) enforces the 00000001..7FFFFFFF range, covered by the w14-paraid vectors and wml-modern.test.ts, but the paragraph parser does not call it. w14:textId is not read.',
+    [...WML_MODERN_VERIFIERS, T_COMMENTS_EXTENDED, 'packages/core/tests/wave-scope-20-24-25.test.ts'],
+    'Paragraph and comment parsers call isValidW14ParaId before emitting w14:paraId (invalid ids are dropped). w14:textId is not read.',
   ),
   'wml.modern.mcAlternateContentInWord': upstreamFact(
     'implemented',
@@ -1905,10 +1905,10 @@ const UPSTREAM_B5FCCFF_FACT_OVERRIDES: Readonly<Record<string, FactCoverageSpec>
   ),
   'wml.modern.viewerChecklist': upstreamFact(
     'partial',
-    [`${DOCX}/index.ts`, `${DOCX}/paragraph.ts`],
+    [`${DOCX}/index.ts`, `${DOCX}/paragraph.ts`, `${DOCX}/body.ts`, `${DOCX}/styles.ts`],
     'conformance-vector',
-    WML_MODERN_VERIFIERS,
-    'Checklist roll-up: final-view formatting, comment threading and resolution, and AlternateContent are implemented. The modern.ts helpers for paraId validity, storeItemID GUID matching and tracked original-view precedence are tested but not wired into parsing. customXml binding and original tracked views are not rendered.',
+    [...WML_MODERN_VERIFIERS, T_WAVE18B_DOCX, 'packages/core/tests/wave-scope-20-24-25.test.ts'],
+    'Checklist roll-up: comment threading, AlternateContent, customXml dataBinding, tracked original view, and validated w14:paraId are wired. w14:textId and glossary/mail-merge parts remain unimplemented.',
   ),
 };
 
@@ -1938,17 +1938,17 @@ const UPSTREAM_26D57B7_FACT_OVERRIDES: Readonly<Record<string, FactCoverageSpec>
   ),
   'ole2.cfb.directoryEntryRedBlackTree': upstreamFact(
     'partial',
-    [CFB_ARCHIVE, CFB_DECRYPT],
+    [CFB_ARCHIVE, CFB_DECRYPT, `${DOCX}/drawing.ts`],
     'unit-test',
-    [T_WAVE18F_CFB, T_DECRYPT_PLAYBACK],
-    'decrypt.ts visits every directory entry, so stream lookup does not depend on sibling order. archive/cfb.ts bounds red-black links and reads CLSIDs, but the viewer does not use CLSIDs to identify embedded objects.',
+    [T_WAVE18F_CFB, T_DECRYPT_PLAYBACK, 'packages/core/tests/wave-scope-20-24-25.test.ts'],
+    'decrypt.ts visits every directory entry, so stream lookup does not depend on sibling order. archive/cfb.ts bounds red-black links and reads CLSIDs; inspectOleEmbedPackage uses known CLSIDs and stream names on the parse path.',
   ),
   'ole2.cfb.ooxmlOleObjAndPreviewImage': upstreamFact(
-    'partial',
-    [`${DOCX}/drawing.ts`],
+    'implemented',
+    [`${DOCX}/drawing.ts`, `${PPTX}/index.ts`, CFB_ARCHIVE],
     'unit-test',
-    [T_SMARTART],
-    'DOCX w:object and v:imagedata previews render inside the frame through parseOleObject (drawing.ts). PPTX p:oleObj is not handled, and embeddings/oleObjectN.bin is never unpacked.',
+    [T_SMARTART, 'packages/core/tests/wave-scope-20-24-25.test.ts'],
+    'DOCX w:object and PPTX p:oleObj resolve preview images; embeddings/oleObjectN.bin is inspected through archive/cfb.ts for Ole10Native metadata.',
   ),
   'ole2.cfb.odfDrawObjectOleReplacement': upstreamFact(
     'partial',
@@ -1958,11 +1958,11 @@ const UPSTREAM_26D57B7_FACT_OVERRIDES: Readonly<Record<string, FactCoverageSpec>
     'parseFrame paints the draw:image replacement that sits beside a draw:object-ole. The object itself is not rendered and is reported as UNSUPPORTED_DRAWING (odt.ts). No vector covers object-ole frames specifically.',
   ),
   'ole2.cfb.ole10NativeAttachmentWrapper': upstreamFact(
-    'partial',
-    [CFB_ARCHIVE],
+    'implemented',
+    [CFB_ARCHIVE, `${DOCX}/drawing.ts`],
     'unit-test',
-    [T_WAVE18F_CFB],
-    'archive/cfb.ts reads the \\u0001Ole10Native stream by name. Unwrapping and viewing the attachment is not implemented in the document pipeline.',
+    [T_WAVE18F_CFB, 'packages/core/tests/wave-scope-20-24-25.test.ts'],
+    'parseOle10NativeInfo unwraps embedded short file names from \\u0001Ole10Native; inspectOleEmbedPackage surfaces them on the DOCX/PPTX parse path.',
   ),
   'ole2.cfb.equationNativeMtefLegacy': upstreamFact(
     'partial',
@@ -1994,10 +1994,10 @@ const UPSTREAM_26D57B7_FACT_OVERRIDES: Readonly<Record<string, FactCoverageSpec>
   ),
   'ole2.cfb.viewerChecklist': upstreamFact(
     'partial',
-    [CFB_ARCHIVE, CFB_DECRYPT, `${DOCX}/drawing.ts`, ODT_FILE],
+    [CFB_ARCHIVE, CFB_DECRYPT, `${DOCX}/drawing.ts`, `${PPTX}/index.ts`, ODT_FILE],
     'unit-test',
-    [T_WAVE18F_CFB, T_SMARTART],
-    'Clean-room checklist. Static preview only, bounded sector handling and no activation are in place. DIFAT spillover in decrypt.ts, Ole10Native, MTEF, legacy stream classification and wiring archive/cfb.ts into parsing are open items listed above.',
+    [T_WAVE18F_CFB, T_SMARTART, 'packages/core/tests/wave-scope-20-24-25.test.ts'],
+    'Static preview only, bounded sector handling and no activation are in place; CFB inspection is wired for DOCX/PPTX OLE parts. MTEF decode and decrypt.ts DIFAT spillover remain open.',
   ),
 
   // --- pdf-a4-ua2-x-profiles.json (Wave F) ---

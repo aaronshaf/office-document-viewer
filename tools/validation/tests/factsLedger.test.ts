@@ -148,8 +148,8 @@ describe('facts compliance ledger', () => {
       'dml.guide.builtInAngleVars': 'implemented',
       'dml.effect.blipAlphaAndLum': 'partial',
       'wml.modern.w14ParaIdAndTextId': 'partial',
-      'wml.modern.trackedFormattingPrecedence': 'partial',
-      'wml.modern.dataBindingXpathAndGuid': 'partial',
+      'wml.modern.trackedFormattingPrecedence': 'implemented',
+      'wml.modern.dataBindingXpathAndGuid': 'implemented',
     };
     for (const [id, status] of Object.entries(expected)) {
       expect(FACT_ID_OVERRIDES[id]?.implementationStatus, id).toBe(status);
@@ -368,9 +368,9 @@ describe('facts compliance ledger', () => {
      * on (pack: IRIs, ActiveX/InfoPath parts, out-of-scope macros/command monikers) and 153 are real gaps.
      * A sync that adds in-scope facts scaffolds them `unimplemented`, so triage them (or consciously bump with a reason).
      */
-    const CURRENT_UNIMPLEMENTED_CEILING = 275;
-    const CURRENT_UNIMPLEMENTED_REAL_GAP_CEILING = 153;
-    const CURRENT_PARTIAL_CEILING = 833;
+    const CURRENT_UNIMPLEMENTED_CEILING = 272;
+    const CURRENT_UNIMPLEMENTED_REAL_GAP_CEILING = 150;
+    const CURRENT_PARTIAL_CEILING = 828;
 
     it('computes byStatus across every vendored fact using FACT_ID_OVERRIDES with FACT_SET_COVERAGE defaults', () => {
       const report = verifyFactsLedger();

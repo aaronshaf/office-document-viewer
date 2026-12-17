@@ -45,6 +45,7 @@ import { setDocumentVariables } from './fields.js';
 import { withPart } from './context.js';
 import { EMPTY_NUMBERING, NumberingState, parseNumbering } from './numbering.js';
 import {
+  documentBackgroundEnabled,
   loadHeaderFooter,
   parseDefaultTabStop,
   parseDocumentBackground,
@@ -371,8 +372,9 @@ function parseDocxArchiveLive(
     throw new DocumentParseError('MALFORMED_XML', 'w:document has no w:body', { part: mainPath });
   }
 
-  const pageBackground = parseDocumentBackground(documentRoot, theme);
   ctx.ignorableNamespaces = collectIgnorableNamespaces(documentRoot);
+  const showPageBackground = documentBackgroundEnabled(settingsRoot);
+  const pageBackground = showPageBackground ? parseDocumentBackground(documentRoot, ctx) : undefined;
 
   const finalSectPr = wChild(body, 'sectPr');
   const noteDefaults: NoteProps = settings?.notes ?? { footnote: {}, endnote: {} };
@@ -428,7 +430,9 @@ function parseDocxArchiveLive(
   slices.forEach((slice, i) => {
     const parsed = parseSectPr(slice.sectPr, evenAndOddHeaders, {
       theme,
-      backgroundColor: pageBackground,
+      backgroundColor: pageBackground?.backgroundColor,
+      backgroundGradient: pageBackground?.backgroundGradient,
+      backgroundImageAssetId: pageBackground?.backgroundImageAssetId,
       defaultTabStopPt,
       autoHyphenation,
       mirrorMargins,

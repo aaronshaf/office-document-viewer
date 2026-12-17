@@ -472,6 +472,18 @@ function sectionPageBoxStyle(mode: RenderMode, pageSetup: PageSetup, ctx: Render
     `min-height: ${pt(pageSetup.heightPt)}`,
     spacingToCssPadding(pageSetup.marginsPt),
   ];
+  const bgImgUrl =
+    pageSetup.backgroundImageAssetId !== undefined
+      ? ctx.assetUrls.get(pageSetup.backgroundImageAssetId)
+      : undefined;
+  const bgImage =
+    bgImgUrl !== undefined && bgImgUrl !== ''
+      ? `url("${bgImgUrl.replace(/"/g, '%22')}")`
+      : pageSetup.backgroundGradient;
+  if (bgImage !== undefined) {
+    parts.push(`background-image: ${bgImage}`);
+    parts.push('background-size: cover', 'background-position: center', 'background-repeat: no-repeat');
+  }
   if (pageSetup.backgroundColor !== undefined) {
     const skipWhiteInDark =
       isDarkTheme(ctx.theme) && isPureWhitePageBackground(pageSetup.backgroundColor);

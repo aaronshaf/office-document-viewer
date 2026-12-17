@@ -65,6 +65,7 @@ const T_MODERN_PML = 'packages/core/tests/wave21d-odf14-pml-modern.test.ts';
 const T_R30_SEC = 'packages/core/tests/facts-r30-security-mce-units.test.ts';
 const T_R31_OOXML = 'packages/core/tests/facts-r31-ooxml.test.ts';
 const T_CFB = 'packages/core/tests/wave18f-ole2-cfb.test.ts';
+const T_WAVE_SCOPE_20_24_25 = 'packages/core/tests/wave-scope-20-24-25.test.ts';
 const T_W19 = 'packages/core/tests/wave19-dml-smartart-core-ext.test.ts';
 const T_W20 = 'packages/core/tests/wave20-dml-locked-canvas-w14-contentpart.test.ts';
 const T_W21B = 'packages/core/tests/wave21b-wml-shared-facts.test.ts';
@@ -430,8 +431,8 @@ const WML_BACKGROUND = rows(
   { owners: [DOCX_SECTIONS, DOCX_INDEX], tests: [T_SECTIONS_ORACLE], kind: 'unit-test' },
   {
     'ecma.wmlBackground.pageWideScope': [I, 'The document background colour is applied to every page canvas.'],
-    'ecma.wmlBackground.fillTypes': [P, 'Colour/themeColor attributes resolve; the v:background drawing (gradient, picture, pattern) child is not rendered.'],
-    'ecma.wmlBackground.drawingChild': [U, 'The w:background/w:drawing child is not parsed.', { kind: 'spec-clause' }],
+    'ecma.wmlBackground.fillTypes': [I, 'Themed/RGB attributes resolve; w:drawing supplies gradient or blip fills when present.', { tests: [T_WAVE_SCOPE_20_24_25] }],
+    'ecma.wmlBackground.drawingChild': [I, 'The w:background/w:drawing child is parsed for DrawingML fills on the page canvas.', { tests: [T_WAVE_SCOPE_20_24_25] }],
     'ecma.wmlBackground.colorAttribute': [I, 'w:color is read as #rrggbb; auto, malformed or missing colours give no background.'],
     'ecma.wmlBackground.themeColorWins': [I, 'A resolvable themeColor wins over w:color.'],
     'ecma.wmlBackground.noColorMeansNone': [I, 'A missing, auto or malformed colour yields no background.'],
@@ -442,12 +443,12 @@ const WML_BACKGROUND = rows(
     'ecma.wmlBackground.stThemeColor': [I, 'ST_ThemeColor tokens resolve through the clrScheme map.', { owners: [THEME], tests: [T_THEME_ORACLE] }],
     'ecma.wmlBackground.layeredExamplePattern': [U, 'Compositing a theme colour under a gradient drawing child is not implemented (no drawing child).', { kind: 'spec-clause' }],
     'ecma.wmlBackground.ctBackground': info(),
-    'ecma.wmlBackground.displayBackgroundShapeGate': [U, 'w:displayBackgroundShape in settings.xml is not read; the background colour is applied whether or not the flag is set.', { owners: [DOCX_SECTIONS], tests: [T_SPEC], kind: 'spec-clause' }],
+    'ecma.wmlBackground.displayBackgroundShapeGate': [I, 'w:displayBackgroundShape in settings.xml gates painting of document backdrops (off suppresses w:background).', { owners: [DOCX_SECTIONS, DOCX_INDEX], tests: [T_WAVE_SCOPE_20_24_25] }],
     'ecma.wmlBackground.discouragedDualColor': info(),
     'ecma.wmlBackground.autoContrast': [U, 'w:color="auto" produces no backdrop; a text-contrast colour is not derived.', { kind: 'spec-clause' }],
     'ecma.wmlBackground.documentPlacement': info(),
     'ecma.wmlBackground.srgbEncoding': [I, 'Six-digit hex colours (with an optional leading #) are accepted and emitted as lowercase #rrggbb.'],
-    'ecma.wmlBackground.effectAnyDrawingMl': [U, 'Background drawing subtrees are not routed to the DrawingML renderer.', { kind: 'spec-clause' }],
+    'ecma.wmlBackground.effectAnyDrawingMl': [I, 'Background w:drawing subtrees use the shared DrawingML solid/gradient/blip resolvers.', { tests: [T_WAVE_SCOPE_20_24_25], owners: [DOCX_SECTIONS, DOCX_DRAWING] }],
     'ecma.wmlBackground.clrSchemeIndexPath': [I, 'The clrSchemeMapping chain resolves accent and hyperlink slots like body text theming.', { owners: [THEME], tests: [T_THEME_ORACLE] }],
   },
 );

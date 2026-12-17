@@ -637,6 +637,10 @@ export interface PageSetup {
   readonly pageBorders?: BoxBorders;
   /** Page background color as `#rrggbb` (`w:document/w:background`). */
   readonly backgroundColor?: string;
+  /** Safe CSS `linear-gradient(...)` page backdrop from `w:background/w:drawing`. */
+  readonly backgroundGradient?: string;
+  /** Asset id of a picture page backdrop from `w:background/w:drawing`. */
+  readonly backgroundImageAssetId?: string;
   /** Default tab-stop interval in pt (`w:settings/w:defaultTabStop`). */
   readonly defaultTabStopPt?: number;
   /** `w:settings/w:autoHyphenation` (§17.15.1.10): automatic hyphenation is enabled for the document. */

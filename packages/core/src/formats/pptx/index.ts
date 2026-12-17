@@ -1,3 +1,4 @@
+import { formatOleEmbedLabel, inspectOleEmbedPackage } from '../../archive/cfb.js';
 import {
   firstRelOfType,
   parseContentTypes,
@@ -597,6 +598,53 @@ function parseGraphicFrame(
             ...(xfrm.widthPt > 0 ? { widthPt: xfrm.widthPt } : {}),
             ...(xfrm.heightPt > 0 ? { heightPt: xfrm.heightPt } : {}),
             ...(xfrm.rotationDeg !== undefined ? { rotationDeg: xfrm.rotationDeg } : {}),
+          },
+        },
+      };
+    }
+  }
+  const oleObj = findDescendant(frame, PML_NS, 'oleObj');
+  if (oleObj !== undefined) {
+    const oleRid = getAttr(oleObj, NS.r, 'id') ?? getAttr(oleObj, null, 'id');
+    let oleProg = getAttr(oleObj, null, 'progId') ?? getAttr(oleObj, null, 'ProgID');
+    if (oleRid !== undefined) {
+      const oleRel = ctx.rels.byId.get(oleRid);
+      if (
+        oleRel?.partPath !== undefined &&
+        oleRel.targetMode !== 'External' &&
+        hasPart(ctx.archive, oleRel.partPath)
+      ) {
+        const summary = inspectOleEmbedPackage(getPartBytes(ctx.archive, oleRel.partPath), oleProg);
+        if (summary !== undefined && (oleProg === undefined || oleProg === '')) {
+          oleProg = formatOleEmbedLabel(summary);
+        }
+      }
+    }
+    const blip = findDescendant(frame, NS.a, 'blip');
+    const embedId = blip === undefined ? undefined : getAttr(blip, NS.r, 'embed');
+    const previewAsset = embedId !== undefined && embedId !== '' ? loadImageAsset(ctx, embedId) : undefined;
+    if (previewAsset !== undefined) {
+      const cNvPr = findDescendant(frame, PML_NS, 'cNvPr');
+      const descr = getAttr(cNvPr, null, 'descr');
+      const name = getAttr(cNvPr, null, 'name');
+      const alt =
+        descr !== undefined && descr !== ''
+          ? descr
+          : oleProg !== undefined && oleProg !== ''
+            ? `Embedded ${oleProg}`
+            : (name ?? 'Embedded object');
+      return {
+        id: shapeId(frame, ctx),
+        ...xfrm,
+        zIndex,
+        content: {
+          type: 'image',
+          image: {
+            kind: 'image',
+            assetId: previewAsset,
+            alt,
+            ...(xfrm.widthPt > 0 ? { widthPt: xfrm.widthPt } : {}),
+            ...(xfrm.heightPt > 0 ? { heightPt: xfrm.heightPt } : {}),
           },
         },
       };

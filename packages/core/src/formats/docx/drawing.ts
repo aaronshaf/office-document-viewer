@@ -1,3 +1,4 @@
+import { formatOleEmbedLabel, inspectOleEmbedPackage } from '../../archive/cfb.js';
 import { readRelationships } from '../../archive/opc.js';
 import { getPartBytes, hasPart, tryGetPartText } from '../../archive/zip.js';
 import type { AnchorAxis, AnchoredPlacement, ChartNode, ImageNode } from '../../ir/types.js';
@@ -1459,7 +1460,22 @@ export function parseOleObject(object: XmlElement, ctx: DocxContext): ImageNode 
 
   const ole = findDescendant(object, NS.o, 'OLEObject');
   const progId = getAttr(ole, null, 'ProgID');
-  const label = progId !== undefined && progId !== '' ? ` (${progId})` : '';
+  const embedRid = ole === undefined ? undefined : getAttr(ole, NS.r, 'id') ?? getAttr(ole, null, 'id');
+  let embedLabel = progId !== undefined && progId !== '' ? progId : undefined;
+  if (embedRid !== undefined) {
+    const embedRel = ctx.rels.byId.get(embedRid);
+    if (
+      embedRel?.partPath !== undefined &&
+      embedRel.targetMode !== 'External' &&
+      hasPart(ctx.archive, embedRel.partPath)
+    ) {
+      const pkgSummary = inspectOleEmbedPackage(getPartBytes(ctx.archive, embedRel.partPath), progId);
+      if (pkgSummary !== undefined) {
+        embedLabel = formatOleEmbedLabel(pkgSummary);
+      }
+    }
+  }
+  const label = embedLabel !== undefined && embedLabel !== '' ? ` (${embedLabel})` : '';
   const shape = findDescendant(object, NS.v, 'shape');
   const imageData = findDescendant(object, NS.v, 'imagedata');
   const rid = getAttr(imageData, NS.r, 'id') ?? getAttr(imageData, NS.o, 'relid');
@@ -1468,7 +1484,11 @@ export function parseOleObject(object: XmlElement, ctx: DocxContext): ImageNode 
     if (ole === undefined && shape === undefined) {
       ctx.diagnostics.warn('UNSUPPORTED_OBJECT', ctx.partPath, 'Unsupported embedded object content', 'w:object');
     } else {
-      ctx.diagnostics.info('LEGACY_OLE_OBJECT', ctx.partPath, `Embedded OLE object${label} has no preview image and was not rendered`, 'w:object');
+      const msg =
+        embedLabel !== undefined
+          ? `Embedded OLE package: ${embedLabel}`
+          : `Embedded OLE object${label} has no preview image and was not rendered`;
+      ctx.diagnostics.info('LEGACY_OLE_OBJECT', ctx.partPath, msg, 'w:object');
     }
     return undefined;
   }
@@ -1486,6 +1506,9 @@ export function parseOleObject(object: XmlElement, ctx: DocxContext): ImageNode 
   }
   const assetId = loadImageAsset(ctx, rid);
   if (assetId === undefined) return undefined;
-  const alt = getAttr(shape, null, 'alt') ?? getAttr(imageData, null, 'title') ?? (progId !== undefined ? `Embedded ${progId}` : '');
+  const alt =
+    getAttr(shape, null, 'alt') ??
+    getAttr(imageData, null, 'title') ??
+    (embedLabel !== undefined ? `Embedded ${embedLabel}` : progId !== undefined ? `Embedded ${progId}` : 'Embedded object');
   return { kind: 'image', assetId, alt, ...vmlSizePt(getAttr(shape, null, 'style')) };
 }

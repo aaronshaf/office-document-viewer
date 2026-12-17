@@ -9,6 +9,7 @@ import { computedDateText, emitInline, flushSwallowingFields, parseFieldInstruct
 import { convertMathElement } from './math.js';
 import { type ParagraphState, parseRun, pickAlternateContent } from './run.js';
 import { markerRunStyle } from './numbering.js';
+import { isValidW14ParaId } from './modern.js';
 import { headingLevelOf, mergeRunProps, parseParagraphProps, parseRunProps, resolveParagraphProps, resolveRunStyle, resolveStyleChain, toParagraphStyle, type NumPr } from './styles.js';
 
 const SILENT_SKIP: ReadonlySet<string> = new Set([
@@ -465,7 +466,8 @@ export function parseParagraph(el: XmlElement, ctx: DocxContext): ParagraphResul
   const coalesced = coalesceInlines(children);
 
   const headingLevel = headingLevelOf(ctx.styles, props, effectiveStyleId);
-  const paraId = getAttrLocal(el, 'paraId');
+  const paraIdRaw = getAttrLocal(el, 'paraId');
+  const paraId = paraIdRaw !== undefined && isValidW14ParaId(paraIdRaw) ? paraIdRaw.toUpperCase() : undefined;
 
   // ECMA-376 Part 1 §17.3.1.29 (`w:pPr/w:rPr`): an empty paragraph's vertical line box is governed
   // by its resolved paragraph-mark run properties (direct `w:pPr/w:rPr` over paragraph style & docDefaults).
