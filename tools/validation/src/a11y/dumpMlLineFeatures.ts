@@ -19,9 +19,14 @@ import {
 import { LINE_ROLE_LABELS, type LineRoleLabel } from '../../../../packages/pdf-a11y/src/model/lineRoleLabels.js';
 import { analyzeDocumentLineRoles } from '../../../../packages/pdf-a11y/src/model/lineRoleInference.js';
 
-import { extractGroundTruth } from './extractGroundTruth.js';
+import { extractGroundTruth, type A11yGroundTruth } from './extractGroundTruth.js';
 import { headingF1 } from './metrics.js';
 import { DocLineLabeler, compactText, type LineMatchReason } from './matchLineGroundTruth.js';
+import {
+  a11yGroundTruthFromExternalJson,
+  createExternalLineLabeler,
+  loadExternalGtJson,
+} from './externalGtCorpus.js';
 import { convertOdvPdfToA11yInput, PDF_A11Y_DOCUMENTS, resolveSourcePath, type PdfA11yInferFn } from './runPdfA11yBench.js';
 import { stripPdfAccessibilityTags } from './stripPdfTags.js';
 
@@ -84,6 +89,8 @@ export interface DumpCandidate {
   readonly id: string;
   readonly file: string;
   readonly sourcePath: string;
+  /** When set, `sourcePath` is already a PDF and GT is loaded from this JSON (synthetic / arXiv). */
+  readonly gtPath?: string;
 }
 
 export interface DumpOptions {
@@ -245,22 +252,39 @@ export async function dumpMlLineFeatures(
     }
     try {
       const bytes = new Uint8Array(readFileSync(cand.sourcePath));
-      const flow = parseDocument(bytes);
-      if (flow.kind !== 'flow') {
-        errors.push(`${label}: expected flow`);
-        continue;
-      }
-      const gt = extractGroundTruth(flow);
-      const ext = label.slice(label.lastIndexOf('.')).toLowerCase();
-      const pdfPath = convertToPdf(bytes, ext);
-      if (options.skipPdf?.(pdfPath) === true) {
-        errors.push(`${label}: skipped (huge pdf)`);
-        continue;
-      }
-      const pdfIr = parseDocument(new Uint8Array(readFileSync(pdfPath)));
-      if (pdfIr.kind !== 'pdf') {
-        errors.push(`${label}: not pdf`);
-        continue;
+      let gt: A11yGroundTruth;
+      let pdfPath: string;
+      let pdfIr: PdfDocumentIR;
+      const gtPath = cand.gtPath;
+      const externalRaw = gtPath !== undefined ? loadExternalGtJson(gtPath) : undefined;
+      if (externalRaw !== undefined) {
+        gt = a11yGroundTruthFromExternalJson(externalRaw);
+        pdfPath = cand.sourcePath;
+        const parsed = parseDocument(bytes);
+        if (parsed.kind !== 'pdf') {
+          errors.push(`${label}: not pdf`);
+          continue;
+        }
+        pdfIr = parsed;
+      } else {
+        const flow = parseDocument(bytes);
+        if (flow.kind !== 'flow') {
+          errors.push(`${label}: expected flow`);
+          continue;
+        }
+        gt = extractGroundTruth(flow);
+        const ext = label.slice(label.lastIndexOf('.')).toLowerCase();
+        pdfPath = convertToPdf(bytes, ext);
+        if (options.skipPdf?.(pdfPath) === true) {
+          errors.push(`${label}: skipped (huge pdf)`);
+          continue;
+        }
+        const parsedPdf = parseDocument(new Uint8Array(readFileSync(pdfPath)));
+        if (parsedPdf.kind !== 'pdf') {
+          errors.push(`${label}: not pdf`);
+          continue;
+        }
+        pdfIr = parsedPdf;
       }
       if (options.skipPdf?.(pdfPath, pdfIr) === true) {
         errors.push(`${label}: skipped (huge pdf)`);
@@ -270,7 +294,8 @@ export async function dumpMlLineFeatures(
       const analysis = analyzeDocumentLineRoles(input);
       const textKeyCounts = buildTextKeyPageCounts(analysis);
       const split = docSplit(docId);
-      const labeler = new DocLineLabeler(gt);
+      const labeler =
+        externalRaw !== undefined ? createExternalLineLabeler(externalRaw, gt) : new DocLineLabeler(gt);
 
       // Digit-stripped text → pages it occurs on (running headers/footers repeat with a changing page number).
       const repeatKey = (t: string): string => compactText(t).replace(/\d+/g, '');
