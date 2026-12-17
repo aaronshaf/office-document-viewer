@@ -129,14 +129,18 @@ def split_rows(
     return out
 
 
-def balanced_sample_weights(y: np.ndarray, n_classes: int = NUM_CLASS) -> np.ndarray:
+def balanced_sample_weights(y: np.ndarray, n_classes: int = NUM_CLASS, power: float = 1.0) -> np.ndarray:
+    """Per-row weights (n / (K * count_class)) ** power; power=1 is fully balanced, 0 is unweighted.
+
+    Fully balanced weights make a 40k-line `body` class ~50x cheaper to misclassify than a 700-line `h1`
+    class, which on real data floods the rare classes with body lines; ~0.5 is a usual compromise.
+    """
     counts = np.bincount(y, minlength=n_classes).astype(np.float64)
     n = float(len(y))
-    weights = np.empty(len(y), dtype=np.float64)
-    for i, cls in enumerate(y):
-        c = counts[cls]
-        weights[i] = n / (n_classes * c) if c > 0 else 1.0
-    return weights
+    per_class = np.ones(n_classes, dtype=np.float64)
+    present = counts > 0
+    per_class[present] = (n / (n_classes * counts[present])) ** power
+    return per_class[y]
 
 
 def load_dataset(

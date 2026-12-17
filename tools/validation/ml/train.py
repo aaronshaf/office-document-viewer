@@ -38,6 +38,9 @@ MAX_EXPORT_BYTES = 1_000_000
 PARITY_MODEL_MAX_BYTES = 200_000
 PARITY_FIXTURE_MAX_ROWS = 50
 EARLY_STOPPING_ROUNDS = 12
+DEFAULT_WEIGHT_POWER = 0.5
+# Set from --weight-power in main(); train_booster reads it so tuning/pruning/fixture retrains stay consistent.
+ACTIVE_WEIGHT_POWER = DEFAULT_WEIGHT_POWER
 SEED = 42
 
 DEFAULT_PARAMS: dict[str, Any] = {
@@ -170,9 +173,12 @@ def train_booster(
     params: dict[str, Any],
     num_boost_round: int,
     early_stopping_rounds: int = EARLY_STOPPING_ROUNDS,
+    weight_power: float | None = None,
 ) -> lgb.Booster:
-    w_train = balanced_sample_weights(y_train)
-    w_val = balanced_sample_weights(y_val)
+    if weight_power is None:
+        weight_power = ACTIVE_WEIGHT_POWER
+    w_train = balanced_sample_weights(y_train, power=weight_power)
+    w_val = balanced_sample_weights(y_val, power=weight_power)
     train_set = lgb.Dataset(
         x_train,
         label=y_train,
@@ -441,13 +447,21 @@ def parse_args() -> argparse.Namespace:
     p.add_argument("--num-boost-round", type=int, default=DEFAULT_NUM_BOOST_ROUND)
     p.add_argument("--learning-rate", type=float, default=DEFAULT_PARAMS["learning_rate"])
     p.add_argument("--seed", type=int, default=SEED)
+    p.add_argument(
+        "--weight-power",
+        type=float,
+        default=DEFAULT_WEIGHT_POWER,
+        help="class-weight exponent: 1 = fully balanced, 0 = unweighted (default 0.5)",
+    )
     p.add_argument("--emit-fixtures", type=Path, help="write parity-model.json and parity-fixture.json here")
     p.add_argument("--max-export-bytes", type=int, default=MAX_EXPORT_BYTES)
     return p.parse_args()
 
 
 def main() -> None:
+    global ACTIVE_WEIGHT_POWER
     args = parse_args()
+    ACTIVE_WEIGHT_POWER = float(args.weight_power)
     args.out.mkdir(parents=True, exist_ok=True)
     args.work_dir.mkdir(parents=True, exist_ok=True)
 
