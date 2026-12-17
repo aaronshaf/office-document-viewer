@@ -46,7 +46,8 @@
       "pdf": "مستندات PDF",
       "pptx": "عروض PowerPoint",
       "odp": "شرائح OpenDocument",
-      "key": "عروض Apple Keynote"
+      "key": "عروض Apple Keynote",
+      "xps": "مستندات OpenXPS وXPS"
     },
     "samples": {
       "ucl": {
@@ -133,6 +134,12 @@
         "title": "محاضرة Docker Compose",
         "desc": "عرض في هندسة البرمجيات من 6 شرائح · مخططات، جداول الخدمات"
       }
+    },
+    "families": {
+      "microsoft": "Microsoft Office",
+      "apple": "Apple iWork",
+      "opendocument": "OpenDocument",
+      "fixed": "PDF وOpenXPS"
     }
   },
   "password": {
@@ -791,7 +798,8 @@
       "factsImplemented": "حقائق ينفّذها العارض بالكامل ويتحقق منها مقابل المواصفات.",
       "factsPartial": "حقائق تُعالَج للحالات الشائعة فقط؛ ما زال بعض سلوك المواصفات مفقودًا.",
       "factsUnimplemented": "حقائق مسجّلة من المواصفات لا يعمل بها العارض بعد.",
-      "factsSuites": "مجموعات مسمّاة من متجهات المطابقة؛ يبيّن كل صف عدد ما اجتاز منها."
+      "factsSuites": "مجموعات مسمّاة من متجهات المطابقة؛ يبيّن كل صف عدد ما اجتاز منها.",
+      "structureF1": "دقة البنية F1: متوسط نتائج F1 للعناوين والجداول والحواشي السفلية."
     },
     "wasm": {
       "title": "ميزانيات جزر WASM بدون خادم",
@@ -847,8 +855,12 @@
       "textRetention": "الاحتفاظ بالنص",
       "taggedUntagged": "موسومة / غير موسومة",
       "headingsTables": "العناوين والجداول",
-      "listsFootnotes": "القوائم والحواشي"
-    }
+      "listsFootnotes": "القوائم والحواشي",
+      "pagesTotal": "{{pages}} صفحة"
+    },
+    "readingOrderSub": "معامل كيندال τ · ترتيب الفقرات والأعمدة",
+    "structureF1": "دقة البنية F1",
+    "structureF1Sub": "المتوسط عبر العناوين · الجداول · الحواشي"
   },
   "compare": {
     "title": "مقارنة المخطوطات",

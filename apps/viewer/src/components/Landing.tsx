@@ -173,28 +173,32 @@ export const STRESS_SAMPLE_DOCUMENTS = [
 ] as const;
 
 /** The curated real representative documents listed on the Landing page: three per format. */
-const LANDING_FORMATS = ['docx', 'odt', 'pages', 'pdf', 'pptx', 'odp', 'key'] as const;
+const LANDING_FAMILIES = ['microsoft', 'apple', 'opendocument', 'fixed'] as const;
+type LandingFamily = (typeof LANDING_FAMILIES)[number];
+
+const LANDING_FORMATS = ['docx', 'odt', 'pages', 'pdf', 'xps', 'pptx', 'odp', 'key'] as const;
 type LandingFormat = (typeof LANDING_FORMATS)[number];
+
+const FORMAT_TO_FAMILY: Readonly<Record<LandingFormat, LandingFamily>> = {
+  docx: 'microsoft',
+  pptx: 'microsoft',
+  pages: 'apple',
+  key: 'apple',
+  odt: 'opendocument',
+  odp: 'opendocument',
+  pdf: 'fixed',
+  xps: 'fixed',
+};
 
 interface LandingEntry {
   readonly id: string;
+  readonly family: LandingFamily;
   readonly format: LandingFormat;
-  /** Upper-case format badge, e.g. `DOCX`. */
+  /** Upper-case format identifier for FormatIcon, e.g. `DOCX`. */
   readonly ext: string;
   readonly file: string;
   readonly path: string;
-  readonly pillClass: string;
 }
-
-const LANDING_PILL_CLASS: Readonly<Record<LandingFormat, string>> = {
-  docx: styles.formatPill ?? '',
-  odt: `${styles.formatPill ?? ''} ${styles.formatPillOdt ?? ''}`,
-  pages: `${styles.formatPill ?? ''} ${styles.formatPillPages ?? ''}`,
-  pdf: `${styles.formatPill ?? ''} ${styles.formatPillPdf ?? ''}`,
-  pptx: `${styles.formatPill ?? ''} ${styles.formatPillSlide ?? ''}`,
-  odp: `${styles.formatPill ?? ''} ${styles.formatPillSlide ?? ''}`,
-  key: `${styles.formatPill ?? ''} ${styles.formatPillKey ?? ''}`,
-};
 
 const LANDING_SOURCES: readonly (readonly [LandingFormat, string, string])[] = [
   ['docx', 'ucl', 'ucl-thesis-template.docx'],
@@ -209,6 +213,9 @@ const LANDING_SOURCES: readonly (readonly [LandingFormat, string, string])[] = [
   ['pdf', 'rfc9457', 'rfc9457-problem-details.pdf'],
   ['pdf', 'tracemonkey', 'pdfjs-tracemonkey.pdf'],
   ['pdf', 'arxivdns', 'arxiv-2411-12035-dns-parsing.pdf'],
+  ['xps', 'xpspreprints', 'preprints-phase1-report.xps'],
+  ['xps', 'xpsbanking', 'ai-ml-banking-review.xps'],
+  ['xps', 'xpspolygons', 'convex-polygons-theorem.xps'],
   ['pptx', 'sorbonne', 'sorbonne-theses-workflow.pptx'],
   ['pptx', 'pandoc', 'pandoc-lecture-speaker-notes.pptx'],
   ['pptx', 'litreview', 'computational-literature-review.pptx'],
@@ -222,11 +229,11 @@ const LANDING_SOURCES: readonly (readonly [LandingFormat, string, string])[] = [
 
 const LANDING_DOCUMENTS: readonly LandingEntry[] = LANDING_SOURCES.map(([format, id, file]) => ({
   id,
+  family: FORMAT_TO_FAMILY[format],
   format,
   ext: format.toUpperCase(),
   file,
   path: `/test-documents/${file}`,
-  pillClass: LANDING_PILL_CLASS[format],
 }));
 
 export const SAMPLE_DOCUMENTS = [
@@ -258,7 +265,7 @@ interface LandingRowProps {
   readonly onOpen: (path: string) => void;
 }
 
-/** One sample row: icon, filename, format badge and a hover arrow. */
+/** One sample row: icon, filename, and a hover arrow. */
 function LandingRow({ entry, busy, onOpen }: LandingRowProps) {
   return (
     <button
@@ -272,9 +279,6 @@ function LandingRow({ entry, busy, onOpen }: LandingRowProps) {
       <FormatIcon format={entry.ext} size={20} className={styles.formatIcon} />
       <span className={styles.lpRowTitle}>
         {entry.file}
-      </span>
-      <span className={entry.pillClass}>
-        {entry.ext}
       </span>
       <svg
         className={styles.lpRowArrow}
@@ -632,20 +636,22 @@ export function Landing({
           <h2 id="landing-samples-heading" className={styles.lpSectionLabel}>
             {t('landing.samplesHeading')}
           </h2>
-          {LANDING_FORMATS.map((format) => (
-            <div key={format} className={styles.lpGroup}>
-              <h3 id={`landing-group-${format}`} className={styles.lpGroupLabel}>
-                {t(`landing.groups.${format}`)}
-              </h3>
-              <ul className={styles.lpList} aria-labelledby={`landing-group-${format}`}>
-                {LANDING_DOCUMENTS.filter((entry) => entry.format === format).map((entry) => (
-                  <li key={entry.id}>
-                    <LandingRow entry={entry} busy={busy} onOpen={onOpenRemote} />
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
+          <div className={styles.lpGroupsGrid}>
+            {LANDING_FAMILIES.map((family) => (
+              <div key={family} className={styles.lpGroup}>
+                <h3 id={`landing-group-${family}`} className={styles.lpGroupLabel}>
+                  {t(`landing.families.${family}`)}
+                </h3>
+                <ul className={styles.lpList} aria-labelledby={`landing-group-${family}`}>
+                  {LANDING_DOCUMENTS.filter((entry) => entry.family === family).map((entry) => (
+                    <li key={entry.id}>
+                      <LandingRow entry={entry} busy={busy} onOpen={onOpenRemote} />
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
         </section>
       </main>
 

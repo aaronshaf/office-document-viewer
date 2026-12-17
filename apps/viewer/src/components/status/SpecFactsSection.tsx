@@ -1,7 +1,7 @@
 import { useTranslation } from 'react-i18next';
 import styles from '../StatusPage.module.css';
 import { GlossaryTerm } from '../StatusTooltip';
-import type { ParityReport, TermResolver } from './statusHelpers';
+import { OFFICE_FORMAT_FACTS_REPO_URL, type ParityReport, type TermResolver } from './statusHelpers';
 
 export function SpecFactsSection({
   facts,
@@ -82,6 +82,17 @@ export function SpecFactsSection({
               />
             </span>
           )}
+          <span className={styles.factsHeaderSuites}>
+            {' · '}
+            <a
+              className={styles.footerLink}
+              href={OFFICE_FORMAT_FACTS_REPO_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              office-format-facts
+            </a>
+          </span>
         </div>
       </div>
 

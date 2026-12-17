@@ -7,6 +7,8 @@ import type {
 } from '../../router';
 import styles from '../StatusPage.module.css';
 
+export const OFFICE_FORMAT_FACTS_REPO_URL = 'https://github.com/aaronshaf/office-format-facts';
+
 export const FORMATS = ['all', 'docx', 'odt', 'pages', 'pdf', 'pptx', 'odp', 'key'] as const;
 export type FormatKey = (typeof FORMATS)[number];
 
@@ -291,6 +293,7 @@ export const TERM_KEYS = {
   artifactFpr: 'status.term.artifactFpr',
   pua: 'status.term.pua',
   readingOrder: 'status.term.readingOrder',
+  structureF1: 'status.term.structureF1',
   headings: 'status.term.headings',
   tables: 'status.term.tables',
   footnotes: 'status.term.footnotes',

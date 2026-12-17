@@ -1,9 +1,6 @@
-import type {
-  BlockNode,
-  FlowDocumentIR,
-  InlineNode,
-  OfficeDocumentIR,
-  PresentationIR,
+import {
+  collectDocumentFontUsage,
+  type OfficeDocumentIR,
 } from '@office-document-viewer/core';
 
 export type MetricTwinId =
@@ -71,7 +68,9 @@ function mapFamilyToMetricTwin(normalized: string): MetricTwinId | null {
       return 'tinos';
     case 'arial':
     case 'arialmt':
+    case 'arial unicode ms':
     case 'helvetica':
+    case 'helvetica neue':
     case 'liberation sans':
     case 'freesans':
     case 'arial narrow':
@@ -98,6 +97,7 @@ function mapFamilyToMetricTwin(normalized: string): MetricTwinId | null {
     case 'courier new':
     case 'couriernewpsmt':
     case 'courier':
+    case 'menlo':
     case 'liberation mono':
     case 'freemono':
     case 'cousine':
@@ -151,122 +151,82 @@ function mapFamilyToMetricTwin(normalized: string): MetricTwinId | null {
   }
 }
 
-function collectFromFontFamily(raw: string | undefined, out: Set<MetricTwinId>): void {
-  if (raw === undefined || raw.trim() === '') {
+/**
+ * Families already covered by a host-licensed or embedded font.
+ * The matching open metric twin is not downloaded.
+ * `hostSatisfiedFamilies` is an alias; either or both may be set.
+ */
+export interface MetricFontLoadOptions {
+  readonly satisfiedFamilies?: ReadonlySet<string>;
+  readonly hostSatisfiedFamilies?: ReadonlySet<string>;
+}
+
+function satisfiedKeys(options: MetricFontLoadOptions | undefined): ReadonlySet<string> {
+  const keys = new Set<string>();
+  if (options === undefined) {
+    return keys;
+  }
+  for (const source of [options.satisfiedFamilies, options.hostSatisfiedFamilies]) {
+    if (source === undefined) {
+      continue;
+    }
+    for (const name of source) {
+      const norm = normalizeFontFamilyName(name);
+      if (norm !== '') {
+        keys.add(norm);
+      }
+    }
+  }
+  return keys;
+}
+
+function altNamesForFamily(doc: OfficeDocumentIR, normalizedFamily: string): readonly string[] {
+  const fonts = doc.fonts ?? [];
+  for (const font of fonts) {
+    if (normalizeFontFamilyName(font.name) !== normalizedFamily) {
+      continue;
+    }
+    return font.altNames ?? [];
+  }
+  return [];
+}
+
+function considerFamily(raw: string, satisfied: ReadonlySet<string>, found: Set<MetricTwinId>): void {
+  const normalized = normalizeFontFamilyName(raw);
+  if (normalized === '' || satisfied.has(normalized)) {
     return;
   }
-  const twin = mapFamilyToMetricTwin(normalizeFontFamilyName(raw));
-  if (twin !== null) {
-    out.add(twin);
-  }
-}
-
-function visitInline(node: InlineNode, out: Set<MetricTwinId>): void {
-  switch (node.kind) {
-    case 'text':
-      collectFromFontFamily(node.style.fontFamily, out);
-      return;
-    case 'field':
-      collectFromFontFamily(node.style.fontFamily, out);
-      return;
-    case 'hyperlink':
-      for (const child of node.children) {
-        visitInline(child, out);
-      }
-      return;
-    case 'ruby':
-      for (const child of node.base) {
-        visitInline(child, out);
-      }
-      return;
-    default:
-      return;
-  }
-}
-
-function visitBlocks(blocks: readonly BlockNode[] | undefined, out: Set<MetricTwinId>): void {
-  if (blocks === undefined) {
+  const twin = mapFamilyToMetricTwin(normalized);
+  if (twin === null || satisfied.has(twin)) {
     return;
   }
-  for (const block of blocks) {
-    if (block.kind === 'paragraph') {
-      if (block.list?.markerStyle?.fontFamily !== undefined) {
-        collectFromFontFamily(block.list.markerStyle.fontFamily, out);
-      }
-      for (const child of block.children) {
-        visitInline(child, out);
-      }
-    } else if (block.kind === 'table') {
-      for (const row of block.rows) {
-        for (const cell of row.cells) {
-          visitBlocks(cell.blocks, out);
-        }
-      }
-    }
-  }
+  found.add(twin);
 }
 
-function visitFlowDocument(doc: FlowDocumentIR, out: Set<MetricTwinId>): void {
-  for (const section of doc.sections) {
-    visitBlocks(section.blocks, out);
-    const header = section.header;
-    if (header !== undefined) {
-      visitBlocks(header.defaultBlocks, out);
-      visitBlocks(header.firstBlocks, out);
-      visitBlocks(header.evenBlocks, out);
-    }
-    const footer = section.footer;
-    if (footer !== undefined) {
-      visitBlocks(footer.defaultBlocks, out);
-      visitBlocks(footer.firstBlocks, out);
-      visitBlocks(footer.evenBlocks, out);
-    }
-  }
-  for (const note of Object.values(doc.footnotes)) {
-    visitBlocks(note.blocks, out);
-  }
-}
-
-function visitPresentation(doc: PresentationIR, out: Set<MetricTwinId>): void {
-  for (const slide of doc.slides) {
-    for (const element of slide.elements) {
-      if (element.content.type === 'text') {
-        visitBlocks(element.content.blocks, out);
-      } else if (element.content.type === 'table') {
-        visitBlocks([element.content.table], out);
-      }
-    }
-    visitBlocks(slide.speakerNotes, out);
-  }
-}
-
-export function detectMetricTwinFamilies(doc: OfficeDocumentIR): MetricTwinId[] {
+/**
+ * Open metric twins for families that `collectDocumentFontUsage` marks actively used.
+ * Unused `word/fontTable.xml` entries (`declaredOnly`) do not trigger a download.
+ * Alt names are consulted only for an actively used family.
+ */
+export function detectMetricTwinFamilies(
+  doc: OfficeDocumentIR,
+  options?: MetricFontLoadOptions,
+): MetricTwinId[] {
+  const satisfied = satisfiedKeys(options);
+  const usage = collectDocumentFontUsage(doc);
   const found = new Set<MetricTwinId>();
-
-  const fontTable = doc.fonts ?? [];
-  for (const font of fontTable) {
-    collectFromFontFamily(font.name, found);
-    if (font.altNames !== undefined) {
-      for (const alt of font.altNames) {
-        collectFromFontFamily(alt, found);
-      }
+  for (const entry of usage.activelyUsed) {
+    if (
+      satisfied.has(entry.normalizedFamily) ||
+      satisfied.has(normalizeFontFamilyName(entry.family))
+    ) {
+      continue;
+    }
+    considerFamily(entry.family, satisfied, found);
+    for (const alt of altNamesForFamily(doc, entry.normalizedFamily)) {
+      considerFamily(alt, satisfied, found);
     }
   }
-
-  if (doc.kind === 'flow') {
-    visitFlowDocument(doc, found);
-  } else if (doc.kind === 'pdf') {
-    for (const page of doc.pages) {
-      for (const span of page.textSpans) {
-        if (span.fontFamily !== undefined) {
-          collectFromFontFamily(span.fontFamily, found);
-        }
-      }
-    }
-  } else {
-    visitPresentation(doc, found);
-  }
-
   return METRIC_TWIN_IDS.filter((id) => found.has(id));
 }
 
@@ -407,9 +367,12 @@ export function resetMetricFontLoadCacheForTests(): void {
 
 export async function ensureMetricFontsForDocument(
   doc: OfficeDocumentIR,
-  loader?: (id: MetricTwinId) => Promise<void>,
+  loaderOrOptions?: ((id: MetricTwinId) => Promise<void>) | MetricFontLoadOptions,
+  options?: MetricFontLoadOptions,
 ): Promise<MetricTwinId[]> {
-  const families = detectMetricTwinFamilies(doc);
+  const loader = typeof loaderOrOptions === 'function' ? loaderOrOptions : undefined;
+  const resolvedOptions = (typeof loaderOrOptions === 'function' ? options : loaderOrOptions) ?? options;
+  const families = detectMetricTwinFamilies(doc, resolvedOptions);
   if (families.length === 0) {
     return families;
   }

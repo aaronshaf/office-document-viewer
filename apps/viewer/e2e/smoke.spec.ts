@@ -38,10 +38,10 @@ test.describe('document loading', () => {
     await expect(page.getByRole('searchbox')).toHaveCount(0);
 
     const samples = page.locator('#odv-landing-browser');
-    await expect(samples.locator('ul > li button')).toHaveCount(21);
-    await expect(samples.getByRole('heading', { level: 3 })).toHaveCount(7);
-    for (const fmt of ['DOCX', 'ODT', 'PAGES', 'PDF', 'PPTX', 'ODP', 'KEY']) {
-      await expect(samples.getByRole('button', { name: new RegExp(`\\b${fmt}\\b`) })).toHaveCount(3);
+    await expect(samples.locator('ul > li button')).toHaveCount(24);
+    await expect(samples.getByRole('heading', { level: 3 })).toHaveCount(4);
+    for (const ext of ['docx', 'odt', 'pages', 'pdf', 'xps', 'pptx', 'odp', 'key']) {
+      await expect(samples.getByRole('button', { name: new RegExp(`\\.${ext}$`, 'i') })).toHaveCount(3);
     }
     await expect(samples.getByRole('button', { name: /arxiv-2411-12035-dns-parsing\.pdf/ })).toBeVisible();
   });

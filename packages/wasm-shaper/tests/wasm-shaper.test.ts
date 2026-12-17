@@ -508,4 +508,70 @@ describe('@office-document-viewer/wasm-shaper', () => {
     expect(adapter.measureParagraphLineHeightsPt(paragraph, 100)).toEqual([12]);
     expect(seen).toEqual(['AB']);
   });
+
+  it('registers fonts larger than 4 MiB (up to 32 MiB)', () => {
+    const padded = new Uint8Array(5 * 1024 * 1024);
+    padded.set(fontBytes, 0);
+    const id = shaper.registerFont(padded);
+    expect(id).toBeGreaterThanOrEqual(0);
+    expect(shaper.measureTextPt(id, 10, 'A')).toBe(6);
+    shaper.unregisterFont(id);
+  });
+
+  it('resolves variant-keyed fontMap entries with regular and plain family fallbacks', () => {
+    const regularFont = minimalFont();
+    const boldItalicFont = minimalFont();
+    const regularId = shaper.registerFont(regularFont);
+    const boldItalicId = shaper.registerFont(boldItalicFont);
+
+    let lastFontId = -1;
+    const spyShaper = {
+      fontMetricsPt: (fontId: number, fontSizePt: number) => shaper.fontMetricsPt(fontId, fontSizePt),
+      measureTextPt: (fontId: number, fontSizePt: number, text: string, direction?: 'ltr' | 'rtl') => {
+        lastFontId = fontId;
+        return shaper.measureTextPt(fontId, fontSizePt, text, direction);
+      },
+    };
+
+    const adapter = createWasmShaperMeasureAdapter(spyShaper, {
+      defaultFontId: regularId,
+      fontMap: {
+        'calibri|400|normal': regularId,
+        'calibri|700|italic': boldItalicId,
+        legacy: regularId,
+      },
+    });
+
+    adapter.measureBlockHeightPt(
+      {
+        kind: 'paragraph',
+        style: {},
+        children: [{ kind: 'text', text: 'BI', style: { fontSizePt: 10, fontFamily: 'Calibri', bold: true, italic: true } }],
+      },
+      200,
+    );
+    expect(lastFontId).toBe(boldItalicId);
+
+    // Bold-only falls back to calibri|400|normal when calibri|700|normal is absent.
+    adapter.measureBlockHeightPt(
+      {
+        kind: 'paragraph',
+        style: {},
+        children: [{ kind: 'text', text: 'B', style: { fontSizePt: 10, fontFamily: "'Calibri', sans-serif", bold: true } }],
+      },
+      200,
+    );
+    expect(lastFontId).toBe(regularId);
+
+    // Plain family key backwards compatibility.
+    adapter.measureBlockHeightPt(
+      {
+        kind: 'paragraph',
+        style: {},
+        children: [{ kind: 'text', text: 'L', style: { fontSizePt: 10, fontFamily: 'Legacy' } }],
+      },
+      200,
+    );
+    expect(lastFontId).toBe(regularId);
+  });
 });

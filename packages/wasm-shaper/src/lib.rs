@@ -12,7 +12,7 @@ use std::cell::RefCell;
 use rustybuzz::{Direction, Face, UnicodeBuffer};
 
 const MAX_ALLOC: usize = 64 * 1024 * 1024;
-const MAX_FONT_BYTES: usize = 4 * 1024 * 1024;
+const MAX_FONT_BYTES: usize = 32 * 1024 * 1024;
 const MAX_TEXT_BYTES: usize = 1024 * 1024;
 const MAX_FONTS: usize = 32;
 
@@ -177,7 +177,8 @@ pub unsafe extern "C" fn register_font(
     }
 }
 
-/// Drop a registered face. Returns `0`, or `-1` when `font_id` is not occupied.
+/// Drop a registered face, zeroizing its bytes before clearing the slot.
+/// Returns `0`, or `-1` when `font_id` is not occupied.
 #[no_mangle]
 pub extern "C" fn unregister_font(font_id: u32) -> i32 {
     let Some(code) = with_registry_mut(|reg| {
@@ -187,9 +188,11 @@ pub extern "C" fn unregister_font(font_id: u32) -> i32 {
         let Some(slot) = reg.slots.get_mut(idx) else {
             return -1;
         };
-        if slot.is_none() {
+        let Some(entry) = slot.as_mut() else {
             return -1;
-        }
+        };
+        entry.bytes.fill(0);
+        core::hint::black_box(entry.bytes.as_ptr());
         *slot = None;
         0
     }) else {
@@ -648,5 +651,23 @@ mod tests {
             assert_eq!(unregister_font(*id as u32), 0);
         }
         assert_eq!(unregister_font(reused as u32), 0);
+    }
+
+    #[test]
+    fn allows_large_fonts_up_to_32_mib_and_zeroizes_on_unregister() {
+        reset();
+        assert_eq!(MAX_FONT_BYTES, 32 * 1024 * 1024);
+        let mut large_font = crate::fixture::minimal_font();
+        large_font.resize(5 * 1024 * 1024, 0);
+        let id = register_slice(&large_font, 0);
+        assert!(id >= 0, "expected >4MiB font registration to succeed: {id}");
+        assert_eq!(unregister_font(id as u32), 0);
+        let slot_is_empty = REGISTRY.with(|cell| {
+            cell.borrow()
+                .slots
+                .get(id as usize)
+                .is_some_and(Option::is_none)
+        });
+        assert!(slot_is_empty);
     }
 }

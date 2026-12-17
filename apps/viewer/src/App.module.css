@@ -80,7 +80,7 @@
 .lpMain {
   flex: 1;
   width: 100%;
-  max-width: 760px;
+  max-width: 860px;
   margin: 0 auto;
   padding: clamp(28px, 8vh, 80px) 20px 48px;
   display: flex;
@@ -89,6 +89,9 @@
 }
 
 .lpHero {
+  width: 100%;
+  max-width: 680px;
+  margin: 0 auto;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -239,8 +242,21 @@
   font-weight: 600;
 }
 
-.lpGroup + .lpGroup {
-  margin-top: 20px;
+.lpGroupsGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 28px 36px;
+}
+
+.lpGroup {
+  min-width: 0;
+}
+
+@media (max-width: 768px) {
+  .lpGroupsGrid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+  }
 }
 
 .lpGroupLabel {
@@ -267,7 +283,7 @@
   width: 100%;
   min-height: 46px;
   display: grid;
-  grid-template-columns: 20px minmax(0, 1fr) auto 16px;
+  grid-template-columns: 20px minmax(0, 1fr) 16px;
   align-items: center;
   column-gap: 14px;
   padding: 10px 12px;
@@ -479,7 +495,7 @@
   }
 
   .lpRow {
-    grid-template-columns: 20px minmax(0, 1fr) auto;
+    grid-template-columns: 20px minmax(0, 1fr);
     column-gap: 12px;
     padding: 11px 8px;
   }

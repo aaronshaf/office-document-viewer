@@ -17,7 +17,7 @@ import {
   type PdfTextSpan,
 } from '@office-document-viewer/core';
 
-import { buildEmbeddedFontFaceCss, resolveFontStack } from './fonts.js';
+import { buildEmbeddedFontFaceCss, resolveFontStack, type HostFontStackOverride } from './fonts.js';
 import {
   isInferredCodeParagraph,
   renderBlocks,
@@ -39,6 +39,15 @@ import {
 } from './pdfReadingOrder.js';
 
 export type RenderHtmlOptions = RenderOptions;
+
+type HostFontStackFn = (family: string) => HostFontStackOverride | undefined;
+
+let activeHostFontStack: HostFontStackFn | undefined;
+
+function readHostFontStack(options: RenderHtmlOptions): HostFontStackFn | undefined {
+  const fn = (options as RenderHtmlOptions & { hostFontStack?: HostFontStackFn }).hostFontStack;
+  return typeof fn === 'function' ? fn : undefined;
+}
 
 const CSS_BLEND_MODES: ReadonlySet<string> = new Set([
   'normal',
@@ -837,6 +846,7 @@ function renderTextSpan(
 function resolveFontStackFromName(
   name: string,
   descriptor: PdfDocumentIR['fonts'][number],
+  host?: HostFontStackOverride,
 ): string {
   return resolveFontStack(
     name,
@@ -844,6 +854,7 @@ function resolveFontStackFromName(
     descriptor.pitch,
     descriptor.panose1,
     descriptor.altNames,
+    host,
   );
 }
 
@@ -933,6 +944,7 @@ function resolvePdfFontStack(
   descriptor: PdfDocumentIR['fonts'][number] | undefined,
 ): string {
   const trimmed = name.trim();
+  // PDF symbolic subsets encode glyph-IDs, not Unicode — never overlay host fonts.
   if (/^odv-pdf-sym-\d+$/i.test(trimmed)) {
     return `'${trimmed.replace(/'/g, '')}'`;
   }
@@ -965,7 +977,11 @@ function resolvePdfFontStack(
   if (/^arial\s+(?:condensed|black(?:\s+condensed)?|outline)$/i.test(name.trim())) {
     return "'Arial', 'Liberation Sans', 'Arimo', Helvetica, sans-serif";
   }
-  const base = descriptor !== undefined ? resolveFontStackFromName(name, descriptor) : resolveFontStack(name);
+  const host = activeHostFontStack?.(trimmed);
+  const base =
+    descriptor !== undefined
+      ? resolveFontStackFromName(name, descriptor, host)
+      : resolveFontStack(name, undefined, undefined, undefined, undefined, host);
   if (
     (descriptor?.genericFamily === 'monospace' || descriptor?.pitch === 'fixed') &&
     !base.includes('Liberation Mono')
@@ -2505,24 +2521,30 @@ export function renderPdfDocumentToHtml(
   options: RenderHtmlOptions,
   assetUrls: ReadonlyMap<string, string>,
 ): string {
-  const mode = options.mode ?? 'reflow';
-  const visibility = ocgVisibility(doc);
-  const fontFaceCss = renderEmbeddedFontFaceCss(doc, assetUrls);
-  const stylePrefix =
-    fontFaceCss.length > 0 ? `<style data-odv-fonts="true">${fontFaceCss}</style>` : '';
-  const wrapperOpen = `<div class="${modeClass(mode)}">`;
-  if (doc.pages.length === 0) {
-    return `${stylePrefix}${wrapperOpen}${emptyState()}</div>`;
-  }
-  if (mode === 'reflow') {
-    const fontScale = computePdfReflowFontScale(doc);
+  const previousHostStack = activeHostFontStack;
+  activeHostFontStack = readHostFontStack(options);
+  try {
+    const mode = options.mode ?? 'reflow';
+    const visibility = ocgVisibility(doc);
+    const fontFaceCss = renderEmbeddedFontFaceCss(doc, assetUrls);
+    const stylePrefix =
+      fontFaceCss.length > 0 ? `<style data-odv-fonts="true">${fontFaceCss}</style>` : '';
+    const wrapperOpen = `<div class="${modeClass(mode)}">`;
+    if (doc.pages.length === 0) {
+      return `${stylePrefix}${wrapperOpen}${emptyState()}</div>`;
+    }
+    if (mode === 'reflow') {
+      const fontScale = computePdfReflowFontScale(doc);
+      const pages = doc.pages
+        .map((page) => renderReflowPage(page, doc, options, assetUrls, visibility, fontScale))
+        .join('');
+      return `${stylePrefix}${wrapperOpen}${pages}</div>`;
+    }
     const pages = doc.pages
-      .map((page) => renderReflowPage(page, doc, options, assetUrls, visibility, fontScale))
+      .map((page) => renderFixedPage(page, doc, options, assetUrls, visibility))
       .join('');
     return `${stylePrefix}${wrapperOpen}${pages}</div>`;
+  } finally {
+    activeHostFontStack = previousHostStack;
   }
-  const pages = doc.pages
-    .map((page) => renderFixedPage(page, doc, options, assetUrls, visibility))
-    .join('');
-  return `${stylePrefix}${wrapperOpen}${pages}</div>`;
 }

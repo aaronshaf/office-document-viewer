@@ -1117,7 +1117,7 @@ export function renderDocumentToHtml(
     ctx.seenNoteRefCounts = new Map();
   }
 
-  const dyslexia = false;
+  const dyslexia = (options as RenderOptions & { readonly dyslexia?: boolean }).dyslexia === true;
   const mode = options.mode ?? 'reflow';
   let html: string;
   if (doc.kind === 'flow') {

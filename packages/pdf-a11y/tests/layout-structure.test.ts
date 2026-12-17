@@ -234,6 +234,66 @@ describe('extractOrderedLines', () => {
     expect(lines[0]?.text.startsWith('P1')).toBe(true);
   });
 
+  it('does not treat a narrow left-margin line-number strip as a second column', () => {
+    const mono = (id: string, lineNo: string, code: string, y: number): PdfA11ySpanInput[] => [
+      span(id + 'n', lineNo, 48, y, { isMono: true, widthPt: 10, fontFamily: 'Courier' }),
+      span(id + 'c', code, 72, y, { isMono: true, widthPt: 420, fontFamily: 'Courier' }),
+    ];
+    const spans: PdfA11ySpanInput[] = [];
+    for (let r = 0; r < 12; r++) {
+      spans.push(...mono(`r${r}`, String(r + 1), `code.body.line(${r + 1}); // comment here`, 100 + r * 11));
+    }
+    const { lines, multiColumn, spanOrder } = extractOrderedLines(page(1, spans));
+    expect(multiColumn).toBe(false);
+    expect(lines).toHaveLength(12);
+    expect(lines[0]?.text).toMatch(/^1\s+code\.body\.line\(1\)/);
+    expect(spanOrder.indexOf('r0n')).toBeLessThan(spanOrder.indexOf('r1n'));
+    expect(spanOrder.indexOf('r11n')).toBeGreaterThan(spanOrder.indexOf('r10c'));
+  });
+
+  it('merges TOC dot-leader wraps onto one visual line', () => {
+    const spans: PdfA11ySpanInput[] = [
+      span(
+        't',
+        '3.2.1 Next entry..................................................Section title',
+        156,
+        112,
+        { widthPt: 298 },
+      ),
+      span('d', '.....................................................................7', 191, 130, {
+        widthPt: 263,
+      }),
+      span('n', '4 Chapter 2 9', 92, 159, { widthPt: 362 }),
+    ];
+    const { lines } = extractOrderedLines(page(1, spans));
+    expect(lines).toHaveLength(2);
+    expect(lines[0]?.text).toContain('Section title');
+    expect(lines[0]?.text).toMatch(/7\s*$/);
+    expect(lines[1]?.text).toContain('Chapter 2');
+  });
+
+  it('does not split single-column hanging-indent bullets into parallel columns', () => {
+    const spans: PdfA11ySpanInput[] = [];
+    let y = 100;
+    for (let r = 0; r < 8; r++) {
+      spans.push(span(`m${r}`, '•', 90, y, { widthPt: 5 }));
+      spans.push(
+        span(
+          `t${r}`,
+          `Part ${r + 1}: short bullet body line with enough words to read in order.`,
+          112,
+          y,
+          { widthPt: 280 },
+        ),
+      );
+      y += 14;
+    }
+    const { lines, multiColumn } = extractOrderedLines(page(1, spans));
+    expect(multiColumn).toBe(false);
+    const joined = lines.map((l) => l.text).join('\n');
+    expect(joined.indexOf('Part 1:')).toBeLessThan(joined.indexOf('Part 8:'));
+  });
+
   it('reads RTL columns right-to-left', () => {
     const heb = (n: number): string => `שורה ${'אבגדהוזחטי'.slice(0, (n % 5) + 3)}`;
     const mk = (prefix: string, x: number): PdfA11ySpanInput[] =>

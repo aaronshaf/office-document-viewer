@@ -1143,6 +1143,27 @@
       "sha256": "88166b725481a2f58fd6b00675a831090ac1fcf1bcc438a0000212e954f2391f",
       "bytes": 1170242,
       "license": "CC-BY-4.0"
+    },
+    {
+      "path": "apps/viewer/public/test-documents/preprints-phase1-report.xps",
+      "url": "https://zenodo.org/api/records/2654832/files/Practices,%20drivers%20and%20impediments%20in%20the%20use%20of%20preprints%20(Phase%201%20report).xps/content",
+      "sha256": "d7740acad04e28cbc317f793e1c061771ca3656512bb4963408c30d768d8f6dd",
+      "bytes": 1145434,
+      "license": "CC-BY-4.0"
+    },
+    {
+      "path": "apps/viewer/public/test-documents/ai-ml-banking-review.xps",
+      "url": "https://zenodo.org/api/records/4109672/files/18.6.xps/content",
+      "sha256": "b9a221a8a5c94d81ec9143c83da77bade804d6547c481cda5acb005c771d1fcf",
+      "bytes": 695431,
+      "license": "CC-BY-4.0"
+    },
+    {
+      "path": "apps/viewer/public/test-documents/convex-polygons-theorem.xps",
+      "url": "https://zenodo.org/api/records/322229/files/Teorema%20della%20formazione%20di%20poligoni%20convessi%20con%20ottusangoli%20congruenti%20e%20simmetrici.xps/content",
+      "sha256": "11e011758a454c33a1c1e1fb761532dc040b1a163ff06458877c01c8ea0ce6c8",
+      "bytes": 288485,
+      "license": "CC-BY-4.0"
     }
   ]
 }

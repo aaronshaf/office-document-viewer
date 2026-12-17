@@ -39,7 +39,7 @@ const AXIS_TICKS = [0, 0.25, 0.5, 0.75, 1] as const;
 export function computeA11yMetricDistributions(
   docs: readonly A11yDoc[],
 ): readonly A11yMetricDistribution[] {
-  return A11Y_METRICS.map(({ key }) => {
+  const rows = A11Y_METRICS.map(({ key }) => {
     const scores: number[] = [];
     for (const doc of docs) {
       const v = doc[key];
@@ -60,6 +60,12 @@ export function computeA11yMetricDistributions(
       min: scores[0] ?? 0,
       max: scores[scores.length - 1] ?? 0,
     };
+  });
+  return [...rows].sort((a, b) => {
+    if (a.measured === 0 && b.measured === 0) return 0;
+    if (a.measured === 0) return 1;
+    if (b.measured === 0) return -1;
+    return a.mean - b.mean;
   });
 }
 

@@ -70,9 +70,28 @@ describe('computeA11yMetricDistributions', () => {
       doc('b.pdf', { readingOrderTau: 1.3 }),
       doc('c.pdf', { readingOrderTau: 0.5 }),
     ]);
-    const tau = rows[1]!;
+    const tau = rows.find((r) => r.metric === 'readingOrderTau')!;
     expect(tau.scores).toEqual([0, 0.5, 1]);
     expect(tau.min).toBe(0);
     expect(tau.max).toBe(1);
+  });
+
+  it('sorts measured metrics ascending by mean with unmeasured metrics last', () => {
+    const rows = computeA11yMetricDistributions([
+      doc('a.pdf', {
+        bodyPreservation: 0.94,
+        readingOrderTau: 0.73,
+        headingF1: 0.54,
+        tableF1: 0.65,
+        footnoteF1: null,
+      }),
+    ]);
+    expect(rows.map((r) => r.metric)).toEqual([
+      'headingF1',
+      'tableF1',
+      'readingOrderTau',
+      'bodyPreservation',
+      'footnoteF1',
+    ]);
   });
 });

@@ -399,6 +399,49 @@ const LEGACY_XML = `<?xml version="1.0"?>
 </sl:document>
 `;
 
+function buildModernPagesZipFromFrames(
+  frames: readonly Uint8Array[],
+  extraFiles: Record<string, Uint8Array> = {},
+): Uint8Array {
+  const iwa = wrapIwaSnappyChunk(concatBytes(...frames));
+  return zipSync({
+    'Index/Document.iwa': iwa,
+    ...extraFiles,
+  });
+}
+
+function buildSingleStoragePagesZip(opts: {
+  text: string;
+  storageTables: number[];
+  styles?: Uint8Array[];
+}): Uint8Array {
+  const storage = encodeIwaArchiveFrame(10, [
+    {
+      type: IWORK_MESSAGE_TYPES.TSWP_STORAGE,
+      bytes: new Uint8Array([
+        ...fVarint(1, 0),
+        ...fString(3, opts.text),
+        ...opts.storageTables,
+      ]),
+    },
+  ]);
+  const doc = encodeIwaArchiveFrame(1, [
+    {
+      type: IWORK_MESSAGE_TYPES.TP_DOCUMENT,
+      bytes: new Uint8Array([
+        ...fRef(4, 10),
+        ...fFloat(30, 612),
+        ...fFloat(31, 792),
+        ...fFloat(32, 72),
+        ...fFloat(33, 72),
+        ...fFloat(34, 72),
+        ...fFloat(35, 72),
+      ]),
+    },
+  ]);
+  return buildModernPagesZipFromFrames([doc, ...(opts.styles ?? []), storage]);
+}
+
 describe('synthetic modern IWA Pages', () => {
   it('parses paragraphs, styled runs, hyperlink, heading, image, and table with 0 IR violations', () => {
     const doc = parsePages(buildModernPagesZip(), { strict: true });
@@ -433,6 +476,432 @@ describe('synthetic modern IWA Pages', () => {
       if (link?.kind === 'hyperlink') expect(link.href).toBe('https://example.com/page');
     }
     expect(s.text).not.toMatch(/[\u0000-\u001F\uFFFC\u2028]/);
+  });
+
+  it('carries forward omitted f2 refs in table_para_style (f5) while resetting charStyle (f8) and smartfield (f11)', () => {
+    const text = 'First para\nSecond bold\nThird plain\n';
+    const bodyStyle = encodeIwaArchiveFrame(20, [
+      {
+        type: 2022,
+        bytes: new Uint8Array([
+          ...fBytes(1, fString(1, 'Body')),
+          ...fBytes(11, [...fFloat(3, 14), ...fString(5, 'Georgia')]),
+          ...fBytes(12, [...fVarint(1, 3), ...fFloat(20, 6)]),
+        ]),
+      },
+    ]);
+    const boldCharStyle = encodeIwaArchiveFrame(30, [
+      { type: 2021, bytes: charStyle('Strong', fVarint(1, 1)) },
+    ]);
+    const link = encodeIwaArchiveFrame(40, [
+      { type: 2032, bytes: new Uint8Array(fString(2, 'https://example.org')) },
+    ]);
+    const bytes = buildSingleStoragePagesZip({
+      text,
+      styles: [bodyStyle, boldCharStyle, link],
+      storageTables: [
+        ...fBytes(5, attrTable([{ index: 0, ref: 20 }, { index: 11 }, { index: 23 }])),
+        ...fBytes(8, attrTable([{ index: 0 }, { index: 18, ref: 30 }, { index: 22 }])),
+        ...fBytes(11, attrTable([{ index: 11, ref: 40 }, { index: 18 }])),
+      ],
+    });
+    const doc = parsePages(bytes, { strict: true });
+    expect(collectIRViolations(doc)).toEqual([]);
+    const paras = doc.sections[0]!.blocks.filter((b) => b.kind === 'paragraph');
+    expect(paras).toHaveLength(3);
+    for (const p of paras) {
+      expect(p.style.alignment).toBe('justify');
+      expect(p.style.spaceAfterPt).toBe(6);
+      const firstText = p.children[0]?.kind === 'hyperlink' ? p.children[0].children[0] : p.children[0];
+      expect(firstText?.kind).toBe('text');
+      if (firstText?.kind === 'text') {
+        expect(firstText.style.fontSizePt).toBe(14);
+        expect(firstText.style.fontFamily).toBe('Georgia');
+      }
+    }
+    // Second paragraph: "Second " is a hyperlink (non-bold), "bold" is bold outside hyperlink.
+    expect(paras[1]!.children.some((c) => c.kind === 'hyperlink')).toBe(true);
+    const boldRun = paras[1]!.children.find((c) => c.kind === 'text' && c.text === 'bold');
+    expect(boldRun?.kind === 'text' && boldRun.style.bold).toBe(true);
+    // Third paragraph: charStyle was reset at 22, so bold is undefined/not true and no hyperlink.
+    expect(paras[2]!.children.some((c) => c.kind === 'hyperlink')).toBe(false);
+    const thirdRun = paras[2]!.children[0];
+    expect(thirdRun?.kind === 'text' && thirdRun.style.bold).toBeUndefined();
+  });
+
+  it('decodes ParagraphStylePropertiesArchive (2022.f12) fields, zero overrides, pagination, line spacing, and tabs', () => {
+    const text = 'Parent\nChild\nExactLH\nAtLeastLH\nAutoFromExact\n';
+    const parentStyle = encodeIwaArchiveFrame(20, [
+      {
+        type: 2022,
+        bytes: new Uint8Array([
+          ...fBytes(1, fString(1, 'ParentStyle')),
+          ...fBytes(11, [...fVarint(1, 1), ...fVarint(2, 1), ...fFloat(3, 12)]),
+          ...fBytes(
+            12,
+            [
+              ...fVarint(1, 2), // center
+              ...fFloat(7, 24), // first_line_indent
+              ...fVarint(9, 1), // keep_lines_together
+              ...fVarint(10, 1), // keep_with_next
+              ...fFloat(11, 36), // left_indent
+              ...fBytes(13, [...fVarint(1, 0), ...fFloat(2, 1.5)]), // line_spacing multiple 1.5
+              ...fVarint(14, 1), // page_break_before
+              ...fFloat(18, 1), // paragraph_rule_width (must NOT become spaceAfterPt!)
+              ...fFloat(19, 18), // right_indent
+              ...fFloat(20, 12), // space_after
+              ...fFloat(21, 10), // space_before
+              ...fBytes(25, [
+                ...fBytes(1, [...fFloat(1, 288), ...fVarint(2, 2), ...fString(3, '.')]),
+                ...fBytes(1, [...fFloat(1, 72), ...fVarint(2, 1)]),
+              ]),
+            ],
+          ),
+        ]),
+      },
+    ]);
+    // Child overrides indents/spacing to 0, pagination booleans to false, bold/italic to false,
+    // and leaves f13 empty (0 bytes) so lineHeight inherits 1.5 from parent.
+    const childStyle = encodeIwaArchiveFrame(21, [
+      {
+        type: 2022,
+        bytes: new Uint8Array([
+          ...fBytes(1, [...fString(1, 'ChildStyle'), ...fRef(3, 20)]),
+          ...fBytes(11, [...fVarint(1, 0), ...fVarint(2, 0)]),
+          ...fBytes(
+            12,
+            [
+              ...fVarint(1, 4), // natural -> left
+              ...fFloat(7, 0),
+              ...fVarint(9, 0),
+              ...fVarint(10, 0),
+              ...fFloat(11, 0),
+              ...fBytes(13, []), // empty LineSpacingArchive -> inherit parent
+              ...fVarint(14, 0),
+              ...fFloat(18, 1),
+              ...fFloat(19, 0),
+              ...fFloat(20, 0),
+              ...fFloat(21, 0),
+            ],
+          ),
+        ]),
+      },
+    ]);
+    const exactStyle = encodeIwaArchiveFrame(22, [
+      {
+        type: 2022,
+        bytes: new Uint8Array([
+          ...fBytes(1, [...fString(1, 'ExactStyle'), ...fRef(3, 20)]),
+          ...fBytes(12, fBytes(13, [...fVarint(1, 2), ...fFloat(2, 16)])),
+        ]),
+      },
+    ]);
+    const atLeastStyle = encodeIwaArchiveFrame(23, [
+      {
+        type: 2022,
+        bytes: new Uint8Array([
+          ...fBytes(1, fString(1, 'AtLeastStyle')),
+          ...fBytes(12, fBytes(13, [...fVarint(1, 1), ...fFloat(2, 14)])),
+        ]),
+      },
+    ]);
+    const autoOverrideStyle = encodeIwaArchiveFrame(24, [
+      {
+        type: 2022,
+        bytes: new Uint8Array([
+          ...fBytes(1, [...fString(1, 'AutoFromExact'), ...fRef(3, 22)]),
+          ...fBytes(12, fBytes(13, [...fVarint(1, 0), ...fFloat(2, 1.25)])),
+        ]),
+      },
+    ]);
+
+    const bytes = buildSingleStoragePagesZip({
+      text,
+      styles: [parentStyle, childStyle, exactStyle, atLeastStyle, autoOverrideStyle],
+      storageTables: [
+        ...fBytes(
+          5,
+          attrTable([
+            { index: 0, ref: 20 },
+            { index: 7, ref: 21 },
+            { index: 13, ref: 22 },
+            { index: 21, ref: 23 },
+            { index: 31, ref: 24 },
+          ]),
+        ),
+      ],
+    });
+    const doc = parsePages(bytes, { strict: true });
+    expect(collectIRViolations(doc)).toEqual([]);
+    const paras = doc.sections[0]!.blocks.filter((b) => b.kind === 'paragraph');
+    expect(paras).toHaveLength(5);
+
+    const [p0, p1, p2, p3, p4] = paras;
+    expect(p0!.style.alignment).toBe('center');
+    expect(p0!.style.firstLineIndentPt).toBe(24);
+    expect(p0!.style.indentLeftPt).toBe(36);
+    expect(p0!.style.indentRightPt).toBe(18);
+    expect(p0!.style.spaceAfterPt).toBe(12);
+    expect(p0!.style.spaceBeforePt).toBe(10);
+    expect(p0!.style.lineHeight).toBe(1.5);
+    expect(p0!.style.tabStops).toEqual([
+      { positionPt: 72, alignment: 'center' },
+      { positionPt: 288, alignment: 'right', leader: 'dot' },
+    ]);
+    expect(p0!.pagination).toEqual({ keepLines: true, keepNext: true, pageBreakBefore: true });
+
+    expect(p1!.style.alignment).toBe('left');
+    expect(p1!.style.firstLineIndentPt).toBe(0);
+    expect(p1!.style.indentLeftPt).toBe(0);
+    expect(p1!.style.indentRightPt).toBe(0);
+    expect(p1!.style.spaceAfterPt).toBe(0);
+    expect(p1!.style.spaceBeforePt).toBe(0);
+    expect(p1!.style.lineHeight).toBe(1.5); // inherited because f13 was empty
+    expect(p1!.pagination).toEqual({}); // child 0 overrides parent 1
+    const p1Run = p1!.children[0];
+    expect(p1Run?.kind === 'text' && p1Run.style.bold).toBe(false);
+    expect(p1Run?.kind === 'text' && p1Run.style.italic).toBe(false);
+
+    expect(p2!.style.lineHeightRule).toBe('exact');
+    expect(p2!.style.lineHeightPt).toBe(16);
+    expect(p2!.style.lineHeight).toBeUndefined();
+
+    expect(p3!.style.lineHeightRule).toBe('atLeast');
+    expect(p3!.style.lineHeightPt).toBe(14);
+
+    expect(p4!.style.lineHeight).toBe(1.25);
+    expect(p4!.style.lineHeightRule).toBeUndefined();
+    expect(p4!.style.lineHeightPt).toBeUndefined();
+  });
+
+  it('preserves empty paragraphs (\\n\\n and leading \\n) with emptyLine style and skips bare \\n', () => {
+    const bodyStyle = encodeIwaArchiveFrame(20, [
+      { type: 2022, bytes: paraStyle('Body', { size: 11, font: 'Georgia' }) },
+    ]);
+
+    const bareEmpty = parsePages(buildSingleStoragePagesZip({ text: '', storageTables: [] }), { strict: true });
+    expect(bareEmpty.sections[0]!.blocks).toEqual([]);
+
+    const bareNewline = parsePages(buildSingleStoragePagesZip({ text: '\n', storageTables: [] }), { strict: true });
+    expect(bareNewline.sections[0]!.blocks).toEqual([]);
+
+    const singlePara = parsePages(
+      buildSingleStoragePagesZip({
+        text: 'Hello\n',
+        styles: [bodyStyle],
+        storageTables: [...fBytes(5, attrTable([{ index: 0, ref: 20 }]))],
+      }),
+      { strict: true },
+    );
+    expect(singlePara.sections[0]!.blocks).toHaveLength(1);
+
+    const betweenParas = parsePages(
+      buildSingleStoragePagesZip({
+        text: 'Hello\n\nWorld\n',
+        styles: [bodyStyle],
+        storageTables: [...fBytes(5, attrTable([{ index: 0, ref: 20 }]))],
+      }),
+      { strict: true },
+    );
+    expect(betweenParas.sections[0]!.blocks).toHaveLength(3);
+    const mid = betweenParas.sections[0]!.blocks[1]!;
+    expect(mid.kind).toBe('paragraph');
+    if (mid.kind === 'paragraph') {
+      expect(mid.children).toEqual([]);
+      expect(mid.style.emptyLineFontSizePt).toBe(11);
+      expect(mid.style.emptyLineFontFamily).toBe('Georgia');
+    }
+
+    const leadingNewlines = parsePages(
+      buildSingleStoragePagesZip({
+        text: '\n\nTitle\n',
+        styles: [bodyStyle],
+        storageTables: [...fBytes(5, attrTable([{ index: 0, ref: 20 }]))],
+      }),
+      { strict: true },
+    );
+    expect(leadingNewlines.sections[0]!.blocks).toHaveLength(3);
+    expect(leadingNewlines.sections[0]!.blocks[0]?.kind === 'paragraph' && leadingNewlines.sections[0]!.blocks[0].children).toEqual([]);
+    expect(leadingNewlines.sections[0]!.blocks[1]?.kind === 'paragraph' && leadingNewlines.sections[0]!.blocks[1].children).toEqual([]);
+    const third = leadingNewlines.sections[0]!.blocks[2]!;
+    expect(third.kind === 'paragraph' && third.children[0]?.kind === 'text' && third.children[0].text).toBe('Title');
+  });
+
+  it('parses footnotes via table_footnote (f16 -> 2008) and U+000E marker without placeholder chars', () => {
+    const bodyText = 'Main claim\u000E ends here.\n';
+    const fnText = '\uFFFC Footnote citation text.';
+
+    const bodyStyle = encodeIwaArchiveFrame(20, [
+      { type: 2022, bytes: paraStyle('Body', { size: 12 }) },
+    ]);
+    const fnMark = encodeIwaArchiveFrame(72, [
+      { type: 2004, bytes: new Uint8Array([...fBytes(1, []), ...fVarint(2, 2)]) },
+    ]);
+    const fnStorage = encodeIwaArchiveFrame(71, [
+      {
+        type: IWORK_MESSAGE_TYPES.TSWP_STORAGE,
+        bytes: new Uint8Array([
+          ...fVarint(1, 2),
+          ...fString(3, fnText),
+          ...fBytes(5, attrTable([{ index: 0, ref: 20 }])),
+          ...fBytes(9, attrTable([{ index: 0, ref: 72 }])),
+        ]),
+      },
+    ]);
+    const fnRef = encodeIwaArchiveFrame(70, [
+      {
+        type: IWORK_MESSAGE_TYPES.TSWP_FOOTNOTE_REF,
+        bytes: new Uint8Array([...fBytes(1, []), ...fRef(2, 71)]),
+      },
+    ]);
+    const bodyStorage = encodeIwaArchiveFrame(10, [
+      {
+        type: IWORK_MESSAGE_TYPES.TSWP_STORAGE,
+        bytes: new Uint8Array([
+          ...fVarint(1, 0),
+          ...fString(3, bodyText),
+          ...fBytes(5, attrTable([{ index: 0, ref: 20 }])),
+          ...fBytes(16, attrTable([{ index: 10, ref: 70 }])),
+        ]),
+      },
+    ]);
+    const docFrame = encodeIwaArchiveFrame(1, [
+      {
+        type: IWORK_MESSAGE_TYPES.TP_DOCUMENT,
+        bytes: new Uint8Array([
+          ...fRef(4, 10),
+          ...fFloat(30, 612),
+          ...fFloat(31, 792),
+        ]),
+      },
+    ]);
+
+    const doc = parsePages(buildModernPagesZipFromFrames([docFrame, bodyStyle, fnMark, fnStorage, fnRef, bodyStorage]), {
+      strict: true,
+    });
+    expect(collectIRViolations(doc)).toEqual([]);
+    const p = doc.sections[0]!.blocks[0]!;
+    expect(p.kind).toBe('paragraph');
+    if (p.kind === 'paragraph') {
+      const refNode = p.children.find((n) => n.kind === 'footnoteRef');
+      expect(refNode).toEqual({
+        kind: 'footnoteRef',
+        noteId: 'fn1',
+        noteKind: 'footnote',
+        marker: '1',
+      });
+    }
+    const note = doc.footnotes.fn1;
+    expect(note).toBeDefined();
+    expect(note!.kind).toBe('footnote');
+    const notePara = note!.blocks[0]!;
+    expect(notePara.kind).toBe('paragraph');
+    if (notePara.kind === 'paragraph') {
+      const noteStr = notePara.children.map((c) => (c.kind === 'text' ? c.text : '')).join('');
+      expect(noteStr).toContain('Footnote citation text.');
+      expect(noteStr).not.toContain('\uFFFC');
+    }
+  });
+
+  it('normalizes CoreText PostScript font names and infers bold/italic only when f1/f2 are unset', () => {
+    const cases: readonly {
+      ps: string;
+      family: string;
+      bold?: boolean;
+      italic?: boolean;
+      explicitBoldZero?: boolean;
+    }[] = [
+      { ps: 'TimesNewRomanPSMT', family: 'Times New Roman' },
+      { ps: 'TimesNewRomanPS-BoldMT', family: 'Times New Roman', bold: true },
+      { ps: 'TimesNewRomanPS-ItalicMT', family: 'Times New Roman', italic: true },
+      { ps: 'TimesNewRomanPS-BoldItalicMT', family: 'Times New Roman', bold: true, italic: true },
+      { ps: 'ArialMT', family: 'Arial' },
+      { ps: 'Arial-BoldMT', family: 'Arial', bold: true },
+      { ps: 'Arial-ItalicMT', family: 'Arial', italic: true },
+      { ps: 'Arial-BoldItalicMT', family: 'Arial', bold: true, italic: true },
+      { ps: 'ArialUnicodeMS', family: 'Arial Unicode MS' },
+      { ps: 'HelveticaNeue', family: 'Helvetica Neue' },
+      { ps: 'HelveticaNeue-Bold', family: 'Helvetica Neue', bold: true },
+      { ps: 'HelveticaNeue-Italic', family: 'Helvetica Neue', italic: true },
+      { ps: 'HelveticaNeue-BoldItalic', family: 'Helvetica Neue', bold: true, italic: true },
+      { ps: 'HelveticaNeue-Light', family: 'Helvetica Neue' },
+      { ps: 'HelveticaNeue-Medium', family: 'Helvetica Neue' },
+      { ps: 'Helvetica-Bold', family: 'Helvetica', bold: true },
+      { ps: 'Helvetica-Oblique', family: 'Helvetica', italic: true },
+      { ps: 'Helvetica-BoldOblique', family: 'Helvetica', bold: true, italic: true },
+      { ps: 'Times-Roman', family: 'Times New Roman' },
+      { ps: 'Times-Bold', family: 'Times New Roman', bold: true },
+      { ps: 'Times-Italic', family: 'Times New Roman', italic: true },
+      { ps: 'Times-BoldItalic', family: 'Times New Roman', bold: true, italic: true },
+      { ps: 'Courier-Bold', family: 'Courier', bold: true },
+      { ps: 'Courier-Oblique', family: 'Courier', italic: true },
+      { ps: 'CourierNewPSMT', family: 'Courier New' },
+      { ps: 'CourierNewPS-BoldMT', family: 'Courier New', bold: true },
+      { ps: 'CourierNewPS-ItalicMT', family: 'Courier New', italic: true },
+      { ps: 'Calibri-Bold', family: 'Calibri', bold: true },
+      { ps: 'Calibri-Italic', family: 'Calibri', italic: true },
+      { ps: 'Calibri-BoldItalic', family: 'Calibri', bold: true, italic: true },
+      { ps: 'Cambria-Bold', family: 'Cambria', bold: true },
+      { ps: 'Cambria-Italic', family: 'Cambria', italic: true },
+      { ps: 'Garamond-Bold', family: 'Garamond', bold: true },
+      { ps: 'Garamond-Italic', family: 'Garamond', italic: true },
+      { ps: 'Garamond-BoldItalic', family: 'Garamond', bold: true, italic: true },
+      { ps: 'Georgia-Bold', family: 'Georgia', bold: true },
+      { ps: 'Georgia-Italic', family: 'Georgia', italic: true },
+      { ps: 'Georgia-BoldItalic', family: 'Georgia', bold: true, italic: true },
+      { ps: 'Menlo-Regular', family: 'Menlo' },
+      { ps: 'Menlo-Bold', family: 'Menlo', bold: true },
+      { ps: 'Menlo-Italic', family: 'Menlo', italic: true },
+      { ps: 'SourceSansPro-Regular', family: 'Source Sans Pro' },
+      { ps: 'SourceSansPro-Semibold', family: 'Source Sans Pro Semibold' },
+      { ps: 'SourceSansPro-SemiboldIt', family: 'Source Sans Pro Semibold', italic: true },
+      { ps: 'SourceSansPro-Bold', family: 'Source Sans Pro Bold', bold: true },
+      { ps: 'SourceSansPro-It', family: 'Source Sans Pro', italic: true },
+      { ps: 'SourceSansPro-Light', family: 'Source Sans Pro Light' },
+      { ps: 'Futura-BoldOblique', family: 'Futura', bold: true, italic: true },
+      { ps: 'Palatino-Bold', family: 'Palatino', bold: false, explicitBoldZero: true },
+    ];
+
+    const text = cases.map((_, i) => `R${i}\n`).join('');
+    const styles: Uint8Array[] = [];
+    const entries: { index: number; ref: number }[] = [];
+    let pos = 0;
+    cases.forEach((c, i) => {
+      const id = 100 + i;
+      const charFields = [
+        ...(c.explicitBoldZero ? fVarint(1, 0) : []),
+        ...fFloat(3, 12),
+        ...fString(5, c.ps),
+      ];
+      styles.push(
+        encodeIwaArchiveFrame(id, [
+          { type: 2022, bytes: new Uint8Array([...fBytes(1, fString(1, `S${i}`)), ...fBytes(11, charFields)]) },
+        ]),
+      );
+      entries.push({ index: pos, ref: id });
+      pos += `R${i}\n`.length;
+    });
+
+    const doc = parsePages(
+      buildSingleStoragePagesZip({
+        text,
+        styles,
+        storageTables: [...fBytes(5, attrTable(entries))],
+      }),
+      { strict: true },
+    );
+    expect(collectIRViolations(doc)).toEqual([]);
+    const paras = doc.sections[0]!.blocks.filter((b) => b.kind === 'paragraph');
+    expect(paras).toHaveLength(cases.length);
+    cases.forEach((c, i) => {
+      const run = paras[i]!.children[0];
+      expect(run?.kind, c.ps).toBe('text');
+      if (run?.kind === 'text') {
+        expect(run.style.fontFamily, c.ps).toBe(c.family);
+        expect(run.style.bold, c.ps).toBe(c.bold);
+        expect(run.style.italic, c.ps).toBe(c.italic);
+      }
+    });
   });
 });
 

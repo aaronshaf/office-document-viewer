@@ -9,8 +9,9 @@ import { A11yDistributionChart } from './status/A11yDistributionChart';
 import { ParityDistributionChart } from './status/ParityDistributionChart';
 import { RealPdfA11yCard } from './status/RealPdfA11yCard';
 import { SpecFactsSection } from './status/SpecFactsSection';
-import { A11ySummaryBar, VisualSummaryBar } from './status/StatusSummaryBar';
+import { VisualSummaryBar } from './status/StatusSummaryBar';
 import {
+  OFFICE_FORMAT_FACTS_REPO_URL,
   TERM_KEYS,
   a11yDefaults,
   buildStatusSearch,
@@ -145,6 +146,13 @@ export function StatusPage() {
     (a11yBench?.measuredDocs ?? a11yBench?.docs?.length ?? 0) +
     (report?.pdfA11yCorpus?.inferredOk ?? 0);
 
+  const factsSha = report?.facts?.upstreamCommit;
+  const factsAtLabel = factsSha ? t('status.factsAt', { sha: factsSha.slice(0, 7) }) : null;
+  const factsCommitUrl =
+    factsSha && /^[0-9a-f]{7,40}$/i.test(factsSha)
+      ? `${OFFICE_FORMAT_FACTS_REPO_URL}/commit/${factsSha}`
+      : OFFICE_FORMAT_FACTS_REPO_URL;
+
   const footerParts = useMemo(() => {
     if (!report) return [];
     const parts: string[] = [];
@@ -163,13 +171,11 @@ export function StatusPage() {
         /* ignore */
       }
     }
-    if (report.facts?.upstreamCommit) {
-      parts.push(t('status.factsAt', { sha: report.facts.upstreamCommit.slice(0, 7) }));
-    }
+    if (factsAtLabel) parts.push(factsAtLabel);
     if (report.referenceTools?.soffice) parts.push(report.referenceTools.soffice);
     if (report.referenceTools?.pdftoppm) parts.push('Poppler');
     return parts;
-  }, [report, t, i18n.language]);
+  }, [report, t, i18n.language, factsAtLabel]);
 
   return (
     <div className={styles.page}>
@@ -252,7 +258,6 @@ export function StatusPage() {
           aria-labelledby="tab-a11y"
           hidden={tab !== 'a11y'}
         >
-          <A11ySummaryBar report={report} term={term} />
           {loadError !== null && (
             <p role="alert" className={styles.empty}>
               {t('status.loadError', { error: loadError })}
@@ -274,6 +279,15 @@ export function StatusPage() {
               <GlossaryTerm label={part} definition={term('poppler')} />
             ) : part.startsWith('LibreOffice') ? (
               <GlossaryTerm label={part} definition={term('libreoffice')} />
+            ) : factsAtLabel !== null && part === factsAtLabel ? (
+              <a
+                className={styles.footerLink}
+                href={factsCommitUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {part}
+              </a>
             ) : (
               part
             )}

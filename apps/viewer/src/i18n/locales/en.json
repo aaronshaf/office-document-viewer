@@ -46,7 +46,8 @@
       "pdf": "PDF documents",
       "pptx": "PowerPoint decks",
       "odp": "OpenDocument slides",
-      "key": "Apple Keynote decks"
+      "key": "Apple Keynote decks",
+      "xps": "OpenXPS & XPS documents"
     },
     "samples": {
       "ucl": {
@@ -133,6 +134,12 @@
         "title": "Docker Compose Lecture",
         "desc": "6-slide software engineering deck · diagrams, service tables"
       }
+    },
+    "families": {
+      "microsoft": "Microsoft Office",
+      "apple": "Apple iWork",
+      "opendocument": "OpenDocument",
+      "fixed": "PDF & OpenXPS"
     }
   },
   "password": {
@@ -791,7 +798,8 @@
       "factsImplemented": "Facts the viewer fully implements and verifies against the spec.",
       "factsPartial": "Facts handled for common cases only; some spec behavior is still missing.",
       "factsUnimplemented": "Facts recorded from the spec that the viewer does not yet act on.",
-      "factsSuites": "Named groups of conformance vectors; each row shows how many pass."
+      "factsSuites": "Named groups of conformance vectors; each row shows how many pass.",
+      "structureF1": "Structure F1: mean of Headings F1, Tables GriTS F1, and Footnotes F1 across documents containing each structure."
     },
     "wasm": {
       "title": "Zero-Server WASM Island Budgets",
@@ -847,8 +855,12 @@
       "textRetention": "Text Retention",
       "taggedUntagged": "Tagged / Untagged",
       "headingsTables": "Headings & Tables",
-      "listsFootnotes": "Lists & Footnotes"
-    }
+      "listsFootnotes": "Lists & Footnotes",
+      "pagesTotal": "{{pages}} pages"
+    },
+    "readingOrderSub": "Kendall τ · paragraph & column order",
+    "structureF1": "Structure F1",
+    "structureF1Sub": "mean across headings · tables · footnotes"
   },
   "compare": {
     "title": "Compare manuscripts",

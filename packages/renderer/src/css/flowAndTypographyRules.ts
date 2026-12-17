@@ -1,5 +1,7 @@
 export function buildFlowAndTypographyRules(vars: string): string {
   return `
+${vars}
+
 .odv-root {
   color: var(--odv-text-color);
   font-family: system-ui, sans-serif;
@@ -9,7 +11,6 @@ export function buildFlowAndTypographyRules(vars: string): string {
   text-size-adjust: 100%;
   user-select: text;
   -webkit-user-select: text;
-  ${vars}
 }
 
 /* ECMA-376 Part 1 §17.3.2.38: omitted w:sz across docDefaults/styles defaults to 20 half-points (10pt). */

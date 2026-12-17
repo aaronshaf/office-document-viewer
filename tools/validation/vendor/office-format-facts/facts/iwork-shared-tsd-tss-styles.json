@@ -291,6 +291,24 @@
       "confidence": "inferred"
     },
     {
+      "id": "iwork.tsd.zeroValuePropertyOverride",
+      "kind": "behavior",
+      "subject": ["TSS.PropertyMap", "TSWP.ParagraphStylePropertiesArchive", "sparse inheritance", "explicit zero", "empty submessage"],
+      "value": {
+        "explicit_zero": "In TSS sparse property-map inheritance (TSWP.ParagraphStylePropertiesArchive and related property maps), when a child style explicitly serializes numeric 0.0 on a float property (for example f7 first_line_indent, f11 left_indent, f19 right_indent, f20 space_after, or f21 space_before), that 0.0 must override a non-zero parent value (for example Default f21=8.0 overridden to 0.0) rather than being skipped as falsy.",
+        "empty_submessage": "Conversely, an empty 0-byte submessage (such as empty f13 line_spacing) preserves parent inheritance rather than resetting the property to a type default."
+      },
+      "viewer_relevance": "Treat serialized 0.0 numeric overrides as real values that replace the parent, and treat empty 0-byte nested messages as inherit-from-parent rather than a reset to the type default.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "office-document-viewer 100-document visual parity against LibreOffice on Zenodo .pages samples",
+          "method": "Clean-room protobuf wire-byte inspection of explicit 0.0 numeric overrides versus empty nested messages in TSWP.ParagraphStylePropertiesArchive against LibreOffice libetonyek FODT/PDF output on CC-BY-4.0 Zenodo .pages documents"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
       "id": "iwork.tsd.viewerChecklist",
       "kind": "behavior",
       "subject": ["TSD viewer checklist", "TSS style resolution", "drawable rendering"],

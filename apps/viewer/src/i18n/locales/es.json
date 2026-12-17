@@ -46,7 +46,8 @@
       "pdf": "Documentos PDF",
       "pptx": "Presentaciones de PowerPoint",
       "odp": "Diapositivas OpenDocument",
-      "key": "Presentaciones de Apple Keynote"
+      "key": "Presentaciones de Apple Keynote",
+      "xps": "Documentos OpenXPS y XPS"
     },
     "samples": {
       "ucl": {
@@ -133,6 +134,12 @@
         "title": "Clase sobre Docker Compose",
         "desc": "Presentación de ingeniería de software de 6 diapositivas · diagramas, tablas de servicios"
       }
+    },
+    "families": {
+      "microsoft": "Microsoft Office",
+      "apple": "Apple iWork",
+      "opendocument": "OpenDocument",
+      "fixed": "PDF y OpenXPS"
     }
   },
   "password": {
@@ -791,7 +798,8 @@
       "factsImplemented": "Hechos que el visor implementa por completo y verifica con la especificación.",
       "factsPartial": "Hechos tratados solo en los casos comunes; falta parte del comportamiento de la especificación.",
       "factsUnimplemented": "Hechos registrados de la especificación en los que el visor aún no actúa.",
-      "factsSuites": "Grupos con nombre de vectores de conformidad; cada fila muestra cuántos pasan."
+      "factsSuites": "Grupos con nombre de vectores de conformidad; cada fila muestra cuántos pasan.",
+      "structureF1": "F1 de estructura: promedio de F1 de encabezados, GriTS F1 de tablas y F1 de notas al pie."
     },
     "wasm": {
       "title": "Presupuestos de islas WASM sin servidor",
@@ -847,8 +855,12 @@
       "textRetention": "Retención de texto",
       "taggedUntagged": "Etiquetados / Sin etiquetar",
       "headingsTables": "Encabezados y tablas",
-      "listsFootnotes": "Listas y notas al pie"
-    }
+      "listsFootnotes": "Listas y notas al pie",
+      "pagesTotal": "{{pages}} páginas"
+    },
+    "readingOrderSub": "τ de Kendall · orden de párrafos y columnas",
+    "structureF1": "F1 de estructura",
+    "structureF1Sub": "media de encabezados · tablas · notas al pie"
   },
   "compare": {
     "title": "Comparar manuscritos",

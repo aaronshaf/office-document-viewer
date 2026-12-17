@@ -46,7 +46,8 @@
       "pdf": "Documents PDF",
       "pptx": "Présentations PowerPoint",
       "odp": "Diapositives OpenDocument",
-      "key": "Présentations Apple Keynote"
+      "key": "Présentations Apple Keynote",
+      "xps": "Documents OpenXPS et XPS"
     },
     "samples": {
       "ucl": {
@@ -133,6 +134,12 @@
         "title": "Cours sur Docker Compose",
         "desc": "Présentation de génie logiciel de 6 diapositives · schémas, tableaux de services"
       }
+    },
+    "families": {
+      "microsoft": "Microsoft Office",
+      "apple": "Apple iWork",
+      "opendocument": "OpenDocument",
+      "fixed": "PDF et OpenXPS"
     }
   },
   "password": {
@@ -791,7 +798,8 @@
       "factsImplemented": "Faits que la visionneuse implémente entièrement et vérifie par rapport à la spécification.",
       "factsPartial": "Faits traités uniquement pour les cas courants ; une partie du comportement de la spécification manque encore.",
       "factsUnimplemented": "Faits relevés dans la spécification que la visionneuse ne prend pas encore en charge.",
-      "factsSuites": "Groupes nommés de vecteurs de conformité ; chaque ligne indique combien réussissent."
+      "factsSuites": "Groupes nommés de vecteurs de conformité ; chaque ligne indique combien réussissent.",
+      "structureF1": "F1 de structure : moyenne des scores F1 des titres, tableaux (GriTS) et notes de bas de page."
     },
     "wasm": {
       "title": "Budgets des îlots WASM sans serveur",
@@ -847,8 +855,12 @@
       "textRetention": "Rétention du texte",
       "taggedUntagged": "Balisés / Non balisés",
       "headingsTables": "Titres et tableaux",
-      "listsFootnotes": "Listes et notes de bas de page"
-    }
+      "listsFootnotes": "Listes et notes de bas de page",
+      "pagesTotal": "{{pages}} pages"
+    },
+    "readingOrderSub": "τ de Kendall · ordre des paragraphes et colonnes",
+    "structureF1": "F1 de structure",
+    "structureF1Sub": "moyenne titres · tableaux · notes de bas de page"
   },
   "compare": {
     "title": "Comparer des manuscrits",

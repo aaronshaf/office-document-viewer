@@ -9,9 +9,11 @@ import type {
   ImageNode,
   InlineNode,
   ParagraphBlock,
+  ParagraphPaginationHints,
   ParagraphStyle,
   RunStyle,
   TableBlock,
+  TabStop,
   TextAlignment,
   TextRunNode,
 } from '../../ir/types.js';
@@ -19,6 +21,7 @@ import { sanitizeHref } from '../../security/sanitize.js';
 import type { IworkGraph } from './container.js';
 import {
   decodeProtoFields,
+  getBool,
   getBytes,
   getField,
   getFields,
@@ -48,11 +51,18 @@ export interface TswpContext {
   footnoteCounter: number;
 }
 
+export interface TswpPaginationFlags {
+  readonly keepLinesTogether?: boolean;
+  readonly keepWithNext?: boolean;
+  readonly pageBreakBefore?: boolean;
+}
+
 export interface ResolvedTswpStyle {
   readonly name?: string;
   readonly headingLevel?: 1 | 2 | 3 | 4 | 5 | 6;
   readonly para: ParagraphStyle;
   readonly run: RunStyle;
+  readonly pagination?: TswpPaginationFlags;
 }
 
 interface AttrEntry {
@@ -68,11 +78,13 @@ const PAGE_BREAK_A = '\u0005';
 const PAGE_BREAK_B = '\u000C';
 const COLUMN_BREAK = '\u000B';
 const TAB = '\u0009';
+const FOOTNOTE_MARKER = '\u000E';
 const OBJECT_REPLACEMENT = '\uFFFC';
 
 const CONTROL_IN_TEXT = /[\u0000-\u001F\uFFFC\u2028]/g;
 
 const ALIGNMENT: readonly TextAlignment[] = ['left', 'right', 'center', 'justify', 'left'];
+const TAB_ALIGNMENT: readonly TabStop['alignment'][] = ['left', 'center', 'right', 'decimal'];
 
 function safeDecode(bytes: Uint8Array | undefined): ProtoField[] {
   if (bytes === undefined || bytes.length === 0) return [];
@@ -130,6 +142,17 @@ function parseAttributeTable(tableBytes: Uint8Array | undefined): AttrEntry[] {
     });
   }
   return out;
+}
+
+function carryForwardRefs(table: readonly AttrEntry[]): AttrEntry[] {
+  let lastRefId: number | undefined;
+  return table.map((entry) => {
+    if (entry.refId !== undefined) {
+      lastRefId = entry.refId;
+      return entry;
+    }
+    return lastRefId !== undefined ? { ...entry, refId: lastRefId } : entry;
+  });
 }
 
 function lookupAttr(table: readonly AttrEntry[], charIndex: number): AttrEntry | undefined {
@@ -193,7 +216,101 @@ function mergeRun(base: RunStyle, overlay: RunStyle): RunStyle {
 }
 
 function mergePara(base: ParagraphStyle, overlay: ParagraphStyle): ParagraphStyle {
-  return { ...base, ...overlay };
+  const merged = { ...base, ...overlay };
+  if (overlay.lineHeight !== undefined && overlay.lineHeightRule === undefined) {
+    const { lineHeightRule: _r, lineHeightPt: _p, ...rest } = merged;
+    return rest;
+  }
+  if (overlay.lineHeightRule === 'exact' || overlay.lineHeightRule === 'atLeast') {
+    const { lineHeight: _lh, ...rest } = merged;
+    return rest;
+  }
+  return merged;
+}
+
+function mergePagination(
+  base: TswpPaginationFlags | undefined,
+  overlay: TswpPaginationFlags | undefined,
+): TswpPaginationFlags | undefined {
+  if (base === undefined && overlay === undefined) return undefined;
+  const merged: TswpPaginationFlags = { ...base, ...overlay };
+  return Object.keys(merged).length > 0 ? merged : undefined;
+}
+
+function toPaginationHints(flags: TswpPaginationFlags | undefined): ParagraphPaginationHints {
+  if (flags === undefined) return {};
+  return {
+    ...(flags.keepWithNext === true ? { keepNext: true } : {}),
+    ...(flags.keepLinesTogether === true ? { keepLines: true } : {}),
+    ...(flags.pageBreakBefore === true ? { pageBreakBefore: true } : {}),
+  };
+}
+
+interface NormalizedPsFont {
+  readonly fontFamily: string;
+  readonly bold?: true;
+  readonly italic?: true;
+}
+
+const PS_FONT_EXACT: Readonly<Record<string, NormalizedPsFont>> = {
+  TimesNewRomanPSMT: { fontFamily: 'Times New Roman' },
+  ArialMT: { fontFamily: 'Arial' },
+  ArialUnicodeMS: { fontFamily: 'Arial Unicode MS' },
+  HelveticaNeue: { fontFamily: 'Helvetica Neue' },
+  'HelveticaNeue-Light': { fontFamily: 'Helvetica Neue' },
+  'HelveticaNeue-Medium': { fontFamily: 'Helvetica Neue' },
+  'Times-Roman': { fontFamily: 'Times New Roman' },
+  CourierNewPSMT: { fontFamily: 'Courier New' },
+  'SourceSansPro-Regular': { fontFamily: 'Source Sans Pro' },
+  'SourceSansPro-Semibold': { fontFamily: 'Source Sans Pro Semibold' },
+  'SourceSansPro-SemiboldIt': { fontFamily: 'Source Sans Pro Semibold', italic: true },
+  'SourceSansPro-Bold': { fontFamily: 'Source Sans Pro Bold', bold: true },
+  'SourceSansPro-It': { fontFamily: 'Source Sans Pro', italic: true },
+  'SourceSansPro-Light': { fontFamily: 'Source Sans Pro Light' },
+};
+
+const PS_FAMILY_ALIASES: Readonly<Record<string, string>> = {
+  TimesNewRomanPS: 'Times New Roman',
+  CourierNewPS: 'Courier New',
+  HelveticaNeue: 'Helvetica Neue',
+  Times: 'Times New Roman',
+};
+
+const PS_SUFFIX_RULES: readonly { readonly suffix: string; readonly bold?: true; readonly italic?: true }[] = [
+  { suffix: '-BoldItalicMT', bold: true, italic: true },
+  { suffix: '-BoldItalic', bold: true, italic: true },
+  { suffix: '-BoldOblique', bold: true, italic: true },
+  { suffix: '-BoldMT', bold: true },
+  { suffix: '-Bold', bold: true },
+  { suffix: '-ItalicMT', italic: true },
+  { suffix: '-Italic', italic: true },
+  { suffix: '-Oblique', italic: true },
+  { suffix: '-Regular' },
+];
+
+function normalizePostScriptFont(raw: string): NormalizedPsFont {
+  const exact = PS_FONT_EXACT[raw];
+  if (exact !== undefined) return exact;
+  for (const rule of PS_SUFFIX_RULES) {
+    if (!raw.endsWith(rule.suffix) || raw.length <= rule.suffix.length) continue;
+    const base = raw.slice(0, raw.length - rule.suffix.length);
+    return {
+      fontFamily: PS_FAMILY_ALIASES[base] ?? base,
+      ...(rule.bold ? { bold: true } : {}),
+      ...(rule.italic ? { italic: true } : {}),
+    };
+  }
+  return { fontFamily: PS_FAMILY_ALIASES[raw] ?? raw };
+}
+
+function mapTabLeader(raw: string | undefined): TabStop['leader'] | undefined {
+  if (raw === undefined) return undefined;
+  const trimmed = raw.trim().toLowerCase();
+  if (trimmed === '' || trimmed === 'none') return undefined;
+  if (trimmed.includes('.') || trimmed === 'dot') return 'dot';
+  if (trimmed.includes('-') || trimmed === 'hyphen') return 'hyphen';
+  if (trimmed.includes('_') || trimmed === 'underscore') return 'underscore';
+  return undefined;
 }
 
 function parseCharProps(fields: readonly ProtoField[]): RunStyle {
@@ -202,8 +319,13 @@ function parseCharProps(fields: readonly ProtoField[]): RunStyle {
   if (getField(fields, 2) !== undefined) run.italic = getUint(fields, 2) !== 0;
   const size = getFloat(fields, 3);
   if (size !== undefined && Number.isFinite(size) && size > 0) run.fontSizePt = size;
-  const family = getString(fields, 5);
-  if (family !== undefined && family !== '') run.fontFamily = family;
+  const rawFamily = getString(fields, 5);
+  if (rawFamily !== undefined && rawFamily !== '') {
+    const normalized = normalizePostScriptFont(rawFamily);
+    run.fontFamily = normalized.fontFamily;
+    if (run.bold === undefined && normalized.bold) run.bold = true;
+    if (run.italic === undefined && normalized.italic) run.italic = true;
+  }
   const colorBytes = getBytes(fields, 7);
   if (colorBytes !== undefined) {
     const color = parseTspColor(colorBytes);
@@ -235,26 +357,28 @@ function parseCharProps(fields: readonly ProtoField[]): RunStyle {
   return run;
 }
 
-function parseParaProps(fields: readonly ProtoField[]): ParagraphStyle {
+function parseParaProps(fields: readonly ProtoField[]): {
+  para: ParagraphStyle;
+  pagination: TswpPaginationFlags;
+} {
   const para: { -readonly [K in keyof ParagraphStyle]?: ParagraphStyle[K] } = {};
+  const pagination: { -readonly [K in keyof TswpPaginationFlags]?: TswpPaginationFlags[K] } = {};
   const align = getUint(fields, 1);
   if (align !== undefined) para.alignment = ALIGNMENT[align] ?? 'left';
   const first = getFloat(fields, 7);
-  if (first !== undefined && first !== 0) para.firstLineIndentPt = first;
+  if (first !== undefined && Number.isFinite(first)) para.firstLineIndentPt = first;
+  const keepLines = getBool(fields, 9);
+  if (keepLines !== undefined) pagination.keepLinesTogether = keepLines;
+  const keepNext = getBool(fields, 10);
+  if (keepNext !== undefined) pagination.keepWithNext = keepNext;
   const left = getFloat(fields, 11);
-  if (left !== undefined && left !== 0) para.indentLeftPt = left;
-  const right = getFloat(fields, 16);
-  if (right !== undefined && right !== 0) para.indentRightPt = right;
-  const spaceAfter = getFloat(fields, 18);
-  if (spaceAfter !== undefined && spaceAfter !== 0 && spaceAfter !== 1) para.spaceAfterPt = spaceAfter;
-  const spaceBefore = getFloat(fields, 19);
-  if (spaceBefore !== undefined && spaceBefore !== 0) para.spaceBeforePt = spaceBefore;
+  if (left !== undefined && Number.isFinite(left)) para.indentLeftPt = left;
   const lineBytes = getBytes(fields, 13);
-  if (lineBytes !== undefined) {
+  if (lineBytes !== undefined && lineBytes.length > 0) {
     const lf = safeDecode(lineBytes);
     const amount = getFloat(lf, 2);
     const mode = getUint(lf, 1) ?? 0;
-    if (amount !== undefined && amount > 0) {
+    if (amount !== undefined && Number.isFinite(amount) && amount > 0) {
       if (mode === 0) para.lineHeight = amount;
       else {
         para.lineHeightRule = mode === 2 ? 'exact' : 'atLeast';
@@ -262,7 +386,38 @@ function parseParaProps(fields: readonly ProtoField[]): ParagraphStyle {
       }
     }
   }
-  return para;
+  const pageBreakBefore = getBool(fields, 14);
+  if (pageBreakBefore !== undefined) pagination.pageBreakBefore = pageBreakBefore;
+  const right = getFloat(fields, 19);
+  if (right !== undefined && Number.isFinite(right)) para.indentRightPt = right;
+  const spaceAfter = getFloat(fields, 20);
+  if (spaceAfter !== undefined && Number.isFinite(spaceAfter)) para.spaceAfterPt = spaceAfter;
+  const spaceBefore = getFloat(fields, 21);
+  if (spaceBefore !== undefined && Number.isFinite(spaceBefore)) para.spaceBeforePt = spaceBefore;
+  const tabsBytes = getBytes(fields, 25);
+  if (tabsBytes !== undefined && tabsBytes.length > 0) {
+    const tabsFields = safeDecode(tabsBytes);
+    const stops: TabStop[] = [];
+    for (const tf of getFields(tabsFields, 1)) {
+      if (tf.wireType !== 2 || tf.bytes === undefined) continue;
+      const tab = safeDecode(tf.bytes);
+      const pos = getFloat(tab, 1);
+      if (pos === undefined || !Number.isFinite(pos)) continue;
+      const tabAlignIdx = getUint(tab, 2) ?? 0;
+      const alignment = TAB_ALIGNMENT[tabAlignIdx] ?? 'left';
+      const leader = mapTabLeader(getString(tab, 3));
+      stops.push({
+        positionPt: pos,
+        alignment,
+        ...(leader !== undefined ? { leader } : {}),
+      });
+    }
+    if (stops.length > 0) {
+      stops.sort((a, b) => a.positionPt - b.positionPt);
+      para.tabStops = stops;
+    }
+  }
+  return { para, pagination };
 }
 
 function styleSuperAndProps(obj: IwaArchiveObject): {
@@ -300,13 +455,16 @@ function resolveStyle(graph: IworkGraph, id: number | undefined, stack: number[]
   const parent = resolveStyle(graph, parentId, [...stack, id]);
   const name = getString(superFields, 1) ?? getString(primaryFields(obj), 1);
   const run = mergeRun(parent.run, parseCharProps(charFields));
-  const para = mergePara(parent.para, parseParaProps(paraFields));
+  const parsedPara = parseParaProps(paraFields);
+  const para = mergePara(parent.para, parsedPara.para);
+  const pagination = mergePagination(parent.pagination, parsedPara.pagination);
   const headingLevel = headingLevelFromStyleName(name, run) ?? parent.headingLevel;
   const resolved: ResolvedTswpStyle = {
     ...(name !== undefined ? { name } : {}),
     ...(headingLevel !== undefined ? { headingLevel } : {}),
     para,
     run,
+    ...(pagination !== undefined ? { pagination } : {}),
   };
   cache.set(id, resolved);
   return resolved;
@@ -420,6 +578,7 @@ export function blocksFromDrawable(
   if (ctx.seenDrawables.has(obj.identifier)) return [];
   ctx.seenDrawables.add(obj.identifier);
   const type = messageType(obj);
+  if (type === 2004) return [];
   if (type === IWORK_MESSAGE_TYPES.TSD_IMAGE) {
     const image = imageFromDrawable(obj, ctx);
     if (image === undefined) return [];
@@ -471,6 +630,7 @@ function inlinesFromDrawable(obj: IwaArchiveObject | undefined, ctx: TswpContext
 } {
   if (obj === undefined) return { inlines: [], hoist: [] };
   const type = messageType(obj);
+  if (type === 2004) return { inlines: [], hoist: [] };
   if (type === IWORK_MESSAGE_TYPES.TSD_IMAGE || (type === undefined && obj.messages.some((m) => m.type === IWORK_MESSAGE_TYPES.TSD_IMAGE))) {
     ctx.seenDrawables.add(obj.identifier);
     const image = imageFromDrawable(obj, ctx);
@@ -518,6 +678,7 @@ function classifyStorageTables(
   attachment: AttrEntry[];
   smartfield: AttrEntry[];
   paraLevel: AttrEntry[];
+  footnote: AttrEntry[];
 } {
   const byRole: Record<string, AttrEntry[]> = {};
   const fallback: Record<number, AttrEntry[]> = {};
@@ -536,39 +697,63 @@ function classifyStorageTables(
       else if (t === IWORK_MESSAGE_TYPES.TSWP_LIST_STYLE || t === IWORK_MESSAGE_TYPES.TSWP_LIST_STYLE_ALT) role = 'list';
       else if (t === 2003 || t === IWORK_MESSAGE_TYPES.TSD_IMAGE || t === IWORK_MESSAGE_TYPES.TST_TABLE_INFO) {
         role = 'attachment';
-      } else if (t === 2032) role = 'smart';
+      } else if (t === IWORK_MESSAGE_TYPES.TSWP_HYPERLINK_FIELD) role = 'smart';
+      else if (t === IWORK_MESSAGE_TYPES.TSWP_FOOTNOTE_REF) role = 'footnote';
       if (role !== undefined) break;
     }
     if (role !== undefined && byRole[role] === undefined) byRole[role] = table;
   }
   return {
-    paraStyle: byRole.para ?? fallback[5] ?? [],
+    paraStyle: carryForwardRefs(byRole.para ?? fallback[5] ?? []),
     charStyle: byRole.char ?? fallback[8] ?? [],
     listStyle: byRole.list ?? fallback[7] ?? [],
     attachment: byRole.attachment ?? fallback[9] ?? [],
     smartfield: byRole.smart ?? fallback[11] ?? [],
     paraLevel: fallback[14] ?? [],
+    footnote: byRole.footnote ?? fallback[16] ?? [],
   };
+}
+
+function stripLeadingPlaceholderInBlocks(blocks: BlockNode[]): BlockNode[] {
+  const first = blocks[0];
+  if (first?.kind !== 'paragraph' || first.children.length === 0) return blocks;
+  const firstInline = first.children[0];
+  if (firstInline?.kind !== 'text' || !firstInline.text.startsWith(OBJECT_REPLACEMENT)) return blocks;
+  const stripped = firstInline.text.replace(/^\uFFFC+/, '');
+  const nextChildren =
+    stripped === ''
+      ? first.children.slice(1)
+      : [{ ...firstInline, text: stripped }, ...first.children.slice(1)];
+  return [{ ...first, children: nextChildren }, ...blocks.slice(1)];
 }
 
 function footnoteFromAttachment(obj: IwaArchiveObject, ctx: TswpContext, _run: RunStyle): FootnoteRefNode | undefined {
   const fields = primaryFields(obj);
-  const storageId = safeRef(fields, 1) ?? safeRef(fields, 2);
-  const storage = objectOf(ctx.graph, storageId);
+  const f2Obj = objectOf(ctx.graph, safeRef(fields, 2));
+  const f1Obj = objectOf(ctx.graph, safeRef(fields, 1));
+  const storage =
+    (messageType(f2Obj) === IWORK_MESSAGE_TYPES.TSWP_STORAGE ? f2Obj : undefined) ??
+    (messageType(f1Obj) === IWORK_MESSAGE_TYPES.TSWP_STORAGE ? f1Obj : undefined) ??
+    f2Obj ??
+    f1Obj;
   const kind = storage !== undefined ? getUint(primaryFields(storage), 1) : undefined;
-  const isFootnoteType = obj.messages.some((m) => m.type === 2031 || m.type === 2033 || m.type === 2010);
+  const isFootnoteType = obj.messages.some(
+    (m) => m.type === IWORK_MESSAGE_TYPES.TSWP_FOOTNOTE_REF || m.type === 2031 || m.type === 2033 || m.type === 2010,
+  );
   if (kind !== 2 && !isFootnoteType) return undefined;
   ctx.footnoteCounter += 1;
   const id = `fn${ctx.footnoteCounter}`;
   const marker = String(ctx.footnoteCounter);
-  const blocks =
+  const parsedBlocks =
     storage !== undefined ? parseTswpStorage(storage, ctx) : [emptyParagraph({}, undefined)];
+  const blocks = stripLeadingPlaceholderInBlocks(parsedBlocks);
   ctx.footnotes[id] = { id, kind: 'footnote', blocks };
   return { kind: 'footnoteRef', noteId: id, noteKind: 'footnote', marker };
 }
 
 interface ParaBuilder {
   style: ParagraphStyle;
+  pagination: ParagraphPaginationHints;
   headingLevel?: 1 | 2 | 3 | 4 | 5 | 6;
   list?: ParagraphBlock['list'];
   inlines: InlineNode[];
@@ -579,6 +764,7 @@ interface ParaBuilder {
 function newBuilder(resolved: ResolvedTswpStyle, list?: ParagraphBlock['list']): ParaBuilder {
   return {
     style: resolved.para,
+    pagination: toPaginationHints(resolved.pagination),
     ...(resolved.headingLevel !== undefined ? { headingLevel: resolved.headingLevel } : {}),
     ...(list !== undefined ? { list } : {}),
     inlines: [],
@@ -606,7 +792,7 @@ function finishBuilder(builder: ParaBuilder): ParagraphBlock {
     ...(builder.headingLevel !== undefined ? { headingLevel: builder.headingLevel } : {}),
     ...(builder.list !== undefined ? { list: builder.list } : {}),
     style: builder.style,
-    pagination: {},
+    pagination: builder.pagination,
     children: builder.inlines,
   };
 }
@@ -628,6 +814,7 @@ function changePoints(
       ch === PAGE_BREAK_B ||
       ch === COLUMN_BREAK ||
       ch === TAB ||
+      ch === FOOTNOTE_MARKER ||
       ch === OBJECT_REPLACEMENT
     ) {
       set.add(i);
@@ -651,10 +838,15 @@ export function parseTswpStorage(storageObj: IwaArchiveObject, ctx: TswpContext)
   const fields = msg.fields;
   const text = concatStorageText(fields);
   const tables = classifyStorageTables(fields, ctx.graph);
-  const points = changePoints(text.length, [tables.paraStyle, tables.charStyle, tables.smartfield, tables.attachment, tables.listStyle, tables.paraLevel], text);
+  const points = changePoints(
+    text.length,
+    [tables.paraStyle, tables.charStyle, tables.smartfield, tables.attachment, tables.listStyle, tables.paraLevel, tables.footnote],
+    text,
+  );
 
   const blocks: BlockNode[] = [];
   let builder: ParaBuilder | undefined;
+  let justHoistedBlock = false;
   const paraAt = (index: number): ResolvedTswpStyle => {
     const entry = lookupAttr(tables.paraStyle, index);
     return resolveStyle(ctx.graph, entry?.refId);
@@ -734,9 +926,35 @@ export function parseTswpStorage(storageObj: IwaArchiveObject, ctx: TswpContext)
     const href = smart?.refId !== undefined ? hyperlinkHref(objectOf(ctx.graph, smart.refId)) : undefined;
 
     if (slice === PARA_BREAK || slice === SECTION_BREAK) {
+      if (builder !== undefined) {
+        if (builder.inlines.length === 0 && builder.hrefChildren.length === 0) {
+          builder.style = {
+            ...builder.style,
+            ...(run.fontSizePt !== undefined ? { emptyLineFontSizePt: run.fontSizePt } : {}),
+            ...(run.fontFamily !== undefined ? { emptyLineFontFamily: run.fontFamily } : {}),
+          };
+        }
+        flushPara();
+        justHoistedBlock = false;
+        continue;
+      }
+      if (justHoistedBlock) {
+        justHoistedBlock = false;
+        continue;
+      }
+      if (text === PARA_BREAK || text === SECTION_BREAK || (slice === SECTION_BREAK && end === text.length)) {
+        continue;
+      }
+      const b = ensureBuilder(start);
+      b.style = {
+        ...b.style,
+        ...(run.fontSizePt !== undefined ? { emptyLineFontSizePt: run.fontSizePt } : {}),
+        ...(run.fontFamily !== undefined ? { emptyLineFontFamily: run.fontFamily } : {}),
+      };
       flushPara();
       continue;
     }
+    justHoistedBlock = false;
     if (slice === PAGE_BREAK_A || slice === PAGE_BREAK_B) {
       flushPara();
       blocks.push({ kind: 'pageBreak' });
@@ -760,6 +978,15 @@ export function parseTswpStorage(storageObj: IwaArchiveObject, ctx: TswpContext)
       pushInline(b, { kind: 'tab' });
       continue;
     }
+    if (slice === FOOTNOTE_MARKER) {
+      const fnEntry = lookupAttr(tables.footnote, start);
+      const target = fnEntry !== undefined && fnEntry.index === start ? objectOf(ctx.graph, fnEntry.refId) : undefined;
+      const b = ensureBuilder(start);
+      setHref(b, href);
+      const fn = target !== undefined ? footnoteFromAttachment(target, ctx, run) : undefined;
+      if (fn !== undefined) pushInline(b, fn);
+      continue;
+    }
     if (slice === OBJECT_REPLACEMENT) {
       const att = lookupAttr(tables.attachment, start);
       const target = objectOf(ctx.graph, att?.refId);
@@ -775,7 +1002,10 @@ export function parseTswpStorage(storageObj: IwaArchiveObject, ctx: TswpContext)
       if (hoist.length > 0) {
         const pending = (builder?.inlines.length ?? 0) + (builder?.hrefChildren.length ?? 0);
         if (pending > 0) flushPara();
-        else builder = undefined;
+        else {
+          builder = undefined;
+          justHoistedBlock = true;
+        }
         blocks.push(...hoist);
       }
       continue;

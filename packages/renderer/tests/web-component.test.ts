@@ -289,7 +289,10 @@ describe('OfficeDocumentViewerElement (DOM)', () => {
     expect(lastOpts?.mode).toBe('page-sheet');
     expect(lastOpts?.theme).toBe('dark');
     expect(lastOpts?.showMarkup).toBe(true);
-    expect(htmlRoot.dataset.theme).toBe('dark');
+    expect(el.getAttribute('data-theme')).toBe('dark');
+    expect(htmlRoot.dataset.theme).toBeUndefined();
+    expect(htmlRoot.dataset.dyslexia).toBeUndefined();
+    expect(htmlRoot.dataset.contrast).toBeUndefined();
   });
 
   it('loadUrl ignores stale fetch results via loadSeq', async () => {

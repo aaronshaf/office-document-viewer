@@ -1,0 +1,322 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "metafile-wmf-emf-drawing-state",
+  "facts": [
+    {
+      "id": "metafile.wmfEmfDrawingState.wmfPolyAndShapePrimitives",
+      "kind": "behavior",
+      "subject": ["META_POLYLINE", "META_POLYGON", "META_POLYPOLYGON", "META_RECTANGLE", "META_ROUNDRECT", "META_ELLIPSE", "META_ARC", "META_CHORD", "META_PIE"],
+      "value": {
+        "point_order": "each Point16 is stored as x then y in logical units",
+        "polyline_and_polygon": "META_POLYLINE and META_POLYGON carry a uint16 point Count followed by the points; META_POLYGON closes the outline implicitly",
+        "polypolygon": "META_POLYPOLYGON carries NumberOfPolygons, then one uint16 point count per polygon, then all points; each polygon is closed implicitly",
+        "rectangle_and_ellipse_params": "META_RECTANGLE and META_ELLIPSE store the bounding box as Bottom, Right, Top, Left (int16 each); the right and bottom edges are exclusive",
+        "roundrect_params": "META_ROUNDRECT stores corner Height and Width ahead of the same Bottom, Right, Top, Left box",
+        "arc_chord_pie_params": "META_ARC, META_CHORD and META_PIE store YEnd, XEnd, YStart, XStart, then the bounding box; the start and end points define rays from the ellipse center, and the arc sweeps counterclockwise from start to end",
+        "current_position": "these explicit-coordinate primitives neither read nor update the current position, which belongs to META_MOVETO and META_LINETO"
+      },
+      "viewer_relevance": "map each coordinate pair through the active window/viewport before filling or stroking, and treat right and bottom box edges as exclusive so single-pixel rectangles are not overdrawn",
+      "provenance": [
+        { "spec": "MS-WMF", "ref": "§2.3 Record Descriptions, META_POLYLINE, META_POLYGON, META_POLYPOLYGON, META_RECTANGLE, META_ROUNDRECT, META_ELLIPSE, META_ARC, META_CHORD, META_PIE" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "metafile.wmfEmfDrawingState.wmfGdiObjectCreation",
+      "kind": "value-space",
+      "subject": ["META_CREATEPENINDIRECT", "META_CREATEBRUSHINDIRECT", "META_CREATEFONTINDIRECT"],
+      "value": {
+        "pen": {
+          "fields": "LogPen: Style uint16, Width (PointL, x used, y ignored), ColorRef",
+          "pen_styles": { "0": "PS_SOLID", "1": "PS_DASH", "2": "PS_DOT", "3": "PS_DASHDOT", "4": "PS_DASHDOTDOT", "5": "PS_NULL", "6": "PS_INSIDEFRAME" },
+          "cosmetic_width": "a width of 0 or 1 draws a one-device-pixel line regardless of the mapping mode; larger widths are scaled in logical units"
+        },
+        "brush": {
+          "fields": "LogBrush: Style uint16, ColorRef, Hatch uint16",
+          "brush_styles": { "0": "BS_SOLID", "1": "BS_NULL (hollow)", "2": "BS_HATCHED" },
+          "hatch_styles": { "0": "HS_HORIZONTAL", "1": "HS_VERTICAL", "2": "HS_FDIAGONAL", "3": "HS_BDIAGONAL", "4": "HS_CROSS", "5": "HS_DIAGCROSS" }
+        },
+        "font": {
+          "height_sign": "positive Height selects the cell height (ascent plus descent) for matching; negative Height selects character height (em height without internal leading)",
+          "escapement_and_orientation": "Escapement and Orientation are in tenths of a degree, measured counterclockwise",
+          "weight": "uint16 on a 0 to 1000 scale; 400 is normal and 700 is bold",
+          "charset": "uint8 CharSet selects the glyph set used to interpret FaceName and text bytes"
+        }
+      },
+      "provenance": [
+        { "spec": "MS-WMF", "ref": "§2.3.4 Object Records, META_CREATEPENINDIRECT, META_CREATEBRUSHINDIRECT, META_CREATEFONTINDIRECT" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "metafile.wmfEmfDrawingState.wmfStateModes",
+      "kind": "value-space",
+      "subject": ["META_SETBKMODE", "META_SETBKCOLOR", "META_SETTEXTCOLOR", "META_SETPOLYFILLMODE", "META_SETROP2", "META_SETSTRETCHBLTMODE"],
+      "value": {
+        "background_mode": { "1": "TRANSPARENT (background left untouched by text and hatch fills)", "2": "OPAQUE (background filled with BkColor)" },
+        "colors": "META_SETBKCOLOR and META_SETTEXTCOLOR each carry one ColorRef",
+        "polyfill_mode": { "1": "ALTERNATE (even-odd)", "2": "WINDING (non-zero)" },
+        "binary_raster_op": {
+          "R2_BLACK": 1,
+          "R2_NOT": 6,
+          "R2_XORPEN": 7,
+          "R2_COPYPEN": 13,
+          "R2_WHITE": 16,
+          "note": "R2 codes combine the destination with the current pen; R2_COPYPEN is the default, R2_XORPEN toggles, R2_NOT inverts the destination"
+        },
+        "stretch_blt_mode": { "1": "BLACKONWHITE (AND-combine scanlines)", "2": "WHITEONBLACK (OR-combine scanlines)", "3": "COLORONCOLOR (drop scanlines, no combining)", "4": "HALFTONE (averaged color when shrinking)" }
+      },
+      "viewer_relevance": "the background mode decides whether text and hatch brushes overwrite pixels behind them, and the R2 code decides how pen color combines with what is already drawn",
+      "provenance": [
+        { "spec": "MS-WMF", "ref": "§2.3.5 State Records, META_SETBKMODE, META_SETBKCOLOR, META_SETTEXTCOLOR, META_SETPOLYFILLMODE, META_SETROP2, META_SETSTRETCHBLTMODE" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "metafile.wmfEmfDrawingState.wmfClipAndPaletteRecords",
+      "kind": "behavior",
+      "subject": ["META_SELECTCLIPREGION", "META_EXCLUDECLIPRECT", "META_INTERSECTCLIPRECT", "META_CREATEPALETTE", "META_SELECTPALETTE", "META_REALIZEPALETTE"],
+      "value": {
+        "select_clip_region": "META_SELECTCLIPREGION takes the object-table index of a region and replaces the current clip with it",
+        "rect_clip_updates": "META_INTERSECTCLIPRECT keeps only the overlap with the given Bottom, Right, Top, Left rectangle; META_EXCLUDECLIPRECT removes that rectangle from the clip",
+        "rect_coordinates": "rectangle corners are in logical coordinates and go through the current mapping before they clip",
+        "create_palette": "META_CREATEPALETTE carries a LogPalette with Version, NumberOfEntries and per-entry flags plus RGB values",
+        "select_palette": "META_SELECTPALETTE names a palette slot in the object table",
+        "realize_palette": "META_REALIZEPALETTE takes no parameters and maps the selected palette onto the device palette"
+      },
+      "viewer_relevance": "apply each clip change in record order, because later intersects and excludes depend on the clip left by earlier records",
+      "provenance": [
+        { "spec": "MS-WMF", "ref": "§2.3.2 Clipping, §2.3.4 Object Records, META_CREATEPALETTE, META_SELECTPALETTE, META_REALIZEPALETTE" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "metafile.wmfEmfDrawingState.wmfTextRecords",
+      "kind": "behavior",
+      "subject": ["META_TEXTOUT", "META_EXTTEXTOUT", "META_SETTEXTALIGN", "META_SETTEXTJUSTIFICATION", "META_SETTEXTCHAREXTRA"],
+      "value": {
+        "textout_layout": "META_TEXTOUT carries StringLength, the string bytes padded to a word boundary, then YStart and XStart",
+        "exttextout_layout": "META_EXTTEXTOUT carries Y, X, StringLength, fwOpt, an optional clip-or-opaque Rectangle, the string, and an optional Dx array",
+        "fwopt_flags": { "ETO_OPAQUE": "0x0002, fill the rectangle with the background color before drawing", "ETO_CLIPPED": "0x0004, clip glyph output to the rectangle" },
+        "dx_array": "Dx gives the advance for each character in logical units, which overrides the font's own advances",
+        "text_align": "META_SETTEXTALIGN combines vertical (TA_TOP, TA_BOTTOM, TA_BASELINE), horizontal (TA_LEFT, TA_RIGHT, TA_CENTER) and update-position (TA_UPDATECP) bits",
+        "justification": "META_SETTEXTJUSTIFICATION sets a break-extra amount and break count; the extra space is spread over the break characters",
+        "char_extra": "META_SETTEXTCHAREXTRA adds a fixed extra advance after every character"
+      },
+      "viewer_relevance": "compute the drawing origin from TA alignment before placing glyphs, and apply Dx, justification and char extra in that order",
+      "provenance": [
+        { "spec": "MS-WMF", "ref": "§2.3 Record Descriptions, META_TEXTOUT, META_EXTTEXTOUT, META_SETTEXTALIGN, META_SETTEXTJUSTIFICATION, META_SETTEXTCHAREXTRA" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "metafile.wmfEmfDrawingState.wmfRasterOpsAndEscape",
+      "kind": "behavior",
+      "subject": ["META_BITBLT", "META_PATBLT", "META_ESCAPE"],
+      "value": {
+        "ternary_raster_op": "a 32-bit ternary raster-operation code combines pattern, source and destination pixels; common codes include SRCCOPY (0x00CC0020), PATCOPY (0x00F00021), BLACKNESS (0x00000042) and WHITENESS (0x00FF0062)",
+        "bitblt": "META_BITBLT copies a rectangle from a source bitmap; the source may be an inline DIB or a bitmap that is not in the record",
+        "patblt": "META_PATBLT fills a rectangle using only the selected brush as the pattern, with no source bitmap",
+        "escape_codes": { "15": "MFCOMMENT, embedded comment payload", "20": "GETTECHNOLOGY, query device technology", "37": "POSTSCRIPT_DATA, passthrough PostScript data" },
+        "escape_layout": "META_ESCAPE carries an EscapeFunction uint16, a byte count and the function-specific data"
+      },
+      "viewer_relevance": "skip escape functions a renderer does not implement, but still honor the byte count so the record stream stays aligned",
+      "provenance": [
+        { "spec": "MS-WMF", "ref": "§2.3 Record Descriptions, META_BITBLT, META_PATBLT, META_ESCAPE" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "metafile.wmfEmfDrawingState.emfPolyRecordWidths",
+      "kind": "content-model",
+      "subject": ["EMR_POLYLINE", "EMR_POLYLINE16", "EMR_POLYGON", "EMR_POLYGON16", "EMR_POLYBEZIER", "EMR_POLYBEZIER16", "EMR_POLYBEZIERTO", "EMR_POLYBEZIERTO16", "EMR_POLYPOLYLINE", "EMR_POLYPOLYGON"],
+      "value": {
+        "bounds": "every poly record begins with a RectL Bounds in inclusive device-unit coordinates",
+        "wide_variants": "the unsuffixed records carry 32-bit PointL values with a uint32 Count",
+        "16bit_variants": "the *16 records carry 16-bit POINTS values; they have the same Bounds and Count layout but occupy about half the point payload",
+        "bezier_count": "a poly-bezier point count must be 3n+1 for n cubic segments, because the first point is the start of the curve",
+        "poly_polygon_layout": "EMR_POLYPOLYLINE and EMR_POLYPOLYGON carry NumberOfPolylines, then per-polyline counts, then the point array"
+      },
+      "viewer_relevance": "read the 16-bit or 32-bit point width from the record type, then validate the bezier count before indexing control points",
+      "provenance": [
+        { "spec": "MS-EMF", "ref": "§2.3 Record Descriptions, EMR_POLYLINE, EMR_POLYGON, EMR_POLYBEZIER, EMR_POLYBEZIERTO, EMR_POLYPOLYLINE, EMR_POLYPOLYGON" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "metafile.wmfEmfDrawingState.emfPathBracketAndRendering",
+      "kind": "behavior",
+      "subject": ["EMR_BEGINPATH", "EMR_ENDPATH", "EMR_CLOSEFIGURE", "EMR_ABORTPATH", "EMR_FLATTENPATH", "EMR_WIDENPATH", "EMR_STROKEPATH", "EMR_FILLPATH", "EMR_STROKEANDFILLPATH", "EMR_SELECTCLIPPATH"],
+      "value": {
+        "bracket": "EMR_BEGINPATH opens a path bracket and EMR_ENDPATH closes it; drawing records between them accumulate into the path instead of painting",
+        "figure_close": "EMR_CLOSEFIGURE closes the current subpath by joining its last point to its first",
+        "abort": "EMR_ABORTPATH discards the open bracket without painting it",
+        "transform_in_place": "EMR_FLATTENPATH replaces Bezier segments with line segments; EMR_WIDENPATH converts the path into the outline that the current pen would draw",
+        "render": "EMR_STROKEPATH strokes the path with the current pen, EMR_FILLPATH fills it with the current brush using the polyfill mode, and EMR_STROKEANDFILLPATH does both",
+        "clip": "EMR_SELECTCLIPPATH converts the path into a clip region and combines it using a RegionMode value"
+      },
+      "viewer_relevance": "keep path records separate from paint records during a bracket, and apply the polyfill mode when filling a path that has overlapping subpaths",
+      "provenance": [
+        { "spec": "MS-EMF", "ref": "§2.3.10 Path Bracket, EMR_BEGINPATH, EMR_ENDPATH, EMR_CLOSEFIGURE, EMR_ABORTPATH, EMR_FLATTENPATH, EMR_WIDENPATH, EMR_STROKEPATH, EMR_FILLPATH, EMR_STROKEANDFILLPATH, EMR_SELECTCLIPPATH" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "metafile.wmfEmfDrawingState.emfExtendedPensAndBrushes",
+      "kind": "value-space",
+      "subject": ["EMR_EXTCREATEPEN", "EMR_SETMITERLIMIT", "EMR_CREATEBRUSHINDIRECT", "EMR_CREATEMONOBRUSH", "EMR_CREATEDIBPATTERNBRUSHPT"],
+      "value": {
+        "pen_type": { "PS_GEOMETRIC": "0x00010000, width in world units and scaled by the world transform", "PS_COSMETIC": "0x00000000, width is one device pixel and is not scaled" },
+        "end_caps": { "PS_ENDCAP_ROUND": "0x0000", "PS_ENDCAP_SQUARE": "0x0100", "PS_ENDCAP_FLAT": "0x0200" },
+        "line_joins": { "PS_JOIN_ROUND": "0x0000", "PS_JOIN_BEVEL": "0x1000", "PS_JOIN_MITER": "0x2000" },
+        "miter_limit": "EMR_SETMITERLIMIT sets a floating-point limit on the miter length relative to the pen width; a miter join is replaced by a bevel when it would exceed the limit",
+        "custom_dash": "PS_USERSTYLE pens carry a StyleEntry array of dash and gap lengths in world units",
+        "brushes": "EMR_CREATEBRUSHINDIRECT uses LogBrush32; EMR_CREATEMONOBRUSH supplies a 1-bit bitmap where set bits take the text color and clear bits take the background color; EMR_CREATEDIBPATTERNBRUSHPT supplies a DIB tile with a usage value"
+      },
+      "viewer_relevance": "scale geometric pens with the world transform but keep cosmetic pens one device pixel wide, and apply the miter limit before drawing miter joins",
+      "provenance": [
+        { "spec": "MS-EMF", "ref": "§2.3 Record Descriptions, EMR_EXTCREATEPEN, EMR_SETMITERLIMIT, EMR_CREATEBRUSHINDIRECT, EMR_CREATEMONOBRUSH, EMR_CREATEDIBPATTERNBRUSHPT" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "metafile.wmfEmfDrawingState.emfArcsChordsPiesAndDirection",
+      "kind": "behavior",
+      "subject": ["EMR_ARC", "EMR_ARCTO", "EMR_CHORD", "EMR_PIE", "EMR_ANGLEARC", "EMR_SETARCDIRECTION"],
+      "value": {
+        "bounding_box": "EMR_ARC, EMR_CHORD and EMR_PIE carry the bounding rectangle of the full ellipse plus start and end points that are projected as rays from the center",
+        "default_direction": "AD_COUNTERCLOCKWISE (1) is the default sweep direction for arcs, chords and pies",
+        "clockwise": "AD_CLOCKWISE (2) reverses the sweep set by EMR_SETARCDIRECTION",
+        "arc_to": "EMR_ARCTO draws from the current position to the start point with a line, then the arc, and leaves the current position at the arc end",
+        "angle_arc": "EMR_ANGLEARC draws an arc around a center from a start angle in degrees over a sweep angle in degrees, starting from the current position"
+      },
+      "viewer_relevance": "project start and end points onto the ellipse as rays before computing the sweep, and reverse the direction only when the arc direction is clockwise",
+      "provenance": [
+        { "spec": "MS-EMF", "ref": "§2.3 Record Descriptions, EMR_ARC, EMR_ARCTO, EMR_CHORD, EMR_PIE, EMR_ANGLEARC, EMR_SETARCDIRECTION" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "metafile.wmfEmfDrawingState.emfRegionCombineAndScanlines",
+      "kind": "value-space",
+      "subject": ["EMR_EXTSELECTCLIPRGN", "EMR_INTERSECTCLIPRECT", "EMR_EXCLUDECLIPRECT", "EMR_OFFSETCLIPRGN", "EMR_FILLRGN", "EMR_FRAMERGN", "EMR_INVERTRGN", "EMR_PAINTRGN", "RGNDATAHEADER", "RECTL"],
+      "value": {
+        "region_mode": { "RGN_AND": 1, "RGN_OR": 2, "RGN_XOR": 3, "RGN_DIFF": 4, "RGN_COPY": 5 },
+        "clip_records": "EMR_EXTSELECTCLIPRGN combines a serialized region with the current clip using a RegionMode; EMR_OFFSETCLIPRGN translates the clip by a point",
+        "paint_records": "EMR_FILLRGN fills a region with a brush, EMR_FRAMERGN draws its outline with a brush and frame width and height, EMR_INVERTRGN inverts the device pixels, and EMR_PAINTRGN paints the region with the current brush",
+        "rgn_data_header": "RGNDATAHEADER contains Size, Type (RDH_RECTANGLES for scanline rectangles), Count, RgnSize and a Bounds RectL",
+        "scanlines": "the region body is an array of RECTL scanline rectangles with exclusive right and bottom edges"
+      },
+      "viewer_relevance": "rebuild the region from its scanline RECTL array and apply RegionMode to the current clip rather than replacing it",
+      "provenance": [
+        { "spec": "MS-EMF", "ref": "§2.3 Record Descriptions, EMR_EXTSELECTCLIPRGN, EMR_OFFSETCLIPRGN, EMR_FILLRGN, EMR_FRAMERGN, EMR_INVERTRGN, EMR_PAINTRGN, RGNDATAHEADER" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "metafile.wmfEmfDrawingState.emfGraphicsModeAndAdvancedText",
+      "kind": "mapping",
+      "subject": ["EMR_SETMAPMODE", "EMR_EXTCREATEFONTINDIRECTW", "EMR_EXTTEXTOUTW", "EMR_EXTTEXTOUTA", "EMR_SETGRAPHICSMODE"],
+      "value": {
+        "map_mode": "EMR_SETMAPMODE uses the same MM_* values as the WMF mapping modes",
+        "graphics_mode": { "GM_COMPATIBLE": 1, "GM_ADVANCED": 2 },
+        "compatible_mode": "GM_COMPATIBLE ignores the world transform records; the only text rotation is the font escapement",
+        "advanced_mode": "GM_ADVANCED applies the world transform to geometry and text, so glyphs rotate and shear with it",
+        "ext_create_font": "EMR_EXTCREATEFONTINDIRECTW carries an ELW payload of either LogFontExDv or LogFontPanose; face names are UTF-16LE within a fixed 32-code-unit field",
+        "ext_text_out": "EMR_EXTTEXTOUTW stores UTF-16LE characters, while EMR_EXTTEXTOUTA stores bytes interpreted through the font's charset"
+      },
+      "viewer_relevance": "only compose the world transform onto text when the graphics mode is advanced, and choose the W or A text record by its encoding rather than by the font",
+      "provenance": [
+        { "spec": "MS-EMF", "ref": "§2.3 Record Descriptions, EMR_SETMAPMODE, EMR_SETGRAPHICSMODE, EMR_EXTCREATEFONTINDIRECTW, EMR_EXTTEXTOUTW, EMR_EXTTEXTOUTA" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "metafile.wmfEmfDrawingState.emfGradientTransparentAndMaskBlits",
+      "kind": "behavior",
+      "subject": ["EMR_GRADIENTFILL", "EMR_TRANSPARENTBLT", "EMR_MASKBLT", "EMR_PLGBLT", "TRIVERTEX"],
+      "value": {
+        "gradient_modes": { "GRADIENT_FILL_RECT_H": 0, "GRADIENT_FILL_RECT_V": 1, "GRADIENT_FILL_TRIANGLE": 2 },
+        "trivertex": "each vertex carries x and y coordinates plus Red, Green, Blue and Alpha as 16-bit channels, where full intensity is 0xFF00",
+        "triangle_mode": "GRADIENT_FILL_TRIANGLE interpolates across the triangles named by GRADIENT_TRIANGLE index triples",
+        "transparent_blt": "EMR_TRANSPARENTBLT blits a bitmap and skips source pixels that equal the crTransparent ColorRef, which acts as a color key",
+        "mask_blt": "EMR_MASKBLT combines source and brush through a 1-bit mask; each mask bit selects one of the two halves of the ROP4 code",
+        "plg_blt": "EMR_PLGBLT maps a source rectangle onto a parallelogram given by three destination points: upper-left, upper-right and lower-left"
+      },
+      "viewer_relevance": "interpolate gradient channels in 16-bit space before reducing to 8-bit, and treat the transparent color key as exact-match only",
+      "provenance": [
+        { "spec": "MS-EMF", "ref": "§2.3 Record Descriptions, EMR_GRADIENTFILL, EMR_TRANSPARENTBLT, EMR_MASKBLT, EMR_PLGBLT" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "metafile.wmfEmfDrawingState.emfColorSpaceAndIcm",
+      "kind": "behavior",
+      "subject": ["EMR_CREATECOLORSPACE", "EMR_CREATECOLORSPACEW", "EMR_SETCOLORSPACE", "EMR_SETICMMODE", "EMR_SETICMPROFILEA", "EMR_SETICMPROFILEW"],
+      "value": {
+        "create": "EMR_CREATECOLORSPACE carries an ANSI LogColorSpace, and EMR_CREATECOLORSPACEW carries the same data with a UTF-16LE profile file name",
+        "select": "EMR_SETCOLORSPACE selects a previously created color space object by handle",
+        "icm_mode": { "ICM_OFF": 1, "ICM_ON": 2, "ICM_QUERY": 3 },
+        "profile_records": "EMR_SETICMPROFILEA and EMR_SETICMPROFILEW name an ICC profile file with a flag word, using ANSI or UTF-16LE strings"
+      },
+      "viewer_relevance": "when ICM is off, colors pass through unchanged; apply profile transforms only after the mode is ON and a profile is selected",
+      "provenance": [
+        { "spec": "MS-EMF", "ref": "§2.3 Record Descriptions, EMR_CREATECOLORSPACE, EMR_CREATECOLORSPACEW, EMR_SETCOLORSPACE, EMR_SETICMMODE, EMR_SETICMPROFILEA, EMR_SETICMPROFILEW" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "metafile.wmfEmfDrawingState.emfCommentsAndPrivateData",
+      "kind": "packaging",
+      "subject": ["EMR_COMMENT", "EMR_COMMENT_EMFPLUS", "EMR_COMMENT_PUBLIC", "EMR_COMMENT_GDIC", "EMR_COMMENT_BEGINGROUP", "EMR_COMMENT_ENDGROUP", "EMR_COMMENT_MULTIFORMATS"],
+      "value": {
+        "identifier_field": "EMR_COMMENT carries a DataSize and a 4-byte CommentIdentifier that selects how the payload is read",
+        "emfplus": "CommentIdentifier 0x2B464D45 (\"EMF+\") marks an embedded EMF+ record stream",
+        "gdic_public": "CommentIdentifier 0x43494447 (\"GDIC\") marks an EMR_COMMENT_PUBLIC record whose payload begins with a 4-byte PublicCommentIdentifier",
+        "public_groups": "PublicCommentIdentifier 0x00000002 (EMR_COMMENT_BEGINGROUP) opens a group and 0x00000003 (EMR_COMMENT_ENDGROUP) closes it; groups are structural markers and draw nothing",
+        "multiformats": "PublicCommentIdentifier 0x40000004 (EMR_COMMENT_MULTIFORMATS) carries alternate renditions such as embedded EPS or PDF with format descriptors, so a viewer may pick a format it can draw and otherwise falls back to GDI records"
+      },
+      "viewer_relevance": "unknown comment identifiers must be skipped by DataSize without affecting drawing state",
+      "provenance": [
+        { "spec": "MS-EMF", "ref": "§2.3 Record Descriptions, EMR_COMMENT, EMR_COMMENT_EMFPLUS, EMR_COMMENT_PUBLIC, EMR_COMMENT_BEGINGROUP, EMR_COMMENT_ENDGROUP, EMR_COMMENT_MULTIFORMATS" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "metafile.wmfEmfDrawingState.emfPaletteAndDibColors",
+      "kind": "value-space",
+      "subject": ["EMR_CREATEPALETTE", "EMR_RESIZEPALETTE", "EMR_SETPALETTEENTRIES", "DIBColors"],
+      "value": {
+        "palette_records": "EMR_CREATEPALETTE stores a LogPalette in an object slot, EMR_RESIZEPALETTE changes its entry count, and EMR_SETPALETTEENTRIES overwrites a run of entries starting at iStart",
+        "dib_colors": {
+          "DIB_RGB_COLORS": "the color table holds explicit RGBQUAD values",
+          "DIB_PAL_COLORS": "the color table is a list of 16-bit indices into the selected logical palette",
+          "DIB_PAL_INDICES": "the pixel values themselves are indices into the selected logical palette, with no separate color table"
+        }
+      },
+      "viewer_relevance": "resolve palette-based DIB colors against the palette in force when the bitmap is drawn, not when it was recorded",
+      "provenance": [
+        { "spec": "MS-EMF", "ref": "§2.3 Record Descriptions, EMR_CREATEPALETTE, EMR_RESIZEPALETTE, EMR_SETPALETTEENTRIES, DIBColors" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "metafile.wmfEmfDrawingState.viewerChecklist",
+      "kind": "invariant",
+      "subject": "viewer checklist for WMF and EMF drawing state",
+      "value": [
+        "apply every WMF and EMF state change in record order, and keep the background mode, poly-fill mode, R2 code and stretch-blt mode with the device context they belong to",
+        "scale geometric pens with the world transform only in GM_ADVANCED, and keep cosmetic pens at one device pixel",
+        "treat WMF rectangle and ellipse right and bottom edges, and EMF RECTL edges, as exclusive when computing painted pixels",
+        "accumulate path brackets separately from paint records and apply the poly-fill mode only when a path is filled",
+        "rebuild clip regions from scanline RECTL arrays and combine them with RegionMode instead of replacing the clip",
+        "skip unknown comment identifiers and escape functions by their byte count so the record stream stays aligned"
+      ],
+      "provenance": [
+        { "spec": "MS-WMF", "ref": "§2.3 Record Descriptions" },
+        { "spec": "MS-EMF", "ref": "§2.3 Record Descriptions" }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

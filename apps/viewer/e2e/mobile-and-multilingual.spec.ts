@@ -65,14 +65,14 @@ function isMobile(page: Page): boolean {
 }
 
 test.describe('landing sample library', () => {
-  test('lists 21 real documents in seven format groups and does not overflow horizontally', async ({ page }) => {
+  test('lists 24 real documents in four ecosystem groups and does not overflow horizontally', async ({ page }) => {
     await page.goto('/');
     const samples = page.locator('#odv-landing-browser');
-    await expect(samples.locator('ul > li button')).toHaveCount(21);
-    await expect(samples.getByRole('heading', { level: 3 })).toHaveCount(7);
+    await expect(samples.locator('ul > li button')).toHaveCount(24);
+    await expect(samples.getByRole('heading', { level: 3 })).toHaveCount(4);
     await expect(page.getByRole('searchbox')).toHaveCount(0);
-    for (const fmt of ['DOCX', 'ODT', 'PAGES', 'PDF', 'PPTX', 'ODP', 'KEY']) {
-      await expect(samples.getByRole('button', { name: new RegExp(`\\b${fmt}\\b`) })).toHaveCount(3);
+    for (const ext of ['docx', 'odt', 'pages', 'pdf', 'xps', 'pptx', 'odp', 'key']) {
+      await expect(samples.getByRole('button', { name: new RegExp(`\\.${ext}$`, 'i') })).toHaveCount(3);
     }
     await expectNoHorizontalPageOverflow(page);
     await expectNoSeriousAxeViolations(page, 'landing page');
@@ -591,10 +591,10 @@ test.describe('phone 390×844 landing, status and viewer', () => {
       await expect(page.locator('html')).toHaveAttribute('dir', code === 'ar' ? 'rtl' : 'ltr');
       await expect(page.getByTestId('language-selector')).toHaveValue(code);
       await page.keyboard.press('Escape');
-      // Format pills (DOCX, ODT, PAGES, PDF, PPTX, ODP, KEY) are language-invariant across all UI locales.
+      // Sample filenames (with .docx/.odt/.pages/.pdf/.xps/.pptx/.odp/.key extensions) are language-invariant across all UI locales.
       const samples = page.locator('#odv-landing-browser');
-      await expect(samples.locator('ul > li button')).toHaveCount(21);
-      await expect(samples.getByRole('button', { name: /\bDOCX\b/ })).toHaveCount(3);
+      await expect(samples.locator('ul > li button')).toHaveCount(24);
+      await expect(samples.getByRole('button', { name: /\.docx$/i })).toHaveCount(3);
       await expectNoHorizontalPageOverflow(page);
       await expectNoSeriousAxeViolations(page, `landing (${code}) at 390x844`);
     }

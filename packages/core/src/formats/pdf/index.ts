@@ -54,8 +54,11 @@ import {
   selectPdfCipher,
   type Matrix,
 } from './specHelpers.js';
+import type { PdfA11yOptions } from '@office-document-viewer/pdf-a11y';
 import { applyPdfA11yInference } from './a11yInference.js';
 import { findPdfHeader, openPdf, type PdfReader } from './xref.js';
+
+export type PdfA11yMode = 'auto' | 'always' | 'off';
 
 export interface PdfParseOptions extends ParseOptions {
   /**
@@ -65,6 +68,15 @@ export interface PdfParseOptions extends ParseOptions {
   readonly inspectEncrypted?: boolean;
   /** Optional pre-loaded `@office-document-viewer/wasm-crypto` instance for CMS signature verification. */
   readonly crypto?: object | undefined;
+  /**
+   * Controls PDF accessibility structure inference (`applyPdfA11yInference`).
+   * - `'auto'` (default): preserves current default inference behavior.
+   * - `'always'`: runs inference even on `/Marked true` PDFs.
+   * - `'off'`: skips `applyPdfA11yInference`.
+   */
+  readonly pdfA11y?: PdfA11yMode;
+  /** Optional pass-through options compatible with `applyPdfA11yInference` / `inferPdfAccessibility`. */
+  readonly pdfA11yOptions?: PdfA11yOptions | Readonly<Record<string, unknown>>;
 }
 
 const MAX_PAGES = 100_000;
@@ -512,16 +524,32 @@ function parsePdfInner(bytes: Uint8Array, options: PdfParseOptions): PdfDocument
   }
 
   const detector = new ScriptDetector();
-  const builtForA11y = built.map((b) => ({
-    spans: b.spans,
-    partial: b.partial,
-    roles: struct === undefined ? undefined : mergeRoles(struct.roles, b.node.num),
-  }));
   for (const b of built) {
     for (const s of b.spans) detector.add(s.span.text);
   }
-  const a11y = applyPdfA11yInference(tagged, builtForA11y);
-  const pages: PdfPage[] = a11y.pages;
+  const pdfA11yMode = options.pdfA11y ?? 'auto';
+  let pages: PdfPage[];
+  let a11yInference: PdfDocumentIR['a11yInference'];
+  if (pdfA11yMode === 'off') {
+    pages = built.map((b) => ({ ...b.partial, blocks: [] }));
+  } else {
+    const builtForA11y = built.map((b) => ({
+      spans: b.spans,
+      partial: b.partial,
+      roles: struct === undefined ? undefined : mergeRoles(struct.roles, b.node.num),
+    }));
+    const runA11y = applyPdfA11yInference as (
+      taggedArg: boolean | undefined,
+      builtArg: typeof builtForA11y,
+      a11yOpts?: PdfParseOptions['pdfA11yOptions'],
+    ) => ReturnType<typeof applyPdfA11yInference>;
+    const a11y =
+      options.pdfA11yOptions !== undefined
+        ? runA11y(tagged, builtForA11y, options.pdfA11yOptions)
+        : applyPdfA11yInference(tagged, builtForA11y);
+    pages = a11y.pages;
+    a11yInference = a11y.a11yInference;
+  }
 
   // Fonts.
   const embRegistry = getEmbeddedFontRegistryMeta(assets);
@@ -603,7 +631,11 @@ function parsePdfInner(bytes: Uint8Array, options: PdfParseOptions): PdfDocument
     ...(hasDynamicXfa ? { hasDynamicXfa: true } : {}),
     ...(pdfProfiles !== undefined ? { pdfProfiles } : {}),
   };
-  doc = { ...doc, pages: pagesWithMdp, a11yInference: a11y.a11yInference };
+  doc = {
+    ...doc,
+    pages: pagesWithMdp,
+    ...(a11yInference !== undefined ? { a11yInference } : {}),
+  };
   return finish(options, doc, diag);
 }
 

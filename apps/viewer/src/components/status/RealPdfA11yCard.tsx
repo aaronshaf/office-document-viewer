@@ -16,7 +16,6 @@ export function RealPdfA11yCard({
   const split = tagged + untagged;
   const pct = (n: number) => (split > 0 ? (n / split) * 100 : 0);
   const allParsed = corpus.inferredOk === corpus.totalPdfs;
-  const allPuaClean = corpus.inferredOk > 0 && corpus.puaCleanCount === corpus.inferredOk;
 
   return (
     <section
@@ -37,12 +36,7 @@ export function RealPdfA11yCard({
           </span>
           <span className={styles.factsHeaderSuites}>
             {' · '}
-            <span className={allPuaClean ? styles.toneGood : styles.toneWarn}>
-              {t('status.realPdf.puaClean', {
-                clean: fmt(corpus.puaCleanCount),
-                parsed: fmt(corpus.inferredOk),
-              })}
-            </span>
+            {t('status.realPdf.pagesTotal', { pages: fmt(corpus.totals.pages) })}
           </span>
         </div>
       </div>

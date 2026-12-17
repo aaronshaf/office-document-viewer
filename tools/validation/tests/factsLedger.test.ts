@@ -72,14 +72,22 @@ const WAVE26_FACT_SETS = [
   'dml-chart-2014-2017-extensions.json',
 ] as const;
 
+/** Fact sets added in upstream 816f377 / 90e1f77 / c45ffa9 (@ c45ffa9 sync): metafile drawing state + MS-OI29500. */
+const C45FFA9_FACT_SETS = [
+  'metafile-wmf-emf-drawing-state.json',
+  'metafile-emfplus-gdiplus-rendering.json',
+  'ms-oi29500-word-excel-extensions.json',
+  'ms-oi29500-office-metadata-signatures.json',
+] as const;
+
 describe('facts compliance ledger', () => {
   const report = verifyFactsLedger();
 
   it('verifies cleanly against the vendored snapshot', () => {
     expect(report.errors).toEqual([]);
     expect(report.ok).toBe(true);
-    expect(report.totalFactSets).toBe(161);
-    expect(report.totalFacts).toBe(2308);
+    expect(report.totalFactSets).toBe(165);
+    expect(report.totalFacts).toBe(2387);
     expect(report.errors).toHaveLength(0);
     expect(report.unmappedFactIds).toHaveLength(0);
     expect(report.staleFactIds).toHaveLength(0);
@@ -210,6 +218,24 @@ describe('facts compliance ledger', () => {
     expect(count).toBe(70);
   });
 
+  it('maps every fact added in upstream c45ffa9 (metafile + MS-OI29500) with explicit per-fact rows', () => {
+    const sets = loadVendoredFactSets();
+    let count = 0;
+    for (const set of C45FFA9_FACT_SETS) {
+      const ids = sets.get(set) ?? [];
+      expect(ids.length, `${set} is missing from the vendored snapshot`).toBeGreaterThan(0);
+      for (const id of ids) {
+        count++;
+        const spec = FACT_ID_OVERRIDES[id];
+        expect(spec, `${id} (${set}) has no explicit ledger row`).toBeDefined();
+        expect(spec?.implementationStatus, `${id} needs implemented | partial | unimplemented`).toMatch(
+          /^(implemented|partial|unimplemented)$/,
+        );
+      }
+    }
+    expect(count).toBe(69);
+  });
+
   it('maps every fact added in upstream b7adcfd (Wave 26B) with valid implementationStatus and zero unimplemented', () => {
     const sets = loadVendoredFactSets();
     let count = 0;
@@ -275,12 +301,12 @@ describe('facts compliance ledger', () => {
    * added without an explicit status, raises the count and fails here. Lower the ceiling only when a fact is promoted.
    */
   describe('implementation status ratchet', () => {
-    /** Post-Wave-19B count of facts whose resolved status is `unimplemented`. */
-    const CURRENT_UNIMPLEMENTED_CEILING = 37;
+    /** Post-c45ffa9 sync count of facts whose resolved status is `unimplemented`. */
+    const CURRENT_UNIMPLEMENTED_CEILING = 65;
 
-    it('computes byStatus across all 2,308 facts using FACT_ID_OVERRIDES with FACT_SET_COVERAGE defaults', () => {
+    it('computes byStatus across all 2,387 facts using FACT_ID_OVERRIDES with FACT_SET_COVERAGE defaults', () => {
       const report = verifyFactsLedger();
-      expect(report.totalFacts).toBe(2308);
+      expect(report.totalFacts).toBe(2387);
       const counts: Record<FactImplementationStatus, number> = { implemented: 0, partial: 0, unimplemented: 0 };
       for (const [set, ids] of loadVendoredFactSets()) {
         for (const id of ids) {
@@ -289,7 +315,7 @@ describe('facts compliance ledger', () => {
         }
       }
       expect(report.byStatus).toEqual(counts);
-      expect(report.byStatus.implemented + report.byStatus.partial + report.byStatus.unimplemented).toBe(2308);
+      expect(report.byStatus.implemented + report.byStatus.partial + report.byStatus.unimplemented).toBe(2387);
     });
 
     it('ratchets unimplemented facts to the post-Wave-19B ceiling', () => {

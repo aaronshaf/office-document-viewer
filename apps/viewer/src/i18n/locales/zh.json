@@ -46,7 +46,8 @@
       "pdf": "PDF 文档",
       "pptx": "PowerPoint 演示文稿",
       "odp": "OpenDocument 幻灯片",
-      "key": "Apple Keynote 演示文稿"
+      "key": "Apple Keynote 演示文稿",
+      "xps": "OpenXPS 与 XPS 文档"
     },
     "samples": {
       "ucl": {
@@ -133,6 +134,12 @@
         "title": "Docker Compose 讲座",
         "desc": "6页软件工程演示文稿 · 图表、服务表格"
       }
+    },
+    "families": {
+      "microsoft": "Microsoft Office",
+      "apple": "Apple iWork",
+      "opendocument": "OpenDocument",
+      "fixed": "PDF 与 OpenXPS"
     }
   },
   "password": {
@@ -791,7 +798,8 @@
       "factsImplemented": "查看器完全实现并对照规范验证的事实。",
       "factsPartial": "仅处理常见情形的事实；仍缺少部分规范行为。",
       "factsUnimplemented": "已从规范中记录、但查看器尚未处理的事实。",
-      "factsSuites": "具名的一致性向量分组；每行显示通过数量。"
+      "factsSuites": "具名的一致性向量分组；每行显示通过数量。",
+      "structureF1": "结构 F1：标题 F1、表格 GriTS F1 与脚注 F1 的平均值。"
     },
     "wasm": {
       "title": "无服务器 WASM 模块预算",
@@ -847,8 +855,12 @@
       "textRetention": "文本保留率",
       "taggedUntagged": "已标记 / 未标记",
       "headingsTables": "标题与表格",
-      "listsFootnotes": "列表与脚注"
-    }
+      "listsFootnotes": "列表与脚注",
+      "pagesTotal": "{{pages}} 页"
+    },
+    "readingOrderSub": "Kendall τ · 段落与分栏阅读顺序",
+    "structureF1": "结构 F1",
+    "structureF1Sub": "标题 · 表格 · 脚注均值"
   },
   "compare": {
     "title": "比较稿件",

@@ -7,8 +7,8 @@ import {
 
 import type { OdvTheme } from './css.js';
 import { type ArchivalHtmlOptions, exportSelfContainedHtml } from './exportHtml.js';
-import type { OutlineItem, RenderMode, RenderOptions } from './html/context.js';
-import { mountDocument, type RenderHandle } from './index.js';
+import type { OutlineItem, RenderMode } from './html/context.js';
+import { mountDocument, type MountDocumentOptions, type RenderHandle } from './index.js';
 
 const BaseElement = (typeof HTMLElement !== 'undefined' ? HTMLElement : class {}) as typeof HTMLElement;
 
@@ -50,29 +50,61 @@ function parseTheme(value: string | null): OdvTheme {
   return 'light';
 }
 
-function applyRootDisplay(theme: OdvTheme, dyslexia: boolean): void {
-  if (typeof document === 'undefined') {
+interface DataAttrTarget {
+  setAttribute?: (name: string, value: string) => void;
+  removeAttribute?: (name: string) => void;
+  querySelector?: (selector: string) => unknown;
+}
+
+/**
+ * Writes `data-*` on the custom element and its shadow `.odv-wc-host` / `.odv-root`.
+ * Never touches `document.documentElement` — that leaked theme state onto the host page.
+ */
+function writeDataAttr(node: unknown, name: string, value: string | null): void {
+  if (node === null || typeof node !== 'object') {
     return;
   }
-  const root = document.documentElement;
-  if (theme === 'dark' || theme === 'high-contrast-dark') {
-    root.dataset.theme = 'dark';
-  } else {
-    root.dataset.theme = 'light';
+  const el = node as DataAttrTarget;
+  if (value === null) {
+    if (typeof el.removeAttribute === 'function') {
+      el.removeAttribute(name);
+    }
+    return;
   }
-  if (theme === 'high-contrast' || theme === 'high-contrast-light' || theme === 'high-contrast-dark') {
-    root.dataset.contrast = 'high';
-  } else {
-    delete root.dataset.contrast;
+  if (typeof el.setAttribute === 'function') {
+    el.setAttribute(name, value);
   }
-  if (dyslexia) {
-    root.dataset.dyslexia = 'true';
-  } else {
-    delete root.dataset.dyslexia;
+}
+
+function applyRootDisplay(element: DataAttrTarget, theme: OdvTheme, dyslexia: boolean): void {
+  const themeValue = theme === 'dark' || theme === 'high-contrast-dark' ? 'dark' : 'light';
+  const contrastValue =
+    theme === 'high-contrast' || theme === 'high-contrast-light' || theme === 'high-contrast-dark'
+      ? 'high'
+      : null;
+  const dyslexiaValue = dyslexia ? 'true' : null;
+  const targets: unknown[] = [element];
+  const shadow = (element as { shadowRoot?: DataAttrTarget | null }).shadowRoot;
+  if (shadow !== null && shadow !== undefined && typeof shadow.querySelector === 'function') {
+    const host = shadow.querySelector('.odv-wc-host');
+    const root = shadow.querySelector('.odv-root');
+    if (host !== null && host !== undefined) {
+      targets.push(host);
+    }
+    if (root !== null && root !== undefined && root !== host) {
+      targets.push(root);
+    }
+  }
+  for (const target of targets) {
+    writeDataAttr(target, 'data-theme', themeValue);
+    writeDataAttr(target, 'data-contrast', contrastValue);
+    writeDataAttr(target, 'data-dyslexia', dyslexiaValue);
   }
 }
 
 /**
+ * @deprecated Use @office-document-viewer/element instead.
+ *
  * Embeddable viewer for `.docx`, `.odt`, `.pptx`, `.odp`, `.pdf`, `.oxps`, and `.xps` bytes or URLs.
  *
  * **Attributes:** `src`, `mode` (`reflow` | `page-sheet` | `paginated`), `theme`, `show-markup`,
@@ -232,21 +264,23 @@ export class OfficeDocumentViewerElement extends BaseElement {
     }
   }
 
-  private buildRenderOptions(): RenderOptions {
+  private buildRenderOptions(): MountDocumentOptions {
     const theme = parseTheme(this.getAttribute('theme'));
     const revisionMode = parseRevisionMode(this.getAttribute('revision-mode'));
+    const dyslexia = isTruthyAttr(this.getAttribute('dyslexia'));
     return {
       mode: parseMode(this.getAttribute('mode')),
       theme,
       showMarkup: isTruthyAttr(this.getAttribute('show-markup')),
       ...(revisionMode !== undefined ? { revisionMode } : {}),
+      ...(dyslexia ? { dyslexia: true } : {}),
     };
   }
 
   private syncDisplayAndMaybeRemount(): void {
     const theme = parseTheme(this.getAttribute('theme'));
     const dyslexia = isTruthyAttr(this.getAttribute('dyslexia'));
-    applyRootDisplay(theme, dyslexia);
+    applyRootDisplay(this, theme, dyslexia);
     if (this.doc !== null) {
       this.loadDocument(this.doc);
     }
@@ -295,7 +329,11 @@ export class OfficeDocumentViewerElement extends BaseElement {
   }
 }
 
-/** Define the `<office-document-viewer>` custom element (idempotent). */
+/**
+ * @deprecated Use @office-document-viewer/element instead.
+ *
+ * Define the `<office-document-viewer>` custom element (idempotent).
+ */
 export function registerOfficeDocumentViewer(tagName = 'office-document-viewer'): void {
   if (typeof customElements === 'undefined') {
     return;

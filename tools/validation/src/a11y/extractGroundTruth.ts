@@ -309,6 +309,15 @@ function templatesFromSet(set: HeaderFooterSet | undefined, out: RegExp[]): void
     const source = blocksText(blocks, { template: true });
     const re = compileTemplateSource(source);
     if (re !== undefined) out.push(re);
+    // Multi-paragraph headers/footers render on separate PDF lines; emit per-block templates too.
+    if (blocks.length > 1) {
+      for (const block of blocks) {
+        const lineSource = blocksText([block], { template: true });
+        if (normalizeA11yText(lineSource).length < 4) continue;
+        const lineRe = compileTemplateSource(lineSource);
+        if (lineRe !== undefined) out.push(lineRe);
+      }
+    }
   }
 }
 

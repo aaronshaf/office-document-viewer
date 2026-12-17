@@ -437,6 +437,104 @@ describe('tables.ts — Two-Tier Low-False-Positive Table Reconstruction', () =>
       ['החשבוים', 'מלך'],
     ]);
   });
+
+  it('rejoins a token cut by a narrow column and keeps a space between wrapped words', () => {
+    const ruleH = (y: number) => ({ kind: 'h-line' as const, bbox: { x0: 40, y0: y, x1: 280, y1: y }, strokeWidthPt: 0.6 });
+    const ruleV = (x: number) => ({ kind: 'v-line' as const, bbox: { x0: x, y0: 100, x1: x, y1: 240 }, strokeWidthPt: 0.6 });
+    const page = makePage({
+      graphics: [100, 164, 240].map(ruleH).concat([40, 58, 140, 176, 280].map(ruleV)),
+      spans: [
+        span('y', 'Y', 44, 112, { fontSizePt: 11, widthPt: 8 }),
+        span('e', 'e', 44, 126, { fontSizePt: 11, widthPt: 7 }),
+        span('a', 'a', 44, 140, { fontSizePt: 11, widthPt: 7 }),
+        span('r', 'r', 44, 154, { fontSizePt: 11, widthPt: 6 }),
+        span('time', 'Time', 66, 124, { fontSizePt: 11, widthPt: 28 }),
+        span('point', 'Point', 66, 140, { fontSizePt: 11, widthPt: 32 }),
+        span('bact', 'Bact', 146, 112, { fontSizePt: 11, widthPt: 22 }),
+        span('erivo', 'erivo', 146, 126, { fontSizePt: 11, widthPt: 26 }),
+        span('res', 'res', 146, 140, { fontSizePt: 11, widthPt: 16 }),
+        span('solar', 'Solarization + ', 184, 178, { fontSizePt: 11, widthPt: 84 }),
+        span('chick', 'Chicken', 184, 194, { fontSizePt: 11, widthPt: 46 }),
+        span('y2', '2', 44, 178, { fontSizePt: 11, widthPt: 7 }),
+        span('y0', '0', 44, 192, { fontSizePt: 11, widthPt: 7 }),
+        span('y02', '2', 44, 206, { fontSizePt: 11, widthPt: 7 }),
+        span('y1', '1', 44, 220, { fontSizePt: 11, widthPt: 7 }),
+        span('ok', 'Start', 66, 192, { fontSizePt: 11, widthPt: 28 }),
+      ],
+    });
+    const { tables } = detectTablesOnPage(page, 11);
+    expect(tables).toHaveLength(1);
+    const rows = tables[0]!.rows.map((row) => row.cells.map((cell) => cell.text));
+    expect(rows[0]).toEqual(['Year', 'Time Point', 'Bacterivores', '']);
+    expect(rows[1]?.[0]).toBe('2021');
+    expect(rows[1]?.[1]).toBe('Start');
+    expect(rows[1]?.[3]).toBe('Solarization + Chicken');
+  });
+
+  it('reads body rows from white filled cell tiles when the strokes stop under the header', () => {
+    const cell = (x0: number, y0: number, x1: number, y1: number) =>
+      ({ kind: 'rect' as const, bbox: { x0, y0, x1, y1 }, filled: true as const });
+    const xs = [40, 120, 220, 340];
+    const ys = [100, 132, 164, 196];
+    const graphics = [];
+    for (let r = 0; r < 3; r++) {
+      for (let c = 0; c < 3; c++) {
+        graphics.push(cell(xs[c]!, ys[r]!, xs[c + 1]!, ys[r + 1]!));
+      }
+    }
+    const page = makePage({
+      graphics,
+      spans: [
+        span('h0', 'Item', 48, 118, { bold: true, widthPt: 28 }),
+        span('h1', 'Frequency', 130, 118, { bold: true, widthPt: 55 }),
+        span('h2', 'Percent', 230, 118, { bold: true, widthPt: 42 }),
+        span('a0', 'Male', 48, 150, { widthPt: 28 }),
+        span('a1', '58', 130, 150, { widthPt: 14 }),
+        span('a2', '72.5', 230, 150, { widthPt: 24 }),
+        span('b0', 'Female', 48, 182, { widthPt: 36 }),
+        span('b1', '22', 130, 182, { widthPt: 14 }),
+        span('b2', '27.5', 230, 182, { widthPt: 24 }),
+      ],
+    });
+    const { tables } = detectTablesOnPage(page, 11);
+    expect(tables).toHaveLength(1);
+    expect(tables[0]!.provenance.rule).toBe('vector-grid-table');
+    expect(tables[0]!.rows.map((row) => row.cells.map((c) => c.text))).toEqual([
+      ['Item', 'Frequency', 'Percent'],
+      ['Male', '58', '72.5'],
+      ['Female', '22', '27.5'],
+    ]);
+  });
+
+  it('aligns a short token that sits a few points left of its column label', () => {
+    const page = makePage({
+      spans: [
+        span('d', 'Strongly disagree', 50, 100, { widthPt: 90 }),
+        span('a', 'Strongly agree', 360, 100, { widthPt: 80 }),
+        span('c0', 'Check Box', 70, 122, { widthPt: 52 }),
+        span('c1', 'Check Box', 150, 122, { widthPt: 52 }),
+        span('c2', 'Check Box', 230, 122, { widthPt: 52 }),
+        span('c3', 'Check Box', 310, 122, { widthPt: 52 }),
+        span('c4', 'Check Box', 390, 122, { widthPt: 52 }),
+        span('n0', '1', 62, 144, { widthPt: 8 }),
+        span('n1', '2', 142, 144, { widthPt: 8 }),
+        span('n2', '3', 222, 144, { widthPt: 8 }),
+        span('n3', '4', 302, 144, { widthPt: 8 }),
+        span('n4', '5', 382, 144, { widthPt: 8 }),
+      ],
+    });
+    const { tables } = detectTablesOnPage(page, 11);
+    expect(tables).toHaveLength(1);
+    expect(tables[0]!.rows).toHaveLength(3);
+    expect(tables[0]!.rows[1]!.cells.map((cell) => cell.text)).toEqual([
+      'Check Box',
+      'Check Box',
+      'Check Box',
+      'Check Box',
+      'Check Box',
+    ]);
+    expect(tables[0]!.rows[2]!.cells.map((cell) => cell.text)).toEqual(['1', '2', '3', '4', '5']);
+  });
 });
 
 describe('widgets.ts — Phrase-Assembled, Ruling-Bounded, 1-to-1 Spatial Labeler', () => {

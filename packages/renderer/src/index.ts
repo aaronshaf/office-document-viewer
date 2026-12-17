@@ -7,7 +7,13 @@ import {
 
 import { AssetRegistry } from './assets.js';
 import { getBaseStylesheet } from './css.js';
-import { loadEmbeddedFontsWithReady } from './fonts.js';
+import { loadEmbeddedFontsWithReady, type HostFontStackOverride } from './fonts.js';
+import {
+  HostFontManager,
+  type FontResolutionReport,
+  type HostFontUsage,
+  type OdvFontConfig,
+} from './hostFonts.js';
 import { attachPdfSelectionStabilizer } from './pdfSelectionStability.js';
 import {
   type OutlineItem,
@@ -56,7 +62,37 @@ export type {
   FontLoadWithReady,
   FontPlanEntry,
   FontPlanSource,
+  HostFontStackOverride,
 } from './fonts.js';
+export {
+  DEFAULT_FETCH_TIMEOUT_MS,
+  DEFAULT_FIRST_PAINT_TIMEOUT_MS,
+  HostFontManager,
+  detectFontMagic,
+  extractTtcFaceAsSfnt,
+  normalizeHostFamilies,
+  parseFontManifest,
+  redactFontUrl,
+  scopedHostFamilyName,
+  unicodeRangeMatchesCodepoints,
+} from './hostFonts.js';
+export type {
+  FontFetchContext,
+  FontManifest,
+  FontResolutionEntry,
+  FontResolutionReport,
+  FontResolveRequest,
+  FontResolveResult,
+  HostFontDisplay,
+  HostFontFaceDescriptor,
+  HostFontFamily,
+  HostFontFormat,
+  HostFontStyle,
+  HostFontUsage,
+  HostFontWeight,
+  OdvFontConfig,
+  ResolvedFontTier,
+} from './hostFonts.js';
 export {
   type OutlineItem,
   type RenderHtmlResult,
@@ -68,6 +104,14 @@ export {
 export interface RenderHandle {
   readonly outline: readonly OutlineItem[];
   dispose(): void;
+}
+
+export interface MountDocumentOptions extends RenderOptions {
+  readonly hostFonts?: OdvFontConfig;
+  readonly onFontsResolved?: (report: FontResolutionReport) => void;
+  readonly injectStyles?: 'auto' | 'none';
+  readonly dyslexia?: boolean;
+  readonly hostFontUsage?: readonly HostFontUsage[];
 }
 
 /** Pages beyond this count are shelled immediately and hydrated in idle/rAF chunks. */
@@ -309,6 +353,7 @@ function attachPdfFormHandlers(container: HTMLElement): () => void {
     container.dispatchEvent(
       new CustomEvent('odv-form-change', {
         bubbles: true,
+        composed: true,
         detail: {
           key,
           fieldName: el.dataset.fieldName,
@@ -635,7 +680,7 @@ function scheduleDeferredHydration(
 export function mountDocument(
   container: HTMLElement,
   doc: OfficeDocumentIR,
-  options: RenderOptions = {},
+  options: MountDocumentOptions = {},
 ): RenderHandle {
   const registry = new AssetRegistry();
   const docId = createDocumentId();
@@ -644,7 +689,18 @@ export function mountDocument(
   const mode = options.mode ?? 'reflow';
   const theme = options.theme ?? (options.highContrast ? 'high-contrast' : 'light');
 
-  ensureBaseStylesInjected(theme);
+  if (shouldInjectBaseStyles(container, options)) {
+    ensureBaseStylesInjected(theme);
+  }
+
+  const ownerDocument =
+    container.ownerDocument ?? (typeof document !== 'undefined' ? document : undefined);
+  const hostFontManager =
+    options.hostFonts !== undefined
+      ? new HostFontManager(options.hostFonts, {
+          ...(ownerDocument !== undefined ? { ownerDocument } : {}),
+        })
+      : undefined;
 
   const needsAutoPagination =
     mode === 'paginated' && doc.kind === 'flow' && options.paginated === undefined;
@@ -653,16 +709,26 @@ export function mountDocument(
     container.setAttribute('data-format', doc.format);
     container.setAttribute('data-mode', mode);
     container.setAttribute('data-theme', theme);
+    if (options.dyslexia === true) {
+      container.setAttribute('data-dyslexia', 'true');
+    }
   }
 
   const paginated = options.paginated ?? (needsAutoPagination ? paginateForMount(doc, options.measureMode) : undefined);
 
-  const renderOpts: RenderOptions = {
+  const renderOpts: RenderOptions & {
+    readonly dyslexia?: boolean;
+    readonly hostFontStack?: (family: string) => HostFontStackOverride | undefined;
+  } = {
     ...options,
     mode,
     theme,
     assetUrls,
     ...(paginated !== undefined ? { paginated } : {}),
+    ...(options.dyslexia === true ? { dyslexia: true } : {}),
+    ...(hostFontManager !== undefined
+      ? { hostFontStack: (family: string) => hostFontManager.stackOverrideFor(family) }
+      : {}),
   };
 
   const { html, outline } = renderDocumentToHtml(doc, renderOpts);
@@ -681,6 +747,17 @@ export function mountDocument(
     () => disposed,
   );
   const fontHandle = loadEmbeddedFontsWithReady(doc);
+
+  if (hostFontManager !== undefined) {
+    const usage: readonly HostFontUsage[] =
+      options.hostFontUsage ?? doc.fonts.map((font) => ({ family: font.name }));
+    void hostFontManager.loadForUsage(usage).then((report) => {
+      if (disposed) {
+        return;
+      }
+      options.onFontsResolved?.(report);
+    });
+  }
 
   const shouldFitPdfWidths = doc.kind === 'pdf' && mode !== 'reflow';
   let detachPdfSelection: (() => void) | undefined;
@@ -725,6 +802,7 @@ export function mountDocument(
       detachPdfSelection?.();
       detachPdfForms?.();
       fontHandle.cleanup();
+      hostFontManager?.dispose();
       registry.releaseDocument(docId);
       container.replaceChildren();
       container.classList.remove('odv-root', modeRootClass(mode));
@@ -732,9 +810,24 @@ export function mountDocument(
         container.removeAttribute('data-format');
         container.removeAttribute('data-mode');
         container.removeAttribute('data-theme');
+        container.removeAttribute('data-dyslexia');
       }
     },
   };
+}
+
+function isShadowMount(container: HTMLElement): boolean {
+  if (typeof ShadowRoot === 'undefined' || typeof container.getRootNode !== 'function') {
+    return false;
+  }
+  return container.getRootNode() instanceof ShadowRoot;
+}
+
+function shouldInjectBaseStyles(container: HTMLElement, options: MountDocumentOptions): boolean {
+  if (options.injectStyles === 'none') {
+    return false;
+  }
+  return !isShadowMount(container);
 }
 
 function ensureBaseStylesInjected(theme: Parameters<typeof getBaseStylesheet>[0]): void {

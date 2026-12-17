@@ -1,45 +1,44 @@
+function dx(...suffixes: string[]): string {
+  const roots = [
+    `:root[data-dyslexia='true'] .odv-root`,
+    `:host([data-dyslexia='true']) .odv-root`,
+    `.odv-root[data-dyslexia='true']`,
+  ];
+  if (suffixes.length === 0) {
+    return roots.join(',\n');
+  }
+  return suffixes.flatMap((suffix) => roots.map((root) => `${root}${suffix}`)).join(',\n');
+}
+
 export const DYSLEXIA_RULES = `
-:root[data-dyslexia='true'] .odv-root,
-:root[data-dyslexia='true'] .odv-root .odv-paragraph,
-:root[data-dyslexia='true'] .odv-root .odv-paragraph span,
-:root[data-dyslexia='true'] .odv-root .odv-paragraph a,
-:root[data-dyslexia='true'] .odv-root .odv-list,
-:root[data-dyslexia='true'] .odv-root .odv-table td,
-:root[data-dyslexia='true'] .odv-root .odv-table th {
+${dx('', ' .odv-paragraph', ' .odv-paragraph span', ' .odv-paragraph a', ' .odv-list', ' .odv-table td', ' .odv-table th')} {
   font-family: 'OpenDyslexic', 'Lexend', 'Verdana', sans-serif !important;
   letter-spacing: 0.05em !important;
   word-spacing: 0.16em !important;
 }
 
-:root[data-dyslexia='true'] .odv-root .odv-paragraph,
-:root[data-dyslexia='true'] .odv-root .odv-list li {
+${dx(' .odv-paragraph', ' .odv-list li')} {
   line-height: 1.8 !important;
   text-align: left !important;
 }
 
-:root[data-dyslexia='true'] .odv-root .odv-paragraph {
+${dx(' .odv-paragraph')} {
   margin-bottom: 0.85em !important;
 }
 
-:root[data-dyslexia='true'] .odv-root .odv-math,
-:root[data-dyslexia='true'] .odv-root .odv-math *,
-:root[data-dyslexia='true'] .odv-root math,
-:root[data-dyslexia='true'] .odv-root math *,
-:root[data-dyslexia='true'] .odv-root code,
-:root[data-dyslexia='true'] .odv-root pre {
+${dx(' .odv-math', ' .odv-math *', ' math', ' math *', ' code', ' pre')} {
   font-family: revert !important;
   letter-spacing: normal !important;
   word-spacing: normal !important;
 }
 
-:root[data-dyslexia='true']:not([data-theme='dark']):not([data-contrast='high']) .odv-root {
+:root[data-dyslexia='true']:not([data-theme='dark']):not([data-contrast='high']) .odv-root,
+:host([data-dyslexia='true']:not([data-theme='dark']):not([data-contrast='high'])) .odv-root,
+.odv-root[data-dyslexia='true']:not([data-theme='dark']):not([data-contrast='high']) {
   --odv-page-bg: #faf4e6;
 }
 
-:root[data-dyslexia='true'] .odv-root .odv-pdf-span,
-:root[data-dyslexia='true'] .odv-root .odv-pdf-reflow-page,
-.odv-root[data-dyslexia='true'] .odv-pdf-span,
-.odv-root[data-dyslexia='true'] .odv-pdf-reflow-page {
+${dx(' .odv-pdf-span', ' .odv-pdf-reflow-page')} {
   font-family: 'OpenDyslexic', 'Lexend', 'Verdana', sans-serif !important;
   letter-spacing: 0.05em !important;
   word-spacing: 0.16em !important;

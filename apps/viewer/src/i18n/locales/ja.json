@@ -46,7 +46,8 @@
       "pdf": "PDF 文書",
       "pptx": "PowerPoint プレゼン",
       "odp": "OpenDocument スライド",
-      "key": "Apple Keynote プレゼンテーション"
+      "key": "Apple Keynote プレゼンテーション",
+      "xps": "OpenXPS・XPS 文書"
     },
     "samples": {
       "ucl": {
@@ -133,6 +134,12 @@
         "title": "Docker Compose 講義",
         "desc": "6スライドのソフトウェア工学プレゼンテーション · 図、サービス表"
       }
+    },
+    "families": {
+      "microsoft": "Microsoft Office",
+      "apple": "Apple iWork",
+      "opendocument": "OpenDocument",
+      "fixed": "PDF・OpenXPS"
     }
   },
   "password": {
@@ -791,7 +798,8 @@
       "factsImplemented": "ビューアーが完全に実装し、仕様に照らして検証しているファクト。",
       "factsPartial": "一般的なケースのみ対応しているファクト。仕様の一部の動作はまだ未対応です。",
       "factsUnimplemented": "仕様から記録されたが、ビューアーがまだ対応していないファクト。",
-      "factsSuites": "適合性ベクターの名前付きグループ。各行に合格数を示します。"
+      "factsSuites": "適合性ベクターの名前付きグループ。各行に合格数を示します。",
+      "structureF1": "構造 F1：見出し F1・表 GriTS F1・脚注 F1 の平均値。"
     },
     "wasm": {
       "title": "サーバーレス WASM アイランド予算",
@@ -847,8 +855,12 @@
       "textRetention": "テキスト保持率",
       "taggedUntagged": "タグ付き / タグなし",
       "headingsTables": "見出しと表",
-      "listsFootnotes": "リストと脚注"
-    }
+      "listsFootnotes": "リストと脚注",
+      "pagesTotal": "{{pages}} ページ"
+    },
+    "readingOrderSub": "Kendall τ · 段落・段組の読み上げ順序",
+    "structureF1": "構造 F1",
+    "structureF1Sub": "見出し・表・脚注の平均"
   },
   "compare": {
     "title": "原稿を比較",

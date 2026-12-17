@@ -370,6 +370,15 @@ const BARE_MARKER_RE = /^(?:[•●▪◦‣–—\-・]|\d{1,3}[.)]|\([a-z0-9]{
 const TRAILING_PAGE_NUM_RE = /^(?:\d{1,4}|[ivxlcdm]{1,6})$/i;
 const DOT_LEADER_FRAGMENT_RE = /^\.{2,}\s*\d{0,4}$/;
 const DOT_LEADER_TAIL_RE = /(?:\.\s*){3,}\d*\s*$/;
+const MARGIN_LINE_NUM_MAX_WIDTH_PT = 32;
+const PURE_INTEGER_TOKEN_RE = /^\d+$/;
+
+/** Narrow left-margin integers (code line numbers) are not a text column. */
+function isMarginLineNumberItem(it: Item): boolean {
+  const t = it.text.trim();
+  if (!PURE_INTEGER_TOKEN_RE.test(t)) return false;
+  return it.x1 - it.x0 < MARGIN_LINE_NUM_MAX_WIDTH_PT;
+}
 
 function gutterThreshold(a: Item, b: Item): number {
   let size = Math.max(a.size, b.size);
@@ -412,6 +421,9 @@ function splitRowSegments(row: Row): Item[][] {
       // A lone bullet / number marker belongs to the text that follows it, even across a hanging indent.
       const segText = current.map((i) => i.text).join('').trim();
       if (BARE_MARKER_RE.test(segText) && gap < Math.min(72, 6 * it.size)) split = false;
+    }
+    if (split && isMarginLineNumberItem(prev) && gap < Math.min(80, 8 * Math.max(prev.size, it.size))) {
+      split = false;
     }
     if (split) {
       segments.push(current);
@@ -634,6 +646,40 @@ function buildRotatedLines(items: readonly Item[]): VisualLine[] {
 const MIN_GUTTER_PT = 10;
 const MAX_DEPTH = 6;
 
+function sideIsMarginLineNumberStrip(items: readonly Item[]): boolean {
+  if (items.length === 0) return false;
+  if (!items.every((it) => PURE_INTEGER_TOKEN_RE.test(it.text.trim()))) return false;
+  const x0 = Math.min(...items.map((i) => i.x0));
+  const x1 = Math.max(...items.map((i) => i.x1));
+  return x1 - x0 < MARGIN_LINE_NUM_MAX_WIDTH_PT;
+}
+
+/** Prose-sized span on one side of a gutter (not a line number or lone list marker). */
+function itemIsSubstantiveColumnContent(it: Item, bandWidth: number): boolean {
+  if (isMarginLineNumberItem(it)) return false;
+  const t = it.text.trim();
+  if (BARE_MARKER_RE.test(t)) return false;
+  const w = it.x1 - it.x0;
+  return t.replace(/\s+/g, '').length >= 6 || w >= Math.max(36, 0.12 * bandWidth);
+}
+
+/**
+ * Rows where both sides of `mid` carry real column body, not margin stubs or
+ * empty whitespace beside short left-aligned lines.
+ */
+function parallelSubstantiveRowCount(rows: readonly Row[], mid: number, bandWidth: number): number {
+  let n = 0;
+  for (const r of rows) {
+    const left = r.items.filter((it) => (it.x0 + it.x1) / 2 < mid);
+    const right = r.items.filter((it) => (it.x0 + it.x1) / 2 >= mid);
+    if (sideIsMarginLineNumberStrip(left)) continue;
+    const leftSub = left.some((it) => itemIsSubstantiveColumnContent(it, bandWidth));
+    const rightSub = right.some((it) => itemIsSubstantiveColumnContent(it, bandWidth));
+    if (leftSub && rightSub) n++;
+  }
+  return n;
+}
+
 interface Core {
   readonly a: number;
   readonly b: number;
@@ -829,7 +875,11 @@ function tryCore(rows: readonly Row[], core: Core, ctx: CutContext, W: number): 
       if (hasL) leftRows.push(r);
       if (hasR) rightRows.push(r);
     }
-    let ok = leftRows.length >= 3 && rightRows.length >= 3;
+    if (sideIsMarginLineNumberStrip(left)) {
+      out.push({ kind: 'span', items: all });
+      continue;
+    }
+    let ok = parallelSubstantiveRowCount(b.rows, mid, W) >= 3;
     if (ok) {
       const lMin = leftRows[0]?.y ?? 0;
       const lMax = leftRows[leftRows.length - 1]?.y ?? 0;
@@ -840,9 +890,15 @@ function tryCore(rows: readonly Row[], core: Core, ctx: CutContext, W: number): 
       ok = shorter > 0 && overlap >= 0.5 * shorter;
     }
     if (ok) {
-      const lw = Math.max(...left.map((i) => i.x1)) - Math.min(...left.map((i) => i.x0));
-      const rw = Math.max(...right.map((i) => i.x1)) - Math.min(...right.map((i) => i.x0));
-      ok = Math.min(lw, rw) >= 0.15 * W;
+      const leftBody = left.filter((i) => itemIsSubstantiveColumnContent(i, W));
+      const rightBody = right.filter((i) => itemIsSubstantiveColumnContent(i, W));
+      if (leftBody.length === 0 || rightBody.length === 0) {
+        ok = false;
+      } else {
+        const lw = Math.max(...leftBody.map((i) => i.x1)) - Math.min(...leftBody.map((i) => i.x0));
+        const rw = Math.max(...rightBody.map((i) => i.x1)) - Math.min(...rightBody.map((i) => i.x0));
+        ok = Math.min(lw, rw) >= 0.15 * W;
+      }
     }
     // A repeated short label in the margin (a running head stamped beside every
     // TOC row) is not a text column, even when the gap looks like a gutter.
@@ -963,6 +1019,35 @@ function prependDropCapToLine(line: VisualLine, dc: Item): VisualLine {
   };
 }
 
+/** LibreOffice TOC rows often wrap leaders + page number onto the next baseline. */
+function collapseDotLeaderWraps(lines: readonly VisualLine[]): VisualLine[] {
+  if (lines.length < 2) return [...lines];
+  const out: VisualLine[] = [];
+  for (const line of lines) {
+    const prev = out[out.length - 1];
+    const t = line.text.trim();
+    const stripped = t.replace(/\d{1,4}$/, '').trim();
+    const leaderOnly = /\./.test(t) && stripped.replace(/\s+/g, '').replace(/\./g, '').length === 0;
+    const gap = prev === undefined ? 0 : line.y - prev.y;
+    const close =
+      prev !== undefined && gap > 0 && gap <= Math.max(22, 1.9 * Math.max(prev.size, line.size, 10));
+    const prevHasLeaders =
+      prev !== undefined && (DOT_LEADER_TAIL_RE.test(prev.text) || /\.{3,}/.test(prev.text));
+    if (prev !== undefined && close && leaderOnly && prevHasLeaders) {
+      out[out.length - 1] = {
+        ...prev,
+        x0: Math.min(prev.x0, line.x0),
+        x1: Math.max(prev.x1, line.x1),
+        text: prev.text + t,
+        spans: [...prev.spans, ...line.spans],
+      };
+      continue;
+    }
+    out.push(line);
+  }
+  return out;
+}
+
 function linesFromBlock(block: readonly Item[], blockRtl: boolean, dropCap?: Item): VisualLine[] {
   const pool = dropCap === undefined ? block : block.filter((i) => i !== dropCap);
   const rows = groupRows(pool);
@@ -975,22 +1060,23 @@ function linesFromBlock(block: readonly Item[], blockRtl: boolean, dropCap?: Ite
       if (line !== undefined) out.push(line);
     }
   }
-  if (dropCap === undefined) return out;
+  const merged = collapseDotLeaderWraps(out);
+  if (dropCap === undefined) return merged;
   const beside = wrappedBesideDropCap(dropCap, block, computeColBodySize(block), blockRtl);
   let anchor: Item | undefined;
   for (const it of beside) {
     if (anchor === undefined || it.y < anchor.y) anchor = it;
   }
-  if (anchor === undefined) return out;
-  for (let i = 0; i < out.length; i++) {
-    const line = out[i];
+  if (anchor === undefined) return merged;
+  for (let i = 0; i < merged.length; i++) {
+    const line = merged[i];
     if (line === undefined) continue;
     if (line.spans.some((s) => s.id === anchor.span.id)) {
-      out[i] = prependDropCapToLine(line, dropCap);
+      merged[i] = prependDropCapToLine(line, dropCap);
       break;
     }
   }
-  return out;
+  return merged;
 }
 
 function xyCut(items: Item[], ctx: CutContext, depth: number): Item[][] {

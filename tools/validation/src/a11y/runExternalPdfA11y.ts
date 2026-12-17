@@ -49,7 +49,7 @@ const a11yCacheDir = join(cacheDir, 'a11y');
 const loProfileDir = join(visualCacheDir, 'lo-profile');
 const defaultOut = join(EXTERNAL_CACHE_DIR, 'a11y-summary.json');
 
-const MAX_PDF_BYTES = 12 * 1024 * 1024;
+const MAX_PDF_BYTES = 16 * 1024 * 1024;
 const MAX_PDF_PAGES = 100;
 const PUA_AND_REPLACEMENT_RE = /[\uE000-\uF8FF\uFFFD]/u;
 
@@ -796,7 +796,7 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
     allowPositionals: false,
   });
   const outPath = values.out ?? defaultOut;
-  const maxRoundTrip = values['max-roundtrip'] !== undefined ? Number.parseInt(values['max-roundtrip'], 10) : 120;
+  const maxRoundTrip = values['max-roundtrip'] !== undefined ? Number.parseInt(values['max-roundtrip'], 10) : 250;
   let inferFn: PdfA11yInferFn;
   try {
     inferFn = await loadInferFn();
@@ -807,7 +807,7 @@ export async function main(argv: readonly string[] = process.argv.slice(2)): Pro
   }
   const report = await runExternalPdfA11y({
     inferFn,
-    maxRoundTrip: Number.isFinite(maxRoundTrip) ? maxRoundTrip : 120,
+    maxRoundTrip: Number.isFinite(maxRoundTrip) ? maxRoundTrip : 250,
     allowConvert: values.convert === true,
   });
   mkdirSync(dirname(outPath), { recursive: true });

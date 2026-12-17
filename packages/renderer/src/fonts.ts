@@ -17,9 +17,12 @@ const METRIC_TWIN_NAMES: Readonly<Record<string, string>> = {
   'stix two text': 'STIX Two Text',
   // Croscore / Liberation aliases (PDF + LibreOffice-authored documents).
   helvetica: 'Arimo',
+  'helvetica neue': 'Arimo',
+  'arial unicode ms': 'Arimo',
   times: 'Tinos',
   'times-roman': 'Tinos',
   courier: 'Cousine',
+  menlo: 'Cousine',
   'liberation sans': 'Arimo',
   'liberation serif': 'Tinos',
   'liberation mono': 'Cousine',
@@ -112,9 +115,12 @@ const OFFICE_FONT_STACKS: Readonly<Record<string, string>> = {
   palatino: PALATINO_STACK,
   'palatino linotype': PALATINO_STACK,
   helvetica: "'Helvetica', 'Arial', 'Liberation Sans', 'Arimo', sans-serif",
+  'helvetica neue': "'Helvetica Neue', 'Helvetica', 'Arial', 'Liberation Sans', 'Arimo', sans-serif",
+  'arial unicode ms': "'Arial Unicode MS', 'Arial', 'Liberation Sans', 'Arimo', sans-serif",
   times: "'Times', 'Times New Roman', 'Liberation Serif', 'Tinos', serif",
   'times-roman': "'Times', 'Times New Roman', 'Liberation Serif', 'Tinos', serif",
   courier: "'Courier', 'Courier New', 'Liberation Mono', 'Cousine', monospace",
+  menlo: "'Menlo', 'DejaVu Sans Mono', 'Liberation Mono', 'Cousine', monospace",
   symbol: SYMBOL_STACK,
   // Liberation names fall back to bundled Croscore twins on hosts without Liberation installed.
   'liberation sans': "'Liberation Sans', 'Arimo', 'Arial', sans-serif",
@@ -217,7 +223,7 @@ const OFFICE_FONT_STACKS: Readonly<Record<string, string>> = {
 };
 
 /** Normalizes PostScript / PDF-exported font aliases (e.g. `ArialMT`, `TimesNewRoman,Bold`). */
-function normalizeOfficeFontLookupKey(rawLower: string): string {
+export function normalizeOfficeFontLookupKey(rawLower: string): string {
   if (OFFICE_FONT_STACKS[rawLower] !== undefined) {
     return rawLower;
   }
@@ -302,6 +308,56 @@ function unquoteFontToken(token: string): string {
 }
 
 /**
+ * Optional 5-tier host-font overlay applied on top of the built-in Office waterfall:
+ * Host Exact > Embedded (requested family) > Host Substitute > Open Metric Twin > Generic.
+ */
+export interface HostFontStackOverride {
+  readonly exactCssNames?: readonly string[];
+  readonly substituteCssNames?: readonly string[];
+  readonly skipMetricTwin?: boolean;
+}
+
+const METRIC_TWIN_NAME_SET: ReadonlySet<string> = new Set(
+  Object.values(METRIC_TWIN_NAMES).map((name) => name.toLowerCase()),
+);
+
+function applyHostFontWaterfall(stack: string, host: HostFontStackOverride | undefined): string {
+  if (host === undefined) {
+    return stack;
+  }
+  const tokens = stack.split(',').map((t) => t.trim()).filter((t) => t.length > 0);
+  if (tokens.length === 0) {
+    return stack;
+  }
+  const seen = new Set<string>();
+  const out: string[] = [];
+  const push = (token: string): void => {
+    const key = unquoteFontToken(token);
+    if (key === '' || seen.has(key)) return;
+    seen.add(key);
+    out.push(token);
+  };
+  if (host.exactCssNames !== undefined) {
+    for (const name of host.exactCssNames) {
+      push(quoteFontName(name));
+    }
+  }
+  push(tokens[0]!);
+  if (host.substituteCssNames !== undefined) {
+    for (const name of host.substituteCssNames) {
+      push(quoteFontName(name));
+    }
+  }
+  for (const token of tokens.slice(1)) {
+    if (host.skipMetricTwin === true && METRIC_TWIN_NAME_SET.has(unquoteFontToken(token))) {
+      continue;
+    }
+    push(token);
+  }
+  return out.join(', ');
+}
+
+/**
  * Metric-compatible Office → open-font fallback stacks for CSS `font-family`.
  */
 export function resolveFontStack(
@@ -310,6 +366,7 @@ export function resolveFontStack(
   pitch?: FontDescriptor['pitch'],
   panose1?: string,
   altNames?: readonly string[],
+  host?: HostFontStackOverride,
 ): string {
   const trimmedPrimary = fontFamily.trim();
   const normalized = normalizeOfficeFontLookupKey(trimmedPrimary.toLowerCase());
@@ -318,38 +375,45 @@ export function resolveFontStack(
   const altLowerSet = new Set(distinctAlts.map((n) => n.toLowerCase()));
 
   const known = OFFICE_FONT_STACKS[normalized];
+  let stack: string;
   if (known !== undefined) {
     if (quotedAlts.length === 0) {
-      return known;
+      stack = known;
+    } else {
+      const tokens = known.split(',').map((t) => t.trim());
+      const first = tokens[0]!;
+      const rest = tokens.slice(1).filter((t) => !altLowerSet.has(unquoteFontToken(t)));
+      stack = [first, ...quotedAlts, ...rest].join(', ');
     }
-    const tokens = known.split(',').map((t) => t.trim());
-    const first = tokens[0]!;
-    const rest = tokens.slice(1).filter((t) => !altLowerSet.has(unquoteFontToken(t)));
-    return [first, ...quotedAlts, ...rest].join(', ');
+  } else {
+    const primary = quoteFontName(trimmedPrimary);
+    const leading = quotedAlts.length > 0 ? [primary, ...quotedAlts].join(', ') : primary;
+    const effectiveGeneric = genericFamily ?? genericFamilyFromPanose(panose1);
+    if (effectiveGeneric !== undefined) {
+      stack = `${leading}, ${effectiveGeneric}`;
+    } else if (pitch === 'fixed') {
+      const monoFallbacks = ["'Liberation Mono'", "'Cousine'", 'monospace'].filter(
+        (t) => !altLowerSet.has(unquoteFontToken(t)),
+      );
+      stack = `${leading}, ${monoFallbacks.join(', ')}`;
+    } else {
+      stack = `${leading}, system-ui, sans-serif`;
+    }
   }
-
-  const primary = quoteFontName(trimmedPrimary);
-  const leading = quotedAlts.length > 0 ? [primary, ...quotedAlts].join(', ') : primary;
-  const effectiveGeneric = genericFamily ?? genericFamilyFromPanose(panose1);
-  if (effectiveGeneric !== undefined) {
-    return `${leading}, ${effectiveGeneric}`;
-  }
-  if (pitch === 'fixed') {
-    const monoFallbacks = ["'Liberation Mono'", "'Cousine'", 'monospace'].filter(
-      (t) => !altLowerSet.has(unquoteFontToken(t)),
-    );
-    return `${leading}, ${monoFallbacks.join(', ')}`;
-  }
-  return `${leading}, system-ui, sans-serif`;
+  return applyHostFontWaterfall(stack, host);
 }
 
-export function resolveFontStackFromDescriptor(descriptor: FontDescriptor): string {
+export function resolveFontStackFromDescriptor(
+  descriptor: FontDescriptor,
+  host?: HostFontStackOverride,
+): string {
   return resolveFontStack(
     descriptor.name,
     descriptor.genericFamily,
     descriptor.pitch,
     descriptor.panose1,
     descriptor.altNames,
+    host,
   );
 }
 
@@ -410,7 +474,7 @@ export function buildFontPlan(doc: OfficeDocumentIR): readonly FontPlanEntry[] {
 }
 
 export interface FontFaceFactory {
-  create(family: string, source: string, descriptors?: FontFaceDescriptors): FontFace;
+  create(family: string, source: string | BufferSource, descriptors?: FontFaceDescriptors): FontFace;
 }
 
 export type FontLoadCleanup = () => void;
@@ -497,8 +561,10 @@ export function loadEmbeddedFontsWithReady(
 
   const factory: FontFaceFactory =
     fontFaceFactory ?? {
-      create(family: string, source: string, descriptors?: FontFaceDescriptors): FontFace {
-        return new FontFace(family, source, descriptors);
+      create(family: string, source: string | BufferSource, descriptors?: FontFaceDescriptors): FontFace {
+        return descriptors !== undefined
+          ? new FontFace(family, source, descriptors)
+          : new FontFace(family, source);
       },
     };
 
@@ -529,22 +595,25 @@ export function loadEmbeddedFontsWithReady(
       if (asset === undefined) {
         continue;
       }
-      const blob = new Blob([new Uint8Array(asset.bytes)], { type: asset.mimeType });
-      const url = URL.createObjectURL(blob);
-      const face =
-        descriptors !== undefined
-          ? factory.create(font.name, `url(${url})`, descriptors)
-          : factory.create(font.name, `url(${url})`);
+      // Pass raw SFNT/WOFF bytes to FontFace — never mint `blob:` URLs (CSP font-src).
+      const bytes = asset.bytes instanceof Uint8Array ? asset.bytes : new Uint8Array(asset.bytes);
+      const source = bytes as BufferSource;
+      let face: FontFace;
+      try {
+        face =
+          descriptors !== undefined
+            ? factory.create(font.name, source, descriptors)
+            : factory.create(font.name, source);
+      } catch {
+        continue;
+      }
       const outcome = face
         .load()
         .then(() => {
           document.fonts.add(face);
           return true;
         })
-        .catch(() => false)
-        .finally(() => {
-          URL.revokeObjectURL(url);
-        });
+        .catch(() => false);
       loadOutcomes.push(outcome);
       loaded.push(face);
     }

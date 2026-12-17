@@ -879,6 +879,62 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     notes:
       'Set-level roll-up. Embedded SFNT name/post tables are inspected in embeddedTtf.ts and browser @font-face handles variable font axes (fvar/avar/gvar/HVAR/MVAR/STAT) and color fonts (CPAL/COLR/SVG/CBDT/sbix); custom JS variation-store delta evaluation is not implemented.',
   },
+  // --- Coverage Wave 25 (office-format-facts @ 816f377): MS-WMF/EMF drawing state & MS-EMFPLUS GDI+ rendering ---
+  'metafile-wmf-emf-drawing-state.json': {
+    ownerFiles: METAFILE_OWNERS,
+    verificationKind: 'unit-test',
+    verifiedBy: [`${CONF}/drawings.json`, `${CONF}/vml-metafiles.json`, T_CONFORMANCE, T_METAFILE_TS, T_WASM_WMF, T_WAVE10B],
+    implementationStatus: 'partial',
+    notes:
+      'Set-level roll-up. Per-fact rows in FACT_ID_OVERRIDES: WMF poly/rect/ellipse/roundrect/polypolygon, GDI object creation, core state modes, and TEXTOUT/EXTTEXTOUT/DIB replay are implemented; WMF arc/chord/pie, clip/palette, and ROP escapes are not. EMF poly/path/extended pens, DC clip stack, and STRETCHDIBITS are implemented; EMR arc/chord/pie, region combine, gradient/mask blits, ICM, comments, and palette records are not.',
+  },
+  'metafile-emfplus-gdiplus-rendering.json': {
+    ownerFiles: METAFILE_OWNERS,
+    verificationKind: 'unit-test',
+    verifiedBy: [`${CONF}/vml-metafiles.json`, T_CONFORMANCE, T_WASM_MEDIA, 'packages/wasm-media/src/emfplus.rs'],
+    implementationStatus: 'partial',
+    notes:
+      'Set-level roll-up. Per-fact rows in FACT_ID_OVERRIDES: EMF+ record/header framing, object table slots, path/brush/pen replay, transforms, clip rect/path, save/restore, DrawString, and core draw primitives are implemented or partial; region node trees, DrawImage/DrawImagePoints, image attributes, and compositing quality records are not.',
+  },
+  // --- Coverage Wave 26 (office-format-facts @ 90e1f77): MS-OI29500 Word/Excel extensions & Office metadata/signatures ---
+  'ms-oi29500-word-excel-extensions.json': {
+    ownerFiles: [
+      `${DOCX}/wordExtensions.ts`,
+      `${DOCX}/body.ts`,
+      `${DOCX}/run.ts`,
+      `${DOCX}/math.ts`,
+      `${OOXML}/drawingExtensions.ts`,
+      `${PPTX}/index.ts`,
+    ],
+    verificationKind: 'unit-test',
+    verifiedBy: [
+      'packages/core/tests/wave25a-ms-docx-extensions.test.ts',
+      'packages/core/tests/wave21d-odf14-pml-modern.test.ts',
+      T_WML_MODERN,
+      T_CONFORMANCE,
+    ],
+    implementationStatus: 'partial',
+    notes:
+      'Set-level roll-up. WordprocessingML 2015+ extensions, ruby, OMML math, and DrawingML persistence hosts are partially implemented; legacy toolbar/keymap/mail-merge recipient parts, Excel worksheet extensions, and equationXml fallback are out of scope or unimplemented in the read-only viewer.',
+  },
+  'ms-oi29500-office-metadata-signatures.json': {
+    ownerFiles: [
+      `${OOXML}/opcSecurity.ts`,
+      `${OOXML}/drawingExtensions.ts`,
+      CFB_ARCHIVE,
+      `${DOCX}/body.ts`,
+      `${CORE}/detect.ts`,
+    ],
+    verificationKind: 'unit-test',
+    verifiedBy: [
+      'packages/core/tests/wave21c-pdf-opc-offcrypto.test.ts',
+      'packages/core/tests/wave18f-ole2-cfb.test.ts',
+      T_DECRYPT_PLAYBACK,
+    ],
+    implementationStatus: 'partial',
+    notes:
+      'Set-level roll-up. OPC content types, a15 signatureLine parsing, and OLE embedded packages are partially inspected; InfoPath customXsn/DIP, ActiveX persistence, macro fraction types, and enforcement of digital signatures are not implemented.',
+  },
 };
 
 // ---------------------------------------------------------------------------
@@ -1991,13 +2047,88 @@ const WAVE31_IWORK_FACT_OVERRIDES: Readonly<Record<string, FactCoverageSpec>> = 
     IWORK_APP_VERIFIERS,
     "Roll-up of legacy '09 XML facts; legacy encryption unlock remains partial.",
   ),
+}
+
+/** Explicit rows for office-format-facts @ c45ffa9 (Waves 25–26 metafile + MS-OI29500). */
+const UPSTREAM_C45FFA9_FACT_OVERRIDES: Readonly<Record<string, FactCoverageSpec>> = {
+  'metafile.wmfEmfDrawingState.wmfPolyAndShapePrimitives': upstreamFact('partial', METAFILE_OWNERS, 'unit-test', [`${CONF}/drawings.json`, `${CONF}/vml-metafiles.json`, T_CONFORMANCE, T_METAFILE_TS, T_WASM_WMF, T_WAVE10B], 'META_POLYLINE/POLYGON/POLYPOLYGON/RECTANGLE/ROUNDRECT/ELLIPSE replay in metafileToSvg.ts and wmf.rs; META_ARC/CHORD/PIE are ignored.'),
+  'metafile.wmfEmfDrawingState.wmfGdiObjectCreation': upstreamFact('implemented', METAFILE_OWNERS, 'unit-test', [`${CONF}/drawings.json`, `${CONF}/vml-metafiles.json`, T_CONFORMANCE, T_METAFILE_TS, T_WASM_WMF, T_WAVE10B], 'META_CREATEPENINDIRECT/CREATEBRUSHINDIRECT/CREATEFONTINDIRECT and object-table SELECTOBJECT/DELETEOBJECT in metafileToSvg.ts decodeWmf.'),
+  'metafile.wmfEmfDrawingState.wmfStateModes': upstreamFact('partial', METAFILE_OWNERS, 'unit-test', [`${CONF}/drawings.json`, `${CONF}/vml-metafiles.json`, T_CONFORMANCE, T_METAFILE_TS, T_WASM_WMF, T_WAVE10B], 'SETBKMODE, SETBKCOLOR, SETTEXTCOLOR, SETPOLYFILLMODE, SETTEXTALIGN handled in decodeWmf; full ROP2 and STRETCHBLTMODE semantics are not modeled.'),
+  'metafile.wmfEmfDrawingState.wmfClipAndPaletteRecords': upstreamFact('unimplemented', METAFILE_OWNERS, 'unit-test', [`${CONF}/drawings.json`, `${CONF}/vml-metafiles.json`, T_CONFORMANCE, T_METAFILE_TS, T_WASM_WMF, T_WAVE10B], 'WMF clip-region and palette records (SELECTCLIPREGION, CREATEPALETTE, REALIZEPALETTE, etc.) are not replayed.'),
+  'metafile.wmfEmfDrawingState.wmfTextRecords': upstreamFact('partial', METAFILE_OWNERS, 'unit-test', [`${CONF}/drawings.json`, `${CONF}/vml-metafiles.json`, T_CONFORMANCE, T_METAFILE_TS, T_WASM_WMF, T_WAVE10B], 'META_TEXTOUT and META_EXTTEXTOUT with opaque background rectangles emit SVG text; dx spacing arrays and full alignment options are not applied.'),
+  'metafile.wmfEmfDrawingState.wmfRasterOpsAndEscape': upstreamFact('partial', METAFILE_OWNERS, 'unit-test', [`${CONF}/drawings.json`, `${CONF}/vml-metafiles.json`, T_CONFORMANCE, T_METAFILE_TS, T_WASM_WMF, T_WAVE10B], 'META_STRETCHDIB and META_DIBSTRETCHBLT replay bitmaps; other raster ops and META_ESCAPE records are ignored.'),
+  'metafile.wmfEmfDrawingState.emfPolyRecordWidths': upstreamFact('implemented', METAFILE_OWNERS, 'unit-test', [`${CONF}/drawings.json`, `${CONF}/vml-metafiles.json`, T_CONFORMANCE, T_METAFILE_TS, T_WASM_WMF, T_WAVE10B], 'EMR_POLYLINE/POLYGON/POLYLINE16/POLYGON16/POLYPOLYGON16 and EMR_POLYBEZIER handled in handleEmfRecord.'),
+  'metafile.wmfEmfDrawingState.emfPathBracketAndRendering': upstreamFact('implemented', METAFILE_OWNERS, 'unit-test', [`${CONF}/drawings.json`, `${CONF}/vml-metafiles.json`, T_CONFORMANCE, T_METAFILE_TS, T_WASM_WMF, T_WAVE10B], 'EMR_BEGINPATH/ENDPATH/SELECTCLIPPATH bracket path clips; intersect/exclude clip rects and save/restore DC are implemented.'),
+  'metafile.wmfEmfDrawingState.emfExtendedPensAndBrushes': upstreamFact('partial', METAFILE_OWNERS, 'unit-test', [`${CONF}/drawings.json`, `${CONF}/vml-metafiles.json`, T_CONFORMANCE, T_METAFILE_TS, T_WASM_WMF, T_WAVE10B], 'EMR_CREATEPEN/EXTCREATEPEN/CREATEBRUSHINDIRECT/EXTCREATEFONTINDIRECT create GDI objects; hatch brushes and full LogPenEx dash styles are simplified.'),
+  'metafile.wmfEmfDrawingState.emfArcsChordsPiesAndDirection': upstreamFact('unimplemented', METAFILE_OWNERS, 'unit-test', [`${CONF}/drawings.json`, `${CONF}/vml-metafiles.json`, T_CONFORMANCE, T_METAFILE_TS, T_WASM_WMF, T_WAVE10B], 'EMR_ARC/CHORD/PIE/ANGLEARC and arc-direction records are outside the supported EMF subset.'),
+  'metafile.wmfEmfDrawingState.emfRegionCombineAndScanlines': upstreamFact('unimplemented', METAFILE_OWNERS, 'unit-test', [`${CONF}/drawings.json`, `${CONF}/vml-metafiles.json`, T_CONFORMANCE, T_METAFILE_TS, T_WASM_WMF, T_WAVE10B], 'EMR_CREATE/EXTCREATE/SELECTOBJECT region combine and scanline fills are not replayed (only ihRgn=0 clip reset).'),
+  'metafile.wmfEmfDrawingState.emfGraphicsModeAndAdvancedText': upstreamFact('partial', METAFILE_OWNERS, 'unit-test', [`${CONF}/drawings.json`, `${CONF}/vml-metafiles.json`, T_CONFORMANCE, T_METAFILE_TS, T_WASM_WMF, T_WAVE10B], 'EMR_SETTEXTALIGN and EMR_EXTTEXTOUTW render text; reference-point alignment and spacing arrays are partial.'),
+  'metafile.wmfEmfDrawingState.emfGradientTransparentAndMaskBlits': upstreamFact('unimplemented', METAFILE_OWNERS, 'unit-test', [`${CONF}/drawings.json`, `${CONF}/vml-metafiles.json`, T_CONFORMANCE, T_METAFILE_TS, T_WASM_WMF, T_WAVE10B], 'EMR_GRADIENTFILL/ALPHABLEND/TRANSPARENTBLT/MASKBLT and related transparency records are not handled.'),
+  'metafile.wmfEmfDrawingState.emfColorSpaceAndIcm': upstreamFact('unimplemented', METAFILE_OWNERS, 'unit-test', [`${CONF}/drawings.json`, `${CONF}/vml-metafiles.json`, T_CONFORMANCE, T_METAFILE_TS, T_WASM_WMF, T_WAVE10B], 'EMR_SETICMPROFILE/CREATECOLORSPACE/COLORMATCHTOTARGET and ICM records are ignored.'),
+  'metafile.wmfEmfDrawingState.emfCommentsAndPrivateData': upstreamFact('unimplemented', METAFILE_OWNERS, 'unit-test', [`${CONF}/drawings.json`, `${CONF}/vml-metafiles.json`, T_CONFORMANCE, T_METAFILE_TS, T_WASM_WMF, T_WAVE10B], 'EMR_COMMENT (except EMF+ extraction in wasm-media) and EMR_GLSRECORD private data are not interpreted for GDI replay.'),
+  'metafile.wmfEmfDrawingState.emfPaletteAndDibColors': upstreamFact('unimplemented', METAFILE_OWNERS, 'unit-test', [`${CONF}/drawings.json`, `${CONF}/vml-metafiles.json`, T_CONFORMANCE, T_METAFILE_TS, T_WASM_WMF, T_WAVE10B], 'EMR_CREATEPALETTE/SETPALETTEENTRIES/RESIZEPALETTE and DIB color-table selection are not replayed.'),
+  'metafile.wmfEmfDrawingState.viewerChecklist': upstreamFact('partial', METAFILE_OWNERS, 'unit-test', [`${CONF}/drawings.json`, `${CONF}/vml-metafiles.json`, T_CONFORMANCE, T_METAFILE_TS, T_WASM_WMF, T_WAVE10B], 'Roll-up of MS-WMF/EMF drawing-state facts above.'),
+  'metafile.emfplusGdiplus.recordHeader': upstreamFact('implemented', METAFILE_OWNERS, 'unit-test', [`${CONF}/vml-metafiles.json`, T_CONFORMANCE, T_WASM_MEDIA, 'packages/wasm-media/src/emfplus.rs'], 'emfplus.rs walks EMF+ records with bounded size/count and flags word layout per MS-EMFPLUS.'),
+  'metafile.emfplusGdiplus.headerVersionAndDpi': upstreamFact('implemented', METAFILE_OWNERS, 'unit-test', [`${CONF}/vml-metafiles.json`, T_CONFORMANCE, T_WASM_MEDIA, 'packages/wasm-media/src/emfplus.rs'], 'EmfPlusHeader (0x4001) version and logical DPI x/y are read to size the SVG canvas.'),
+  'metafile.emfplusGdiplus.objectTableAndContinuation': upstreamFact('partial', METAFILE_OWNERS, 'unit-test', [`${CONF}/vml-metafiles.json`, T_CONFORMANCE, T_WASM_MEDIA, 'packages/wasm-media/src/emfplus.rs'], 'Object records (0x4008) populate 256 slots; continuation flag (bit 15) drops fragments rather than reassembling.'),
+  'metafile.emfplusGdiplus.brushTypes': upstreamFact('partial', METAFILE_OWNERS, 'unit-test', [`${CONF}/vml-metafiles.json`, T_CONFORMANCE, T_WASM_MEDIA, 'packages/wasm-media/src/emfplus.rs'], 'Solid brush objects replay fills; hatch/texture/path gradient brush kinds are not fully modeled.'),
+  'metafile.emfplusGdiplus.penDataFlags': upstreamFact('partial', METAFILE_OWNERS, 'unit-test', [`${CONF}/vml-metafiles.json`, T_CONFORMANCE, T_WASM_MEDIA, 'packages/wasm-media/src/emfplus.rs'], 'Pen objects honor width and ARGB color; dash/cap/join arrays from PenData are simplified.'),
+  'metafile.emfplusGdiplus.pathPointTypesAndCompression': upstreamFact('implemented', METAFILE_OWNERS, 'unit-test', [`${CONF}/vml-metafiles.json`, T_CONFORMANCE, T_WASM_MEDIA, 'packages/wasm-media/src/emfplus.rs'], 'Path objects decode point types (line/cubic close) and optional compression flags into SVG subpaths.'),
+  'metafile.emfplusGdiplus.regionNodeTree': upstreamFact('unimplemented', METAFILE_OWNERS, 'unit-test', [`${CONF}/vml-metafiles.json`, T_CONFORMANCE, T_WASM_MEDIA, 'packages/wasm-media/src/emfplus.rs'], 'Region object records and region node trees are not built (only rect/path clip records).'),
+  'metafile.emfplusGdiplus.imageAndBitmapData': upstreamFact('unimplemented', METAFILE_OWNERS, 'unit-test', [`${CONF}/vml-metafiles.json`, T_CONFORMANCE, T_WASM_MEDIA, 'packages/wasm-media/src/emfplus.rs'], 'DrawImage/DrawImagePoints and Image/Bitmap object payloads are not decoded to pixels.'),
+  'metafile.emfplusGdiplus.imageAttributes': upstreamFact('unimplemented', METAFILE_OWNERS, 'unit-test', [`${CONF}/vml-metafiles.json`, T_CONFORMANCE, T_WASM_MEDIA, 'packages/wasm-media/src/emfplus.rs'], 'ImageAttributes wrap mode, color matrices, and gamma are not applied.'),
+  'metafile.emfplusGdiplus.fontAndStringFormat': upstreamFact('partial', METAFILE_OWNERS, 'unit-test', [`${CONF}/vml-metafiles.json`, T_CONFORMANCE, T_WASM_MEDIA, 'packages/wasm-media/src/emfplus.rs'], 'Font objects carry em size; StringFormat alignment/trimming flags on DrawString are only partially honored.'),
+  'metafile.emfplusGdiplus.drawStringAndDriverString': upstreamFact('partial', METAFILE_OWNERS, 'unit-test', [`${CONF}/vml-metafiles.json`, T_CONFORMANCE, T_WASM_MEDIA, 'packages/wasm-media/src/emfplus.rs'], 'DrawString (0x401c) emits SVG text; driver-string glyph-index mode is not supported.'),
+  'metafile.emfplusGdiplus.drawingPrimitivesAndCompression': upstreamFact('partial', METAFILE_OWNERS, 'unit-test', [`${CONF}/vml-metafiles.json`, T_CONFORMANCE, T_WASM_MEDIA, 'packages/wasm-media/src/emfplus.rs'], 'FillRects/DrawRects/ellipse/polygon/path records replay with optional compressed points; pie/arc/clear variants are partial.'),
+  'metafile.emfplusGdiplus.graphicsStateStackAndContainers': upstreamFact('implemented', METAFILE_OWNERS, 'unit-test', [`${CONF}/vml-metafiles.json`, T_CONFORMANCE, T_WASM_MEDIA, 'packages/wasm-media/src/emfplus.rs'], 'Save (0x4025)/Restore (0x4026) and BeginContainer/EndContainer pairs stack transforms, clips, and active objects.'),
+  'metafile.emfplusGdiplus.transformStackAndPageUnits': upstreamFact('partial', METAFILE_OWNERS, 'unit-test', [`${CONF}/vml-metafiles.json`, T_CONFORMANCE, T_WASM_MEDIA, 'packages/wasm-media/src/emfplus.rs'], 'SetWorldTransform/Multiply/Translate/Rotate/Scale and SetPageTransform (0x4030) unit types adjust the matrix; Display/Device/Point scales are approximated.'),
+  'metafile.emfplusGdiplus.clippingRecordsAndCombine': upstreamFact('implemented', METAFILE_OWNERS, 'unit-test', [`${CONF}/vml-metafiles.json`, T_CONFORMANCE, T_WASM_MEDIA, 'packages/wasm-media/src/emfplus.rs'], 'SetClipRect (0x4032), SetClipPath (0x4033), and ResetClip (0x4031) manage SVG clipPaths with intersect/combine flags honored for rects/paths.'),
+  'metafile.emfplusGdiplus.renderingQualityAndCompositing': upstreamFact('unimplemented', METAFILE_OWNERS, 'unit-test', [`${CONF}/vml-metafiles.json`, T_CONFORMANCE, T_WASM_MEDIA, 'packages/wasm-media/src/emfplus.rs'], 'PixelOffsetMode, CompositingMode/Quality, SmoothingMode, TextRenderingHint, and interpolation records are not modeled.'),
+  'metafile.emfplusGdiplus.viewerChecklist': upstreamFact('partial', METAFILE_OWNERS, 'unit-test', [`${CONF}/vml-metafiles.json`, T_CONFORMANCE, T_WASM_MEDIA, 'packages/wasm-media/src/emfplus.rs'], 'Roll-up of MS-EMFPLUS GDI+ rendering facts above.'),
+  'oi29500.wx.wordAdditionalParts': upstreamFact('unimplemented', [`${DOCX}/wordExtensions.ts`, `${DOCX}/body.ts`, `${DOCX}/run.ts`, `${DOCX}/math.ts`, `${OOXML}/drawingExtensions.ts`, `${PPTX}/index.ts`], 'unit-test', ['packages/core/tests/wave25a-ms-docx-extensions.test.ts', T_WML_MODERN, T_CONFORMANCE], 'Attached Toolbars, Customizations, and Mail Merge Recipient Data parts are not loaded for layout.'),
+  'oi29500.wx.wordKeymapToolbarSchema': upstreamFact('unimplemented', [`${DOCX}/wordExtensions.ts`, `${DOCX}/body.ts`, `${DOCX}/run.ts`, `${DOCX}/math.ts`, `${OOXML}/drawingExtensions.ts`, `${PPTX}/index.ts`], 'unit-test', ['packages/core/tests/wave25a-ms-docx-extensions.test.ts', T_WML_MODERN, T_CONFORMANCE], 'wne:tcg keymaps and toolbarData are ignored in the read-only viewer.'),
+  'oi29500.wx.mailMergeRecipientData': upstreamFact('unimplemented', [`${DOCX}/wordExtensions.ts`, `${DOCX}/body.ts`, `${DOCX}/run.ts`, `${DOCX}/math.ts`, `${OOXML}/drawingExtensions.ts`, `${PPTX}/index.ts`], 'unit-test', ['packages/core/tests/wave25a-ms-docx-extensions.test.ts', T_WML_MODERN, T_CONFORMANCE], 'recipients/active hash tables are not consulted during preview.'),
+  'oi29500.wx.wordCustomizationSimpleTypes': upstreamFact('unimplemented', [`${DOCX}/wordExtensions.ts`, `${DOCX}/body.ts`, `${DOCX}/run.ts`, `${DOCX}/math.ts`, `${OOXML}/drawingExtensions.ts`, `${PPTX}/index.ts`], 'unit-test', ['packages/core/tests/wave25a-ms-docx-extensions.test.ts', T_WML_MODERN, T_CONFORMANCE], 'office/word/2006/wordml simple types are not parsed outside customization parts.'),
+  'oi29500.wx.wordRubyInlineElements': upstreamFact('partial', [`${DOCX}/wordExtensions.ts`, `${DOCX}/body.ts`, `${DOCX}/run.ts`, `${DOCX}/math.ts`, `${OOXML}/drawingExtensions.ts`, `${PPTX}/index.ts`], 'unit-test', ['packages/core/tests/wave25a-ms-docx-extensions.test.ts', T_WML_MODERN, T_CONFORMANCE], 'Ruby base/text parsing in run.ts keeps hyperlinks/fields inside ruby, but not every MS-OI29500 host wrapper is exhaustively tested.'),
+  'oi29500.wx.wordAdditionalFields': upstreamFact('partial', [`${DOCX}/wordExtensions.ts`, `${DOCX}/body.ts`, `${DOCX}/run.ts`, `${DOCX}/math.ts`, `${OOXML}/drawingExtensions.ts`, `${PPTX}/index.ts`], 'unit-test', ['packages/core/tests/wave25a-ms-docx-extensions.test.ts', T_WML_MODERN, T_CONFORMANCE], 'Core Word fields render; DDE/GLOSSARY/IMPORT/INCLUDE/SHAPE/DISPLAYBARCODE/MERGEBARCODE families are not executed.'),
+  'oi29500.wx.wordAdditionalSimpleTypes': upstreamFact('unimplemented', [`${DOCX}/wordExtensions.ts`, `${DOCX}/body.ts`, `${DOCX}/run.ts`, `${DOCX}/math.ts`, `${OOXML}/drawingExtensions.ts`, `${PPTX}/index.ts`], 'unit-test', ['packages/core/tests/wave25a-ms-docx-extensions.test.ts', T_WML_MODERN, T_CONFORMANCE], 'Additional WordprocessingML simple types from MS-OI29500 are not centrally enforced.'),
+  'oi29500.wx.drawingmlPersistenceParts': upstreamFact('partial', [`${DOCX}/wordExtensions.ts`, `${DOCX}/body.ts`, `${DOCX}/run.ts`, `${DOCX}/math.ts`, `${OOXML}/drawingExtensions.ts`, `${PPTX}/index.ts`], 'unit-test', ['packages/core/tests/wave25a-ms-docx-extensions.test.ts', T_WML_MODERN, T_CONFORMANCE], 'DrawingML persistence parts referenced from graphicData are tolerated via drawing extensions hosts without round-tripping edits.'),
+  'oi29500.wx.drawingmlPersistenceMarkup': upstreamFact('partial', [`${DOCX}/wordExtensions.ts`, `${DOCX}/body.ts`, `${DOCX}/run.ts`, `${DOCX}/math.ts`, `${OOXML}/drawingExtensions.ts`, `${PPTX}/index.ts`], 'unit-test', ['packages/core/tests/wave25a-ms-docx-extensions.test.ts', T_WML_MODERN, T_CONFORMANCE], 'MS-ODRAWXML persistence markup (dsp/w14/w15 hosts) is parsed where already implemented in drawingExtensions.ts and DOCX drawing hosts.'),
+  'oi29500.wx.excelAdditionalParts': upstreamFact('unimplemented', [`${DOCX}/wordExtensions.ts`, `${DOCX}/body.ts`, `${DOCX}/run.ts`, `${DOCX}/math.ts`, `${OOXML}/drawingExtensions.ts`, `${PPTX}/index.ts`], 'unit-test', ['packages/core/tests/wave25a-ms-docx-extensions.test.ts', T_WML_MODERN, T_CONFORMANCE], 'Excel worksheet/workbook extension parts are out of scope for ODV (no spreadsheet engine).'),
+  'oi29500.wx.worksheetSortMap': upstreamFact('unimplemented', [`${DOCX}/wordExtensions.ts`, `${DOCX}/body.ts`, `${DOCX}/run.ts`, `${DOCX}/math.ts`, `${OOXML}/drawingExtensions.ts`, `${PPTX}/index.ts`], 'unit-test', ['packages/core/tests/wave25a-ms-docx-extensions.test.ts', T_WML_MODERN, T_CONFORMANCE], 'Excel sortMap worksheet extensions are out of scope.'),
+  'oi29500.wx.excelFormulaDialects': upstreamFact('unimplemented', [`${DOCX}/wordExtensions.ts`, `${DOCX}/body.ts`, `${DOCX}/run.ts`, `${DOCX}/math.ts`, `${OOXML}/drawingExtensions.ts`, `${PPTX}/index.ts`], 'unit-test', ['packages/core/tests/wave25a-ms-docx-extensions.test.ts', T_WML_MODERN, T_CONFORMANCE], 'Excel formula dialect metadata is out of scope.'),
+  'oi29500.wx.powerpointAdditionalParts': upstreamFact('partial', [`${DOCX}/wordExtensions.ts`, `${DOCX}/body.ts`, `${DOCX}/run.ts`, `${DOCX}/math.ts`, `${OOXML}/drawingExtensions.ts`, `${PPTX}/index.ts`], 'unit-test', ['packages/core/tests/wave25a-ms-docx-extensions.test.ts', T_WML_MODERN, T_CONFORMANCE], 'PPTX hosts load presentation parts; MS-OI29500-only PPT extension parts without ECMA-376 equivalents are skipped safely.'),
+  'oi29500.wx.sharedOfficeAdditionalParts': upstreamFact('partial', [`${DOCX}/wordExtensions.ts`, `${DOCX}/body.ts`, `${DOCX}/run.ts`, `${DOCX}/math.ts`, `${OOXML}/drawingExtensions.ts`, `${PPTX}/index.ts`], 'unit-test', ['packages/core/tests/wave25a-ms-docx-extensions.test.ts', T_WML_MODERN, T_CONFORMANCE], 'Shared Office relationship/media types beyond ECMA-376 are ignored without failing parse.'),
+  'oi29500.wx.equationXmlFallback': upstreamFact('partial', [`${DOCX}/wordExtensions.ts`, `${DOCX}/body.ts`, `${DOCX}/run.ts`, `${DOCX}/math.ts`, `${OOXML}/drawingExtensions.ts`, `${PPTX}/index.ts`], 'unit-test', ['packages/core/tests/wave25a-ms-docx-extensions.test.ts', T_WML_MODERN, T_CONFORMANCE], 'OMML m:oMath is converted in math.ts; alternate equationXml/MathML fallback packages from MS-OI29500 are not ingested.'),
+  'oi29500.wx.equationXmlNestingLimits': upstreamFact('partial', [`${DOCX}/wordExtensions.ts`, `${DOCX}/body.ts`, `${DOCX}/run.ts`, `${DOCX}/math.ts`, `${OOXML}/drawingExtensions.ts`, `${PPTX}/index.ts`], 'unit-test', ['packages/core/tests/wave25a-ms-docx-extensions.test.ts', T_WML_MODERN, T_CONFORMANCE], 'Nested m:oMath in paragraphs runs through math.ts; equationXml nesting caps from MS-OI29500 are not enforced.'),
+  'oi29500.wx.viewerChecklist': upstreamFact('partial', [`${DOCX}/wordExtensions.ts`, `${DOCX}/body.ts`, `${DOCX}/run.ts`, `${DOCX}/math.ts`, `${OOXML}/drawingExtensions.ts`, `${PPTX}/index.ts`], 'unit-test', ['packages/core/tests/wave25a-ms-docx-extensions.test.ts', T_WML_MODERN, T_CONFORMANCE], 'Roll-up of MS-OI29500 Word/Excel/PPT extension facts; spreadsheet and customization surfaces remain out of scope.'),
+  'oi29500.oms.coverPageProperties': upstreamFact('unimplemented', [`${OOXML}/opcSecurity.ts`, `${OOXML}/drawingExtensions.ts`, CFB_ARCHIVE, `${DOCX}/body.ts`, `${CORE}/detect.ts`], 'unit-test', ['packages/core/tests/wave21c-pdf-opc-offcrypto.test.ts', 'packages/core/tests/wave18f-ole2-cfb.test.ts', T_DECRYPT_PLAYBACK], 'Cover-page property bags are not surfaced in the viewer UI.'),
+  'oi29500.oms.contentTypeSchemas': upstreamFact('partial', [`${OOXML}/opcSecurity.ts`, `${OOXML}/drawingExtensions.ts`, CFB_ARCHIVE, `${DOCX}/body.ts`, `${CORE}/detect.ts`], 'unit-test', ['packages/core/tests/wave21c-pdf-opc-offcrypto.test.ts', 'packages/core/tests/wave18f-ole2-cfb.test.ts', T_DECRYPT_PLAYBACK], 'OPC [Content_Types].xml and overrides are parsed via standard OPC loaders; full schema catalog persistence is not edited.'),
+  'oi29500.oms.contentTypeMetadataAttrs': upstreamFact('partial', [`${OOXML}/opcSecurity.ts`, `${OOXML}/drawingExtensions.ts`, CFB_ARCHIVE, `${DOCX}/body.ts`, `${CORE}/detect.ts`], 'unit-test', ['packages/core/tests/wave21c-pdf-opc-offcrypto.test.ts', 'packages/core/tests/wave18f-ole2-cfb.test.ts', T_DECRYPT_PLAYBACK], 'Content-type metadata attributes on custom XML parts are tolerated; strict schema validation is not performed.'),
+  'oi29500.oms.customDip': upstreamFact('unimplemented', [`${OOXML}/opcSecurity.ts`, `${OOXML}/drawingExtensions.ts`, CFB_ARCHIVE, `${DOCX}/body.ts`, `${CORE}/detect.ts`], 'unit-test', ['packages/core/tests/wave21c-pdf-opc-offcrypto.test.ts', 'packages/core/tests/wave18f-ole2-cfb.test.ts', T_DECRYPT_PLAYBACK], 'InfoPath custom document information property parts are not interpreted.'),
+  'oi29500.oms.customXsn': upstreamFact('unimplemented', [`${OOXML}/opcSecurity.ts`, `${OOXML}/drawingExtensions.ts`, CFB_ARCHIVE, `${DOCX}/body.ts`, `${CORE}/detect.ts`], 'unit-test', ['packages/core/tests/wave21c-pdf-opc-offcrypto.test.ts', 'packages/core/tests/wave18f-ole2-cfb.test.ts', T_DECRYPT_PLAYBACK], 'InfoPath form template (customXsn) parts are not executed.'),
+  'oi29500.oms.longProperties': upstreamFact('unimplemented', [`${OOXML}/opcSecurity.ts`, `${OOXML}/drawingExtensions.ts`, CFB_ARCHIVE, `${DOCX}/body.ts`, `${CORE}/detect.ts`], 'unit-test', ['packages/core/tests/wave21c-pdf-opc-offcrypto.test.ts', 'packages/core/tests/wave18f-ole2-cfb.test.ts', T_DECRYPT_PLAYBACK], 'Long property bags on custom file properties are not indexed.'),
+  'oi29500.oms.highValueContentSolution': upstreamFact('unimplemented', [`${OOXML}/opcSecurity.ts`, `${OOXML}/drawingExtensions.ts`, CFB_ARCHIVE, `${DOCX}/body.ts`, `${CORE}/detect.ts`], 'unit-test', ['packages/core/tests/wave21c-pdf-opc-offcrypto.test.ts', 'packages/core/tests/wave18f-ole2-cfb.test.ts', T_DECRYPT_PLAYBACK], 'SharePoint high-value content/sensitivity solution parts are ignored.'),
+  'oi29500.oms.activexOcxPersistence': upstreamFact('unimplemented', [`${OOXML}/opcSecurity.ts`, `${OOXML}/drawingExtensions.ts`, CFB_ARCHIVE, `${DOCX}/body.ts`, `${CORE}/detect.ts`], 'unit-test', ['packages/core/tests/wave21c-pdf-opc-offcrypto.test.ts', 'packages/core/tests/wave18f-ole2-cfb.test.ts', T_DECRYPT_PLAYBACK], 'ActiveX control persistence streams are not instantiated in the browser viewer.'),
+  'oi29500.oms.activexFontPictureBag': upstreamFact('unimplemented', [`${OOXML}/opcSecurity.ts`, `${OOXML}/drawingExtensions.ts`, CFB_ARCHIVE, `${DOCX}/body.ts`, `${CORE}/detect.ts`], 'unit-test', ['packages/core/tests/wave21c-pdf-opc-offcrypto.test.ts', 'packages/core/tests/wave18f-ole2-cfb.test.ts', T_DECRYPT_PLAYBACK], 'ActiveX font/picture property bags are not replayed.'),
+  'oi29500.oms.signatureInfoV1': upstreamFact('partial', [`${OOXML}/opcSecurity.ts`, `${OOXML}/drawingExtensions.ts`, CFB_ARCHIVE, `${DOCX}/body.ts`, `${CORE}/detect.ts`], 'unit-test', ['packages/core/tests/wave21c-pdf-opc-offcrypto.test.ts', 'packages/core/tests/wave18f-ole2-cfb.test.ts', T_DECRYPT_PLAYBACK], 'OPC digital signature XML can be summarized via opcSecurity.ts; Word signature manifest v1 details are not enforced.'),
+  'oi29500.oms.signatureLineAndProvider': upstreamFact('partial', [`${OOXML}/opcSecurity.ts`, `${OOXML}/drawingExtensions.ts`, CFB_ARCHIVE, `${DOCX}/body.ts`, `${CORE}/detect.ts`], 'unit-test', ['packages/core/tests/wave21c-pdf-opc-offcrypto.test.ts', 'packages/core/tests/wave18f-ole2-cfb.test.ts', T_DECRYPT_PLAYBACK], 'a15:signatureLine is parsed in drawingExtensions.ts for display metadata; signing/validation is not performed.'),
+  'oi29500.oms.signatureSimpleTypes': upstreamFact('partial', [`${OOXML}/opcSecurity.ts`, `${OOXML}/drawingExtensions.ts`, CFB_ARCHIVE, `${DOCX}/body.ts`, `${CORE}/detect.ts`], 'unit-test', ['packages/core/tests/wave21c-pdf-opc-offcrypto.test.ts', 'packages/core/tests/wave18f-ole2-cfb.test.ts', T_DECRYPT_PLAYBACK], 'Signature-related simple types are recognized when parsing signatureLine and OPC signature parts.'),
+  'oi29500.oms.sharedFractionMacro': upstreamFact('unimplemented', [`${OOXML}/opcSecurity.ts`, `${OOXML}/drawingExtensions.ts`, CFB_ARCHIVE, `${DOCX}/body.ts`, `${CORE}/detect.ts`], 'unit-test', ['packages/core/tests/wave21c-pdf-opc-offcrypto.test.ts', 'packages/core/tests/wave18f-ole2-cfb.test.ts', T_DECRYPT_PLAYBACK], 'Legacy Visual Basic macro fraction helpers are not executed.'),
+  'oi29500.oms.sharedObjIdAndShapeId': upstreamFact('partial', [`${OOXML}/opcSecurity.ts`, `${OOXML}/drawingExtensions.ts`, CFB_ARCHIVE, `${DOCX}/body.ts`, `${CORE}/detect.ts`], 'unit-test', ['packages/core/tests/wave21c-pdf-opc-offcrypto.test.ts', 'packages/core/tests/wave18f-ole2-cfb.test.ts', T_DECRYPT_PLAYBACK], 'Shape id/objId attributes on DrawingML/VML hosts are preserved for uniqueness checks in drawing.ts hosts.'),
+  'oi29500.oms.sharedShapeType': upstreamFact('partial', [`${OOXML}/opcSecurity.ts`, `${OOXML}/drawingExtensions.ts`, CFB_ARCHIVE, `${DOCX}/body.ts`, `${CORE}/detect.ts`], 'unit-test', ['packages/core/tests/wave21c-pdf-opc-offcrypto.test.ts', 'packages/core/tests/wave18f-ole2-cfb.test.ts', T_DECRYPT_PLAYBACK], 'Preset VML shape types by element name are handled; v:shapetype indirection remains partial.'),
+  'oi29500.oms.embeddedPackageActivation': upstreamFact('partial', [`${OOXML}/opcSecurity.ts`, `${OOXML}/drawingExtensions.ts`, CFB_ARCHIVE, `${DOCX}/body.ts`, `${CORE}/detect.ts`], 'unit-test', ['packages/core/tests/wave21c-pdf-opc-offcrypto.test.ts', 'packages/core/tests/wave18f-ole2-cfb.test.ts', T_DECRYPT_PLAYBACK], 'CFB/OLE embedded packages are detected via cfb.ts; OLE activation verbs are not run.'),
+  'oi29500.oms.reservedCustomFileProperties': upstreamFact('unimplemented', [`${OOXML}/opcSecurity.ts`, `${OOXML}/drawingExtensions.ts`, CFB_ARCHIVE, `${DOCX}/body.ts`, `${CORE}/detect.ts`], 'unit-test', ['packages/core/tests/wave21c-pdf-opc-offcrypto.test.ts', 'packages/core/tests/wave18f-ole2-cfb.test.ts', T_DECRYPT_PLAYBACK], 'Reserved custom file property streams are not surfaced.'),
+  'oi29500.oms.viewerChecklist': upstreamFact('partial', [`${OOXML}/opcSecurity.ts`, `${OOXML}/drawingExtensions.ts`, CFB_ARCHIVE, `${DOCX}/body.ts`, `${CORE}/detect.ts`], 'unit-test', ['packages/core/tests/wave21c-pdf-opc-offcrypto.test.ts', 'packages/core/tests/wave18f-ole2-cfb.test.ts', T_DECRYPT_PLAYBACK], 'Roll-up of MS-OI29500 metadata/signature/ActiveX facts; signing and InfoPath/ActiveX execution are out of scope.'),
 };
+;
 
 export const FACT_ID_OVERRIDES: Readonly<Record<string, FactCoverageSpec>> = {
   ...UPSTREAM_B5FCCFF_FACT_OVERRIDES,
   ...UPSTREAM_33B4E00_FACT_OVERRIDES,
   ...UPSTREAM_26D57B7_FACT_OVERRIDES,
   ...WAVE31_IWORK_FACT_OVERRIDES,
+  ...UPSTREAM_C45FFA9_FACT_OVERRIDES,
   // --- Upstream 7c06e42: honest partial overrides for OpenXPS features outside zero-server canvas scope ---
   'oxps.pkg.printTicketHierarchy': {
     ownerFiles: [`${CORE}/formats/oxps/parts.ts`],

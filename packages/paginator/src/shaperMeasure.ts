@@ -17,8 +17,32 @@ const FONT_MIME_TYPES = new Set([
   'application/font-sfnt',
 ]);
 
+export interface ShaperFontFaceData {
+  readonly bytes: Uint8Array;
+  readonly weight?: number;
+  readonly style?: 'normal' | 'italic';
+  readonly faceIndex?: number;
+}
+
+export interface ShaperFontEntry extends ShaperFontFaceData {
+  readonly family: string;
+}
+
+export type ShaperFontMapInput =
+  | ReadonlyMap<string, Uint8Array | ShaperFontFaceData | readonly ShaperFontFaceData[]>
+  | Readonly<Record<string, Uint8Array | ShaperFontFaceData | readonly ShaperFontFaceData[]>>
+  | readonly ShaperFontEntry[];
+
 export interface WasmShaperOptions {
-  readonly fonts?: ReadonlyMap<string, Uint8Array> | Readonly<Record<string, Uint8Array>>;
+  /**
+   * Tier-1 host-exact fonts (or legacy host font map). Takes precedence over
+   * Tier-2 embedded document fonts and Tier-3 host substitutes.
+   */
+  readonly fonts?: ShaperFontMapInput;
+  /** Tier-1 host-exact font faces (supports weight, style, and `.ttc` `faceIndex`). */
+  readonly hostExactFonts?: ShaperFontMapInput;
+  /** Tier-3 host substitute font faces (used when neither Tier-1 nor Tier-2 supplies a variant). */
+  readonly hostSubstituteFonts?: ShaperFontMapInput;
   readonly shaper?: WasmShaperModule;
   readonly shaperLoader?: () => Promise<WasmShaperModule>;
   readonly fallback?: MeasureAdapter;
@@ -93,18 +117,111 @@ export function extractEmbeddedFontsFromDocument(doc: Document): Map<string, Uin
   return out;
 }
 
-function collectOptionFonts(
-  fonts: WasmShaperOptions['fonts'],
-  documentFonts: Map<string, Uint8Array>,
-): Map<string, Uint8Array> {
-  const merged = new Map<string, Uint8Array>(documentFonts);
-  if (fonts === undefined) return merged;
-  if (fonts instanceof Map) {
-    for (const [family, bytes] of fonts) mergeFontBytes(merged, family, bytes);
-  } else {
-    for (const [family, bytes] of Object.entries(fonts)) mergeFontBytes(merged, family, bytes);
+function isFontFaceData(value: unknown): value is ShaperFontFaceData {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'bytes' in value &&
+    (value as { bytes?: unknown }).bytes instanceof Uint8Array
+  );
+}
+
+function appendFontInput(
+  out: ShaperFontEntry[],
+  input: ShaperFontMapInput | undefined,
+): void {
+  if (input === undefined) return;
+  if (Array.isArray(input)) {
+    for (const entry of input) {
+      if (entry.family.trim() !== '' && entry.bytes.byteLength > 0) {
+        out.push(entry);
+      }
+    }
+    return;
   }
-  return merged;
+
+  const pushEntry = (
+    family: string,
+    value: Uint8Array | ShaperFontFaceData | readonly ShaperFontFaceData[],
+  ): void => {
+    const clean = family.trim();
+    if (clean === '') return;
+    if (value instanceof Uint8Array) {
+      if (value.byteLength > 0) out.push({ family: clean, bytes: value });
+    } else if (Array.isArray(value)) {
+      for (const face of value) {
+        if (face.bytes.byteLength > 0) out.push({ ...face, family: clean });
+      }
+    } else if (isFontFaceData(value) && value.bytes.byteLength > 0) {
+      out.push({ ...value, family: clean });
+    }
+  };
+
+  if (input instanceof Map) {
+    for (const [family, value] of input) pushEntry(family, value);
+  } else {
+    for (const [family, value] of Object.entries(input)) pushEntry(family, value);
+  }
+}
+
+function extractEmbeddedFontEntries(doc: Document): ShaperFontEntry[] {
+  const out: ShaperFontEntry[] = [];
+  const embeddedAssetIds = new Set<string>();
+
+  for (const font of doc.fonts) {
+    const embedded = font.embedded;
+    if (embedded === undefined) continue;
+    const variants: readonly (readonly [string | undefined, number, 'normal' | 'italic'])[] = [
+      [embedded.regularAssetId, 400, 'normal'],
+      [embedded.boldAssetId, 700, 'normal'],
+      [embedded.italicAssetId, 400, 'italic'],
+      [embedded.boldItalicAssetId, 700, 'italic'],
+    ];
+    for (const [assetId, weight, style] of variants) {
+      if (assetId === undefined) continue;
+      const entry = doc.assets[assetId];
+      if (entry === undefined || entry.bytes.byteLength === 0) continue;
+      embeddedAssetIds.add(assetId);
+      out.push({ family: font.name, bytes: entry.bytes, weight, style });
+      if (font.altNames !== undefined) {
+        for (const alt of font.altNames) {
+          if (alt.trim() !== '') {
+            out.push({ family: alt, bytes: entry.bytes, weight, style });
+          }
+        }
+      }
+    }
+  }
+
+  for (const entry of Object.values(doc.assets)) {
+    if (embeddedAssetIds.has(entry.id) || !isFontAsset(entry.mimeType, entry.fileName)) continue;
+    if (entry.bytes.byteLength === 0) continue;
+    const base =
+      entry.fileName !== undefined
+        ? entry.fileName.replace(/\.[^.]+$/, '').replace(/[-_]/g, ' ')
+        : entry.id;
+    if (base.trim() !== '') {
+      out.push({ family: base, bytes: entry.bytes, weight: 400, style: 'normal' });
+    }
+  }
+
+  return out;
+}
+
+function collectTieredFontCandidates(
+  options: WasmShaperOptions & { readonly document?: Document },
+): ShaperFontEntry[] {
+  const out: ShaperFontEntry[] = [];
+  // Tier 1: Host-supplied exact fonts (explicit hostExactFonts, then options.fonts).
+  appendFontInput(out, options.hostExactFonts);
+  appendFontInput(out, options.fonts);
+  // Tier 2: Embedded document fonts.
+  if (options.document !== undefined) {
+    out.push(...extractEmbeddedFontEntries(options.document));
+  }
+  // Tier 3: Host substitute fonts.
+  appendFontInput(out, options.hostSubstituteFonts);
+  return out;
 }
 
 function walkInlineFontFamilies(nodes: readonly InlineNode[], out: string[]): void {
@@ -236,31 +353,70 @@ export async function createWasmShaperMeasureAdapter(
   options?: WasmShaperOptions & { readonly document?: Document },
 ): Promise<ShaperMeasureSession> {
   const fallback = options?.fallback ?? createHeuristicMeasureAdapter();
-  const documentFonts =
-    options?.document !== undefined ? extractEmbeddedFontsFromDocument(options.document) : new Map();
-  const fontMap = collectOptionFonts(options?.fonts, documentFonts);
-  if (fontMap.size === 0) return emptySession(fallback);
+  const candidates = collectTieredFontCandidates(options ?? {});
+  if (candidates.length === 0) return emptySession(fallback);
 
   const shaper =
     options?.shaper !== undefined ? options.shaper : await (options?.shaperLoader ?? defaultShaperLoader)();
 
   const fontIds: number[] = [];
   const registeredFamilies: string[] = [];
+  const registeredFamilySet = new Set<string>();
   const wasmFontMap: Record<string, number> = {};
   const registeredNormalized = new Set<string>();
+  const registeredVariantKeys = new Set<string>();
+  const regularPlainAssigned = new Set<string>();
+  const registeredBufferIds = new WeakMap<Uint8Array, Map<number, number>>();
 
-  for (const [family, bytes] of fontMap) {
-    if (fontIds.length >= MAX_REGISTERED_FACES) break;
-    try {
-      const id = shaper.registerFont(bytes);
+  for (const candidate of candidates) {
+    const family = candidate.family.trim();
+    const norm = normalizeFamilyName(family);
+    if (norm === '' || candidate.bytes.byteLength === 0) continue;
+
+    const weight = candidate.weight ?? 400;
+    const style = candidate.style ?? 'normal';
+    const faceIndex = candidate.faceIndex ?? 0;
+    const variantKey = `${norm}|${weight}|${style}`;
+    if (registeredVariantKeys.has(variantKey)) continue;
+
+    let byFace = registeredBufferIds.get(candidate.bytes);
+    let id = byFace?.get(faceIndex);
+    if (id === undefined) {
+      if (fontIds.length >= MAX_REGISTERED_FACES) continue;
+      try {
+        id = shaper.registerFont(candidate.bytes, faceIndex);
+      } catch {
+        /* skip corrupt or unparseable faces */
+        continue;
+      }
       fontIds.push(id);
+      if (byFace === undefined) {
+        byFace = new Map<number, number>();
+        registeredBufferIds.set(candidate.bytes, byFace);
+      }
+      byFace.set(faceIndex, id);
+    }
+
+    registeredVariantKeys.add(variantKey);
+    registeredNormalized.add(norm);
+    if (!registeredFamilySet.has(family)) {
+      registeredFamilySet.add(family);
       registeredFamilies.push(family);
-      const norm = normalizeFamilyName(family);
-      registeredNormalized.add(norm);
-      wasmFontMap[family] = id;
+    }
+
+    wasmFontMap[variantKey] = id;
+    if (weight >= 600 && wasmFontMap[`${norm}|700|${style}`] === undefined) {
+      wasmFontMap[`${norm}|700|${style}`] = id;
+    } else if (weight < 600 && wasmFontMap[`${norm}|400|${style}`] === undefined) {
+      wasmFontMap[`${norm}|400|${style}`] = id;
+    }
+    if (weight === 400 && style === 'normal') {
       wasmFontMap[norm] = id;
-    } catch {
-      /* skip corrupt or unparseable faces */
+      wasmFontMap[family] = id;
+      regularPlainAssigned.add(norm);
+    } else if (!regularPlainAssigned.has(norm)) {
+      wasmFontMap[norm] ??= id;
+      wasmFontMap[family] ??= id;
     }
   }
 

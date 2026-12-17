@@ -37,9 +37,19 @@ function flowDoc(
 }
 
 describe('detectMetricTwinFamilies', () => {
-  it('maps Calibri in the font table to carlito', () => {
-    const doc = flowDoc({ fonts: [{ name: 'Calibri' }] });
+  it('maps an active Calibri run to carlito', () => {
+    const doc = flowDoc({
+      fonts: [{ name: 'Calibri' }],
+      blocks: [para(text('Hello', 'Calibri'))],
+    });
     expect(detectMetricTwinFamilies(doc)).toEqual(['carlito']);
+  });
+
+  it('does not download twins for declaredOnly fontTable entries with zero active runs', () => {
+    const doc = flowDoc({
+      fonts: [{ name: 'Calibri' }, { name: 'Times New Roman' }, { name: 'Cambria' }],
+    });
+    expect(detectMetricTwinFamilies(doc)).toEqual([]);
   });
 
   it('maps Times New Roman and Arial runs to arimo and tinos', () => {
@@ -60,14 +70,10 @@ describe('detectMetricTwinFamilies', () => {
   });
 
   it('maps Garamond, Aptos/Segoe UI, and Cambria Math to open metric twins', () => {
+    const names = ['Garamond', 'Aptos', 'Segoe UI', 'Cambria Math', 'STIX Two Text'];
     const doc = flowDoc({
-      fonts: [
-        { name: 'Garamond' },
-        { name: 'Aptos' },
-        { name: 'Segoe UI' },
-        { name: 'Cambria Math' },
-        { name: 'STIX Two Text' },
-      ],
+      fonts: names.map((name) => ({ name })),
+      blocks: [para(...names.map((name) => text(name, name)))],
     });
     expect(detectMetricTwinFamilies(doc)).toEqual([
       'eb-garamond',
@@ -80,13 +86,28 @@ describe('detectMetricTwinFamilies', () => {
   it('maps Aptos Display and EB Garamond alt names onto the same twins', () => {
     const doc = flowDoc({
       fonts: [{ name: 'ThesisBody', altNames: ['EB Garamond', 'Aptos Display'] }],
+      blocks: [para(text('body', 'ThesisBody'))],
     });
     expect(detectMetricTwinFamilies(doc)).toEqual(['eb-garamond', 'inter']);
+  });
+
+  it('ignores alt names on declaredOnly font table entries', () => {
+    const doc = flowDoc({
+      fonts: [{ name: 'ThesisBody', altNames: ['EB Garamond', 'Aptos Display'] }],
+      blocks: [para(text('other', 'Comic Neue'))],
+    });
+    expect(detectMetricTwinFamilies(doc)).toEqual([]);
   });
 });
 
 describe('detectMetricTwinFamilies — Office + dissertation aliases', () => {
-  const twinFor = (name: string) => detectMetricTwinFamilies(flowDoc({ fonts: [{ name }] }));
+  const twinFor = (name: string) =>
+    detectMetricTwinFamilies(
+      flowDoc({
+        fonts: [{ name }],
+        blocks: [para(text('sample', name))],
+      }),
+    );
 
   it.each<[string, MetricTwinId]>([
     ['Calibri Light', 'carlito'],
@@ -121,7 +142,11 @@ describe('detectMetricTwinFamilies — Office + dissertation aliases', () => {
       metadata: {},
       fonts: [],
       pages: [
-        { textSpans: [{ fontFamily: "'Deja Vu Serif', serif" }, { fontFamily: '"Consolas", monospace' }] },
+        {
+          textSpans: [{ fontFamily: "'Deja Vu Serif', serif" }, { fontFamily: '"Consolas", monospace' }],
+          paths: [],
+          images: [],
+        },
       ],
     } as unknown as OfficeDocumentIR;
     expect(detectMetricTwinFamilies(doc)).toEqual(['inconsolata', 'tinos']);
@@ -135,8 +160,10 @@ describe('detectMetricTwinFamilies — Office + dissertation aliases', () => {
   it('loads each new twin lazily, exactly once', async () => {
     resetMetricFontLoadCacheForTests();
     const loader = vi.fn(async (_id: MetricTwinId) => undefined);
+    const names = ['Palatino', 'Book Antiqua', 'Consolas', 'Trebuchet MS', 'Baskerville'];
     const doc = flowDoc({
-      fonts: [{ name: 'Palatino' }, { name: 'Book Antiqua' }, { name: 'Consolas' }, { name: 'Trebuchet MS' }, { name: 'Baskerville' }],
+      fonts: names.map((name) => ({ name })),
+      blocks: [para(...names.map((name) => text(name, name)))],
     });
     const loaded = await ensureMetricFontsForDocument(doc, loader);
     expect(loaded).toEqual(['crimson-pro', 'fira-sans', 'inconsolata', 'libre-baskerville']);
@@ -151,11 +178,16 @@ describe('default metric font loader', () => {
       'arimo', 'caladea', 'carlito', 'cousine', 'crimson-pro', 'eb-garamond', 'fira-sans', 'gelasio',
       'inconsolata', 'inter', 'libre-baskerville', 'stix-two-math', 'stix-two-text', 'tinos',
     ];
-    const fonts = [
+    const names = [
       'Arial', 'Cambria', 'Calibri', 'Courier New', 'Crimson Pro', 'Garamond', 'Fira Sans', 'Georgia',
       'Consolas', 'Aptos', 'Libre Baskerville', 'Cambria Math', 'STIX Two Text', 'Times New Roman',
-    ].map((name) => ({ name }));
-    const loaded = await ensureMetricFontsForDocument(flowDoc({ fonts }));
+    ];
+    const loaded = await ensureMetricFontsForDocument(
+      flowDoc({
+        fonts: names.map((name) => ({ name })),
+        blocks: [para(...names.map((name) => text(name, name)))],
+      }),
+    );
     expect(loaded).toEqual(ids);
   });
 });
@@ -171,7 +203,10 @@ describe('ensureMetricFontsForDocument', () => {
   it('dedupes loads for the same family across calls', async () => {
     resetMetricFontLoadCacheForTests();
     const loader = vi.fn(async (_id: MetricTwinId) => undefined);
-    const doc = flowDoc({ fonts: [{ name: 'Calibri' }] });
+    const doc = flowDoc({
+      fonts: [{ name: 'Calibri' }],
+      blocks: [para(text('Hello', 'Calibri'))],
+    });
     await ensureMetricFontsForDocument(doc, loader);
     await ensureMetricFontsForDocument(doc, loader);
     expect(loader).toHaveBeenCalledTimes(1);
@@ -181,11 +216,59 @@ describe('ensureMetricFontsForDocument', () => {
   it('loads Inter and EB Garamond once each when both Aptos and Garamond are present', async () => {
     resetMetricFontLoadCacheForTests();
     const loader = vi.fn(async (_id: MetricTwinId) => undefined);
-    const doc = flowDoc({ fonts: [{ name: 'Aptos' }, { name: 'Garamond' }] });
+    const doc = flowDoc({
+      fonts: [{ name: 'Aptos' }, { name: 'Garamond' }],
+      blocks: [para(text('a', 'Aptos'), text('b', 'Garamond'))],
+    });
     const loaded = await ensureMetricFontsForDocument(doc, loader);
     expect(loaded).toEqual(['eb-garamond', 'inter']);
     expect(loader).toHaveBeenCalledTimes(2);
     expect(loader).toHaveBeenCalledWith('inter');
     expect(loader).toHaveBeenCalledWith('eb-garamond');
+  });
+
+  it('does not download metric twins for declaredOnly fontTable entries', async () => {
+    resetMetricFontLoadCacheForTests();
+    const loader = vi.fn(async (_id: MetricTwinId) => undefined);
+    const doc = flowDoc({
+      fonts: [{ name: 'Calibri' }, { name: 'Cambria' }, { name: 'Garamond' }],
+      blocks: [para(text('only arial', 'Arial'))],
+    });
+    const loaded = await ensureMetricFontsForDocument(doc, loader);
+    expect(loaded).toEqual(['arimo']);
+    expect(loader).toHaveBeenCalledTimes(1);
+    expect(loader).toHaveBeenCalledWith('arimo');
+    expect(loader).not.toHaveBeenCalledWith('carlito');
+  });
+
+  it('skips the open metric twin when satisfiedFamilies already covers that family', async () => {
+    resetMetricFontLoadCacheForTests();
+    const loader = vi.fn(async (_id: MetricTwinId) => undefined);
+    const doc = flowDoc({
+      blocks: [para(text('a', 'Calibri'), text('b', 'Arial'))],
+    });
+    const loaded = await ensureMetricFontsForDocument(doc, loader, {
+      satisfiedFamilies: new Set(['Calibri']),
+    });
+    expect(detectMetricTwinFamilies(doc, { satisfiedFamilies: new Set(['Calibri']) })).toEqual(['arimo']);
+    expect(loaded).toEqual(['arimo']);
+    expect(loader).toHaveBeenCalledTimes(1);
+    expect(loader).toHaveBeenCalledWith('arimo');
+    expect(loader).not.toHaveBeenCalledWith('carlito');
+  });
+
+  it('accepts hostSatisfiedFamilies and an options object in place of a loader', async () => {
+    resetMetricFontLoadCacheForTests();
+    const doc = flowDoc({
+      blocks: [para(text('a', 'Times New Roman'), text('b', 'Calibri'))],
+    });
+    const detected = detectMetricTwinFamilies(doc, {
+      hostSatisfiedFamilies: new Set(['times new roman']),
+    });
+    expect(detected).toEqual(['carlito']);
+    const loaded = await ensureMetricFontsForDocument(doc, {
+      hostSatisfiedFamilies: new Set(['Calibri', 'Times New Roman']),
+    });
+    expect(loaded).toEqual([]);
   });
 });

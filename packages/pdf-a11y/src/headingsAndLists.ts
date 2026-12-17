@@ -64,8 +64,42 @@ interface ListMarker {
   readonly author: boolean;
 }
 
+const CJK_LETTER_RE = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
+/** Characters that only occur in source code / markup, never in natural-language CJK text. */
+const CODE_SYNTAX_RE = /[{}();=<>[\]_\\|`$#@*+/]|\b(?:function|return|import|const|var|def|class|int|void)\b/;
+
+/**
+ * CJK natural-language prose set in an embedded font that happens to be fixed-pitch
+ * (every full-width CJK face is, in effect). Mono is a font property here, not a code signal.
+ */
+function isCjkProseLine(line: VisualLine): boolean {
+  const compact = line.text.replace(/\s+/g, '');
+  if (compact === '') return false;
+  let cjk = 0;
+  let letters = 0;
+  for (const ch of compact) {
+    if (CJK_LETTER_RE.test(ch)) {
+      cjk++;
+      letters++;
+    } else if (/\p{L}/u.test(ch)) {
+      letters++;
+    }
+  }
+  // Natural-language CJK: mostly CJK letters, or several of them mixed with quoted Latin terms
+  // (`2．節のタイトル「Section」`). Code syntax (braces, `=`, `;`, `//`) keeps a line code.
+  if (cjk < 2 || cjk / Math.max(1, letters) < 0.3) return false;
+  return !CODE_SYNTAX_RE.test(compact);
+}
+
+/** Fixed-pitch / `Code` line that really is code (not CJK prose in a fixed-pitch CJK face). */
+function isCodeLikeLine(line: VisualLine): boolean {
+  if (line.rotated) return false;
+  if (line.role === 'Code') return true;
+  return line.isMono && !isCjkProseLine(line);
+}
+
 function detectListMarker(line: VisualLine, bodySize: number): ListMarker | undefined {
-  if (line.rotated || line.isMono || line.role === 'Code') return undefined;
+  if (line.rotated || line.role === 'Code' || (line.isMono && !isCjkProseLine(line))) return undefined;
   // Large numbered lines ("1. Introduction" at heading size) are headings, not list items.
   const bigHeading = line.size >= bodySize * 1.12 && /^\d{1,3}[.)]\s/.test(line.text);
   if (bigHeading) return undefined;
@@ -300,7 +334,7 @@ function findCodeGroups(lines: readonly VisualLine[]): CodeGroup[] {
   let i = 0;
   while (i < lines.length) {
     const l = lines[i] as VisualLine;
-    const isCode = (x: VisualLine): boolean => !x.rotated && (x.isMono || x.role === 'Code');
+    const isCode = isCodeLikeLine;
     if (!isCode(l)) {
       i++;
       continue;
@@ -404,7 +438,22 @@ const PURE_DATE_RE = new RegExp(
   'i',
 );
 const TRAILING_DATE_RE = new RegExp(`,\\s*(?:\\d{1,2}\\s+)?(?:${MONTHS})\\.?\\s+\\d{4}$`, 'i');
-const CAPTION_LIKE_RE = /^(?:Illustration|Figure|Fig\.|Table|Listing|Algorithm)\s+[A-Z]?\d+(?:[.:]\d+)*[.:]?\s/i;
+const CAPTION_LIKE_RE =
+  /^(?:Illustration|Figure|Fig\.|Table|Tab\.|Listing|Algorithm|Tabelle|Abbildung|Abb\.|Graphik|Grafik|Tableau|Figura|Tabla|Tabela|Tavola|Рисунок|Таблица)\s+[A-Z]{0,3}\d+(?:[.:]\d+)*[.:]?\s/i;
+/**
+ * Metadata `Key: value` rows (`From: …`, `DOI: …`, `Source: …`) and `Published 16 March …`
+ * datelines. They are run-in labels, never section headings, however they are styled.
+ */
+const KEY_VALUE_META_RE =
+  /^(?:From|To|Cc|Bcc|Date|Subject|Re|E-?mail|Author|Authors|DOI|Copyright|Source|Sources|Note|Notes|Table|Figure|Fig\.?|Published|Contact|Tel|Telephone|Phone|Fax|Address|URL|ISSN|ISBN|Key\s?words?|Received|Accepted|Revised|Version|Status|Location|Venue|Editors?|Funding|Citation|Licen[cs]e|Participants?)\s*[:：]\s*\S/i;
+const DATELINE_RE = /^(?:Published|Posted|Updated|Last\s+updated|Accessed|Retrieved)\s+(?:on\s+)?\d/i;
+/** Operators that only occur in equations / formulas. */
+const MATH_OPERATOR_RE = /[=∑∫∏√∂∇≈≠≤≥∈∉∝∀∃]/u;
+/** `a+b`, `x^2`, `a*b` with no spaces: formula fragments, not title text (`C++` does not match). */
+const INFIX_FORMULA_RE = /[\p{L}\p{N})\]][+*^][\p{L}\p{N}([]/u;
+const GREEK_LETTER_RE = /[\u0370-\u03FF\u1F00-\u1FFF]/u;
+const GREEK_WORD_RE = /[\u0370-\u03FF\u1F00-\u1FFF]{3}/u;
+const SENTENCE_BOUNDARY_RE = /(?:^|\s)(\S*[\p{Ll}\p{N})][.!?]["'”’)\]]?)\s+[\p{Lu}“"(]/u;
 const DOT_LEADER_RE = /(?:\.\s*){4,}/;
 const DOT_LEADER_PAGE_RE = /(?:\.\s*){4,}\s*(?:\d{1,4}|[ivxlcdm]{1,6})\s*$/i;
 const TRAILING_PAGE_RE = /^(?:\d{1,4}|[ivxlcdm]{1,6})$/i;
@@ -481,7 +530,179 @@ function isNonHeadingMetadata(text: string): boolean {
   if (PURE_DATE_RE.test(t) || TRAILING_DATE_RE.test(t)) return true;
   if (DOT_LEADER_RE.test(t)) return true;
   if (CAPTION_LIKE_RE.test(t)) return true;
+  if (KEY_VALUE_META_RE.test(t) || DATELINE_RE.test(t)) return true;
   return false;
+}
+
+function letterCount(text: string): number {
+  return text.match(/\p{L}/gu)?.length ?? 0;
+}
+
+/**
+ * Equation / formula / variable-label text (`(x+a) = ∑()x a`, `2π`, `Itot –(Ia+Ib)`).
+ * Never a heading, however large the glyphs are.
+ */
+function isMathOrSymbolText(text: string): boolean {
+  const t = text.trim();
+  if (MATH_OPERATOR_RE.test(t) || INFIX_FORMULA_RE.test(t)) return true;
+  // A short run of Greek letters without a real Greek word is a variable (`2π`, `α β`), not a Greek title.
+  if (GREEK_LETTER_RE.test(t) && !GREEK_WORD_RE.test(t) && letterCount(t) <= 8) return true;
+  return false;
+}
+
+/**
+ * Natural-language prose, however it is styled: multi-sentence runs, long single
+ * sentences that end in terminal punctuation, and anything longer than a title can be.
+ */
+function isProseText(text: string): boolean {
+  const t = text.trim().replace(/\s+/g, ' ');
+  if (t === '') return false;
+  const words = t.split(' ').length;
+  const cjkChars = [...t].filter((ch) => CJK_LETTER_RE.test(ch)).length;
+  if (cjkChars >= 24 && /[。．！？]$/.test(t)) return true;
+  if (cjkChars >= 48) return true;
+  if (words > 18) return true;
+  // A sentence of eight or more words that is *closed* is prose, not a title.
+  if (words >= 8 && /[.。]["'”’)\]]?$/.test(t) && !/^(?:\d+(?:\.\d+)*\.?|[IVX]+\.|[A-Z]\.)\s/.test(t)) return true;
+  // Two sentences glued together ("Text one. Text two"). Abbreviations (`St.`, `Dr.`) are too short to count.
+  const m = SENTENCE_BOUNDARY_RE.exec(t);
+  if (m !== null) {
+    const token = m[1] ?? '';
+    const before = t.slice(0, m.index + m[0].indexOf(token) + token.length).split(' ');
+    if (before.length >= 3 && token.replace(/[^\p{L}\p{N}]/gu, '').length >= 3) return true;
+  }
+  return false;
+}
+
+interface PagePoint4 {
+  readonly x0: number;
+  readonly y0: number;
+  readonly x1: number;
+  readonly y1: number;
+}
+
+/** Fraction of the line box's area covered by `box` (page points). */
+function overlapFraction(line: PagePoint4, box: PagePoint4): number {
+  const w = Math.min(line.x1, box.x1) - Math.max(line.x0, box.x0);
+  const h = Math.min(line.y1, box.y1) - Math.max(line.y0, box.y0);
+  const area = (line.x1 - line.x0) * (line.y1 - line.y0);
+  return w > 0 && h > 0 && area > 0 ? (w * h) / area : 0;
+}
+
+/** Ink box of a line: padding spaces inside spans (tab / column fillers) are not part of the glyphs. */
+function lineBox(l: VisualLine): PagePoint4 {
+  let x0 = Infinity;
+  let x1 = -Infinity;
+  for (const s of l.spans) {
+    const t = spanDisplayText(s);
+    const n = [...t].length;
+    if (n === 0 || t.trim() === '') continue;
+    const w = s.widthPt ?? Math.max(0, l.x1 - s.xPt);
+    const lead = t.length - t.trimStart().length;
+    const trail = t.length - t.trimEnd().length;
+    x0 = Math.min(x0, s.xPt + (w * lead) / t.length);
+    x1 = Math.max(x1, s.xPt + w - (w * trail) / t.length);
+  }
+  if (!(x1 > x0)) {
+    x0 = l.x0;
+    x1 = l.x1;
+  }
+  return { x0, x1, y0: l.y - 0.85 * l.size, y1: l.y + 0.25 * l.size };
+}
+
+/**
+ * Picture and dense-vector-drawing regions of a page (charts, circuits, diagrams). Text inside
+ * one is a figure label, not a heading. A region that is only a backdrop behind running prose
+ * (watermark, shaded text panel) is dropped.
+ */
+function figureRegionsForPage(page: PdfA11yPageInput | undefined, lines: readonly VisualLine[]): PagePoint4[] {
+  if (page === undefined) return [];
+  const regions: PagePoint4[] = [];
+  for (const img of page.images ?? []) {
+    const iw = img.bbox.x1 - img.bbox.x0;
+    const ih = img.bbox.y1 - img.bbox.y0;
+    if (iw >= 0.9 * page.widthPt && ih >= 0.9 * page.heightPt) continue; // full-page backdrop / scan
+    regions.push(img.bbox);
+  }
+  // Vector clusters: small strokes / boxes rasterised onto a coarse grid, connected components >= 5 prims.
+  const cell = 14;
+  const cols = Math.ceil(page.widthPt / cell) + 2;
+  const grid = new Map<number, number[]>();
+  const prims: PagePoint4[] = [];
+  for (const g of page.graphics ?? []) {
+    const b = g.bbox;
+    // Rules, frames and page backgrounds do not make a figure; small strokes and boxes do.
+    if (b.x1 - b.x0 > 0.6 * page.widthPt || b.y1 - b.y0 > 0.4 * page.heightPt) continue;
+    const id = prims.length;
+    prims.push(b);
+    const cx0 = Math.floor(b.x0 / cell);
+    const cx1 = Math.floor(b.x1 / cell);
+    const cy0 = Math.floor(b.y0 / cell);
+    const cy1 = Math.floor(b.y1 / cell);
+    for (let cy = cy0; cy <= cy1 && cy - cy0 < 64; cy++) {
+      for (let cx = cx0; cx <= cx1 && cx - cx0 < 64; cx++) {
+        const k = cy * cols + cx;
+        const arr = grid.get(k);
+        if (arr) arr.push(id);
+        else grid.set(k, [id]);
+      }
+    }
+  }
+  if (prims.length >= 5) {
+    const comp = new Int32Array(prims.length).fill(-1);
+    let nComp = 0;
+    const members: number[][] = [];
+    for (let start = 0; start < prims.length; start++) {
+      if (comp[start] !== -1) continue;
+      const stack = [start];
+      comp[start] = nComp;
+      const mem: number[] = [];
+      while (stack.length > 0) {
+        const cur = stack.pop() as number;
+        mem.push(cur);
+        const b = prims[cur] as PagePoint4;
+        const cx0 = Math.floor(b.x0 / cell) - 1;
+        const cx1 = Math.floor(b.x1 / cell) + 1;
+        const cy0 = Math.floor(b.y0 / cell) - 1;
+        const cy1 = Math.floor(b.y1 / cell) + 1;
+        for (let cy = cy0; cy <= cy1 && cy - cy0 < 66; cy++) {
+          for (let cx = cx0; cx <= cx1 && cx - cx0 < 66; cx++) {
+            for (const nb of grid.get(cy * cols + cx) ?? []) {
+              if (comp[nb] === -1) {
+                comp[nb] = nComp;
+                stack.push(nb);
+              }
+            }
+          }
+        }
+      }
+      members.push(mem);
+      nComp++;
+    }
+    for (const mem of members) {
+      if (mem.length < 5) continue;
+      let x0 = Infinity;
+      let y0 = Infinity;
+      let x1 = -Infinity;
+      let y1 = -Infinity;
+      for (const id of mem) {
+        const b = prims[id] as PagePoint4;
+        x0 = Math.min(x0, b.x0);
+        y0 = Math.min(y0, b.y0);
+        x1 = Math.max(x1, b.x1);
+        y1 = Math.max(y1, b.y1);
+      }
+      regions.push({ x0, y0, x1, y1 });
+    }
+  }
+  // Drop regions that merely sit behind running prose.
+  return regions.filter((r) => {
+    let longLines = 0;
+    for (const l of lines) {
+      if (l.text.trim().length >= 40 && overlapFraction(lineBox(l), r) >= 0.6 && ++longLines >= 3) return false;
+    }
+    return true;
+  });
 }
 
 const ROMAN_HEADING_RE = /^[IVX]+\.\s+\S/;
@@ -524,6 +745,47 @@ function academicHeadingKind(
   // Vertical gap above (a line in another column / first on the page counts as spaced).
   if (prev !== undefined && l.y > prev.y && l.y - prev.y < 1.35 * body) return undefined;
   return roman ? 'roman' : 'letter';
+}
+
+/**
+ * Same-size, same-weight ALL-CAPS short line standing alone as its own block (a heading set with
+ * small-caps / caps formatting): `HEADING 2`, `RESULTS`. Needs real air above and below, so caps
+ * words inside running text, captions and table cells do not qualify.
+ */
+function isStandaloneCapsLine(
+  l: VisualLine,
+  prev: VisualLine | undefined,
+  next: VisualLine | undefined,
+  body: number,
+): boolean {
+  const text = l.text.trim();
+  if (l.size < 0.98 * body || l.size >= 1.12 * body) return false;
+  // Cased capitals only: caseless scripts (Hebrew, CJK, Arabic) mixed with a Latin acronym are not "caps".
+  if ((text.match(/\p{Lu}/gu)?.length ?? 0) < 5 || /[\p{Ll}\p{Lo}\p{Lm}\p{Lt}]/u.test(text)) return false;
+  if (text.split(/\s+/).length > 6 || text.length > 48) return false;
+  if (/[.,;:!?。]$/.test(text) || /^[^\p{L}\p{N}(]/u.test(text)) return false;
+  const air = 1.5 * l.size;
+  const gapAbove = prev === undefined || prev.rotated || l.y <= prev.y || l.y - prev.y >= air || Math.abs(prev.x0 - l.x0) > 4 * l.size;
+  const gapBelow = next === undefined || next.rotated || next.y <= l.y || next.y - l.y >= air || Math.abs(next.x0 - l.x0) > 4 * l.size;
+  return gapAbove && gapBelow;
+}
+
+/**
+ * True when another line of at most `maxLen` characters sits on the same baseline (table cell /
+ * figure label row). Body text in the neighbouring column is long and does not count.
+ */
+function hasSiblingOnBaseline(lines: readonly VisualLine[], index: number, maxLen = 30): boolean {
+  const l = lines[index] as VisualLine;
+  const tol = Math.max(1.2, 0.3 * l.size);
+  for (let j = 0; j < lines.length; j++) {
+    if (j === index) continue;
+    const m = lines[j] as VisualLine;
+    if (m.rotated || Math.abs(m.y - l.y) > tol) continue;
+    if (m.x1 > l.x0 - 1 && m.x0 < l.x1 + 1) continue;
+    const t = m.text.trim();
+    if (t !== '' && t.length <= maxLen) return true;
+  }
+  return false;
 }
 
 interface HeadingUnit {
@@ -603,6 +865,211 @@ function dominantBaselineRatio(lines: readonly VisualLine[]): number {
   return ratios[ratios.length >> 1] ?? 1.15;
 }
 
+/**
+ * Column left/right for `lines[index]`, from same-size lines that share its
+ * horizontal band. First-line indents (within 4 em) stay in the column; a
+ * neighbour whose ink starts past this line's right edge is the other column.
+ */
+function columnEdges(lines: readonly VisualLine[], index: number): { left: number; right: number } {
+  const seed = lines[index] as VisualLine;
+  const size = Math.max(1, seed.size);
+  const seedL = lineBox(seed).x0;
+  const seedR = seed.x1;
+  let left = seedL;
+  let right = seedR;
+  for (const o of lines) {
+    if (o.rotated || o.dir !== seed.dir) continue;
+    if (Math.abs(o.size - seed.size) > 3.5) continue;
+    const ol = lineBox(o).x0;
+    const or = o.x1;
+    // A line that starts well to the left is the other column or a spanning
+    // banner. Overlap with it must not drag this column's margin across the gutter.
+    if (ol < seedL - 4 * size) continue;
+    if (ol > seedR - size) continue;
+    if (or < seedL - size) continue;
+    const overlap = Math.min(seedR, or) - Math.max(seedL, ol);
+    const near =
+      overlap > 8 ||
+      (ol >= seedL - 4 * size && ol <= seedL + 4 * size && or > seedL + size) ||
+      (seedL >= ol - 4 * size && seedL <= ol + 4 * size && seedR > ol + size);
+    if (!near) continue;
+    if (ol < left) left = ol;
+    if (or > right) right = or;
+  }
+  return { left, right };
+}
+
+/** First non-empty span opens with an ideographic space (CJK first-line indent). */
+function hasIdeographicIndent(line: VisualLine): boolean {
+  if (line.text.startsWith('\u3000')) return true;
+  for (const s of line.spans) {
+    const raw = s.actualText ?? s.text;
+    if (raw.trim() === '') continue;
+    return /^[ \t\u00a0]*\u3000/.test(raw);
+  }
+  return false;
+}
+
+function endsWithWrapHyphen(text: string): boolean {
+  return /[-‐­]$/.test(text.trim());
+}
+
+/** Width of the first wrap token: one CJK em, or the first Latin word. */
+function firstTokenWidth(line: VisualLine): number {
+  const text = line.text.replace(/^\s+/, '');
+  if (text === '') return line.size;
+  const glyphs = [...line.text.trim()];
+  const lineW = Math.max(line.size * 0.4, line.x1 - lineBox(line).x0);
+  const avg = glyphs.length > 0 ? lineW / glyphs.length : line.size * 0.5;
+  const first = [...text][0] ?? '';
+  if (isCjkChar(first) && first !== '\u3000') return Math.max(line.size * 0.9, avg);
+  const word = /^[\p{L}\p{N}\p{M}'’.-]+/u.exec(text)?.[0] ?? first;
+  return Math.max(line.size * 0.45, avg * Math.max(1, [...word].length));
+}
+
+/**
+ * Real family name, ignoring PDF subset ids (`odv-pdf-emb-4`, `ABCDEF+Times`).
+ * Embedding ids differ per span and must not split a paragraph.
+ */
+function familyKey(name: string | undefined): string | undefined {
+  if (name === undefined || name === '') return undefined;
+  const stripped = name.replace(/^[A-Z]{6}\+/, '');
+  if (/emb|subset|identity|cidfont|glyph/i.test(stripped)) return undefined;
+  const key = stripped.toLowerCase().replace(/bold|italic|oblique|regular|medium|semibold|black|heavy|mt|ps/g, '').replace(/[^a-z]/g, '');
+  return key.length >= 4 ? key : undefined;
+}
+
+function dominantFamilyKey(line: VisualLine): string | undefined {
+  const weights = new Map<string, number>();
+  for (const s of line.spans) {
+    const key = familyKey(s.fontFamily);
+    if (key === undefined) continue;
+    const n = (s.actualText ?? s.text).replace(/\s+/g, '').length;
+    if (n === 0) continue;
+    weights.set(key, (weights.get(key) ?? 0) + n);
+  }
+  let best: string | undefined;
+  let bestW = 0;
+  for (const [k, w] of weights) {
+    if (w > bestW) {
+      best = k;
+      bestW = w;
+    }
+  }
+  return best;
+}
+
+type LineAlign = 'left' | 'center' | 'right';
+
+function lineAlign(line: VisualLine, left: number, right: number): LineAlign {
+  const width = right - left;
+  const size = Math.max(1, line.size);
+  if (!(width > 10 * size)) return 'left';
+  const slackL = lineBox(line).x0 - left;
+  const slackR = right - line.x1;
+  if (slackL > 0.12 * width && slackR > 0.12 * width && Math.abs(slackL - slackR) <= 0.08 * width) return 'center';
+  const inkW = line.x1 - lineBox(line).x0;
+  if (slackR <= 0.5 * size && slackL > 0.18 * width && inkW < 0.8 * width) return 'right';
+  return 'left';
+}
+
+/** Lines that actually sit on `left`. A centered island has only one or two. */
+function marginSupport(lines: readonly VisualLine[], left: number, size: number, dir: VisualLine['dir']): number {
+  let n = 0;
+  for (const l of lines) {
+    if (l.rotated || l.dir !== dir || Math.abs(l.size - size) > 3.5) continue;
+    if (lineBox(l).x0 - left <= 0.5 * size) n++;
+  }
+  return n;
+}
+
+/**
+ * True when `next` opens a new paragraph under zero paragraph spacing.
+ * First-line indents, a hard break whose next word would have fit, a hanging
+ * indent that returns to the margin, and a center/right ↔ left alignment
+ * change. Wrapped prose (the next word does not fit, or the line is hyphenated)
+ * stays in the same paragraph.
+ */
+function startsNewParagraph(
+  prev: VisualLine,
+  next: VisualLine,
+  group: readonly VisualLine[],
+  lines: readonly VisualLine[],
+  prevIndex: number,
+): boolean {
+  if (prev.dir === 'rtl' || next.dir === 'rtl') return false;
+  const size = Math.max(prev.size, next.size, 1);
+  const edges = columnEdges(lines, prevIndex);
+  let left = edges.left;
+  let right = edges.right;
+  for (const l of group) {
+    const x = lineBox(l).x0;
+    if (x < left) left = x;
+    if (l.x1 > right) right = l.x1;
+  }
+  const width = right - left;
+  if (!(width > 4 * size)) return false;
+  const prevInk = lineBox(prev).x0;
+  const nextInk = lineBox(next).x0;
+  const firstInk = lineBox(group[0] as VisualLine).x0;
+  const ideo = hasIdeographicIndent(next);
+  // A centered title island has no shared left margin. Splitting it drops 4-grams.
+  if (!ideo && marginSupport(lines, left, size, prev.dir) < 2) return false;
+  const prevUsed = prev.x1 - left;
+  const prevShort = prevUsed < 0.78 * width;
+  const nextShort = next.x1 - nextInk < 0.78 * width;
+  const hyphen = endsWithWrapHyphen(prev.text);
+  const prevAlign = lineAlign(prev, left, right);
+  const nextAlign = lineAlign(next, left, right);
+  // A lowercase continuation is a wrap ("… and" / "then …"), not a new paragraph.
+  const lowerCont = /^\p{Ll}/u.test(next.text.trim());
+  // Alignment is only meaningful on a real shared margin. A centered title's
+  // longest line looks left-aligned against its own ink, and the next centered
+  // line then looks like a different alignment.
+  const alignedMargin = marginSupport(lines, left, size, prev.dir) >= 4;
+  if (prevAlign !== nextAlign && !lowerCont && alignedMargin) return true;
+
+  const famP = dominantFamilyKey(prev);
+  const famN = dominantFamilyKey(next);
+  if (famP !== undefined && famN !== undefined && famP !== famN && prevShort && nextShort) return true;
+
+  // Bibliography / definition continuation outdents back to the left margin.
+  const prevIsContinuation = prevInk > firstInk + 0.5 * size && prevInk > left + 0.5 * size;
+  if (nextInk < prevInk - 0.5 * size && prevIsContinuation && nextInk <= left + 0.45 * size) return true;
+
+  const indentMin = 0.65 * size;
+  const nextIndented = ideo || nextInk - left >= indentMin;
+  const sameIndent = !ideo && Math.abs(nextInk - prevInk) <= 0.35 * size;
+  const prevFlush = prevInk <= left + 0.45 * size;
+  const space = isCjkChar([...next.text.trim()][0] ?? '') ? 0 : 0.33 * size;
+  const wordFits = !hyphen && prev.x1 + space + firstTokenWidth(next) < right - 0.5 * size;
+  // Deeper than the block's first line, and the next word did not fit: hanging wrap.
+  const hangingWrap =
+    !ideo &&
+    !hyphen &&
+    nextInk > firstInk + 0.8 * size &&
+    nextInk > prevInk + 0.45 * size &&
+    !wordFits;
+
+  if (ideo && !hasIdeographicIndent(prev)) return true;
+  if (nextIndented && !hangingWrap && !hyphen && !(lowerCont && !ideo)) {
+    const prevEnded = sentenceEnd(prev.text) || prevShort;
+    if (!sameIndent && (prevFlush || prevEnded)) return true;
+    if (sameIndent && prevShort && (sentenceEnd(prev.text) || ideo)) return true;
+  }
+
+  // The next word would have fitted, so the short line is a hard break.
+  // Centered stacks, hyphen wraps, caption wraps and a lowercase continuation
+  // inside a narrow measure stay together.
+  if (!hyphen && !lowerCont && prevAlign !== 'center' && nextAlign !== 'center' && width > 12 * size && prevShort && wordFits) {
+    const opener = (group[0] as VisualLine).text.trim();
+    const captionCont = CAPTION_LIKE_RE.test(opener) && Math.abs(nextInk - firstInk) <= 0.8 * size && !sentenceEnd(prev.text);
+    const narrowLower = nextShort && prevUsed < 0.55 * width && /^\p{Ll}/u.test(next.text.trim()) && !sentenceEnd(prev.text);
+    if (!captionCont && !narrowLower) return true;
+  }
+  return false;
+}
+
 export function buildDocumentSemanticBlocks(
   pages: readonly PdfA11yPageInput[],
   pageLines: readonly (readonly VisualLine[])[],
@@ -650,52 +1117,140 @@ export function buildDocumentSemanticBlocks(
   interface Tier {
     size: number;
     bold: boolean;
-    count: number;
+  }
+  interface Candidate {
+    readonly p: number;
+    readonly i: number;
+    readonly key: string;
+    readonly boldBody: boolean;
+    readonly reject: string | undefined;
   }
   const tiers = new Map<string, Tier>();
+  /** Every styled line per tier, including the ones rejected below: a style used this often is body styling. */
+  const tierTotals = new Map<string, number>();
   let academicCount = 0;
+  const candidates: Candidate[] = [];
   for (let p = 0; p < pages.length; p++) {
     const lines = pageLines[p] ?? [];
+    const figureRegions = figureRegionsForPage(pages[p], lines);
     lines.forEach((l, i) => {
       const inf = (infos[p] as LineInfo[])[i] as LineInfo;
       if (inf.codeGroup !== undefined || inf.list !== undefined || inf.authorLevel !== undefined) return;
-      if (l.rotated || l.isMono) return;
+      if (l.rotated || (l.isMono && !isCjkProseLine(l))) return;
       if (!/\p{L}/u.test(l.text) || isNonHeadingMetadata(l.text)) return;
       const trimmed = l.text.trim();
       // Terminal punctuation that landed at the start is a wrapped RTL sentence, not a title.
       if (trimmed.length > 48 && /^[^\p{L}\p{N}]{0,4}[.!?。]/u.test(trimmed)) return;
       const bold = isLineAllBold(l);
       const big = l.size >= body * 1.12;
-      const boldBody =
+      const sizeRatio = l.size / body;
+      // Bold lines at body size qualify as headings; slightly smaller bold lines (a 10 pt bold
+      // region label over 11 pt body text) only when they are short standalone labels.
+      const compactLabel = l.text.length <= 48 && trimmed.split(/\s+/).length <= 6;
+      const boldBodyShape =
         !big &&
         bold &&
         boldBodyAllowed &&
-        l.size >= body * 0.98 &&
+        (sizeRatio >= 0.98 || (sizeRatio >= 0.88 && compactLabel)) &&
         l.text.length <= 80 &&
-        !/^[^\p{L}\p{N}(]/u.test(trimmed) &&
-        !/[.,;:!?。]$/.test(trimmed);
-      if (!big && !boldBody) {
+        !/^[^\p{L}\p{N}(]/u.test(trimmed);
+      const closed = /[.,;:!?。]$/.test(trimmed);
+      const boldBody = boldBodyShape && !closed;
+      // A styled line that ends like a sentence is not itself a candidate, but it still dooms the
+      // adjacent same-style lines it belongs to (a bold paragraph wrapped over several lines).
+      const orphanClosed = (boldBodyShape && closed) || (big && /[.。]$/.test(trimmed) && l.text.length > 60);
+      if (!big && !boldBody && !orphanClosed) {
         const kind = academicHeadingKind(l, lines[i - 1], body, pages[p]?.widthPt);
         if (kind !== undefined) {
           inf.tierKey = kind === 'roman' ? ACAD_ROMAN_KEY : ACAD_LETTER_KEY;
           inf.boldBodyTier = false;
           academicCount++;
+          return;
+        }
+        if (!bold && isStandaloneCapsLine(l, lines[i - 1], lines[i + 1], body)) {
+          if (isMathOrSymbolText(trimmed)) return;
+          if (figureRegions.some((r) => overlapFraction(lineBox(l), r) >= 0.6)) return;
+          // Alone on its baseline: `ATDMA <tab> Advanced Time Division …` is a glossary row, not a heading.
+          if (hasSiblingOnBaseline(lines, i, Infinity)) return;
+          candidates.push({ p, i, key: `${roundSize(l.size)}|0|caps`, boldBody: true, reject: undefined });
         }
         return;
       }
-      if (big && /[.。]$/.test(l.text.trim()) && l.text.length > 60) return;
-      const key = `${roundSize(l.size)}|${bold ? 1 : 0}`;
-      inf.tierKey = key;
-      inf.boldBodyTier = boldBody;
-      const t = tiers.get(key);
-      if (t) t.count++;
-      else tiers.set(key, { size: roundSize(l.size), bold, count: 1 });
+      // Equations / variable labels, text inside a picture or vector drawing, and short fragments
+      // sharing a baseline with other short fragments (table / figure cells) are never headings.
+      let reject: string | undefined;
+      if (orphanClosed) reject = 'terminal';
+      else if (isMathOrSymbolText(trimmed)) reject = 'math';
+      else if (figureRegions.some((r) => overlapFraction(lineBox(l), r) >= 0.6)) reject = 'figure';
+      else if (trimmed.length <= 30 && hasSiblingOnBaseline(lines, i)) reject = 'sibling';
+      candidates.push({ p, i, key: `${roundSize(l.size)}|${bold ? 1 : 0}`, boldBody, reject });
     });
+  }
+
+  for (const c of candidates) if (c.reject !== 'terminal') tierTotals.set(c.key, (tierTotals.get(c.key) ?? 0) + 1);
+  // A run of adjacent same-style candidate lines is ONE heading block (a wrapped title). If the
+  // run reads as prose / an equation, or any of its lines is not heading material, the whole
+  // run is a large-print / bold paragraph and none of it is a heading.
+  const proseRuns = new Set<Candidate>();
+  {
+    let run: Candidate[] = [];
+    const flushRun = (): void => {
+      if (run.length > 0) {
+        const text = run.map((c) => ((pageLines[c.p] as readonly VisualLine[])[c.i] as VisualLine).text.trim()).join(' ');
+        const bad =
+          run.find((c) => c.reject !== undefined)?.reject ??
+          (isMathOrSymbolText(text)
+            ? 'math'
+            : isProseText(text)
+              ? 'prose'
+              : // A styled block that opens in lower case continues a sentence from the line above.
+                /^[^\p{L}\p{N}]{0,3}\p{Ll}/u.test(text) && !/^\p{Ll}(?:[.)]\s|\d)/u.test(text)
+                ? 'continuation'
+                : undefined);
+        if (bad !== undefined) {
+          for (const c of run) proseRuns.add(c);
+        }
+      }
+      run = [];
+    };
+    for (const c of candidates) {
+      const prev = run[run.length - 1];
+      if (prev !== undefined) {
+        const a = (pageLines[prev.p] as readonly VisualLine[])[prev.i] as VisualLine;
+        const b = (pageLines[c.p] as readonly VisualLine[])[c.i] as VisualLine;
+        const adjacent = c.p === prev.p && c.i === prev.i + 1 && c.key === prev.key;
+        const dy = b.y - a.y;
+        if (!(adjacent && dy > 0 && dy <= 2.4 * Math.max(a.size, b.size))) flushRun();
+      }
+      run.push(c);
+    }
+    flushRun();
+  }
+  // Verbatim-repeated short labels are template fields (`Opening`, `Argumentation`, `Conclusion`
+  // recurring per item), not section headings: real headings do not recur dozens of times.
+  const labelKey = (c: Candidate): string =>
+    ((pageLines[c.p] as readonly VisualLine[])[c.i] as VisualLine).text.toLowerCase().replace(/\s+/g, ' ').trim();
+  const labelCounts = new Map<string, number>();
+  for (const c of candidates) {
+    if (proseRuns.has(c)) continue;
+    const k = labelKey(c);
+    labelCounts.set(k, (labelCounts.get(k) ?? 0) + 1);
+  }
+  for (const c of candidates) {
+    if (proseRuns.has(c)) continue;
+    const k = labelKey(c);
+    const text = ((pageLines[c.p] as readonly VisualLine[])[c.i] as VisualLine).text.trim();
+    if (text.length <= 40 && (labelCounts.get(k) ?? 0) >= (c.boldBody ? 5 : 10)) continue;
+    const inf = (infos[c.p] as LineInfo[])[c.i] as LineInfo;
+    inf.tierKey = c.key;
+    inf.boldBodyTier = c.boldBody;
+    const l = (pageLines[c.p] as readonly VisualLine[])[c.i] as VisualLine;
+    if (!tiers.has(c.key)) tiers.set(c.key, { size: roundSize(l.size), bold: isLineAllBold(l) });
   }
   // Tiers carrying too many lines are body styling, not headings.
   const maxTierLines = Math.max(15, Math.floor(0.15 * Math.max(1, totalTextLines)));
   const validTiers = [...tiers.entries()]
-    .filter(([, t]) => t.count <= maxTierLines)
+    .filter(([key]) => (tierTotals.get(key) ?? 0) <= maxTierLines)
     .sort((a, b) => b[1].size - a[1].size || Number(b[1].bold) - Number(a[1].bold));
   const tierLevel = new Map<string, number>();
   validTiers.forEach(([key], idx) => tierLevel.set(key, Math.min(idx + 1, 4)));
@@ -847,17 +1402,7 @@ export function buildDocumentSemanticBlocks(
         if (dy <= 0.2 * prev.size || dy > maxParaGap) break;
         if (Math.abs(next.size - prev.size) > 1.2) break;
         if (prev.role !== undefined && next.role !== undefined && prev.role !== next.role) break;
-        // First-line indent starts a new paragraph. A deeper indent after a full
-        // line is a hanging indent (bibliography wrap), not a new paragraph.
-        const prevFull = prev.x1 >= maxX1 - 2.5 * prev.size;
-        const hangingIndent = next.x0 > grp[0]!.x0 + 0.8 * next.size && prevFull;
-        if (
-          !hangingIndent &&
-          next.x0 - grp[0]!.x0 > 0.8 * next.size &&
-          next.x0 - prev.x0 > 0.8 * next.size
-        ) {
-          break;
-        }
+        if (startsNewParagraph(prev, next, grp, lines, j)) break;
         // Short, sentence-final previous line ends the paragraph.
         if (sentenceEnd(prev.text) && prev.x1 < maxX1 - 4 * prev.size) break;
         grp.push(next);
@@ -997,7 +1542,13 @@ export function buildDocumentSemanticBlocks(
             page.pageNumber,
             author ? 'author' : 'inferred',
             confidence,
-            author ? `struct-tree:${l0.role}` : u.boldBody ? 'bold-line-tier' : 'font-tier-cluster',
+            author
+              ? `struct-tree:${l0.role}`
+              : u.tierKey?.endsWith('|caps') === true
+                ? 'caps-line-tier'
+                : u.boldBody
+                  ? 'bold-line-tier'
+                  : 'font-tier-cluster',
           ),
         });
         if (!author) headingsInferred++;

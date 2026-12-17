@@ -300,12 +300,16 @@ function layoutParagraphLayout(
   const rightTabPt = style.tabStops
     ?.filter((t) => t.alignment === 'right')
     .reduce((max, t) => Math.max(max, t.positionPt), 0);
-  // Only inset the wrap edge when the right tab is clearly inside the content box. A stop
-  // at the right margin (typical Writer TOC) is a page-number column, not a wrap limit.
+  // Only inset the wrap edge when the right tab sits in the right half of the content box
+  // (e.g. a TOC/table-of-figures page-number column) and clearly inside the right margin.
+  // Left-margin right-aligned stops (such as list-bullet stops at 5–36pt) are marker slots,
+  // not right wrap limits.
+  const contentRight = availableWidthPt - indentRight;
+  const contentMid = indentLeft + Math.max(0, contentRight - indentLeft) * 0.5;
   const wrapRight =
-    rightTabPt !== undefined && rightTabPt > 0 && availableWidthPt - indentRight - rightTabPt > 12
+    rightTabPt !== undefined && rightTabPt > contentMid && contentRight - rightTabPt > 12
       ? rightTabPt
-      : availableWidthPt - indentRight;
+      : contentRight;
   const base = Math.max(MIN_LINE_WIDTH_PT, wrapRight - indentLeft);
   const firstIndent = style.firstLineIndentPt ?? 0;
   const floats = noWrap

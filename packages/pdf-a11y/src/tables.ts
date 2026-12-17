@@ -374,6 +374,7 @@ function formatCellSpans(
   spans: readonly SpanMetrics[],
   rtl: boolean,
   pageIsVisual = false,
+  cellBBox?: PdfA11yBBox,
 ): { text: string; inlines: readonly PdfA11yInlineNode[] } {
   if (spans.length === 0) {
     return { text: '', inlines: [] };
@@ -408,42 +409,76 @@ function formatCellSpans(
     }
   }
 
+  const edgeX = cellBBox !== undefined ? Math.max(cellBBox.x1, ...lineTexts.map((line) => line.x1)) : undefined;
   return {
-    text: joinWrappedLineTexts(lineTexts),
+    text: joinWrappedLineTexts(lineTexts, edgeX),
     inlines: buildInlineNodes(orderedAll),
   };
 }
 
 /**
  * A centered lowercase fragment under a much wider line is a word broken
- * across baselines ("Multilin" / "gual"), not a new word. Left-aligned or
- * similar-width lines keep a space ("STEM" / "Math", "winter" / "resistant").
+ * across baselines ("Multilin" / "gual"), not a new word. Similar-width
+ * dictionary words keep a space ("winter" / "resistant", "STEM" / "Math").
+ * A left-aligned fragment that runs into the cell edge is the same token
+ * cut by the column ("Bact" / "erivo", "Y" / "e" / "a" / "r", a DNA line).
  */
 function continuesWrappedWord(
   prev: { readonly text: string; readonly x0: number; readonly x1: number },
   next: { readonly text: string; readonly x0: number; readonly x1: number },
+  edgeX?: number,
 ): boolean {
   const prevText = prev.text.trim();
   const nextText = next.text.trim();
   if (prevText.length === 0 || nextText.length === 0) return false;
   if (/[-\u00AD]$/.test(prevText)) return true;
-  if (!/^\p{Ll}+$/u.test(nextText)) return false;
-  if (!/\p{L}$/u.test(prevText)) return false;
-  const prevW = prev.x1 - prev.x0;
-  const nextW = next.x1 - next.x0;
-  if (!(prevW > 0) || nextW > prevW - 8) return false;
-  const prevCx = (prev.x0 + prev.x1) / 2;
-  const nextCx = (next.x0 + next.x1) / 2;
-  if (Math.abs(prevCx - nextCx) > 3) return false;
-  if (Math.abs(next.x0 - prev.x0) <= 2.5) return false;
+  // A long numeral broken onto the next baseline ("0.000002" / "57") is one token.
+  if (/^[\d.,]+$/u.test(prevText) && /^[\d.,]+$/u.test(nextText) && prevText.replace(/[^\d]/g, '').length >= 5) {
+    return true;
+  }
+  // "IQ" / "R" in a column too narrow for the abbreviation.
+  if (/^\p{Lu}{1,3}$/u.test(prevText) && /^\p{Lu}$/u.test(nextText) && Math.abs(next.x0 - prev.x0) <= 3.5) {
+    return true;
+  }
+  if (/^\p{Ll}+$/u.test(nextText) && /\p{L}$/u.test(prevText)) {
+    const prevW = prev.x1 - prev.x0;
+    const nextW = next.x1 - next.x0;
+    const prevCx = (prev.x0 + prev.x1) / 2;
+    const nextCx = (next.x0 + next.x1) / 2;
+    if (prevW > 0 && nextW <= prevW - 8 && Math.abs(prevCx - nextCx) <= 3 && Math.abs(next.x0 - prev.x0) > 2.5) {
+      return true;
+    }
+  }
+  if (edgeX === undefined) return false;
+  if (/\s/u.test(prevText) || /\s/u.test(nextText)) return false;
+  if (!/[\p{L}\p{N}]$/u.test(prevText)) return false;
+  const nextIsToken = /^[\p{Ll}\p{N}.,]/u.test(nextText) || /^[\p{Lu}\p{N}]{2,}$/u.test(nextText);
+  if (!nextIsToken) return false;
+  // "Point" under "Time" is the next word. "UUCA" under "AUGG" is one token.
+  if (/^\p{Lu}\p{Ll}/u.test(nextText)) return false;
+  const charW = Math.max(2.5, (prev.x1 - prev.x0) / Math.max(1, Array.from(prevText).length));
+  const room = edgeX - prev.x1;
+  if (!(room <= Math.max(8, charW * 2.15))) return false;
+  if (Math.abs(next.x0 - prev.x0) > Math.max(3.5, charW * 0.85)) return false;
+  const longToken =
+    prevText.length >= 16 &&
+    nextText.length >= 16 &&
+    /^[\p{L}\p{N}]+$/u.test(prevText) &&
+    /^[\p{L}\p{N}]+$/u.test(nextText);
+  if (longToken) return true;
+  // Two ordinary words of similar length keep the space even in a narrow cell.
+  if (prevText.length >= 5 && nextText.length >= 5 && /^\p{Ll}/u.test(nextText)) return false;
   return true;
 }
 
 function joinWrappedLineTexts(
   parts: readonly { readonly text: string; readonly x0: number; readonly x1: number }[],
+  edgeX?: number,
 ): string {
   let out = '';
   let prev: { text: string; x0: number; x1: number } | undefined;
+  const contentRight = parts.reduce((max, part) => Math.max(max, part.x1), -Infinity);
+  const edge = edgeX !== undefined && Number.isFinite(edgeX) ? Math.max(edgeX, contentRight) : contentRight;
   for (const part of parts) {
     const chunk = part.text.trim();
     if (chunk.length === 0) continue;
@@ -452,7 +487,7 @@ function joinWrappedLineTexts(
       prev = { text: chunk, x0: part.x0, x1: part.x1 };
       continue;
     }
-    if (continuesWrappedWord(prev, { text: chunk, x0: part.x0, x1: part.x1 })) {
+    if (continuesWrappedWord(prev, { text: chunk, x0: part.x0, x1: part.x1 }, Number.isFinite(edge) ? edge : undefined)) {
       out = out.replace(/[-\u00AD]\s*$/, '') + chunk;
     } else {
       out += ` ${chunk}`;
@@ -787,7 +822,7 @@ function finalizeRowsWithHeaderAndRtl(
   return rawRows.map((rawRow, rowIdx) => {
     const isHeaderRow = rowIdx === 0 && row0IsHeader;
     const formattedCells: PdfA11yTableCell[] = rawRow.cells.map((rawCell) => {
-      const { text, inlines } = formatCellSpans(rawCell.spans, rtl, pageIsVisual);
+      const { text, inlines } = formatCellSpans(rawCell.spans, rtl, pageIsVisual, rawCell.bbox);
       return {
         text,
         inlines,
@@ -868,17 +903,27 @@ function firstColumnBodyIsBoldStub(
 function gridIsProseFrame(
   rows: readonly { cells: readonly { spans: readonly { text: string }[] }[] }[],
 ): boolean {
-  const lengths: number[] = [];
+  const texts: string[] = [];
   for (const row of rows) {
     for (const cell of row.cells) {
-      let n = 0;
-      for (const s of cell.spans) n += s.text.trim().length;
-      if (n > 0) lengths.push(n);
+      const text = cell.spans
+        .map((s) => s.text.trim())
+        .filter((part) => part.length > 0)
+        .join(' ')
+        .replace(/\s+/g, ' ')
+        .trim();
+      if (text.length > 0) texts.push(text);
     }
   }
-  if (lengths.length < 3) return false;
-  const long = lengths.filter((n) => n >= 40).length;
-  return long / lengths.length >= 0.5;
+  if (texts.length < 3) return false;
+  const prose = texts.filter((text) => {
+    const words = text.split(' ').filter((word) => word.length > 0);
+    if (words.length >= 6) return true;
+    if (words.length >= 4 && text.length >= 40) return true;
+    const letters = text.replace(/\s+/g, '');
+    return letters.length >= 20 && cjkCharRatio(text) >= 0.45;
+  }).length;
+  return prose / texts.length >= 0.5;
 }
 
 function detectVectorGridTables(
@@ -1245,7 +1290,9 @@ function findWhitespaceValleys(lines: readonly VisualLine[], x0: number, x1: num
 
 function wrapBaselineGap(dy: number, fontSizePt: number): boolean {
   const fs = Math.max(fontSizePt, 6);
-  return dy <= Math.max(0.82 * fs, 6);
+  // Tighter than single-line row pitch, so adjacent records stay apart.
+  // A wrapped fragment inside one cell is closer than that pitch.
+  return dy <= Math.max(0.95 * fs, 7);
 }
 
 /** Lines closer than a wrapped-cell leading belong to one table row. */
@@ -1682,10 +1729,24 @@ function clusterColumnAnchors(linesSegments: readonly LineSegment[][]): number[]
     }
   }
 
-  // Keep anchors backed by >= 2 rows and well separated
-  return anchors
+  // A checkbox label and the digit under it often disagree by ~8–10pt.
+  // Fold those into one column, then keep anchors backed by >= 2 rows.
+  const sortedAnchors = [...anchors].sort((a, b) => a.x0Mean - b.x0Mean);
+  const merged: ColAnchor[] = [];
+  for (const anchor of sortedAnchors) {
+    const prev = merged[merged.length - 1];
+    if (prev !== undefined && anchor.x0Mean - prev.x0Mean <= 10) {
+      prev.x0Sum += anchor.x0Sum;
+      prev.x1Sum += anchor.x1Sum;
+      prev.count += anchor.count;
+      prev.x0Mean = prev.x0Sum / prev.count;
+      prev.x1Mean = prev.x1Sum / prev.count;
+    } else {
+      merged.push({ ...anchor });
+    }
+  }
+  return merged
     .filter((a) => a.count >= 2)
-    .sort((a, b) => a.x0Mean - b.x0Mean)
     .map((a) => a.x0Mean);
 }
 
@@ -1839,11 +1900,29 @@ function detectAlignedColumnTables(
       const prev = lineEntries[j - 1];
       const curr = lineEntries[j];
       if (!prev || !curr) break;
-      if (curr.segments.length < 2) break;
       if (TABLE_CAPTION_RE.test(curr.line.text.trim())) break;
       const dy = curr.line.yPt - prev.line.yPt;
       const maxGap = Math.max(32, 3.0 * Math.max(bodySizePt, curr.line.fontSizePt));
       if (dy > maxGap) break;
+      if (curr.segments.length < 2) {
+        const only = curr.segments[0];
+        const fs = Math.max(prev.line.fontSizePt, curr.line.fontSizePt);
+        const runX0 = Math.min(...run.flatMap((row) => row.segments.map((seg) => seg.x0)));
+        const runX1 = Math.max(...run.flatMap((row) => row.segments.map((seg) => seg.x1)));
+        const fragW = only !== undefined ? only.x1 - only.x0 : 0;
+        // A full-measure prose line is not a wrapped cell fragment.
+        const fragment = fragW > 0 && fragW <= Math.max(1, runX1 - runX0) * 0.62;
+        const aligned =
+          only !== undefined &&
+          fragment &&
+          wrapBaselineGap(dy, fs) &&
+          run.some((row) =>
+            row.segments.some(
+              (seg) => Math.abs(seg.x0 - only.x0) <= 8 || (only.x0 >= seg.x0 - 1 && only.x0 <= seg.x1 - 4),
+            ),
+          );
+        if (!aligned) break;
+      }
       run.push(curr);
       j++;
     }
@@ -1867,9 +1946,26 @@ function detectAlignedColumnTables(
             return (prevAnchor + anchor) * 0.5;
           });
 
-          const rawRows = run.map((r) => {
+          const rowGroups: (typeof run)[] = [];
+          for (const line of run) {
+            const prevLine = rowGroups[rowGroups.length - 1]?.at(-1);
+            const fs = Math.max(line.line.fontSizePt, prevLine?.line.fontSizePt ?? 0);
+            const last = rowGroups[rowGroups.length - 1];
+            if (
+              prevLine !== undefined &&
+              last !== undefined &&
+              wrapBaselineGap(line.line.yPt - prevLine.line.yPt, fs)
+            ) {
+              last.push(line);
+            } else {
+              rowGroups.push([line]);
+            }
+          }
+
+          const rawRows = rowGroups.map((group) => {
             const buckets: LineSegment[][] = Array.from({ length: colCount }, () => []);
-            for (const seg of r.segments) {
+            for (const r of group) {
+              for (const seg of r.segments) {
               let bestCol = 0;
               let bestDist = Infinity;
               for (let c = 0; c < colCount; c++) {
@@ -1891,18 +1987,20 @@ function detectAlignedColumnTables(
                 }
               }
               buckets[bestCol]?.push(seg);
+              }
             }
 
+            const anchorLine = group[0]?.line;
             const cells = buckets.map((segList) => {
               const cellSpans = segList.flatMap((s) => s.spans);
               const cellBBox =
                 segList.length > 0
                   ? unionBBox(segList.map((s) => ({ x0: s.x0, y0: s.y0, x1: s.x1, y1: s.y1 })))
                   : {
-                      x0: r.line.bbox.x0,
-                      y0: r.line.bbox.y0,
-                      x1: r.line.bbox.x0,
-                      y1: r.line.bbox.y1,
+                      x0: anchorLine?.bbox.x0 ?? 0,
+                      y0: anchorLine?.bbox.y0 ?? 0,
+                      x1: anchorLine?.bbox.x0 ?? 0,
+                      y1: anchorLine?.bbox.y1 ?? 0,
                     };
               return { spans: cellSpans, bbox: cellBBox };
             });
@@ -2329,6 +2427,113 @@ function detectColonLabelTables(
   return tables;
 }
 
+/**
+ * Word and LibreOffice paint each cell as a filled rectangle, often white,
+ * and omit the stroke on body-row boundaries. Shared edges of those tiles
+ * are the missing rules. A lone highlight has no neighbor, so it adds nothing.
+ */
+function gridLinesFromCellRects(
+  rects: readonly ShadedRect[],
+  page: PdfA11yPageInput,
+): { h: HSegment[]; v: VSegment[] } {
+  const boxes: PdfA11yBBox[] = [];
+  for (const rect of rects) {
+    const x0 = Math.min(rect.bbox.x0, rect.bbox.x1);
+    const x1 = Math.max(rect.bbox.x0, rect.bbox.x1);
+    const y0 = Math.min(rect.bbox.y0, rect.bbox.y1);
+    const y1 = Math.max(rect.bbox.y0, rect.bbox.y1);
+    const w = x1 - x0;
+    const h = y1 - y0;
+    if (w < 18 || h < 10 || h > 180) continue;
+    if (w > page.widthPt * 0.96 && h > page.heightPt * 0.4) continue;
+    if (
+      boxes.some(
+        (box) =>
+          Math.abs(box.x0 - x0) < 0.6 &&
+          Math.abs(box.x1 - x1) < 0.6 &&
+          Math.abs(box.y0 - y0) < 0.6 &&
+          Math.abs(box.y1 - y1) < 0.6,
+      )
+    ) {
+      continue;
+    }
+    boxes.push({ x0, y0, x1, y1 });
+  }
+  if (boxes.length < 4) return { h: [], v: [] };
+
+  const tol = 1.8;
+  type XEdge = { x: number; y0: number; y1: number };
+  type YEdge = { y: number; x0: number; x1: number };
+  const xEdges: XEdge[] = [];
+  const yEdges: YEdge[] = [];
+  const considerX = (x: number, vertical: boolean): void => {
+    const touching = boxes.filter((box) => (vertical ? Math.abs(box.x0 - x) <= tol : Math.abs(box.x1 - x) <= tol));
+    if (touching.length < 2) return;
+    const sorted = [...touching].sort((a, b) => a.y0 - b.y0);
+    let y0 = sorted[0]!.y0;
+    let y1 = sorted[0]!.y1;
+    const flush = (): void => {
+      if (y1 - y0 >= 16) xEdges.push({ x, y0, y1 });
+    };
+    for (let i = 1; i < sorted.length; i++) {
+      const box = sorted[i]!;
+      if (box.y0 <= y1 + 3) y1 = Math.max(y1, box.y1);
+      else {
+        flush();
+        y0 = box.y0;
+        y1 = box.y1;
+      }
+    }
+    flush();
+  };
+  const considerY = (y: number, horizontalTop: boolean): void => {
+    const touching = boxes.filter((box) => (horizontalTop ? Math.abs(box.y0 - y) <= tol : Math.abs(box.y1 - y) <= tol));
+    if (touching.length < 2) return;
+    const sorted = [...touching].sort((a, b) => a.x0 - b.x0);
+    let x0 = sorted[0]!.x0;
+    let x1 = sorted[0]!.x1;
+    const flush = (): void => {
+      if (x1 - x0 >= 24) yEdges.push({ y, x0, x1 });
+    };
+    for (let i = 1; i < sorted.length; i++) {
+      const box = sorted[i]!;
+      if (box.x0 <= x1 + 3) x1 = Math.max(x1, box.x1);
+      else {
+        flush();
+        x0 = box.x0;
+        x1 = box.x1;
+      }
+    }
+    flush();
+  };
+
+  const xs = clusterAxisCoords(
+    boxes.flatMap((box) => [box.x0, box.x1]),
+    tol,
+  );
+  const ys = clusterAxisCoords(
+    boxes.flatMap((box) => [box.y0, box.y1]),
+    tol,
+  );
+  for (const x of xs) {
+    considerX(x, true);
+    considerX(x, false);
+  }
+  for (const y of ys) {
+    considerY(y, true);
+    considerY(y, false);
+  }
+  const distinctX = clusterAxisCoords(xEdges.map((edge) => edge.x), tol);
+  const distinctY = clusterAxisCoords(yEdges.map((edge) => edge.y), tol);
+  if (distinctX.length < 3 || distinctY.length < 3) return { h: [], v: [] };
+
+  let id = 1;
+  return {
+    h: yEdges.map((edge) => ({ id: id++, x0: edge.x0, x1: edge.x1, y: edge.y, thickness: 0.6 })),
+    v: xEdges.map((edge) => ({ id: id++, x: edge.x, y0: edge.y0, y1: edge.y1, thickness: 0.6 })),
+  };
+}
+
 export function detectTablesOnPage(
   page: PdfA11yPageInput,
   bodySizePt: number,
@@ -2347,8 +2552,9 @@ export function detectTablesOnPage(
     page.graphics ?? [],
     page,
   );
-  const hSegments = snapAndMergeHSegments(rawH);
-  const vSegments = snapAndMergeVSegments(rawV);
+  const cellRules = gridLinesFromCellRects(shadedRects, page);
+  const hSegments = snapAndMergeHSegments([...rawH, ...cellRules.h]);
+  const vSegments = snapAndMergeVSegments([...rawV, ...cellRules.v]);
   const consumedHSegmentIds = new Set<number>();
 
   const tier1ATables = detectVectorGridTables(

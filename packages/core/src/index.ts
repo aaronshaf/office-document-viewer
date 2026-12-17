@@ -7,7 +7,7 @@ import { isFlatOdfXml, parseFlatOdf, parseOdpArchive, parseOdtArchive } from './
 import { decryptOoxmlCfbf } from './formats/ooxml/decrypt.js';
 import { isCfbfEncryptedContainer } from './formats/ooxml/security.js';
 import { parsePptxArchive } from './formats/pptx/index.js';
-import { parsePdf } from './formats/pdf/index.js';
+import { parsePdf, type PdfParseOptions } from './formats/pdf/index.js';
 import { parseOxpsArchive } from './formats/oxps/index.js';
 import { inspectIworkArchive, parseKeynoteArchive, parsePagesArchive } from './formats/iwork/index.js';
 import type { OfficeDocumentIR } from './ir/types.js';
@@ -33,6 +33,11 @@ export {
   type FontIntegritySummary,
   type IntegrityGrade,
 } from './ir/integrity.js';
+export {
+  collectDocumentFontUsage,
+  type DocumentFontUsage,
+  type DocumentFontUsageEntry,
+} from './ir/fontUsage.js';
 
 export const CORE_VERSION = '2.0.0-alpha.0';
 
@@ -489,7 +494,7 @@ export {
 export { parseOdfStarWeights } from './formats/odf/units.js';
 
 // PDF (ISO 32000-1 / 32000-2)
-export { parsePdf, type PdfParseOptions } from './formats/pdf/index.js';
+export { parsePdf, type PdfA11yMode, type PdfParseOptions } from './formats/pdf/index.js';
 export {
   evaluatePdfSimpleCalc,
   isFieldLockedByMdp,
@@ -724,7 +729,7 @@ function parseArchiveByKind(archive: Archive, kind: PackageKind, options: ParseO
   }
 }
 
-export interface AsyncParseOptions extends ParseOptions {
+export interface AsyncParseOptions extends ParseOptions, Pick<PdfParseOptions, 'pdfA11y' | 'pdfA11yOptions'> {
   /** Optional password used to decrypt password-protected OOXML (CFBF Agile) or ODF 1.2–1.4 packages locally via WASM. */
   readonly password?: string;
   /** Optional pre-loaded `@office-document-viewer/wasm-crypto` instance (defaults to lazy `loadWasmCrypto()` only when encrypted). */
@@ -773,7 +778,10 @@ export async function parseDocumentAsync(
  * Parses any supported Office document, auto-detecting the format from the package structure.
  * Supports `.docx`, `.odt`, `.odp`, `.pptx`, `.pdf`, `.oxps`, `.pages` and `.key`; other recognized formats throw `UNSUPPORTED_FORMAT`.
  */
-export function parseDocument(bytes: Uint8Array, options: ParseOptions = {}): OfficeDocumentIR {
+export function parseDocument(
+  bytes: Uint8Array,
+  options: ParseOptions & Pick<PdfParseOptions, 'pdfA11y' | 'pdfA11yOptions'> = {},
+): OfficeDocumentIR {
   if (isPdfBytes(bytes)) return parsePdf(bytes, options);
   if (isCfbfEncryptedContainer(bytes)) {
     throw new DocumentParseError('ENCRYPTED_DOCUMENT', 'Document is an encrypted or legacy OLE compound container (CFBF)');
@@ -792,7 +800,7 @@ export function parseDocument(bytes: Uint8Array, options: ParseOptions = {}): Of
  */
 export function parseDocumentWithProgress(
   bytes: Uint8Array,
-  options: ParseOptions = {},
+  options: ParseOptions & Pick<PdfParseOptions, 'pdfA11y' | 'pdfA11yOptions'> = {},
   onProgress?: (event: ParseProgressEvent) => void,
 ): OfficeDocumentIR {
   const report = (event: ParseProgressEvent): void => {

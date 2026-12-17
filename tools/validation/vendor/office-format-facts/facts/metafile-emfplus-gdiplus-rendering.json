@@ -1,0 +1,338 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "metafile-emfplus-gdiplus-rendering",
+  "facts": [
+    {
+      "id": "metafile.emfplusGdiplus.recordHeader",
+      "kind": "content-model",
+      "subject": ["EMF+ Record", "EmfPlusHeader", "EmfPlusEndOfFile"],
+      "value": {
+        "header_bytes": 12,
+        "fields": {
+          "Type": "uint16 record type; EMF+ types sit at a 0x4000 base, so EmfPlusHeader is 0x4001 and EmfPlusEndOfFile is 0x4002",
+          "Flags": "uint16 flags; the meaning of the low and high bytes depends on the record type",
+          "Size": "uint32 total record length in bytes, including this 12-byte header and any padding",
+          "DataSize": "uint32 payload length in bytes, excluding header and padding"
+        },
+        "alignment": "record boundaries fall on 4-byte multiples, so a reader advances by Size and never by DataSize"
+      },
+      "viewer_relevance": "advance by Size to find the next record, and bound payload reads by DataSize so a malformed payload cannot run into the following record",
+      "provenance": [
+        { "spec": "MS-EMFPLUS", "ref": "§2.3 Record Descriptions, §2.2 Objects, EmfPlusHeader" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "metafile.emfplusGdiplus.headerVersionAndDpi",
+      "kind": "mapping",
+      "subject": ["EmfPlusHeader", "EmfPlusFlags", "GraphicsVersion"],
+      "value": {
+        "version": "GraphicsVersion value identifying the GDI+ 1.0 or 1.1 record set; records added in 1.1 must not be interpreted when the header reports 1.0",
+        "emf_plus_flags": {
+          "bit_0_set": "display device context; logical DPI values describe a screen",
+          "bit_0_clear": "printer or non-display device context"
+        },
+        "logical_dpi": "LogicalDpiX and LogicalDpiY give the reference resolution used when converting pixel and inch units",
+        "stream_modes": "an EMF+ Dual stream interleaves GDI fallback records with EMF+ records, while an EMF+ Only stream carries no fallback and must be rendered from EMF+ records alone"
+      },
+      "viewer_relevance": "gate version-specific records on the header version, and use LogicalDpi when converting pixel-based units into device units",
+      "provenance": [
+        { "spec": "MS-EMFPLUS", "ref": "§2.2.1.1 EmfPlusHeader, §2.3.7.1 EMF+ Comment Embedding" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "metafile.emfplusGdiplus.objectTableAndContinuation",
+      "kind": "behavior",
+      "subject": ["EmfPlusObject", "ObjectType", "TotalObjectSize"],
+      "value": {
+        "slots": "a 64-entry object table indexed 0 to 63, taken from the low 8 bits of EmfPlusObject Flags",
+        "object_type": "ObjectType occupies bits 8 to 14 of Flags and identifies the object as Brush, Pen, Path, Region, Image, Font, StringFormat, ImageAttributes or CustomLineCap",
+        "continuation": "Flags bit 15 (0x8000) marks an object split across records; the first record begins with a uint32 TotalObjectSize, and later records append payload until the total is reached",
+        "reuse": "a later EmfPlusObject naming an occupied slot replaces the earlier object in that slot"
+      },
+      "viewer_relevance": "assemble split objects completely before storing them, and look up objects by slot rather than by record order",
+      "provenance": [
+        { "spec": "MS-EMFPLUS", "ref": "§2.3.5.1 EmfPlusObject" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "metafile.emfplusGdiplus.brushTypes",
+      "kind": "value-space",
+      "subject": ["EmfPlusBrush", "BrushTypeSolidColor", "BrushTypeHatchFill", "BrushTypeTextureFill", "BrushTypeLinearGradient", "BrushTypePathGradient"],
+      "value": {
+        "solid": "SolidColor brush carrying one EmfPlusARGB value",
+        "hatch": "HatchFill brush carrying a HatchStyle plus foreground and background ARGB values",
+        "texture": "TextureFill brush carrying a WrapMode, an embedded EmfPlusImage, and an optional transform matrix",
+        "linear_gradient": "LinearGradient brush carrying a bounding rectangle, start and end ARGB colors, a WrapMode, and optional transform, blend factors, preset colors and gamma correction",
+        "path_gradient": "PathGradient brush carrying a center point and color, surround colors, a boundary path or point list, and focus scales"
+      },
+      "viewer_relevance": "for gradients, derive the interpolation from the stored endpoints and optional blend or preset data before applying the transform",
+      "provenance": [
+        { "spec": "MS-EMFPLUS", "ref": "§2.2 Objects, EmfPlusBrush, EmfPlusLinearGradientBrushData, EmfPlusPathGradientBrushData" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "metafile.emfplusGdiplus.penDataFlags",
+      "kind": "value-space",
+      "subject": ["EmfPlusPen", "PenDataFlags", "PenUnit"],
+      "value": {
+        "flag_bits": {
+          "PenDataTransform": "0x00000001, a transform matrix follows",
+          "PenDataStartCap": "0x00000002, start cap data follows",
+          "PenDataEndCap": "0x00000004, end cap data follows",
+          "PenDataJoin": "0x00000008, line join follows",
+          "PenDataMiterLimit": "0x00000010, miter limit follows",
+          "PenDataLineStyle": "0x00000020, line style follows",
+          "PenDataDashedLineCap": "0x00000040, dash cap follows",
+          "PenDataDashedLineOffset": "0x00000080, dash offset follows",
+          "PenDataDashedLine": "0x00000100, dash array follows",
+          "PenDataNonCenter": "0x00000200, pen alignment follows",
+          "PenDataCompoundLine": "0x00000400, compound line array follows",
+          "PenDataCustomStartCap": "0x00000800, custom start cap follows",
+          "PenDataCustomEndCap": "0x00001000, custom end cap follows"
+        },
+        "unit": "PenUnit is a UnitType that scales the pen width and dash values"
+      },
+      "viewer_relevance": "read optional pen fields only when their PenDataFlags bit is set, in bit order, so later fields are not misaligned",
+      "provenance": [
+        { "spec": "MS-EMFPLUS", "ref": "§2.2 Objects, EmfPlusPen, PenDataFlags, §2.1.1.33 UnitType" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "metafile.emfplusGdiplus.pathPointTypesAndCompression",
+      "kind": "value-space",
+      "subject": ["EmfPlusPath", "EmfPlusPathPointType", "EmfPlusPoint"],
+      "value": {
+        "type_low_nibble": { "0": "Start", "1": "Line", "3": "Bezier" },
+        "type_high_nibble_flags": {
+          "0x10": "DashMode, the segment is dashed",
+          "0x20": "PathMarker, the point is a marker",
+          "0x80": "CloseSubpath, the subpath closes at this point"
+        },
+        "point_encoding": {
+          "P": "points are relative to the previous point rather than absolute",
+          "C": "compressed coordinates use int16 values; otherwise coordinates are float32"
+        },
+        "fill_mode": "the path carries an Alternate or Winding fill mode, which chooses the even-odd or non-zero rule for filling"
+      },
+      "viewer_relevance": "decode each point with its own type byte, and reconstruct relative points before applying the close-subpath flag",
+      "provenance": [
+        { "spec": "MS-EMFPLUS", "ref": "§2.2 Objects, EmfPlusPath, EmfPlusPathPointType, EmfPlusPoint" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "metafile.emfplusGdiplus.regionNodeTree",
+      "kind": "content-model",
+      "subject": ["EmfPlusRegion", "RegionNode", "RegionNodeDataType"],
+      "value": {
+        "tree": "a binary tree stored in prefix order: each interior node names a boolean operation and is followed by its left subtree and then its right subtree",
+        "operations": ["RegionNodeDataTypeAnd", "RegionNodeDataTypeOr", "RegionNodeDataTypeXor", "RegionNodeDataTypeExclude", "RegionNodeDataTypeComplement"],
+        "leaves": ["Rect", "Path", "Empty", "Infinite"]
+      },
+      "viewer_relevance": "rebuild the region by recursing in prefix order, and evaluate the boolean combination only after the full tree is known",
+      "provenance": [
+        { "spec": "MS-EMFPLUS", "ref": "§2.2 Objects, EmfPlusRegion, RegionNode" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "metafile.emfplusGdiplus.imageAndBitmapData",
+      "kind": "content-model",
+      "subject": ["EmfPlusImage", "ImageDataType", "EmfPlusBitmap", "BitmapDataType"],
+      "value": {
+        "image_data_type": { "Bitmap": "raster image described by an EmfPlusBitmap", "Metafile": "embedded vector image described by a nested metafile payload" },
+        "bitmap_data_type": {
+          "Pixel": "uncompressed pixels with a Stride and a PixelFormat value, such as 32bppARGB",
+          "Compressed": "encoded bytes in PNG, JPEG, GIF, TIFF or BMP form that a decoder must read"
+        },
+        "pixel_stride": "Stride gives the byte distance between rows, which may exceed the row width times the bytes per pixel"
+      },
+      "viewer_relevance": "decode compressed bitmaps through their encoded format and use Stride, not width, when reading uncompressed rows",
+      "provenance": [
+        { "spec": "MS-EMFPLUS", "ref": "§2.2 Objects, EmfPlusImage, EmfPlusBitmap" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "metafile.emfplusGdiplus.imageAttributes",
+      "kind": "behavior",
+      "subject": ["EmfPlusImageAttributes", "WrapMode", "ClampColor", "ObjectClamp", "EmfPlusDrawImage", "EmfPlusDrawImagePoints"],
+      "value": {
+        "wrap_mode": { "0": "Tile", "1": "TileFlipX", "2": "TileFlipY", "3": "TileFlipXY", "4": "Clamp" },
+        "clamp_color": "ClampColor is an ARGB value used for pixels outside the source when the wrap mode is Clamp",
+        "object_clamp": "ObjectClamp limits sampling to the object bounds rather than the full source image",
+        "optional_hooks": ["color remap table", "5x5 color matrix", "gamma adjustment", "chroma key range"],
+        "consumers": "EmfPlusDrawImage and EmfPlusDrawImagePoints reference the image attributes object by slot"
+      },
+      "viewer_relevance": "apply color hooks in the documented order before compositing, and clamp sampling before the wrap mode is applied",
+      "provenance": [
+        { "spec": "MS-EMFPLUS", "ref": "§2.2 Objects, EmfPlusImageAttributes, §2.3.4 Drawing Records, EmfPlusDrawImage, EmfPlusDrawImagePoints" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "metafile.emfplusGdiplus.fontAndStringFormat",
+      "kind": "value-space",
+      "subject": ["EmfPlusFont", "EmfPlusStringFormat", "FontStyleFlags", "StringFormatFlags", "StringTrimming"],
+      "value": {
+        "font": {
+          "EmSize": "float32 em size in SizeUnit",
+          "SizeUnit": "UnitType for EmSize",
+          "FontStyleFlags": { "Bold": 1, "Italic": 2, "Underline": 4, "Strikeout": 8 },
+          "family_name": "UTF-16LE family name stored after the fixed fields"
+        },
+        "string_format": {
+          "StringFormatFlags": { "DirectionRightToLeft": "0x0001", "DirectionVertical": "0x0002", "NoWrap": "0x1000", "NoClip": "0x4000", "LineLimit": "0x2000" },
+          "StringAlignment": { "0": "Near", "1": "Center", "2": "Far" },
+          "LineAlign": "vertical alignment of the line block using the same near, center and far values",
+          "HotkeyPrefix": { "0": "None", "1": "Show", "2": "Hide" },
+          "StringTrimming": { "0": "None", "1": "Character", "2": "Word", "3": "EllipsisCharacter", "4": "EllipsisWord", "5": "EllipsisPath" },
+          "tab_stops": "a tab-stop count followed by float32 positions measured from the layout origin"
+        }
+      },
+      "viewer_relevance": "apply right-to-left and vertical flags before alignment, and trim or clip overflow only when the trimming and no-clip flags allow it",
+      "provenance": [
+        { "spec": "MS-EMFPLUS", "ref": "§2.2 Objects, EmfPlusFont, EmfPlusStringFormat" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "metafile.emfplusGdiplus.drawStringAndDriverString",
+      "kind": "behavior",
+      "subject": ["EmfPlusDrawString", "EmfPlusDrawDriverString", "CmapLookup"],
+      "value": {
+        "draw_string": {
+          "layout_rect": "a RectF layout box in the record's coordinate space",
+          "brush_selection": "Flags low byte names the Font object slot; when Flags bit 15 (S) is set the payload BrushId is an inline ARGB color, otherwise BrushId names a Brush object slot",
+          "string_format": "the payload names a StringFormat object slot whose settings govern wrapping and alignment",
+          "text": "the string is UTF-16LE with a character count"
+        },
+        "draw_driver_string": {
+          "options": "the CmapLookup option, when set, means the code units are Unicode codepoints mapped through the font's character map; when clear, they are glyph indices",
+          "positions": "each glyph carries an (x, y) float32 position",
+          "matrix": "an optional 2x3 transform applies to all glyph positions"
+        }
+      },
+      "viewer_relevance": "resolve glyphs through the cmap only when CmapLookup is set, and place each glyph at its explicit position rather than advancing a pen",
+      "provenance": [
+        { "spec": "MS-EMFPLUS", "ref": "§2.3.4 Drawing Records, EmfPlusDrawString, EmfPlusDrawDriverString" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "metafile.emfplusGdiplus.drawingPrimitivesAndCompression",
+      "kind": "behavior",
+      "subject": ["EmfPlusDrawLines", "EmfPlusFillPolygon", "EmfPlusDrawRects", "EmfPlusFillRects", "EmfPlusDrawEllipse", "EmfPlusFillEllipse", "EmfPlusDrawArc", "EmfPlusDrawPie", "EmfPlusFillPie", "EmfPlusDrawBeziers", "EmfPlusDrawClosedCurve", "EmfPlusFillClosedCurve", "EmfPlusDrawPath", "EmfPlusFillPath"],
+      "value": {
+        "flag_bit_14": "C set means coordinates are int16 values; clear means float32",
+        "flag_bit_15": "on fill records, S set means the payload BrushId is an inline ARGB value and clear means BrushId names a Brush object slot; stroke records name a Pen object slot in the low byte of Flags",
+        "families": {
+          "polyline_and_polygon": "DrawLines, FillPolygon",
+          "rectangle": "DrawRects, FillRects",
+          "ellipse_arc_pie": "DrawEllipse, FillEllipse, DrawArc, DrawPie, FillPie",
+          "curve": "DrawBeziers, DrawClosedCurve, FillClosedCurve",
+          "path": "DrawPath, FillPath"
+        }
+      },
+      "viewer_relevance": "decode coordinates with the C bit before reading the point count, and choose stroke or fill from the record name, not from the color source",
+      "provenance": [
+        { "spec": "MS-EMFPLUS", "ref": "§2.3.4 Drawing Records, EmfPlusDrawLines, EmfPlusFillPolygon, EmfPlusDrawBeziers, EmfPlusDrawPath, EmfPlusFillPath" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "metafile.emfplusGdiplus.graphicsStateStackAndContainers",
+      "kind": "behavior",
+      "subject": ["EmfPlusSave", "EmfPlusRestore", "EmfPlusBeginContainer", "EmfPlusBeginContainerNoParams", "EmfPlusEndContainer", "EmfPlusResetWorldTransform"],
+      "value": {
+        "save_restore": "EmfPlusSave pushes the graphics state under a StackID, and EmfPlusRestore pops back to that stack entry",
+        "container_begin": "EmfPlusBeginContainer carries a DestRect, a SrcRect and a PageUnit; the source rectangle maps onto the destination, and PageUnit isolates units inside the container",
+        "container_no_params": "EmfPlusBeginContainerNoParams opens a container that inherits the current mapping and units",
+        "container_end": "EmfPlusEndContainer closes the container identified by its StackID, restoring the state it saved",
+        "reset": "EmfPlusResetWorldTransform sets the world transform back to identity without changing the clip or the page transform"
+      },
+      "viewer_relevance": "match each EndContainer or Restore to its StackID so nested transforms and clips unwind in the correct order",
+      "provenance": [
+        { "spec": "MS-EMFPLUS", "ref": "§2.3 Record Descriptions, EmfPlusSave, EmfPlusRestore, EmfPlusBeginContainer, EmfPlusEndContainer" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "metafile.emfplusGdiplus.transformStackAndPageUnits",
+      "kind": "mapping",
+      "subject": ["EmfPlusSetWorldTransform", "EmfPlusMultiplyWorldTransform", "EmfPlusTranslateWorldTransform", "EmfPlusScaleWorldTransform", "EmfPlusRotateWorldTransform", "EmfPlusSetPageTransform", "UnitType"],
+      "value": {
+        "set_world": "EmfPlusSetWorldTransform replaces the world matrix with the supplied 2x3 matrix",
+        "multiply": "EmfPlusMultiplyWorldTransform combines the supplied matrix with the current one; when Flags bit 13 (A) is set the supplied matrix is applied after the current one, otherwise before it",
+        "translate_scale_rotate": "EmfPlusTranslateWorldTransform, EmfPlusScaleWorldTransform and EmfPlusRotateWorldTransform each compose one elementary transform onto the world matrix",
+        "page_transform": "EmfPlusSetPageTransform sets PageScale and a PageUnit: Display 1, Pixel 2, Point 3, Inch 4, Document 5, Millimeter 6",
+        "unit_scale": "PageScale multiplies page-unit coordinates before they reach device space"
+      },
+      "viewer_relevance": "compose world transforms in the order named by the A bit, apply the world matrix first, and then convert page units to device units via PageUnit and PageScale",
+      "provenance": [
+        { "spec": "MS-EMFPLUS", "ref": "§2.3 Record Descriptions, §2.1.1.33 UnitType, EmfPlusSetWorldTransform, EmfPlusMultiplyWorldTransform, EmfPlusSetPageTransform" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "metafile.emfplusGdiplus.clippingRecordsAndCombine",
+      "kind": "behavior",
+      "subject": ["EmfPlusSetClipRect", "EmfPlusSetClipPath", "EmfPlusSetClipRegion", "EmfPlusOffsetClip", "EmfPlusResetClip", "CombineMode"],
+      "value": {
+        "combine_mode": { "0": "Replace", "1": "Intersect", "2": "Union", "3": "Xor", "4": "Exclude", "5": "Complement" },
+        "combine_field": "the CombineMode value is stored in Flags bits 8 to 11",
+        "clip_sources": "EmfPlusSetClipRect uses a rectangle, EmfPlusSetClipPath uses a Path object, and EmfPlusSetClipRegion uses a Region object",
+        "offset": "EmfPlusOffsetClip translates the current clip by a point without changing its shape",
+        "reset": "EmfPlusResetClip removes the clip so drawing is unbounded again"
+      },
+      "viewer_relevance": "apply each clip with its combine mode to the existing clip, and use Replace only when the record clears prior clipping",
+      "provenance": [
+        { "spec": "MS-EMFPLUS", "ref": "§2.1 Data types, CombineMode, §2.3 Record Descriptions, EmfPlusSetClipRect, EmfPlusSetClipPath, EmfPlusSetClipRegion" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "metafile.emfplusGdiplus.renderingQualityAndCompositing",
+      "kind": "value-space",
+      "subject": ["EmfPlusSetAntiAliasMode", "EmfPlusSetTextRenderingHint", "EmfPlusSetTextContrast", "EmfPlusSetInterpolationMode", "EmfPlusSetPixelOffsetMode", "EmfPlusSetCompositingMode", "EmfPlusSetCompositingQuality", "EmfPlusSetRenderingOrigin"],
+      "value": {
+        "text_rendering_hint": { "0": "SystemDefault", "1": "SingleBitPerPixelGridFit", "2": "SingleBitPerPixel", "3": "AntiAliasGridFit", "4": "AntiAlias", "5": "ClearTypeGridFit" },
+        "interpolation": { "0": "Default", "1": "LowQuality", "2": "HighQuality", "3": "Bilinear", "4": "Bicubic", "5": "NearestNeighbor", "6": "HighQualityBilinear", "7": "HighQualityBicubic" },
+        "pixel_offset": { "0": "Default", "1": "HighSpeed", "2": "HighQuality", "3": "None", "4": "Half" },
+        "compositing_mode": { "0": "SourceOver (blend source over destination)", "1": "SourceCopy (replace destination)" },
+        "compositing_quality": { "0": "Default", "1": "HighSpeed", "2": "HighQuality", "3": "GammaCorrected", "4": "AssumeLinear" },
+        "text_contrast": "an integer gamma-style contrast value used when text is rendered with anti-aliasing",
+        "anti_alias": "the anti-alias mode toggles edge smoothing for paths and primitives",
+        "rendering_origin": "SetRenderingOrigin gives an x and y origin used to align dither and hatch patterns"
+      },
+      "viewer_relevance": "these settings only change edge quality and blending, so a viewer may approximate them, but SourceCopy must still replace destination pixels rather than blend",
+      "provenance": [
+        { "spec": "MS-EMFPLUS", "ref": "§2.1 Data types, SmoothingMode, InterpolationMode, CompositingMode, §2.3 Record Descriptions" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "metafile.emfplusGdiplus.viewerChecklist",
+      "kind": "invariant",
+      "subject": "viewer checklist for EMF+ GDI+ rendering",
+      "value": [
+        "read each EMF+ record header as 12 bytes, advance by Size, and bound payload reads by DataSize",
+        "gate version-specific records on the EmfPlusHeader version, and use the header's logical DPI when converting pixel-based units",
+        "assemble continued objects in full before storing them in one of the 64 object slots, and resolve brush, pen, path, region and font references by slot",
+        "decode points with the C bit and path point types with their type nibble, and close subpaths only where the CloseSubpath flag is set",
+        "apply transforms, page units, containers and clips in record order, and combine clips using their CombineMode",
+        "apply brush or pen color from the inline S-bit value or from the referenced object, and draw drivers strings at their explicit glyph positions"
+      ],
+      "provenance": [
+        { "spec": "MS-EMFPLUS", "ref": "§2.2 Objects" },
+        { "spec": "MS-EMFPLUS", "ref": "§2.3 Record Descriptions" }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

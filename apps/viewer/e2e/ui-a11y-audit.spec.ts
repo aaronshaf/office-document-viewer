@@ -112,42 +112,63 @@ test.describe('Landing page', () => {
     }
   });
 
-  test('lists 21 real documents, three per format, grouped with badges and no search clutter', async ({ page }) => {
+  test('lists 24 real documents grouped by ecosystem without search clutter or pill noise', async ({ page }) => {
     await setDisplay(page, 'light');
     await page.goto('/');
     const region = page.getByRole('region', { name: 'Sample documents' });
     await expect(page.getByRole('searchbox')).toHaveCount(0);
     await expect(region.getByRole('heading', { level: 3 })).toHaveText([
-      'Word documents',
-      'OpenDocument text',
-      'Apple Pages documents',
-      'PDF documents',
-      'PowerPoint decks',
-      'OpenDocument slides',
-      'Apple Keynote decks',
+      'Microsoft Office',
+      'Apple iWork',
+      'OpenDocument',
+      'PDF & OpenXPS',
     ]);
     const lists = region.getByRole('list');
-    await expect(lists).toHaveCount(7);
-    await expect(region.getByRole('listitem')).toHaveCount(21);
-    await expect(region.getByRole('button')).toHaveCount(21);
+    await expect(lists).toHaveCount(4);
+    await expect(region.getByRole('listitem')).toHaveCount(24);
+    await expect(region.getByRole('button')).toHaveCount(24);
 
     const expected: Record<string, string[]> = {
-      DOCX: ['ucl-thesis-template.docx', 'bme-engineering-thesis.docx', 'utokyo-master-thesis-ja.docx'],
-      ODT: ['libreoffice-thesis.odt', 'hart-natural-law-thesis.odt', 'urban-noise-governance.odt'],
-      PAGES: ['pages-hamsci-methodology.pages', 'pages-rdm-elixir-tools.pages', 'pages-rdm-data-journey.pages'],
-      PDF: ['rfc9457-problem-details.pdf', 'pdfjs-tracemonkey.pdf', 'arxiv-2411-12035-dns-parsing.pdf'],
-      PPTX: ['sorbonne-theses-workflow.pptx', 'pandoc-lecture-speaker-notes.pptx', 'computational-literature-review.pptx'],
-      ODP: ['fair-research-software-codemeta.odp', 'research-nonprofits-health.odp', 'translate-science-emt.odp'],
-      KEY: ['key-python-packaging.key', 'key-pybind11-basics.key', 'key-docker-compose-lecture.key'],
+      'Microsoft Office': [
+        'ucl-thesis-template.docx',
+        'bme-engineering-thesis.docx',
+        'utokyo-master-thesis-ja.docx',
+        'sorbonne-theses-workflow.pptx',
+        'pandoc-lecture-speaker-notes.pptx',
+        'computational-literature-review.pptx',
+      ],
+      'Apple iWork': [
+        'pages-hamsci-methodology.pages',
+        'pages-rdm-elixir-tools.pages',
+        'pages-rdm-data-journey.pages',
+        'key-python-packaging.key',
+        'key-pybind11-basics.key',
+        'key-docker-compose-lecture.key',
+      ],
+      OpenDocument: [
+        'libreoffice-thesis.odt',
+        'hart-natural-law-thesis.odt',
+        'urban-noise-governance.odt',
+        'fair-research-software-codemeta.odp',
+        'research-nonprofits-health.odp',
+        'translate-science-emt.odp',
+      ],
+      'PDF & OpenXPS': [
+        'rfc9457-problem-details.pdf',
+        'pdfjs-tracemonkey.pdf',
+        'arxiv-2411-12035-dns-parsing.pdf',
+        'preprints-phase1-report.xps',
+        'ai-ml-banking-review.xps',
+        'convex-polygons-theorem.xps',
+      ],
     };
-    const formats = Object.keys(expected);
-    for (const [groupIndex, format] of formats.entries()) {
+    const families = Object.keys(expected);
+    for (const [groupIndex, family] of families.entries()) {
       const rows = lists.nth(groupIndex).getByRole('button');
-      await expect(rows).toHaveCount(3);
-      for (const [rowIndex, file] of (expected[format] ?? []).entries()) {
+      await expect(rows).toHaveCount(6);
+      for (const [rowIndex, file] of (expected[family] ?? []).entries()) {
         const row = rows.nth(rowIndex);
-        await expect(row).toContainText(file);
-        await expect(row).toContainText(format);
+        await expect(row).toHaveText(file);
         await expect(row).toHaveAttribute('title', `/test-documents/${file}`);
         await expect(row.locator('svg').first()).toBeVisible();
         // Every sample ships with the app.
@@ -155,8 +176,8 @@ test.describe('Landing page', () => {
         expect(response.ok(), `${file} sample file`).toBe(true);
       }
     }
-    await expect(page.getByTestId('sample-ucl')).toHaveText(/^\s*ucl-thesis-template\.docx\s*DOCX\s*$/);
-    await expect(page.getByTestId('sample-arxivdns')).toHaveText(/^\s*arxiv-2411-12035-dns-parsing\.pdf\s*PDF\s*$/);
+    await expect(page.getByTestId('sample-ucl')).toHaveText(/^\s*ucl-thesis-template\.docx\s*$/);
+    await expect(page.getByTestId('sample-arxivdns')).toHaveText(/^\s*arxiv-2411-12035-dns-parsing\.pdf\s*$/);
   });
 
   test('opening a sample row loads the document', async ({ page }) => {
@@ -408,7 +429,8 @@ test.describe('Status dashboard', () => {
     await page.getByRole('tab', { name: /PDF Accessibility/ }).click();
     await expect(page.getByTestId('a11y-distribution-chart')).toBeVisible();
     await expect(page.locator('#panel-a11y').getByRole('table')).toHaveCount(0);
-    await expect(page.getByRole('group', { name: 'Accessibility summary' })).toBeVisible();
+    await expect(page.getByRole('group', { name: 'Accessibility summary' })).toHaveCount(0);
+    await expect(page.getByTestId('real-pdf-a11y-card')).toBeVisible();
   });
 });
 

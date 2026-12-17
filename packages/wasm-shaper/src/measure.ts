@@ -21,6 +21,8 @@ export type TextDirection = 'ltr' | 'rtl';
 export interface RunStyle {
   readonly fontFamily?: string;
   readonly fontSizePt?: number;
+  readonly bold?: boolean;
+  readonly italic?: boolean;
   readonly direction?: TextDirection;
   readonly textScalePct?: number;
   readonly letterSpacingPt?: number;
@@ -132,10 +134,31 @@ function paragraphDefaultFont(paragraph: LooseParagraph): number {
   return DEFAULT_FONT_PT * scale;
 }
 
+function normalizeFontFamily(family: string): string {
+  const trimmed = family.trim();
+  if (trimmed === '') return '';
+  const primary = trimmed.split(',')[0]?.trim() ?? trimmed;
+  return primary.replace(/^['"]+|['"]+$/g, '').trim().toLowerCase();
+}
+
 function resolveFontId(style: RunStyle | undefined, options: WasmShaperMeasureOptions): number {
   const family = style?.fontFamily;
   if (family !== undefined && options.fontMap !== undefined) {
-    const mapped = options.fontMap[family];
+    const fontMap = options.fontMap;
+    const norm = normalizeFontFamily(family);
+    if (norm !== '') {
+      const weight = style?.bold === true ? 700 : 400;
+      const fontStyle = style?.italic === true ? 'italic' : 'normal';
+      const variantId = fontMap[`${norm}|${weight}|${fontStyle}`];
+      if (variantId !== undefined) return variantId;
+      if (weight !== 400 || fontStyle !== 'normal') {
+        const regularId = fontMap[`${norm}|400|normal`];
+        if (regularId !== undefined) return regularId;
+      }
+      const plainNormId = fontMap[norm];
+      if (plainNormId !== undefined) return plainNormId;
+    }
+    const mapped = fontMap[family];
     if (mapped !== undefined) return mapped;
   }
   return options.defaultFontId;

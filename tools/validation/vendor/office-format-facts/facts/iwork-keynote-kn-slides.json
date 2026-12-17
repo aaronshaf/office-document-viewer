@@ -266,6 +266,44 @@
       "confidence": "inferred"
     },
     {
+      "id": "iwork.keynote.placeholderSuperNestingAndGeometry",
+      "kind": "content-model",
+      "subject": ["KN.PlaceholderArchive", "type ID 7", "TSWP.ShapeInfoArchive", "TSD.ShapeArchive", "TSD.DrawableArchive", "TSD.GeometryArchive", "TSP.Point", "TSP.Size"],
+      "value": {
+        "super_chain": "KN.PlaceholderArchive (archive type 7) wraps a 4-level super chain via field 1: TSWP.ShapeInfoArchive (f1) -> TSD.ShapeArchive (f1) -> TSD.DrawableArchive (f1) -> TSD.GeometryArchive (f1).",
+        "false_match_hazard": "Because TSD.GeometryArchive carries a fixed32 angle at field 4, naive recursive scanning of f1 for any wireType=5 field falsely matches TSD.DrawableArchive instead of descending to TSD.GeometryArchive.",
+        "discrimination_rule": "Reliable discrimination requires verifying that both f1 (TSP.Point) and f2 (TSP.Size) contain only wireType=5 fields 1 and 2."
+      },
+      "viewer_relevance": "Unwrap the 4-level field-1 super chain on KN.PlaceholderArchive and verify f1 (TSP.Point) and f2 (TSP.Size) contain only wireType=5 fields 1 and 2 instead of matching TSD.DrawableArchive on angle wireType=5.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "office-document-viewer Wave 31 visual parity against LibreOffice on Zenodo .key samples",
+          "method": "Clean-room protobuf wire-type inspection and visual parity verification of KN.PlaceholderArchive super nesting against LibreOffice rendering on CC-BY-4.0 Zenodo .key documents"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "iwork.keynote.builtinThemeBackdropOmittedBytes",
+      "kind": "behavior",
+      "subject": ["KN.SlideStyleArchive", "TSP.DataInfo", "preferred_file_name", "file_name", "Data/", "dark-theme backdrop"],
+      "value": {
+        "omitted_payload": "KN.SlideStyleArchive image fills in built-in Apple themes (such as Gradient) can reference a TSP.DataInfo entry with preferred_file_name set (e.g. gradient_10x7.jpeg) while file_name is omitted and no image bytes are stored under Data/ in the .key archive.",
+        "bundle_resolution": "macOS Keynote resolves the preset texture from its application bundle rather than embedding the image payload inside the package.",
+        "dark_fallback": "Viewers should detect unresolved dark-theme backdrop references (or white-only slide typography with no resolved background) and apply a dark fallback canvas so white theme text does not disappear on a default white canvas."
+      },
+      "viewer_relevance": "When KN.SlideStyleArchive references a TSP.DataInfo entry with preferred_file_name but omitted file_name and missing Data/ bytes, apply a dark fallback canvas for dark-theme or white-typography slides.",
+      "provenance": [
+        {
+          "spec": "observation",
+          "ref": "office-document-viewer Wave 31 visual parity against LibreOffice on Zenodo .key samples",
+          "method": "Clean-room archive inspection and visual parity verification of built-in Apple theme backdrops against LibreOffice rendering on CC-BY-4.0 Zenodo .key documents"
+        }
+      ],
+      "confidence": "inferred"
+    },
+    {
       "id": "iwork.keynote.viewerChecklist",
       "kind": "behavior",
       "subject": ["Keynote viewer checklist", "KN.SlideTreeArchive", "is_skipped", "KN.MasterSlideArchive", "KN.PlaceholderArchive", "KN.NoteArchive", "preview.jpg"],

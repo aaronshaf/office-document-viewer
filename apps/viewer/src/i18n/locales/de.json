@@ -46,7 +46,8 @@
       "pdf": "PDF-Dokumente",
       "pptx": "PowerPoint-Präsentationen",
       "odp": "OpenDocument-Folien",
-      "key": "Apple-Keynote-Präsentationen"
+      "key": "Apple-Keynote-Präsentationen",
+      "xps": "OpenXPS- & XPS-Dokumente"
     },
     "samples": {
       "ucl": {
@@ -133,6 +134,12 @@
         "title": "Vorlesung zu Docker Compose",
         "desc": "Software-Engineering-Präsentation mit 6 Folien · Diagramme, Dienst-Tabellen"
       }
+    },
+    "families": {
+      "microsoft": "Microsoft Office",
+      "apple": "Apple iWork",
+      "opendocument": "OpenDocument",
+      "fixed": "PDF & OpenXPS"
     }
   },
   "password": {
@@ -791,7 +798,8 @@
       "factsImplemented": "Fakten, die der Viewer vollständig implementiert und gegen die Spezifikation prüft.",
       "factsPartial": "Fakten, die nur für Standardfälle behandelt werden; ein Teil des Spezifikationsverhaltens fehlt noch.",
       "factsUnimplemented": "Aus der Spezifikation erfasste Fakten, die der Viewer noch nicht umsetzt.",
-      "factsSuites": "Benannte Gruppen von Konformitätsvektoren; jede Zeile zeigt, wie viele bestehen."
+      "factsSuites": "Benannte Gruppen von Konformitätsvektoren; jede Zeile zeigt, wie viele bestehen.",
+      "structureF1": "Struktur-F1: Mittelwert aus Überschriften-F1, Tabellen-GriTS-F1 und Fußnoten-F1 über alle Dokumente mit diesen Strukturen."
     },
     "wasm": {
       "title": "Zero-Server-WASM-Insel-Budgets",
@@ -847,8 +855,12 @@
       "textRetention": "Textbewahrung",
       "taggedUntagged": "Getaggt / Ungetaggt",
       "headingsTables": "Überschriften & Tabellen",
-      "listsFootnotes": "Listen & Fußnoten"
-    }
+      "listsFootnotes": "Listen & Fußnoten",
+      "pagesTotal": "{{pages}} Seiten"
+    },
+    "readingOrderSub": "Kendall τ · Absatz- & Spaltenreihenfolge",
+    "structureF1": "Struktur-F1",
+    "structureF1Sub": "Mittelwert über Überschriften · Tabellen · Fußnoten"
   },
   "compare": {
     "title": "Manuskripte vergleichen",
