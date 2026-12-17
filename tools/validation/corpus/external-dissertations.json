@@ -12023,7 +12023,9 @@
       "source": "zenodo",
       "fileName": "2025-12 MSQP Writeup for Website v1.0.key",
       "bytes": 2884228,
-      "sha256": "a2dcf019cd8eb86edf658a5d2d79ee2988a3262fa03d589235ebab8567512bcb"
+      "sha256": "a2dcf019cd8eb86edf658a5d2d79ee2988a3262fa03d589235ebab8567512bcb",
+      "recordUrl": "https://zenodo.org/records/20369522",
+      "url": "https://zenodo.org/api/records/20369522/files/2025-12%20MSQP%20Writeup%20for%20Website%20v1.0.key/content"
     },
     {
       "id": "zenodo-20813233-the-role-of-ai-in-ipbes-assessments-and-biodiver",
@@ -12034,7 +12036,9 @@
       "source": "zenodo",
       "fileName": "The Role of AI in IPBES Assessments and Biodiversity Literature Analysis - hype or Salvation.key",
       "bytes": 1277157,
-      "sha256": "cfd4ec23e237fbc76b34897a1af3e15e29893ee88938382f8ea8b0e53c18f500"
+      "sha256": "cfd4ec23e237fbc76b34897a1af3e15e29893ee88938382f8ea8b0e53c18f500",
+      "recordUrl": "https://zenodo.org/records/20813233",
+      "url": "https://zenodo.org/api/records/20813233/files/The%20Role%20of%20AI%20in%20IPBES%20Assessments%20and%20Biodiversity%20Literature%20Analysis%20-%20hype%20or%20Salvation.key/content"
     },
     {
       "id": "zenodo-20810526-building-together-the-sib-senckenberg-collaborat",
@@ -12045,7 +12049,9 @@
       "source": "zenodo",
       "fileName": "WS - Rainer.key",
       "bytes": 1475724,
-      "sha256": "94fe685b5e1df299f0ee69e91154baca3512aa1fafa32655e3a1715086435394"
+      "sha256": "94fe685b5e1df299f0ee69e91154baca3512aa1fafa32655e3a1715086435394",
+      "recordUrl": "https://zenodo.org/records/20810526",
+      "url": "https://zenodo.org/api/records/20810526/files/WS%20-%20Rainer.key/content"
     },
     {
       "id": "zenodo-18891509-fundamentals-of-quantum-boltzmann-machine-learni",
@@ -12056,7 +12062,9 @@
       "source": "zenodo",
       "fileName": "fundamentals-QBM-learning.key",
       "bytes": 4846727,
-      "sha256": "da5e17a9700e00ddefd9da8e25caaf262bc099a5c4f4ce481a7bdbba3d881d5b"
+      "sha256": "da5e17a9700e00ddefd9da8e25caaf262bc099a5c4f4ce481a7bdbba3d881d5b",
+      "recordUrl": "https://zenodo.org/records/18891509",
+      "url": "https://zenodo.org/api/records/18891509/files/fundamentals-QBM-learning.key/content"
     },
     {
       "id": "zenodo-18500468-insulin-discourse",
@@ -12067,7 +12075,9 @@
       "source": "zenodo",
       "fileName": "final slides.key",
       "bytes": 5060510,
-      "sha256": "9614bed79105d480af5a2397f5e797599aaa86947485383c94c2228186b1e52c"
+      "sha256": "9614bed79105d480af5a2397f5e797599aaa86947485383c94c2228186b1e52c",
+      "recordUrl": "https://zenodo.org/records/18500468",
+      "url": "https://zenodo.org/api/records/18500468/files/final%20slides.key/content"
     },
     {
       "id": "zenodo-18109759-hamsci-meteor-scatter-qso-party-2025-08-scoring-",
@@ -12078,7 +12088,9 @@
       "source": "zenodo",
       "fileName": "2025-08 MSQP Writeup for Website v1.0.key",
       "bytes": 3461467,
-      "sha256": "1bb6e12708e2d05a250a8d58dcb20184e096950040f5ca79b8958479b2d258f6"
+      "sha256": "1bb6e12708e2d05a250a8d58dcb20184e096950040f5ca79b8958479b2d258f6",
+      "recordUrl": "https://zenodo.org/records/18109759",
+      "url": "https://zenodo.org/api/records/18109759/files/2025-08%20MSQP%20Writeup%20for%20Website%20v1.0.key/content"
     },
     {
       "id": "zenodo-18177221-searching-for-coronal-mass-ejections-on-m-dwarfs",
@@ -12089,7 +12101,9 @@
       "source": "zenodo",
       "fileName": "posterdraft2.key",
       "bytes": 1587853,
-      "sha256": "56f8808110fa432e6c30b7b56d79d6d348039cb664d2255e1720b6d07b132b54"
+      "sha256": "56f8808110fa432e6c30b7b56d79d6d348039cb664d2255e1720b6d07b132b54",
+      "recordUrl": "https://zenodo.org/records/18177221",
+      "url": "https://zenodo.org/api/records/18177221/files/posterdraft2.key/content"
     },
     {
       "id": "zenodo-18174182-mixed-precision-multigrid-methods-on-hybrid-tetr",
@@ -12100,7 +12114,9 @@
       "source": "zenodo",
       "fileName": "R-Day-HyTeG-MP.key",
       "bytes": 4812991,
-      "sha256": "372003944770395226d3bae97d28efd3a0f85c8d8e15e4568b52a52be75da30b"
+      "sha256": "372003944770395226d3bae97d28efd3a0f85c8d8e15e4568b52a52be75da30b",
+      "recordUrl": "https://zenodo.org/records/18174182",
+      "url": "https://zenodo.org/api/records/18174182/files/R-Day-HyTeG-MP.key/content"
     },
     {
       "id": "zenodo-17511617-a-two-level-neural-approach-combining-off-chip-p",
@@ -12111,7 +12127,9 @@
       "source": "zenodo",
       "fileName": "APPT 2025 YSF - TLP - Slides.key",
       "bytes": 6562355,
-      "sha256": "30917d4f6af22d3a2a587b501a6f52e3e1c4bac3800e697221e4cf9f7be7a2b3"
+      "sha256": "30917d4f6af22d3a2a587b501a6f52e3e1c4bac3800e697221e4cf9f7be7a2b3",
+      "recordUrl": "https://zenodo.org/records/17511617",
+      "url": "https://zenodo.org/api/records/17511617/files/APPT%202025%20YSF%20-%20TLP%20-%20Slides.key/content"
     },
     {
       "id": "zenodo-15344878-preservare-l-effimero-verso-una-proposta-di-arch",
@@ -12122,7 +12140,9 @@
       "source": "zenodo",
       "fileName": "convegno cut 2024 (1).key",
       "bytes": 1745238,
-      "sha256": "991ddf3cdbb1c648b011581db1d42a1e4b81f9d9c65ad5132ed4c14772f8f1dc"
+      "sha256": "991ddf3cdbb1c648b011581db1d42a1e4b81f9d9c65ad5132ed4c14772f8f1dc",
+      "recordUrl": "https://zenodo.org/records/15344878",
+      "url": "https://zenodo.org/api/records/15344878/files/convegno%20cut%202024%20%281%29.key/content"
     },
     {
       "id": "zenodo-15036071-fundamental-work-costs-of-preparation-and-erasur",
@@ -12133,7 +12153,9 @@
       "source": "zenodo",
       "fileName": "thermo-talk-zenodo.key",
       "bytes": 7406348,
-      "sha256": "a8d5df99900c37565478f6247f5106cfb44dadd2dd817348f579090a065c2725"
+      "sha256": "a8d5df99900c37565478f6247f5106cfb44dadd2dd817348f579090a065c2725",
+      "recordUrl": "https://zenodo.org/records/15036071",
+      "url": "https://zenodo.org/api/records/15036071/files/thermo-talk-zenodo.key/content"
     },
     {
       "id": "zenodo-14309036-quantum-algorithms-for-matrix-geometric-means",
@@ -12144,7 +12166,9 @@
       "source": "zenodo",
       "fileName": "geometric-means-qcmc-revised.key",
       "bytes": 5401722,
-      "sha256": "3de4f9988d87ad7c7c4ec309ce4ac9b5506f6485dd72af031d08a71d2c0d92ee"
+      "sha256": "3de4f9988d87ad7c7c4ec309ce4ac9b5506f6485dd72af031d08a71d2c0d92ee",
+      "recordUrl": "https://zenodo.org/records/14309036",
+      "url": "https://zenodo.org/api/records/14309036/files/geometric-means-qcmc-revised.key/content"
     },
     {
       "id": "zenodo-13385020-products-of-combined-analysis-of-the-12-8-and-15",
@@ -12155,7 +12179,9 @@
       "source": "zenodo",
       "fileName": "SupplFig1_figure_detector_strategy.key",
       "bytes": 5252846,
-      "sha256": "8c7c800d10a88317a3850ed4618904545988e6c9ab69be4fcedd1aa455909808"
+      "sha256": "8c7c800d10a88317a3850ed4618904545988e6c9ab69be4fcedd1aa455909808",
+      "recordUrl": "https://zenodo.org/records/13385020",
+      "url": "https://zenodo.org/api/records/13385020/files/SupplFig1_figure_detector_strategy.key/content"
     },
     {
       "id": "zenodo-11471360-transparency-and-reproducibility-in-an-organisat",
@@ -12166,7 +12192,9 @@
       "source": "zenodo",
       "fileName": "Poster.key",
       "bytes": 2487842,
-      "sha256": "d66d88c58e1d39a0d94df7a7fd2d312101f5442ab07563f08090d6782045aa5f"
+      "sha256": "d66d88c58e1d39a0d94df7a7fd2d312101f5442ab07563f08090d6782045aa5f",
+      "recordUrl": "https://zenodo.org/records/11471360",
+      "url": "https://zenodo.org/api/records/11471360/files/Poster.key/content"
     },
     {
       "id": "zenodo-8311456-emi-logos",
@@ -12177,7 +12205,9 @@
       "source": "zenodo",
       "fileName": "emi_round_green.key",
       "bytes": 727861,
-      "sha256": "2325f93b6ab868386346de81a5fad98a92f615cc54dc1f5d42cc4551cccccc30"
+      "sha256": "2325f93b6ab868386346de81a5fad98a92f615cc54dc1f5d42cc4551cccccc30",
+      "recordUrl": "https://zenodo.org/records/8311456",
+      "url": "https://zenodo.org/api/records/8311456/files/emi_round_green.key/content"
     },
     {
       "id": "zenodo-8311456-emi-logos-22",
@@ -12188,7 +12218,9 @@
       "source": "zenodo",
       "fileName": "emi_round_red.key",
       "bytes": 736900,
-      "sha256": "de12851b9401435166ecb8c78b1934152728e4d61e2a5c0783615dcb85992376"
+      "sha256": "de12851b9401435166ecb8c78b1934152728e4d61e2a5c0783615dcb85992376",
+      "recordUrl": "https://zenodo.org/records/8311456",
+      "url": "https://zenodo.org/api/records/8311456/files/emi_round_red.key/content"
     },
     {
       "id": "zenodo-8311456-emi-logos-23",
@@ -12199,7 +12231,9 @@
       "source": "zenodo",
       "fileName": "emi_round_grey.key",
       "bytes": 719897,
-      "sha256": "06692e1e9726102375c54d5fb4f0dcc3e0f53bb0c24a6995ec6f82622ced2998"
+      "sha256": "06692e1e9726102375c54d5fb4f0dcc3e0f53bb0c24a6995ec6f82622ced2998",
+      "recordUrl": "https://zenodo.org/records/8311456",
+      "url": "https://zenodo.org/api/records/8311456/files/emi_round_grey.key/content"
     },
     {
       "id": "zenodo-8311456-emi-logos-24",
@@ -12210,7 +12244,9 @@
       "source": "zenodo",
       "fileName": "emi_round_blue.key",
       "bytes": 733369,
-      "sha256": "500958fd91c2be2992c5e41fd794c6711b05e3165d6a434cda022468b849b519"
+      "sha256": "500958fd91c2be2992c5e41fd794c6711b05e3165d6a434cda022468b849b519",
+      "recordUrl": "https://zenodo.org/records/8311456",
+      "url": "https://zenodo.org/api/records/8311456/files/emi_round_blue.key/content"
     },
     {
       "id": "zenodo-8311456-emi-logos-25",
@@ -12221,7 +12257,9 @@
       "source": "zenodo",
       "fileName": "emi_round_black.key",
       "bytes": 726428,
-      "sha256": "9ac40454e37639792ecdc68b1d929770d44ed8b6192fb6b16949e5369c8a1cb6"
+      "sha256": "9ac40454e37639792ecdc68b1d929770d44ed8b6192fb6b16949e5369c8a1cb6",
+      "recordUrl": "https://zenodo.org/records/8311456",
+      "url": "https://zenodo.org/api/records/8311456/files/emi_round_black.key/content"
     },
     {
       "id": "zenodo-8311456-emi-logos-26",
@@ -12232,7 +12270,9 @@
       "source": "zenodo",
       "fileName": "emi_round_gold.key",
       "bytes": 720229,
-      "sha256": "881966e6392f0b045250ad7c65325ff1e7ea40513250368e835217e057e8558a"
+      "sha256": "881966e6392f0b045250ad7c65325ff1e7ea40513250368e835217e057e8558a",
+      "recordUrl": "https://zenodo.org/records/8311456",
+      "url": "https://zenodo.org/api/records/8311456/files/emi_round_gold.key/content"
     },
     {
       "id": "zenodo-8311444-dbgi-logos",
@@ -12243,7 +12283,9 @@
       "source": "zenodo",
       "fileName": "dbgi_long_red.key",
       "bytes": 484564,
-      "sha256": "352df02fd16d5ac6267e76f829ea4bedd71b75ad1cb57502f61d8cbe6ed13120"
+      "sha256": "352df02fd16d5ac6267e76f829ea4bedd71b75ad1cb57502f61d8cbe6ed13120",
+      "recordUrl": "https://zenodo.org/records/8311444",
+      "url": "https://zenodo.org/api/records/8311444/files/dbgi_long_red.key/content"
     },
     {
       "id": "zenodo-8311444-dbgi-logos-28",
@@ -12254,7 +12296,9 @@
       "source": "zenodo",
       "fileName": "dbgi_long_gold.key",
       "bytes": 481477,
-      "sha256": "868ff91e69438579a9b3a1844771049335768d9a2e7a9ebd438dd11ba1b425de"
+      "sha256": "868ff91e69438579a9b3a1844771049335768d9a2e7a9ebd438dd11ba1b425de",
+      "recordUrl": "https://zenodo.org/records/8311444",
+      "url": "https://zenodo.org/api/records/8311444/files/dbgi_long_gold.key/content"
     },
     {
       "id": "zenodo-8311444-dbgi-logos-29",
@@ -12265,7 +12309,9 @@
       "source": "zenodo",
       "fileName": "dbgi_long_blue.key",
       "bytes": 483524,
-      "sha256": "04c04a99852657b377a52663151370a299e4f9759bfa46ee6574538dd8d65cb4"
+      "sha256": "04c04a99852657b377a52663151370a299e4f9759bfa46ee6574538dd8d65cb4",
+      "recordUrl": "https://zenodo.org/records/8311444",
+      "url": "https://zenodo.org/api/records/8311444/files/dbgi_long_blue.key/content"
     },
     {
       "id": "zenodo-8311444-dbgi-logos-30",
@@ -12276,7 +12322,9 @@
       "source": "zenodo",
       "fileName": "dbgi_long_black.key",
       "bytes": 482006,
-      "sha256": "3885ea50e2e4ee145add92029540a4aa2566dc2c73bdc04cefb20e3b160e3ff1"
+      "sha256": "3885ea50e2e4ee145add92029540a4aa2566dc2c73bdc04cefb20e3b160e3ff1",
+      "recordUrl": "https://zenodo.org/records/8311444",
+      "url": "https://zenodo.org/api/records/8311444/files/dbgi_long_black.key/content"
     },
     {
       "id": "zenodo-8311444-dbgi-logos-31",
@@ -12287,7 +12335,9 @@
       "source": "zenodo",
       "fileName": "dbgi_long_grey.key",
       "bytes": 480280,
-      "sha256": "68871a9020ddcaafc7164d3371e12a74061a1bc8a2fbc8ae1626bfd6bf0218e0"
+      "sha256": "68871a9020ddcaafc7164d3371e12a74061a1bc8a2fbc8ae1626bfd6bf0218e0",
+      "recordUrl": "https://zenodo.org/records/8311444",
+      "url": "https://zenodo.org/api/records/8311444/files/dbgi_long_grey.key/content"
     },
     {
       "id": "zenodo-8311444-dbgi-logos-32",
@@ -12298,7 +12348,9 @@
       "source": "zenodo",
       "fileName": "dbgi_long_green.key",
       "bytes": 482963,
-      "sha256": "3ede830ac66c6fcc6e37570097f82089d571428964bd5bef1ddb913b6349b945"
+      "sha256": "3ede830ac66c6fcc6e37570097f82089d571428964bd5bef1ddb913b6349b945",
+      "recordUrl": "https://zenodo.org/records/8311444",
+      "url": "https://zenodo.org/api/records/8311444/files/dbgi_long_green.key/content"
     },
     {
       "id": "zenodo-25185460-rocks-reliability-and-real-research-a-replicable",
