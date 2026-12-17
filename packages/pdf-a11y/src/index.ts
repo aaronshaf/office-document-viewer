@@ -7,6 +7,22 @@ export { inferMathExpression } from './math.js';
 export { fromPdfJsPage } from './adapters/pdfjs.js';
 export type { PdfJsTextContentLike, PdfJsTextItemLike, PdfJsAnnotationLike } from './adapters/pdfjs.js';
 export { svgPathToPrimitives } from './adapters/svgPaths.js';
+export {
+  GBDT_FORMAT,
+  loadGbdtModel,
+  featuresToVector,
+  scoreRaw,
+  predictProba,
+  predict,
+} from './model/gbdt.js';
+export type {
+  GbdtModel,
+  GbdtModelSpec,
+  GbdtTreeSpec,
+  GbdtCompiledTree,
+  GbdtMeta,
+  GbdtPrediction,
+} from './model/gbdt.js';
 
 import { buildDocumentSemanticBlocks } from './headingsAndLists.js';
 import { inferPageFigures, inferStandaloneImageFigures, type FigureCaptionInput } from './figures.js';
