@@ -131,6 +131,32 @@ def merge_code_into_other(rows: list[dict[str, Any]]) -> int:
     return n
 
 
+def oof_probas(
+    rows: list[dict[str, Any]],
+    x: np.ndarray,
+    y: np.ndarray,
+    params: dict[str, Any],
+    n_iter: int,
+    folds: int,
+) -> np.ndarray:
+    """Out-of-fold class probabilities (grouped by document) with the final params and iteration count."""
+    from sklearn.model_selection import GroupKFold
+
+    docs = np.array([r["doc"] for r in rows])
+    out = np.zeros((len(rows), NUM_CLASS), dtype=np.float64)
+    booster_params = dict(params)
+    booster_params["num_leaves"] = min(int(booster_params.get("num_leaves", DEFAULT_NUM_LEAVES)), MAX_NUM_LEAVES)
+    booster_params["num_class"] = NUM_CLASS
+    booster_params["objective"] = "multiclass"
+    booster_params["zero_as_missing"] = False
+    w = balanced_sample_weights(y, power=ACTIVE_WEIGHT_POWER)
+    for tr, te in GroupKFold(n_splits=folds).split(x, y, groups=docs):
+        ds = lgb.Dataset(x[tr], label=y[tr], weight=w[tr], free_raw_data=False)
+        b = lgb.train(booster_params, ds, num_boost_round=int(n_iter))
+        out[te] = np.asarray(b.predict(x[te]), dtype=np.float64)
+    return out
+
+
 def hybrid_report(
     y: np.ndarray,
     heur: np.ndarray,
@@ -533,6 +559,16 @@ def parse_args() -> argparse.Namespace:
         action="store_true",
         help="ablation: fold the v2 `code` class back into `other` (labels, heuristic column, heur_code one-hot)",
     )
+    p.add_argument(
+        "--hybrid-tune",
+        choices=("oof", "val"),
+        default="oof",
+        help=(
+            "where hybrid thresholds are tuned: `oof` = grouped-by-doc out-of-fold predictions over train+val "
+            "(~165 docs, less overfit), `val` = the val split only (~29 docs)"
+        ),
+    )
+    p.add_argument("--oof-folds", type=int, default=5)
     p.add_argument("--emit-fixtures", type=Path, help="write parity-model.json and parity-fixture.json here")
     p.add_argument("--max-export-bytes", type=int, default=MAX_EXPORT_BYTES)
     p.add_argument("--write-status", type=Path, help="write model-status.json for the /status dashboard")
@@ -648,12 +684,22 @@ def main() -> None:
 
     # Hybrid thresholds: tuned on VAL only, evaluated on TEST.
     val_proba = np.asarray(booster.predict(xs["val"], num_iteration=n_iter), dtype=np.float64)
-    hyb_thr = tune_thresholds(ys["val"], hs["val"], val_proba)
+    if args.hybrid_tune == "oof":
+        tv_rows = splits["train"] + splits["val"]
+        tv_x = np.vstack([xs["train"], xs["val"]])
+        tv_y = np.concatenate([ys["train"], ys["val"]])
+        tv_h = np.concatenate([hs["train"], hs["val"]])
+        tv_proba = oof_probas(tv_rows, tv_x, tv_y, params, n_iter, args.oof_folds)
+        hyb_thr = tune_thresholds(tv_y, tv_h, tv_proba)
+        tv_oof_macro = per_class_metrics(tv_y, tv_proba.argmax(axis=1))["macroF1"]
+        print(f"hybrid thresholds tuned on {args.oof_folds}-fold grouped OOF over train+val ({len(tv_rows)} lines); OOF model macro-F1 {tv_oof_macro:.3f}")
+    else:
+        hyb_thr = tune_thresholds(ys["val"], hs["val"], val_proba)
     hyb_val = hybrid_report(ys["val"], hs["val"], val_proba, hyb_thr)
     test_proba = np.asarray(booster.predict(x_test, num_iteration=n_iter), dtype=np.float64)
     hyb_test = hybrid_report(y_test, h_test, test_proba, hyb_thr)
     heur_val = per_class_metrics(ys["val"], hs["val"])
-    print(f"hybrid thresholds (tuned on val): {hyb_thr}")
+    print(f"hybrid thresholds (tuned on {args.hybrid_tune}): {hyb_thr}")
     print(
         f"hybrid: val macro-F1 {hyb_val['macroF1']:.3f} (heuristic {heur_val['macroF1']:.3f}), "
         f"test macro-F1 {hyb_test['macroF1']:.3f} (model {model_m['macroF1']:.3f}, heuristic {heur_m['macroF1']:.3f}); "
@@ -711,7 +757,7 @@ def main() -> None:
             {"model": head_model, "heuristic": head_heur, "hybrid": hyb_test["headingAnyLevel"]}
         ),
         "hybrid": round_metrics(
-            {"thresholds": hyb_thr, "val": hyb_val, "test": hyb_test, "valHeuristicMacroF1": heur_val["macroF1"]}
+            {"thresholds": hyb_thr, "tunedOn": args.hybrid_tune, "val": hyb_val, "test": hyb_test, "valHeuristicMacroF1": heur_val["macroF1"]}
         ),
         "excludedFeatures": args.exclude_features,
         "mergedCodeIntoOther": bool(args.merge_code_into_other),
