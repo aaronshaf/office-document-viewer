@@ -37,7 +37,7 @@ def main() -> None:
     ap.add_argument("--only-docs-from", type=Path)
     ap.add_argument("--boot", type=int, default=1000)
     a = ap.parse_args()
-    rows = [r for r in load_jsonl(a.data) if r["split"] == "test"]
+    rows = load_jsonl(a.data, only_split="test")
     if a.only_docs_from:
         keep = {d for d, sp in json.loads(a.only_docs_from.read_text())["docs"].items() if sp == "test"}
         rows = [r for r in rows if r["doc"] in keep]
