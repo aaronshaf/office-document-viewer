@@ -91,6 +91,37 @@ export interface ApplyLineRoleModelResult {
   readonly stats: LineRoleModelStats;
 }
 
+/**
+ * The model was trained on input with every author hint removed (marked-content tags, artifact marks, actual-text,
+ * struct roles, bookmarks) because round-trip PDFs leak those hints. Scoring must see the same view, or features
+ * such as `heur_*` shift and the model misfires (on tracemonkey 1193 of 1317 lines flipped without this).
+ */
+export function trainingView(doc: PdfA11yDocumentInput): PdfA11yDocumentInput {
+  const { tagged: _t, outline: _o, ...rest } = doc;
+  return {
+    ...rest,
+    tagged: false,
+    pages: doc.pages.map((page, pi) => {
+      const { structRoles: _sr, ...pageRest } = page;
+      return {
+        ...pageRest,
+        spans: page.spans.map((sp) => {
+          const { mcid: _m, markedTag: _mt, isArtifact: _ia, actualText: _at, altText: _alt, ...spRest } = sp;
+          // Span ids are only page-unique in the viewer, but the line analysis keeps document-wide id sets
+          // (e.g. table spans): qualify them as the training dumps did (`<page>:<n>`), strip again in `lineBySpan`.
+          return { ...spRest, id: `${pi}:${sp.id}` };
+        }),
+        ...(page.widgets !== undefined
+          ? { widgets: page.widgets.map((w) => { const { tuLabel: _tu, contents: _c, ...wr } = w; return wr; }) }
+          : {}),
+        ...(page.images !== undefined
+          ? { images: page.images.map((im) => { const { alt: _a, ...ir } = im; return ir; }) }
+          : {}),
+      };
+    }),
+  };
+}
+
 /** Hybrid role for every visual line (page-major, same order as `analyzeDocumentLineRoles`). */
 export function hybridLineRoles(
   doc: PdfA11yDocumentInput,
@@ -101,7 +132,7 @@ export function hybridLineRoles(
   readonly roles: readonly (readonly LineRoleLabel[])[];
   readonly linesChanged: number;
 } {
-  const analysis = analyzeDocumentLineRoles(doc, options);
+  const analysis = analyzeDocumentLineRoles(trainingView(doc), options);
   const textKeyCounts = buildTextKeyPageCounts(analysis);
   const vec = new Float64Array(usable.model.featureNames.length);
   const probs = new Float64Array(usable.model.numClass);
@@ -148,7 +179,8 @@ export function applyLineRoleModel(
     // span id -> index of the visual line carrying it
     const lineBySpan = new Map<string, number>();
     lines.forEach((line, i) => {
-      for (const s of line.spans) lineBySpan.set(s.id, i);
+      const prefix = `${p}:`;
+      for (const s of line.spans) lineBySpan.set(s.id.startsWith(prefix) ? s.id.slice(prefix.length) : s.id, i);
     });
     // line-level votes for a block: the roles of the distinct lines its spans sit on
     const lineIdxFor = (block: PdfA11yBlockNode): number[] => {

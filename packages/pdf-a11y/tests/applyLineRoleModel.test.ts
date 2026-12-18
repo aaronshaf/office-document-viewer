@@ -9,6 +9,7 @@ import {
   staticLineFeatureNames,
   type LineRoleLabel,
 } from '../src/index.js';
+import { trainingView } from '../src/model/applyLineRoleModel.js';
 import type { PdfA11yDocumentInput, PdfA11ySpanInput } from '../src/types.js';
 
 /** A model that, for every line, assigns probability ~1 to `label` (constant leaf, one tree per class). */
@@ -74,6 +75,36 @@ describe('assertUsableLineRoleModel', () => {
     const names = staticLineFeatureNames();
     expect(new Set(names).size).toBe(names.length);
     for (const n of ['fontSizeRatioToBody', 'doc_bodySizePt', 'heur_h1', 'isMonoLine']) expect(names).toContain(n);
+  });
+});
+
+describe('trainingView', () => {
+  it('qualifies page-local span ids (document-wide id sets must not collide across pages) and drops author hints', () => {
+    const d: PdfA11yDocumentInput = {
+      tagged: true,
+      outline: [{ title: 'x', level: 1 }],
+      pages: [0, 1].map((n) => ({
+        pageNumber: n + 1,
+        widthPt: 612,
+        heightPt: 792,
+        spans: [{ ...span('5', 'Hello', 100, 11), markedTag: 'P', mcid: 3, isArtifact: true }],
+      })),
+    };
+    const v = trainingView(d);
+    expect(v.pages.map((p) => p.spans[0]!.id)).toEqual(['0:5', '1:5']);
+    expect(v.pages[0]!.spans[0]).not.toHaveProperty('markedTag');
+    expect(v.pages[0]!.spans[0]).not.toHaveProperty('isArtifact');
+    expect(v.tagged).toBe(false);
+    expect(v.outline).toBeUndefined();
+  });
+
+  it('maps results back to blocks when two pages reuse the same span ids', () => {
+    const page = (n: number) => ({ ...doc().pages[0]!, pageNumber: n });
+    const twoPages: PdfA11yDocumentInput = { pages: [page(1), page(2)] };
+    const res = inferPdfAccessibility(twoPages);
+    const out = applyLineRoleModel(twoPages, res, assertUsableLineRoleModel(constantModel('body')));
+    expect(out.stats.headingsDemoted).toBe(res.pages.flatMap((p) => p.blocks).filter((b) => b.kind === 'heading').length);
+    expect(out.stats.headingsDemoted).toBeGreaterThanOrEqual(2);
   });
 });
 
