@@ -105,13 +105,13 @@ test.describe('line-role model (offline fixture)', () => {
     expect(await readerHeadingCount(page)).toBeGreaterThan(0);
   });
 
-  test('model path: verified model is fetched, applied, and visibly indicated', async ({ page, context }) => {
+  test('model path: verified model is fetched, applied, and indicated (hidden marker)', async ({ page, context }) => {
     const served = await serveModel(context, 'ok');
     await openTracemonkey(page);
     expect(served.requests.some((u) => u.endsWith('line-role.manifest.json'))).toBe(true);
     expect(served.requests.some((u) => u.endsWith('line-role-e2e.json'))).toBe(true);
     const indicator = page.getByTestId('line-role-model-indicator');
-    await expect(indicator).toBeVisible();
+    await expect(indicator).toBeAttached();
     await expect(indicator).toContainText('learned model');
     await expect(indicator).toHaveAttribute('title', /model-line-role-e2e/);
     // The fixture model demotes every heading, so the structure differs from the heuristic baseline.

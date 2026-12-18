@@ -129,7 +129,7 @@ test.describe('sequence line-role model (offline fixture)', () => {
     expect(served.seq.some((u) => u.endsWith('line-role-seq.manifest.json'))).toBe(true);
     expect(served.seq.some((u) => u.endsWith('line-role-seq-e2e.bin'))).toBe(true);
     const indicator = page.getByTestId('line-role-model-indicator');
-    await expect(indicator).toBeVisible();
+    await expect(indicator).toBeAttached();
     await expect(indicator).toHaveAttribute('data-model-kind', 'sequence');
     await expect(indicator).toContainText('sequence model');
     await expect(indicator).toHaveAttribute('title', /model-line-role-seq-e2e/);
