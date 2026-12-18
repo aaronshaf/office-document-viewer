@@ -114,3 +114,8 @@ single-document failure - it is one document, i.e. a risk signal, not a measured
 after the push to grow the study from 184 towards 500 trials. It is **not** part of the numbers above (the config was frozen and
 TEST was used once); if it finds a better region, re-confirm with new fold seeds and re-run `final_eval.py` only for the final
 candidate. Suggested next step for the objective: add a guard on `code` (or report macro w/o `code`) because of (2).
+
+Note: master has since gained splitVersion 4/5 (PMC batches). Everything above is splitVersion 3 / `v4-audit-2026-12-18`
+(TEST comparability with the earlier README tables); to redo the sweep on a newer dataset build a cache with
+`build_cache_v4.py` from the new parquet and start a new study with `WORK_DIR=... PARQUET=... sh sweep/sweep_continue.sh`
+(the warm start reads the phase-1/2 ledgers named in `sweep_config_v4.json`).
