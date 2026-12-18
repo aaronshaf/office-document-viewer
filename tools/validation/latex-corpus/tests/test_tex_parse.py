@@ -109,5 +109,73 @@ class TexParseTests(unittest.TestCase):
         self.assertGreaterEqual(parsed.math_display_count, 1)
 
 
+BATCH2_SAMPLE = r"""
+\documentclass{article}
+\title{Listings and Citations}
+\author{Ada Lovelace\thanks{Equal contribution.} \and Alan Turing}
+\begin{document}
+\maketitle
+\section{Intro}\label{sec:intro}
+Prior work~\cite[Thm.~1]{key2020} showed this. See \cref{sec:intro} and \textcolor{red}{red text}.
+\begin{lstlisting}[language=Python]
+def add(a, b):
+    return a + b
+\end{lstlisting}
+Closing paragraph about the results of the study.
+\end{document}
+"""
+
+
+class Batch2ParseTests(unittest.TestCase):
+    def _parse(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            (root / "main.tex").write_text(BATCH2_SAMPLE, encoding="utf-8")
+            return parse_tex_source(root)
+
+    def test_citation_and_label_keys_do_not_leak(self):
+        text = " ".join(b.text for b in self._parse().blocks)
+        for leak in ("key2020", "sec:intro", "thm", "[thm"):
+            self.assertNotIn(leak, text)
+        self.assertIn("red text", text)
+        self.assertNotIn("red red", text)
+
+    def test_author_block_and_code_block(self):
+        blocks = self._parse().blocks
+        author = [b for b in blocks if b.source_cmd == "author"]
+        self.assertEqual(len(author), 1)
+        self.assertIn("ada lovelace", author[0].text)
+        self.assertIn("alan turing", author[0].text)
+        code = [b for b in blocks if b.kind == "code"]
+        self.assertEqual(len(code), 1)
+        self.assertEqual(code[0].role, "code")
+        self.assertIn("return a + b", code[0].text)
+
+
+class FallbackTitleTests(unittest.TestCase):
+    def test_arxiv_title_becomes_title_block_and_shifts_headings(self):
+        from latex_corpus.tex_parse import apply_fallback_title
+
+        src = "\\documentclass{book}\\begin{document}\\chapter{Background}\nSome long enough paragraph of text here.\n\\end{document}"
+        with tempfile.TemporaryDirectory() as td:
+            (Path(td) / "main.tex").write_text(src, encoding="utf-8")
+            parsed = parse_tex_source(Path(td))
+        self.assertTrue(all(not b.is_title for b in parsed.blocks))
+        self.assertTrue(apply_fallback_title(parsed, "A Thesis on Many Things"))
+        self.assertTrue(parsed.blocks[0].is_title)
+        self.assertEqual([b.role for b in parsed.blocks if b.kind == "heading"], ["h2"])
+        self.assertFalse(apply_fallback_title(parsed, "Another Title"))  # already has one
+
+
+class AlignFixTests(unittest.TestCase):
+    def test_strip_cites_and_refs(self):
+        from latex_corpus.align import strip_cites, strip_refs
+
+        self.assertEqual(" ".join(strip_cites("kernels [Gneiting et al., 2007] can [3, 11] help").split()), "kernels can help")
+        self.assertNotIn("2007", strip_cites("end (Smith and Jones, 2007; Lee et al., 2020), we"))
+        self.assertNotIn("Wilk et al., 2020)", strip_cites("Wilk et al., 2020), we therefore present"))
+        self.assertEqual(" ".join(strip_refs("as shown in Figure 3 and Table 2.1 below").split()), "as shown in and below")
+
+
 if __name__ == "__main__":
     unittest.main()

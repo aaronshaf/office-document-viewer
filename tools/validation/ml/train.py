@@ -607,6 +607,13 @@ def parse_args() -> argparse.Namespace:
         default="",
         help="comma list of classes whose synthetic TRAIN rows are removed (diagnostic, e.g. code,table_cell)",
     )
+    p.add_argument(
+        "--drop-unmatched-train-docs",
+        type=Path,
+        metavar="FILE",
+        help="diagnostic: one doc id per line (as in the data, e.g. latex/2612.01234); drop their TRAIN lines whose "
+        "ground-truth is the `matched: 0` 'other' fallback (val/test untouched)",
+    )
     p.add_argument("--split-version", type=int, default=2, help="recorded in metrics/status (see make_split.py)")
     p.add_argument("--emit-fixtures", type=Path, help="write parity-model.json and parity-fixture.json here")
     p.add_argument("--max-export-bytes", type=int, default=MAX_EXPORT_BYTES)
@@ -644,6 +651,11 @@ def main() -> None:
         before = len(splits["train"])
         splits["train"] = [r for r in splits["train"] if not (is_synth_source(r.get("source")) and r["label"] in drop)]
         print(f"dropped synthetic train rows of classes {sorted(drop)}: {before} -> {len(splits['train'])} train lines")
+    if args.drop_unmatched_train_docs:
+        docs = {d.strip() for d in args.drop_unmatched_train_docs.read_text().splitlines() if d.strip()}
+        before = len(splits["train"])
+        splits["train"] = [r for r in splits["train"] if not (r["doc"] in docs and r.get("matched") == 0)]
+        print(f"dropped unmatched train lines of {len(docs)} docs: {before} -> {len(splits['train'])}")
     print(f"loaded {len(rows)} rows, {len(feature_names)} features from {args.data}")
     print(f"features: {feature_names}")
     split_label_counts = {s: label_counts(splits[s]) for s in ("train", "val", "test")}

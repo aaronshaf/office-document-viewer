@@ -141,6 +141,57 @@ by compaction. Running headers that repeat on ≥3 pages and arXiv stamps
 are `artifact`. Display-math PDF lines are skipped from the coverage
 denominator.
 
+## Batch 2 (append-only, 372 more documents)
+
+`manifest.json` entries with `"batch": 2` (batch-1 entries are byte-identical to before; `summaryBatch2` has the stats).
+Built by `latex_corpus/batch2.py` (`fetch`, then `process`), same polite client (UA without personal info, >= 3.05 s between
+any two arXiv requests, abs-page license is the accept/reject signal, CC-BY-4.0 / CC-BY-SA / CC0 only).
+
+* **Fetch**: 420 licensed downloads from a plan that skips every batch-1 id and covers math (ST/AP/NA/DS/CO/PR/OC/AG/NT),
+  physics (hep-th, quant-ph, astro-ph, cond-mat, optics, flu-dyn, gr-qc, comp-ph, nucl-th), stat, q-bio, econ/q-fin,
+  eess, cs.PL/SE/DB/CR/RO/DS/LO/CY/NI + some conference-prior cs, and theses / dissertations / lecture notes.
+  The families are interleaved so a capped run still touches all of them. About 1,000 abs-page license checks in total.
+* **Accepted: 372** = 304 of the 420 new downloads (72%; batch 1: 60%) + 68 of the 117 batch-1 `low_coverage` skips
+  re-aligned with the fixed aligner. 348 CC-BY-4.0, 15 CC-BY-SA-4.0, 9 CC0. cs is 41% (batch 1: 84%); 198 two-column,
+  174 single-column; 170 math-heavy (>= 15 display equations); 20 with listings, 292 with tables, 149 with footnotes,
+  315 with lists; 36 thesis / long documents (up to 440 pages). Other skips: 20 `pdf-only-source`, 1 parse, 144 `low_coverage`.
+
+### What was behind `low_coverage` and what changed (bar unchanged: coverage >= 0.70)
+
+Unmatched PDF lines in the 117 skipped papers (batch 1) were dominated by: (1) TeX-side leaks - the flattener dropped only
+the *name* of `\cite`/`\label`/`\ref`, so citation keys (`pohozaev pohozaev`) and `sec:intro` stayed in the GT text and
+broke containment for every line with a citation; optional arguments (`\cite[Thm. 1]{k}`) leaked too; (2) citations /
+cross-references printed in the PDF (`[Gneiting et al., 2007]`, `Figure 3`) but absent from the source text; (3) author /
+affiliation / venue-footer lines never parsed from the source; (4) glyph junk and number-only lines (display-math radicals,
+figure ticks) counted as eligible; (5) inline-math lines whose symbols pdftotext interleaves with the words;
+(6) a coincidental far-away hit for short strings (equation numbers) dragging the monotone cursor out of the window.
+Fixes: argument-consuming drop list, citation/ref stripping on the PDF side, `\author`/`\affiliation`/`\thanks` body block,
+venue-stamp artifacts, a word-only token fallback for math-interleaved lines, cursor guard, `lstlisting`/`verbatim`/`minted`
+-> `code` blocks (before: skipped, so listings counted as unmatched), and an arXiv-title fallback Title block when the source
+has no `\title` (35 docs; keeps Title -> h1, `\section` -> h2 consistent).
+
+Honesty about the bar: three of those fixes (glyph junk, letterless number runs, inline-math-interleaved lines) *remove lines
+from the denominator* like the existing display-math skip. `alignment.strictCoverage` is the old denominator; a paper must
+pass `coverage >= 0.70` **and** `strictCoverage >= 0.60`. Of the 117 batch-1 skips: 31 pass at 0.70 on the strict
+denominator alone (matching fixes only), 68 pass the combined rule, 83 would pass the relaxed 0.70 alone (not used).
+Remaining failures are mostly interleaved inline math / sub-superscripts, small-caps headings split letter by letter
+(IEEE style), and figure text with no source.
+
+### Heading spot-check (5 new papers, independent of the parser)
+
+`GT headings that have a matched h* PDF line` (source `\section` commands counted with a separate regex): 2612.27771 20/20,
+2612.24680 7/7, 2612.28626 47/51, 2612.27097 73/81, 2612.29325 31/61 (IEEE small caps `I NTRODUCTION` is split per
+letter by pdftotext, so most of its headings do not align) = 178/220 (81%). The old `spotcheck` (source vs GT lists from the
+same parser) is 1.00 and says nothing about the PDF side.
+
+Regenerate:
+
+```bash
+cd tools/validation/latex-corpus
+PYTHONPATH=. python3 -m latex_corpus.batch2 fetch --max-licensed 420     # resumable
+PYTHONPATH=. python3 -m latex_corpus.batch2 process                       # appends to manifest.json
+```
+
 ## Files in git
 
 | Path | Commit? |

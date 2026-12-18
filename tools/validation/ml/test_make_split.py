@@ -28,5 +28,17 @@ class MakeSplitTests(unittest.TestCase):
         self.assertFalse(is_synth_source("roundtrip") or is_synth_source("latex") or is_synth_source(None))
 
 
+class SplitV2Compat(unittest.TestCase):
+    def test_splits_v2_manifest_is_reproduced(self) -> None:
+        """The committed splitVersion-2 table must still be what the hash rule gives (no old doc moves)."""
+        import json
+        from pathlib import Path
+
+        old = json.loads((Path(__file__).parent / "splits" / "splits-v2.json").read_text())["docs"]
+        for doc, split in old.items():
+            source, _, name = doc.partition("/")
+            self.assertEqual(assign(source, name), split, doc)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -23,18 +23,24 @@ from .config import (
 from .export import manifest_entry, to_a11y_ground_truth, write_gt
 from .pdf_extract import extract_lines
 from .spotcheck import pick_spotcheck_ids, spotcheck_papers
-from .tex_parse import parse_tex_source
+from .tex_parse import apply_fallback_title, parse_tex_source
 
 
 def log(msg: str) -> None:
     print(msg, file=sys.stderr, flush=True)
 
 
-def process_papers(papers: list[dict], paths: dict[str, Path], min_cov: float) -> dict:
+def process_papers(
+    papers: list[dict],
+    paths: dict[str, Path],
+    min_cov: float,
+    min_strict: float = 0.0,
+    skip_log: str = "process_skips.jsonl",
+) -> dict:
     accepted: list[dict] = []
     skip_counts: Counter[str] = Counter()
     coverages: list[float] = []
-    skip_f = (paths["logs"] / "process_skips.jsonl").open("w", encoding="utf-8")
+    skip_f = (paths["logs"] / skip_log).open("w", encoding="utf-8")
     try:
         for i, paper in enumerate(papers):
             aid = paper["id"]
@@ -57,6 +63,8 @@ def process_papers(papers: list[dict], paths: dict[str, Path], min_cov: float) -
                 skip_f.write(json.dumps({"id": aid, "reason": f"parse:{reason}"}) + "\n")
                 log(f"skip parse {aid}: {reason}")
                 continue
+            if paper.get("origin") and apply_fallback_title(parsed, paper.get("title") or ""):
+                paper["fallbackTitle"] = True
             try:
                 pdf_lines, pdf_meta = extract_lines(Path(paper["pdfPath"]))
             except Exception as e:
@@ -75,7 +83,7 @@ def process_papers(papers: list[dict], paths: dict[str, Path], min_cov: float) -
                 "pdfTwocolumn": pdf_meta.get("twocolumn"),
                 "mathDisplayCount": parsed.math_display_count,
             }
-            if cov < min_cov:
+            if cov < min_cov or float(stats.get("strictCoverage", 1.0)) < min_strict:
                 skip_counts["low_coverage"] += 1
                 skip_f.write(
                     json.dumps({"id": aid, "reason": "low_coverage", "coverage": cov, "stats": stats}) + "\n"
