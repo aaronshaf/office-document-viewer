@@ -1,7 +1,7 @@
 {
   "repository": "https://github.com/aaronshaf/office-format-facts",
   "license": "Apache-2.0",
-  "commit": "2876b6515a2912af4c935d4f122f7a29ea5d81a0",
+  "commit": "db6be27bccfc08bf0e7e87bf5f36c63256c8b0b1",
   "excludedSuites": [
     "formula-semantics.json",
     "spreadsheet-cells.json",
@@ -122,7 +122,9 @@
     "sml-xlsx-slicer-styles.json",
     "sml-xlsx-slicers-cube-functions.json",
     "sml-xlsx-threaded-comments-persons-mentions.json",
-    "sml-xlsx-threaded-comments-reconciliation.json"
+    "sml-xlsx-threaded-comments-reconciliation.json",
+    "sml-xlsx-timeline-state.json",
+    "sml-xlsx-timeline-styles.json"
   ],
   "factSets": [
     "dml-2010-2022-drawing-theme-extensions.json",
