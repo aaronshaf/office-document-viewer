@@ -17,6 +17,7 @@ import {
   STRESS_SAMPLE_DOCUMENTS,
 } from './components/Landing';
 import { App } from './App';
+import { squash } from './lib/viewAnchor';
 import { StatusPage } from './components/StatusPage';
 
 /** `page-sheet` (PDF Pages) and `paginated` (flow Pages) both mean Pages; `structure` is the accessibility tree view. */
@@ -122,6 +123,12 @@ export interface ViewerSearch {
   readonly slide?: number;
   /** Vertical scroll position as a 0–1 ratio of the scrollable range. */
   readonly pos?: number;
+  /**
+   * Reading-position anchor: squashed text (letters and digits, lower-case) that starts at the top of the
+   * viewport. Mode independent, so the same link lands on the same text in Pages and Reader. `page` and `pos`
+   * stay as fallbacks (and keep older links working).
+   */
+  readonly b?: string;
 }
 
 const ZOOM_MIN = 50;
@@ -153,6 +160,14 @@ function parseZoom(raw: unknown): number | 'fit' | undefined {
 function parsePositiveInteger(raw: unknown): number | undefined {
   const value = finiteNumberFrom(raw);
   return value !== undefined && Number.isInteger(value) && value >= 1 ? value : undefined;
+}
+
+function parseAnchorParam(raw: unknown): string | undefined {
+  if (typeof raw !== 'string') {
+    return undefined;
+  }
+  const snippet = squash(raw).slice(0, 40);
+  return snippet.length >= 4 ? snippet : undefined;
 }
 
 function parsePos(raw: unknown): number | undefined {
@@ -193,6 +208,7 @@ export function validateViewerSearch(raw: Record<string, unknown>): ViewerSearch
   const page = parsePositiveInteger(raw.page);
   const slide = parsePositiveInteger(raw.slide);
   const pos = parsePos(raw.pos);
+  const b = parseAnchorParam(raw.b);
   return {
     ...(file !== undefined ? { file } : {}),
     ...(mode !== undefined ? { mode } : {}),
@@ -202,6 +218,7 @@ export function validateViewerSearch(raw: Record<string, unknown>): ViewerSearch
     ...(page !== undefined ? { page } : {}),
     ...(slide !== undefined ? { slide } : {}),
     ...(pos !== undefined ? { pos } : {}),
+    ...(b !== undefined ? { b } : {}),
   };
 }
 

@@ -13,6 +13,8 @@ import type { OutlineItem, RenderMode } from '@office-document-viewer/renderer';
 import { useTranslation } from 'react-i18next';
 import { preferredScrollBehavior } from '../lib/a11y';
 import { pdfPageDomId, type PdfOutlineEntry } from '../lib/outline';
+import { decodeAnchorParam, encodeAnchorParam, type ViewAnchor } from '../lib/viewAnchor';
+import { captureViewAnchor, holdAnchorPosition, restoreViewAnchor } from '../lib/viewAnchorDom';
 import {
   isContainerTarget,
   locateStructureNode,
@@ -143,6 +145,25 @@ export function useViewerNavigation({
   // only applies to fixed-page / slide modes (never shrink Reader text as the browser narrows).
   const effectiveFitToWidth = mode !== 'reflow' && fitToWidth;
   const zoom = effectiveFitToWidth ? fitZoom : manualZoom;
+
+  // Semantic position transfer. Switching Pages <-> Reader remounts the document and changing zoom re-wraps it,
+  // so a raw scrollTop (or fraction) lands on different text. While the OLD layout is still in the DOM (render
+  // runs before commit), remember which text is at the top of the viewport (or the selection, if on screen);
+  // the layout effect below re-lands the same text at the same screen offset after the new layout is committed.
+  // Reads only, so a double render under StrictMode is harmless.
+  const layoutKey = `${mode}|${zoom}`;
+  const layoutKeyRef = useRef(layoutKey);
+  const pendingAnchorRef = useRef<{ readonly anchor: ViewAnchor; readonly doc: OfficeDocumentIR } | null>(null);
+  if (layoutKeyRef.current !== layoutKey) {
+    layoutKeyRef.current = layoutKey;
+    const ws = workspaceRef.current;
+    const st = stageRef.current;
+    if (viewRestoredRef.current && ws !== null && st !== null && doc.kind !== 'presentation') {
+      const anchor = captureViewAnchor(ws, st);
+      pendingAnchorRef.current = anchor === null ? null : { anchor, doc };
+    }
+  }
+  const stopAnchorHoldRef = useRef<(() => void) | null>(null);
 
   const stepZoom = useCallback(
     (direction: -1 | 1): void => {
@@ -626,6 +647,28 @@ export function useViewerNavigation({
     [],
   );
 
+  // After a mode / zoom change commit: put the remembered text back at the same screen offset before paint, then
+  // keep it there through late layout (fonts, text-layer fitting, hydration) until the user scrolls.
+  useLayoutEffect(() => {
+    const pending = pendingAnchorRef.current;
+    pendingAnchorRef.current = null;
+    const workspace = workspaceRef.current;
+    const stage = stageRef.current;
+    if (pending === null || pending.doc !== doc || workspace === null || stage === null) {
+      return;
+    }
+    stopAnchorHoldRef.current?.();
+    const result = restoreViewAnchor(workspace, stage, pending.anchor);
+    stopAnchorHoldRef.current = holdAnchorPosition(workspace, stage, pending.anchor, result);
+  }, [doc, mode, zoom, stageRef, workspaceRef]);
+
+  useEffect(
+    () => () => {
+      stopAnchorHoldRef.current?.();
+    },
+    [],
+  );
+
   // Restore scroll position / page / slide from the URL synchronously before first paint,
   // after mountDocument and exact fitZoom have been committed to the DOM (eliminates Page-1 flash & CLS).
   useLayoutEffect(() => {
@@ -653,6 +696,23 @@ export function useViewerNavigation({
             )
             ?.scrollIntoView({ block: 'start', behavior: 'auto' });
         }
+      } else if (
+        initialViewState.b !== undefined &&
+        (() => {
+          const anchor = decodeAnchorParam(initialViewState.b, {
+            ...(initialViewState.page !== undefined ? { page: initialViewState.page } : {}),
+            ...(initialViewState.pos !== undefined ? { pos: initialViewState.pos } : {}),
+          });
+          if (anchor === undefined) {
+            return false;
+          }
+          const result = restoreViewAnchor(workspace, stage, anchor);
+          stopAnchorHoldRef.current?.();
+          stopAnchorHoldRef.current = holdAnchorPosition(workspace, stage, anchor, result);
+          return true;
+        })()
+      ) {
+        // Text anchor restored (falls back to page, then pos, inside restoreViewAnchor).
       } else if (initialViewState.pos !== undefined && initialViewState.pos > 0) {
         const range = Math.max(0, workspace.scrollHeight - workspace.clientHeight);
         workspace.scrollTop = Math.round(initialViewState.pos * range);
@@ -703,10 +763,22 @@ export function useViewerNavigation({
         if (!viewRestoredRef.current || onChange === undefined || snapshot === null) {
           return;
         }
-        onChange(viewUrlStateFor(snapshot, workspaceRef.current));
+        const workspace = workspaceRef.current;
+        const stage = stageRef.current;
+        const live =
+          workspace !== null && stage !== null && !snapshot.isPresentation && !snapshot.structureOpen
+            ? captureViewAnchor(workspace, stage)
+            : null;
+        const b = live === null ? undefined : encodeAnchorParam(live);
+        onChange(
+          viewUrlStateFor(snapshot, workspace, {
+            ...(b !== undefined ? { b } : {}),
+            ...(live?.page !== undefined ? { page: live.page } : {}),
+          }),
+        );
       }, delayMs);
     },
-    [workspaceRef],
+    [stageRef, workspaceRef],
   );
 
   // Discrete changes (mode, zoom, slide, page) sync after a short debounce so rapid stepping stays quiet.

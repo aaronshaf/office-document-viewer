@@ -829,6 +829,8 @@ export interface ViewerUrlViewState {
   readonly page?: number;
   readonly slide?: number;
   readonly pos?: number;
+  /** Squashed text at the top of the viewport (see `lib/viewAnchor.ts`); wins over `pos` and `page` when present. */
+  readonly b?: string;
 }
 
 /** Latest visual state, read by the debounced URL sync without re-running effects on every scroll frame. */
@@ -895,6 +897,7 @@ function scrollRatioOf(workspace: HTMLElement): number {
 export function viewUrlStateFor(
   snapshot: ViewStateSnapshot,
   workspace: HTMLElement | null,
+  anchor?: { readonly b?: string; readonly page?: number },
 ): ViewerUrlViewState {
   const zoom: number | 'fit' = snapshot.fitToWidth ? 'fit' : snapshot.manualZoom;
   if (snapshot.structureOpen) {
@@ -911,8 +914,13 @@ export function viewUrlStateFor(
   return {
     mode: reflow ? 'reflow' : 'paginated',
     zoom,
-    ...(!reflow && snapshot.pageCurrent !== null ? { page: snapshot.pageCurrent } : {}),
+    ...(!reflow && snapshot.pageCurrent !== null
+      ? { page: snapshot.pageCurrent }
+      : reflow && anchor?.page !== undefined
+        ? { page: anchor.page }
+        : {}),
     ...(ratio > 0.005 ? { pos: Math.round(ratio * 1000) / 1000 } : {}),
+    ...(ratio > 0.005 && anchor?.b !== undefined ? { b: anchor.b } : {}),
   };
 }
 

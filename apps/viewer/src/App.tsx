@@ -98,6 +98,7 @@ function withViewState(prev: ViewerSearch, state: ViewerUrlViewState): MutableVi
   delete next.page;
   delete next.slide;
   delete next.pos;
+  delete next.b;
   if (state.mode !== undefined) {
     next.mode = state.mode;
   }
@@ -113,6 +114,9 @@ function withViewState(prev: ViewerSearch, state: ViewerUrlViewState): MutableVi
   if (state.pos !== undefined) {
     next.pos = state.pos;
   }
+  if (state.b !== undefined) {
+    next.b = state.b;
+  }
   return next;
 }
 
@@ -122,7 +126,8 @@ function sameViewState(state: ViewerUrlViewState, search: ViewerSearch): boolean
     state.zoom === search.zoom &&
     state.page === search.page &&
     state.slide === search.slide &&
-    state.pos === search.pos
+    state.pos === search.pos &&
+    state.b === search.b
   );
 }
 
@@ -155,7 +160,7 @@ export function App() {
   searchRef.current = search;
 
   // Visual state from the URL, passed to the Viewer so a deep link restores the same view.
-  const { mode, zoom, page, slide, pos } = search;
+  const { mode, zoom, page, slide, pos, b } = search;
   const initialViewState = useMemo<ViewerUrlViewState>(
     () => ({
       ...(mode !== undefined ? { mode } : {}),
@@ -163,8 +168,9 @@ export function App() {
       ...(page !== undefined ? { page } : {}),
       ...(slide !== undefined ? { slide } : {}),
       ...(pos !== undefined ? { pos } : {}),
+      ...(b !== undefined ? { b } : {}),
     }),
-    [mode, zoom, page, slide, pos],
+    [mode, zoom, page, slide, pos, b],
   );
 
   // Mirror live visual state back into the URL with replace, so scrolling and paging never add history entries.
