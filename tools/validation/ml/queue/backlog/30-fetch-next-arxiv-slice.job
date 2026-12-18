@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+# name: next-arxiv-slice
+# cpu: 3
+# mem_gb: 6
+# net: 1
+# prio: 30
+# retries: 2
+# timeout: 36000
+# repeat: 172800
+# Fetch + label the next arXiv slice (<= 150 new CC-BY/CC-BY-SA/CC0 papers not seen in any earlier batch/slice) with the batch-3
+# plan and the SAME acceptance bar, then dump features to ~/odv-ml-work/ablate/latex-<slice>.jsonl. The committed manifest is NOT
+# touched: the entries land in ~/odv-ml-work/latex/reports/<slice>/manifest-fragment.json. A later splits-vN picks the dump up
+# (append-only, `make_split.py --latex ... --check-against`), with a human in the loop.
+set -euo pipefail
+source ~/odv-ml-work/current.env
+W=~/odv-ml-work
+TAG=slice$(( $(ls -d $W/latex/logs/slice* 2>/dev/null | wc -l) + 1 ))
+cd "$ODV_REPO/tools/validation/latex-corpus" 2>/dev/null || cd ~/odv-corpus3/tools/validation/latex-corpus
+export PYTHONPATH=.
+python3 -m latex_corpus.batch3 fetch --tag "$TAG" --max-licensed 150
+mkdir -p "$W/latex/reports/$TAG"
+python3 -m latex_corpus.batch3 process --tag "$TAG" --batch 4 --jobs 3 --manifest-out "$W/latex/reports/$TAG/manifest-fragment.json"
+python3 - "$TAG" <<'PY'
+import json, os, sys
+W = os.path.expanduser("~/odv-ml-work"); tag = sys.argv[1]
+ids = [p["id"] for p in json.load(open(f"{W}/latex/reports/{tag}/manifest-fragment.json"))["papers"]]
+for sub, ext in (("pdf", "pdf"), ("gt", "json")):
+    os.makedirs(f"{W}/latex-{tag}/{sub}", exist_ok=True)
+    for i in ids:
+        s = i.replace("/", "_"); dst = f"{W}/latex-{tag}/{sub}/{s}.{ext}"
+        if not os.path.exists(dst): os.symlink(f"{W}/latex/{sub}/{s}.{ext}", dst)
+print(len(ids), "accepted in", tag)
+PY
+cd "$ODV_REPO"
+bun tools/validation/src/a11y/runPdfA11yBench.ts --dump-features=$W/ablate/latex-$TAG.jsonl --set=external --gt-dir=$W/latex-$TAG
