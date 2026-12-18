@@ -1086,6 +1086,10 @@ export interface PdfA11yInferenceSummary {
    * (hybrid policy). Absent => pure heuristic structure (model not loaded, killed, failed, or document tagged).
    */
   readonly lineRoleModel?: {
+    /** Which model produced the roles: the default GBDT (`'gbdt'`, absent in old documents) or the opt-in sequence model. */
+    readonly kind?: 'gbdt' | 'sequence';
+    /** Set when the sequence model was requested but failed for this document and the GBDT ran instead. */
+    readonly fellBackFromSequence?: string;
     readonly modelVersion: string;
     readonly releaseTag?: string;
     readonly sha256?: string;

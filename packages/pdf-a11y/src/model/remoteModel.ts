@@ -38,9 +38,9 @@ export interface LoadRemoteModelOptions {
   readonly expectedSchemaVersion?: number;
 }
 
-const SHA256_RE = /^[0-9a-f]{64}$/;
+export const SHA256_RE = /^[0-9a-f]{64}$/;
 
-async function defaultSha256(data: Uint8Array): Promise<string> {
+export async function defaultSha256(data: Uint8Array): Promise<string> {
   const subtle = (globalThis as { crypto?: { subtle?: { digest(a: string, d: Uint8Array): Promise<ArrayBuffer> } } })
     .crypto?.subtle;
   if (!subtle) throw new Error('WebCrypto unavailable; cannot verify model sha256');
@@ -48,7 +48,7 @@ async function defaultSha256(data: Uint8Array): Promise<string> {
   return Array.from(digest, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-function defaultFetch(): FetchLike {
+export function defaultFetch(): FetchLike {
   const f = (globalThis as { fetch?: FetchLike }).fetch;
   if (!f) throw new Error('fetch unavailable');
   return f.bind(globalThis);
@@ -106,7 +106,7 @@ export function parseLineRoleModelManifest(raw: unknown): LineRoleModelManifest 
 }
 
 /** Resolves `url` against the manifest location without relying on DOM `URL` typings. */
-function resolveSibling(manifestUrl: string, url: string): string {
+export function resolveSibling(manifestUrl: string, url: string): string {
   if (/^[a-z][a-z0-9+.-]*:|^\//i.test(url)) return url;
   const slash = manifestUrl.lastIndexOf('/');
   return slash < 0 ? url : manifestUrl.slice(0, slash + 1) + url;

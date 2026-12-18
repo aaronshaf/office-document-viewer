@@ -25,6 +25,7 @@ const UPSTREAM_PATH = resolve(ROOT, 'tools/validation/vendor/office-format-facts
 const OUT_PATH = resolve(ROOT, 'apps/viewer/public/status/parity-report.json');
 const MODEL_STATUS_PATH = resolve(ROOT, 'apps/viewer/public/status/model-status.json');
 const MODEL_RELEASE_POINTER_PATH = resolve(ROOT, 'tools/validation/ml/model-release.json');
+const SEQ_RELEASE_POINTER_PATH = resolve(ROOT, 'tools/validation/ml/model-release-seq.json');
 const PDFJS_BASELINE_PATH = resolve(ROOT, 'tools/validation/.cache/pdfjs-baseline.json');
 const EXTERNAL_PARITY_PATH = resolve(ROOT, 'tools/validation/.cache/external-corpus/parity-summary.json');
 const EXTERNAL_A11Y_SUMMARY_PATH = resolve(ROOT, 'tools/validation/.cache/external-corpus/a11y-summary.json');
@@ -690,6 +691,61 @@ export function loadLineRoleModelFromPublic(
   }
 }
 
+/** Opt-in sequence (BiGRU + text) model: mirror of `tools/validation/ml/model-release-seq.json` for the /status card. */
+export interface StatusLineRoleSeqModel {
+  readonly repository: string;
+  readonly modelVersion: string;
+  readonly releaseTag: string;
+  readonly assetName: string;
+  readonly sha256: string;
+  readonly sizeBytes: number;
+  readonly splitVersion: number;
+  readonly trainedAt: string;
+  readonly d: number;
+  readonly layers: number;
+  readonly parity: { readonly maxAbsDiff: number; readonly rows: number };
+  readonly metrics: {
+    readonly testDocs: number;
+    readonly macroF1: number;
+    readonly headingF1: number;
+    readonly h1: number;
+    readonly h2: number;
+    readonly h3: number;
+    readonly baseline: { readonly macroF1: number; readonly headingF1: number };
+    readonly caveats: readonly string[];
+  };
+}
+
+/** Reads the sequence-model Release pointer (fail-soft: null when absent or malformed). */
+export function loadSeqModelReleasePointer(path: string = SEQ_RELEASE_POINTER_PATH): StatusLineRoleSeqModel | null {
+  if (!existsSync(path)) return null;
+  try {
+    const p = JSON.parse(readFileSync(path, 'utf8')) as Partial<StatusLineRoleSeqModel>;
+    const m = p.metrics;
+    if (
+      typeof p.repository !== 'string' || typeof p.modelVersion !== 'string' || typeof p.releaseTag !== 'string' ||
+      typeof p.assetName !== 'string' || typeof p.sha256 !== 'string' || typeof p.sizeBytes !== 'number' ||
+      typeof p.splitVersion !== 'number' || typeof p.trainedAt !== 'string' || typeof p.d !== 'number' ||
+      typeof p.layers !== 'number' || m === undefined || typeof m.macroF1 !== 'number' || typeof m.headingF1 !== 'number' ||
+      m.baseline === undefined || p.parity === undefined
+    ) {
+      return null;
+    }
+    return {
+      repository: p.repository, modelVersion: p.modelVersion, releaseTag: p.releaseTag, assetName: p.assetName,
+      sha256: p.sha256, sizeBytes: p.sizeBytes, splitVersion: p.splitVersion, trainedAt: p.trainedAt, d: p.d, layers: p.layers,
+      parity: { maxAbsDiff: p.parity.maxAbsDiff, rows: p.parity.rows },
+      metrics: {
+        testDocs: m.testDocs, macroF1: m.macroF1, headingF1: m.headingF1, h1: m.h1, h2: m.h2, h3: m.h3,
+        baseline: { macroF1: m.baseline.macroF1, headingF1: m.baseline.headingF1 },
+        caveats: Array.isArray(m.caveats) ? m.caveats : [],
+      },
+    };
+  } catch {
+    return null;
+  }
+}
+
 export interface StatusPdfA11yBenchmark {
   readonly methodology: string;
   readonly totalDocs: number;
@@ -1156,6 +1212,7 @@ function buildReportFromVisual(visual: VisualJsonPayload, withDeepPages: boolean
 
   const wasmIslands = mapWasmIslandsForStatus(ROOT);
   const lineRoleModel = loadLineRoleModelFromPublic();
+  const lineRoleSeqModel = loadSeqModelReleasePointer();
 
   const report = {
     generatedAt: new Date().toISOString(),
@@ -1183,6 +1240,7 @@ function buildReportFromVisual(visual: VisualJsonPayload, withDeepPages: boolean
     pdfA11yBenchmark,
     ...(pdfA11yCorpus !== null ? { pdfA11yCorpus } : {}),
     ...(lineRoleModel !== null ? { lineRoleModel } : {}),
+    ...(lineRoleSeqModel !== null ? { lineRoleSeqModel } : {}),
     wasmIslands,
   };
 

@@ -474,7 +474,13 @@
       "fontsSubstituted_one": "{{count}} police remplacée",
       "fontsSubstituted_other": "{{count}} polices remplacées",
       "lineRoleModel": "Structure : modèle appris + heuristiques",
-      "lineRoleModelTitle": "Niveaux de titres affinés par le modèle appris de rôles de lignes {{version}} (version {{tag}}, sha256 {{sha}}…) en complément des heuristiques. Ajoutez ?lineRoleModel=0 à l’URL pour le désactiver."
+      "lineRoleModelTitle": "Niveaux de titres affinés par le modèle appris de rôles de lignes {{version}} (version {{tag}}, sha256 {{sha}}…) en complément des heuristiques. Ajoutez ?lineRoleModel=0 à l’URL pour le désactiver.",
+      "lineRoleSeqModel": "Structure : modèle séquentiel + heuristiques",
+      "lineRoleSeqModelTitle": "Niveaux de titres affinés par le modèle séquentiel optionnel de rôles de lignes {{version}} (version {{tag}}, sha256 {{sha}}…) en complément des heuristiques. Retirez ?lineRoleModel=seq de l’URL pour revenir au modèle par défaut.",
+      "lineRoleSeqFallbackGbdt": "Structure : modèle appris (modèle séquentiel indisponible)",
+      "lineRoleSeqFallbackGbdtTitle": "?lineRoleModel=seq a été demandé mais le modèle séquentiel n’a pas pu être utilisé pour ce document ({{reason}}). Le modèle appris par défaut {{version}} (version {{tag}}, sha256 {{sha}}…) a été utilisé à la place.",
+      "lineRoleSeqFallbackHeuristics": "Structure : heuristiques seules (modèle séquentiel indisponible)",
+      "lineRoleSeqFallbackHeuristicsTitle": "?lineRoleModel=seq a été demandé mais ni le modèle séquentiel ni le modèle appris par défaut n’ont pu être utilisés pour ce document ; la structure vient donc des seules heuristiques."
     },
     "selection": {
       "actions": "Actions sur la sélection"
@@ -890,6 +896,18 @@
       "liveUnavailable": "Échec de la vérification ({{reason}}) : les documents utilisent uniquement les heuristiques.",
       "liveDisabled": "Modèle désactivé pour cette page (?lineRoleModel=0).",
       "headingCaveat": "Le F1 des titres (tous niveaux confondus) n’est pas significativement meilleur que celui des heuristiques. Dans les documents, le modèle ne fait que rétrograder et réajuster le niveau des titres trouvés par les heuristiques ; il n’en ajoute jamais."
+    },
+    "lineRoleSeqModel": {
+      "title": "Modèle séquentiel de rôles de lignes (optionnel, non par défaut)",
+      "intro": "Un BiGRU qui lit tout le document comme une séquence de lignes, avec leur texte. Ajoutez ?lineRoleModel=seq à l’URL du lecteur pour l’utiliser ; le modèle appris ci-dessus reste le modèle par défaut et le repli.",
+      "badgeOptIn": "Optionnel : ?lineRoleModel=seq",
+      "metrics": "TEST v3 figé ({{docs}} documents, moyenne sur 5 graines) : macro-F1 {{macro}} contre {{baseMacro}} pour le modèle par défaut · F1 des titres {{head}} contre {{baseHead}} · F1 h1/h2/h3 {{h1}}/{{h2}}/{{h3}}",
+      "release": "Ressource de version : {{version}} · tag {{tag}} · sha256 {{sha}}… · {{bytes}} octets",
+      "liveNotChecked": "Non chargé sur cette page. Ouvrez /status?lineRoleModel=seq pour lancer la vérification en direct.",
+      "liveChecking": "Vérification du modèle séquentiel déployé…",
+      "liveActive": "Vérification réussie : ce site sert la version {{tag}} (sha256 {{sha}}…) et elle a été validée.",
+      "liveUnavailable": "Échec de la vérification ({{reason}}) — ?lineRoleModel=seq se replie sur le modèle appris par défaut, puis sur les heuristiques.",
+      "caveat": "Réserves : une partie du gain vient de la lecture du texte des lignes (un GBDT avec texte comble environ la moitié de l’écart de macro-F1) ; les scores utilisent des étiquettes v3 figées (vérité terrain de l’étiqueteur, 22,5 % des lignes de TEST sont des « other » non appariées), pas une annotation humaine ; le F1 par niveau de h4 à h6 est faible. Dans les documents, il ne fait toujours que rétrograder et réajuster les titres trouvés par les heuristiques. Pas le modèle par défaut."
     }
   },
   "compare": {
@@ -984,6 +1002,7 @@
       "tableSummary": "{{rows}} lignes, {{cols}} colonnes",
       "figureNoAlt": "Figure sans description"
     },
-    "lineRoleModelBadge": "Modèle appris {{version}} + heuristiques"
+    "lineRoleModelBadge": "Modèle appris {{version}} + heuristiques",
+    "lineRoleSeqModelBadge": "Modèle séquentiel {{version}} + heuristiques"
   }
 }

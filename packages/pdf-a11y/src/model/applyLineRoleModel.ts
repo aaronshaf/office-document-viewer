@@ -15,6 +15,7 @@ import { featuresToVector, predictProba, type GbdtModel } from './gbdt.js';
 import { combineRoles, hybridThresholdsFromMeta, isHeadingRole, type HybridThresholds } from './hybrid.js';
 import {
   buildTextKeyPageCounts,
+  SECTION_START_RE,
   computeLineFeatures,
   LINE_FEATURE_SCHEMA_VERSION,
   staticLineFeatureNames,
@@ -51,6 +52,21 @@ export interface ApplyLineRoleModelOptions {
    * sanity checks (short, no sentence punctuation, not smaller than body text). `'all'`: trust the hybrid as is.
    */
   readonly promote?: 'guarded' | 'off' | 'all';
+  /**
+   * `'all'` (default, the GBDT policy): a heading block whose lines the model calls non-heading is demoted.
+   * `'guarded'` (the sequence model): never demote a block that carries a strong structural cue the heuristics already
+   * trust - a section keyword (`Abstract`, `References`, `Appendix`, `Chapter`, ...) or a numbered title (`3.1.1. Foo`).
+   * The sequence model is confidently wrong on some of those (tracemonkey `Abstract` / `References`), so the model
+   * may only re-level them.
+   */
+  readonly demote?: 'all' | 'guarded';
+}
+
+/** Strong structural cue of a real section heading (see {@link ApplyLineRoleModelOptions.demote}). */
+const NUMBERED_TITLE_RE = /^\d{1,2}(?:\.\d{1,2})*\.?\s+[\p{Lu}"“‘(]/u;
+export function hasStrongHeadingCue(text: string): boolean {
+  const t = text.trim();
+  return SECTION_START_RE.test(t) || NUMBERED_TITLE_RE.test(t);
 }
 
 /**
@@ -165,8 +181,23 @@ export function applyLineRoleModel(
   usable: UsableLineRoleModel,
   options: PdfA11yOptions & ApplyLineRoleModelOptions = {},
 ): ApplyLineRoleModelResult {
-  const promoteMode = options.promote ?? 'off';
   const { analysis, roles, linesChanged } = hybridLineRoles(doc, usable, options);
+  return applyLineRolesToStructure(analysis, roles, linesChanged, result, options);
+}
+
+/**
+ * The structure step shared by every role provider (GBDT hybrid, sequence model): consumes per-line roles
+ * (`roles[page][line]`, same order as `analysis.pageLines`) and demotes / re-levels / (optionally) promotes headings.
+ */
+export function applyLineRolesToStructure(
+  analysis: ReturnType<typeof analyzeDocumentLineRoles>,
+  roles: readonly (readonly LineRoleLabel[])[],
+  linesChanged: number,
+  result: PdfA11yDocument,
+  options: ApplyLineRoleModelOptions = {},
+): ApplyLineRoleModelResult {
+  const promoteMode = options.promote ?? 'off';
+  const demoteMode = options.demote ?? 'all';
   let promoted = 0;
   let demoted = 0;
   let releveled = 0;
@@ -218,6 +249,9 @@ export function applyLineRoleModel(
         if (votes.length === 0) return block;
         const headingVotes = votes.filter(isHeadingRole);
         if (headingVotes.length * 2 <= votes.length) {
+          if (demoteMode === 'guarded' && lineIdxFor(block).some((idx) => hasStrongHeadingCue(lines[idx]?.text ?? ''))) {
+            return block; // the model dissents but the heuristics' structural cue stands (never demote, no heading level to take)
+          }
           demoted += 1;
           changed = true;
           const { level: _level, ...rest } = block;

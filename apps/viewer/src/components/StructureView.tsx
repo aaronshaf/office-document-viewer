@@ -604,13 +604,19 @@ export function StructureView({
             <span
               className={styles.sourceBadge}
               data-testid="structure-line-role-model"
-              title={t('viewer.status.lineRoleModelTitle', {
+              data-model-kind={doc.a11yInference.lineRoleModel.kind ?? 'gbdt'}
+              title={t(doc.a11yInference.lineRoleModel.kind === 'sequence' ? 'viewer.status.lineRoleSeqModelTitle' : 'viewer.status.lineRoleModelTitle', {
                 version: doc.a11yInference.lineRoleModel.modelVersion,
                 tag: doc.a11yInference.lineRoleModel.releaseTag ?? '—',
                 sha: (doc.a11yInference.lineRoleModel.sha256 ?? '').slice(0, 12),
               })}
             >
-              {t('structure.lineRoleModelBadge', { version: doc.a11yInference.lineRoleModel.modelVersion })}
+              {t(
+                doc.a11yInference.lineRoleModel.kind === 'sequence'
+                  ? 'structure.lineRoleSeqModelBadge'
+                  : 'structure.lineRoleModelBadge',
+                { version: doc.a11yInference.lineRoleModel.modelVersion },
+              )}
             </span>
           ) : null}
           <StructureStats summary={summary} figureAltLabel={figureAltLabel} t={t} />

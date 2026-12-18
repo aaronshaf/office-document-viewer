@@ -59,6 +59,40 @@ export {
   type LineRoleModelManifest,
   type LoadRemoteModelOptions,
 } from './model/remoteModel.js';
+export {
+  applyLineRolesToStructure,
+} from './model/applyLineRoleModel.js';
+export {
+  applySequenceLineRoleModel,
+  assertUsableSeqModel,
+  pageBoundaryFlags,
+  sequenceLineRoles,
+  SEQ_DEFAULT_BUDGET_MS,
+  type ApplySequenceLineRoleModelResult,
+  type SequenceLineRolesResult,
+  type UsableSeqModel,
+} from './model/sequenceLineRoles.js';
+export {
+  argmaxRoles,
+  forwardPlain,
+  loadSeqModel,
+  parseSeqContainer,
+  runSequenceModel,
+  SeqBudgetError,
+  SEQ_MAGIC,
+  SEQ_MODEL_FORMAT,
+  validateSeqManifest,
+  type SeqManifest,
+  type SeqModel,
+  type SeqRunOptions,
+  type SeqRunStats,
+} from './model/seqNet.js';
+export {
+  loadSeqModelFromManifest,
+  loadSeqModelFromUrl,
+  parseSeqModelManifest,
+  type SeqModelManifest,
+} from './model/remoteSeqModel.js';
 export type {
   GbdtModel,
   GbdtModelSpec,

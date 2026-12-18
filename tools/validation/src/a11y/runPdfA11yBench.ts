@@ -234,12 +234,23 @@ export async function loadInferFn(): Promise<PdfA11yInferFn> {
       loadGbdtModel?: (json: unknown) => unknown;
       assertUsableLineRoleModel?: (model: unknown) => unknown;
       applyLineRoleModel?: (input: unknown, result: PdfA11yDocument, usable: unknown, options?: unknown) => { document: PdfA11yDocument };
+      applySequenceLineRoleModel?: (input: unknown, result: PdfA11yDocument, usable: unknown, options?: unknown) => { document: PdfA11yDocument };
+      assertUsableSeqModel?: (model: unknown, budgetMs?: number) => unknown;
+      loadSeqModel?: (manifest: unknown, weights: Uint8Array) => unknown;
+      parseSeqContainer?: (bytes: Uint8Array) => { manifest: unknown; weights: Uint8Array };
     };
     if (typeof mod.inferPdfAccessibility !== 'function') {
       throw new Error('inferPdfAccessibility is not exported');
     }
     const infer = mod.inferPdfAccessibility;
     // ODV_LINE_ROLE_MODEL=<odv-gbdt-v1.json>: score the viewer's hybrid (heuristic + model) structure instead.
+    // ODV_SEQ_MODEL=<line-role-seq-*.bin>: score the opt-in sequence (BiGRU + text) model; ODV_PROMOTE=off|guarded|all.
+    const seqPath = process.env['ODV_SEQ_MODEL'];
+    if (seqPath !== undefined && seqPath !== '') {
+      const { manifest, weights } = mod.parseSeqContainer!(new Uint8Array(readFileSync(seqPath)));
+      const usable = mod.assertUsableSeqModel!(mod.loadSeqModel!(manifest, weights), 600_000);
+      return (input: PdfA11yDocumentInput) => mod.applySequenceLineRoleModel!(input, infer(input), usable, { promote: process.env['ODV_PROMOTE'] ?? 'off' }).document;
+    }
     const modelPath = process.env['ODV_LINE_ROLE_MODEL'];
     if (modelPath !== undefined && modelPath !== '') {
       const usable = mod.assertUsableLineRoleModel!(mod.loadGbdtModel!(JSON.parse(readFileSync(modelPath, 'utf8'))));

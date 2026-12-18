@@ -474,7 +474,13 @@
       "fontsSubstituted_one": "已替换 {{count}} 种字体",
       "fontsSubstituted_other": "已替换 {{count}} 种字体",
       "lineRoleModel": "结构：学习模型 + 启发式规则",
-      "lineRoleModelTitle": "在启发式规则之上，由学习得到的行角色模型 {{version}}（发布 {{tag}}，sha256 {{sha}}…）校正标题层级。在 URL 中添加 ?lineRoleModel=0 可关闭。"
+      "lineRoleModelTitle": "在启发式规则之上，由学习得到的行角色模型 {{version}}（发布 {{tag}}，sha256 {{sha}}…）校正标题层级。在 URL 中添加 ?lineRoleModel=0 可关闭。",
+      "lineRoleSeqModel": "结构：序列模型 + 启发式规则",
+      "lineRoleSeqModelTitle": "在启发式规则之上，由可选的序列行角色模型 {{version}}（发布 {{tag}}，sha256 {{sha}}…）校正标题层级。从 URL 中移除 ?lineRoleModel=seq 即可恢复默认模型。",
+      "lineRoleSeqFallbackGbdt": "结构：学习模型（序列模型不可用）",
+      "lineRoleSeqFallbackGbdtTitle": "已请求 ?lineRoleModel=seq，但此文档无法使用序列模型（{{reason}}）。改为运行默认学习模型 {{version}}（发布 {{tag}}，sha256 {{sha}}…）。",
+      "lineRoleSeqFallbackHeuristics": "结构：仅启发式规则（序列模型不可用）",
+      "lineRoleSeqFallbackHeuristicsTitle": "已请求 ?lineRoleModel=seq，但此文档既无法使用序列模型也无法使用默认学习模型，因此结构仅由启发式规则构建。"
     },
     "selection": {
       "actions": "选择操作"
@@ -890,6 +896,18 @@
       "liveUnavailable": "在线检查失败（{{reason}}）——文档仅使用启发式规则。",
       "liveDisabled": "此页面已禁用模型（?lineRoleModel=0）。",
       "headingCaveat": "不区分层级的标题 F1 并不显著优于启发式规则。在文档中，模型只会降级或调整启发式规则已识别标题的层级，不会新增标题。"
+    },
+    "lineRoleSeqModel": {
+      "title": "序列行角色模型（可选，非默认）",
+      "intro": "一个 BiGRU，把整份文档当作行序列并结合行文本来阅读。在查看器 URL 中添加 ?lineRoleModel=seq 即可使用；上方的学习模型仍是默认模型，也是回退方案。",
+      "badgeOptIn": "可选：?lineRoleModel=seq",
+      "metrics": "冻结的 v3 测试集（{{docs}} 份文档，5 个随机种子平均）：宏平均 F1 {{macro}}（默认模型 {{baseMacro}}）· 标题 F1 {{head}}（{{baseHead}}）· h1/h2/h3 F1 {{h1}}/{{h2}}/{{h3}}",
+      "release": "发布资源：{{version}} · 标签 {{tag}} · sha256 {{sha}}… · {{bytes}} 字节",
+      "liveNotChecked": "此页面未加载该模型。打开 /status?lineRoleModel=seq 可运行在线检查。",
+      "liveChecking": "正在检查已部署的序列模型…",
+      "liveActive": "在线检查通过：本站提供发布 {{tag}}（sha256 {{sha}}…），并已通过校验。",
+      "liveUnavailable": "在线检查失败（{{reason}}）—— ?lineRoleModel=seq 会回退到默认学习模型，再回退到启发式规则。",
+      "caveat": "说明：部分提升来自读取行文本（带文本特征的 GBDT 可弥补约一半的宏平均 F1 差距）；分数使用冻结的 v3 标签（标注器给出的基准，TEST 中 22.5% 的行是未匹配的“other”），并非人工标注；h4–h6 的分级 F1 较弱。在文档中它仍只会降级或调整启发式规则已识别标题的层级。不是默认模型。"
     }
   },
   "compare": {
@@ -984,6 +1002,7 @@
       "tableSummary": "{{rows}} 行，{{cols}} 列",
       "figureNoAlt": "无描述的图片"
     },
-    "lineRoleModelBadge": "学习模型 {{version}} + 启发式规则"
+    "lineRoleModelBadge": "学习模型 {{version}} + 启发式规则",
+    "lineRoleSeqModelBadge": "序列模型 {{version}} + 启发式规则"
   }
 }

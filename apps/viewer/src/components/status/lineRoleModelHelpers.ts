@@ -68,6 +68,31 @@ export interface LineRoleModelStatus {
   readonly history?: readonly LineRoleModelHistoryEntry[];
 }
 
+/** Mirror of `tools/validation/ml/model-release-seq.json` (opt-in sequence model release + honest metrics). */
+export interface LineRoleSeqModelStatus {
+  readonly repository: string;
+  readonly modelVersion: string;
+  readonly releaseTag: string;
+  readonly assetName: string;
+  readonly sha256: string;
+  readonly sizeBytes: number;
+  readonly splitVersion: number;
+  readonly trainedAt: string;
+  readonly d: number;
+  readonly layers: number;
+  readonly parity: { readonly maxAbsDiff: number; readonly rows: number };
+  readonly metrics: {
+    readonly testDocs: number;
+    readonly macroF1: number;
+    readonly headingF1: number;
+    readonly h1: number;
+    readonly h2: number;
+    readonly h3: number;
+    readonly baseline: { readonly macroF1: number; readonly headingF1: number };
+    readonly caveats: readonly string[];
+  };
+}
+
 export const LINE_ROLE_MODEL_REPO_URL =
   'https://github.com/aaronshaf/office-document-viewer/tree/master/tools/validation/ml';
 

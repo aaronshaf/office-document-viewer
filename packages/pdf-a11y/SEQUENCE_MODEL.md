@@ -1,8 +1,12 @@
-# Design note: sequence line-role model (BiGRU) in `pdf-a11y` — not implemented, not wired
+# Sequence line-role model (BiGRU + text) in `pdf-a11y` — implemented, OPT-IN (`?lineRoleModel=seq`), not the default
 
-Status: **design only.** Training/evaluation lives in `tools/validation/ml/seq/` (results, input contract, export tooling,
-dependency-free JS reference `gru_infer.mjs`). Nothing here changes the viewer; `runtimeActive` semantics of the GBDT model
-are untouched.
+Status: **wired behind a flag, default OFF.** The shipped default stays the GBDT `model-line-role-v1`. Implementation:
+`src/model/seqNet.ts` (container, int8 decode, char-CNN lookup tables, GRU, windows 128/64 + blend, time budget),
+`src/model/sequenceLineRoles.ts` (second role provider: same `roles[page][line]` shape as `hybridLineRoles`, page-boundary flags
+derived from the page index so `lineFeatures.ts` and the GBDT are untouched), `src/model/remoteSeqModel.ts` (fetch + sha256/size/
+format checks), `applyLineRolesToStructure` (shared structure step). Release `model-line-role-seq-v1`, pointer
+`tools/validation/ml/model-release-seq.json`, evidence `tools/validation/ml/RELEASE-model-line-role-seq-v1.md`. The text below is the original
+design note (kept for the rationale); where it says "design only / not wired" it is superseded by this paragraph.
 
 ## Where it hooks
 

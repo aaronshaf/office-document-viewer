@@ -474,7 +474,13 @@
       "fontsSubstituted_one": "{{count}} fuente sustituida",
       "fontsSubstituted_other": "{{count}} fuentes sustituidas",
       "lineRoleModel": "Estructura: modelo aprendido + heurísticas",
-      "lineRoleModelTitle": "Niveles de encabezado refinados por el modelo aprendido de roles de línea {{version}} (versión {{tag}}, sha256 {{sha}}…) sobre las heurísticas. Añade ?lineRoleModel=0 a la URL para desactivarlo."
+      "lineRoleModelTitle": "Niveles de encabezado refinados por el modelo aprendido de roles de línea {{version}} (versión {{tag}}, sha256 {{sha}}…) sobre las heurísticas. Añade ?lineRoleModel=0 a la URL para desactivarlo.",
+      "lineRoleSeqModel": "Estructura: modelo de secuencia + heurísticas",
+      "lineRoleSeqModelTitle": "Niveles de encabezado refinados por el modelo opcional de roles de línea por secuencia {{version}} (versión {{tag}}, sha256 {{sha}}…) sobre las heurísticas. Quita ?lineRoleModel=seq de la URL para volver al modelo predeterminado.",
+      "lineRoleSeqFallbackGbdt": "Estructura: modelo aprendido (modelo de secuencia no disponible)",
+      "lineRoleSeqFallbackGbdtTitle": "Se solicitó ?lineRoleModel=seq pero no se pudo usar el modelo de secuencia en este documento ({{reason}}). Se ejecutó en su lugar el modelo aprendido predeterminado {{version}} (versión {{tag}}, sha256 {{sha}}…).",
+      "lineRoleSeqFallbackHeuristics": "Estructura: solo heurísticas (modelo de secuencia no disponible)",
+      "lineRoleSeqFallbackHeuristicsTitle": "Se solicitó ?lineRoleModel=seq pero ni el modelo de secuencia ni el modelo aprendido predeterminado se pudieron usar en este documento, así que la estructura la construyeron solo las heurísticas."
     },
     "selection": {
       "actions": "Acciones de selección"
@@ -890,6 +896,18 @@
       "liveUnavailable": "La comprobación falló ({{reason}}): los documentos usan solo heurísticas.",
       "liveDisabled": "Modelo desactivado para esta página (?lineRoleModel=0).",
       "headingCaveat": "El F1 de encabezados (sin distinguir nivel) no es significativamente mejor que el de las heurísticas. En los documentos, el modelo solo degrada y reajusta el nivel de los encabezados que hallaron las heurísticas; nunca añade encabezados."
+    },
+    "lineRoleSeqModel": {
+      "title": "Modelo de roles de línea por secuencia (opcional, no predeterminado)",
+      "intro": "Una BiGRU que lee todo el documento como una secuencia de líneas junto con su texto. Añade ?lineRoleModel=seq a la URL del visor para usarla; el modelo aprendido de arriba sigue siendo el predeterminado y el de reserva.",
+      "badgeOptIn": "Opcional: ?lineRoleModel=seq",
+      "metrics": "TEST v3 congelado ({{docs}} documentos, media de 5 semillas): macro-F1 {{macro}} frente a {{baseMacro}} del modelo predeterminado · F1 de encabezados {{head}} frente a {{baseHead}} · F1 h1/h2/h3 {{h1}}/{{h2}}/{{h3}}",
+      "release": "Recurso de la versión: {{version}} · etiqueta {{tag}} · sha256 {{sha}}… · {{bytes}} bytes",
+      "liveNotChecked": "No se cargó en esta página. Abre /status?lineRoleModel=seq para hacer la comprobación en vivo.",
+      "liveChecking": "Comprobando el modelo de secuencia desplegado…",
+      "liveActive": "Comprobación correcta: este sitio sirve la versión {{tag}} (sha256 {{sha}}…) y se verificó.",
+      "liveUnavailable": "Falló la comprobación ({{reason}}) — ?lineRoleModel=seq recurre al modelo aprendido predeterminado y después a las heurísticas.",
+      "caveat": "Salvedades: parte de la mejora procede de leer el texto de la línea (un GBDT con texto cierra cerca de la mitad de la brecha de macro-F1); las puntuaciones usan etiquetas v3 congeladas (la verdad de referencia del etiquetador; el 22,5 % de las líneas de TEST son «other» sin emparejar), no anotación humana; el F1 por nivel de h4–h6 es débil. En los documentos sigue limitándose a degradar y reajustar el nivel de los encabezados hallados por las heurísticas. No es el predeterminado."
     }
   },
   "compare": {
@@ -984,6 +1002,7 @@
       "tableSummary": "{{rows}} filas, {{cols}} columnas",
       "figureNoAlt": "Figura sin descripción"
     },
-    "lineRoleModelBadge": "Modelo aprendido {{version}} + heurísticas"
+    "lineRoleModelBadge": "Modelo aprendido {{version}} + heurísticas",
+    "lineRoleSeqModelBadge": "Modelo de secuencia {{version}} + heurísticas"
   }
 }

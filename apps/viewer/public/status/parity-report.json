@@ -402,6 +402,40 @@
       "skipped": false
     }
   ],
+  "lineRoleSeqModel": {
+    "repository": "aaronshaf/office-document-viewer",
+    "modelVersion": "2026-12-18-958b8315",
+    "releaseTag": "model-line-role-seq-v1",
+    "assetName": "line-role-seq-2026-12-18-958b8315.bin",
+    "sha256": "958b831584d22b3507669f8953e720e60b3854776651c98997c831ad942f0c62",
+    "sizeBytes": 557680,
+    "splitVersion": 3,
+    "trainedAt": "2026-12-18T09:54:32Z",
+    "d": 128,
+    "layers": 2,
+    "parity": {
+      "maxAbsDiff": 8.6e-06,
+      "rows": 162
+    },
+    "metrics": {
+      "testDocs": 169,
+      "macroF1": 0.6383,
+      "headingF1": 0.7618,
+      "h1": 0.6008,
+      "h2": 0.7785,
+      "h3": 0.7649,
+      "baseline": {
+        "macroF1": 0.5271,
+        "headingF1": 0.6659
+      },
+      "caveats": [
+        "A large part of the gain over LightGBM comes from the char-CNN over the line text (a lexical LightGBM with the same text closes about half of the macro-F1 gap: 0.587 vs 0.527 vs 0.638).",
+        "h1-h3 and heading F1 are measured against frozen v3 labels; the shipped viewer policy only demotes / re-levels headings the heuristics found.",
+        "Round-trip documents dominate the training set; the labels are the labeler's ground truth, not human annotation of arbitrary PDFs.",
+        "Opt-in (?lineRoleModel=seq); the GBDT stays the default."
+      ]
+    }
+  },
   "lineRoleModel": {
     "modelVersion": "2026-12-18-e31a023c",
     "trainedAt": "2026-12-18T03:25:17Z",

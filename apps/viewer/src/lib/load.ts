@@ -13,7 +13,7 @@ import {
   type ParseWorkerRequest,
   type ParseWorkerResponse,
 } from './parseWorker';
-import { ensureLineRoleModel, isLineRoleModelEnabled } from './lineRoleModelLoader';
+import { ensureLineRoleModels, lineRoleModelMode, type LineRoleModelMode } from './lineRoleModelLoader';
 
 export { needsEagerWasmMediaWarm, sniffDocumentFamily } from './parseWorker';
 
@@ -243,11 +243,13 @@ function createAbortError(): DOMException {
 }
 
 /** Line-role model settings for this page load (query kill switch beats build env). */
-export function currentLineRoleModelSettings(): { readonly enabled: boolean; readonly baseUrl: string } {
+export function currentLineRoleModelSettings(): { readonly enabled: boolean; readonly mode: LineRoleModelMode; readonly baseUrl: string } {
   const env = (import.meta as { env?: Record<string, string | undefined> }).env;
   const search = typeof location !== 'undefined' ? location.search : '';
+  const mode = lineRoleModelMode(search, env?.['VITE_LINE_ROLE_MODEL']);
   return {
-    enabled: isLineRoleModelEnabled(search, env?.['VITE_LINE_ROLE_MODEL']),
+    enabled: mode !== 'off',
+    mode,
     baseUrl: env?.['BASE_URL'] ?? '/',
   };
 }
@@ -258,7 +260,7 @@ async function parseOnMainThread(
 ): Promise<OfficeDocumentIR> {
   if (sniffDocumentFamily(bytes) === 'pdf') {
     const m = currentLineRoleModelSettings();
-    await ensureLineRoleModel(m.enabled, m.baseUrl);
+    await ensureLineRoleModels(m.mode, m.baseUrl);
   }
   const { parseDocument, parseDocumentWithProgress } = await loadCoreParseModule();
   return onProgress === undefined

@@ -3,6 +3,7 @@
  */
 import {
   applyLineRoleModel,
+  applySequenceLineRoleModel,
   inferPdfAccessibility,
   svgPathToPrimitives,
   type PdfA11yBlockNode,
@@ -33,7 +34,7 @@ import type {
   TableRow,
 } from '../../ir/types.js';
 import type { InternalSpan } from './contentStream.js';
-import { getPdfLineRoleModel } from './lineRoleModelRegistry.js';
+import { getPdfLineRoleModel, getPdfSeqLineRoleModel } from './lineRoleModelRegistry.js';
 
 const MONO_FONT =
   /courier|consolas|mono|typewriter|cmtt|cmsltt|sftt|liberation mono|nimbusmon|menlo|lucida console/i;
@@ -755,14 +756,39 @@ export function applyPdfA11yInference(
 
   // Hybrid heading refinement by the released line-role model (heuristics stay the fallback on ANY failure).
   let lineRoleModel: PdfA11yInferenceSummary['lineRoleModel'];
-  const active = getPdfLineRoleModel();
-  if (active !== null) {
-    const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
+  const nowMs = (): number => (typeof performance !== 'undefined' ? performance.now() : Date.now());
+  let seqFailure: string | undefined;
+  const seq = getPdfSeqLineRoleModel();
+  if (seq !== null) {
+    // Opt-in sequence model first. Any failure (budget, shape, throw) falls through to the GBDT / heuristics below.
+    const t0 = nowMs();
     try {
-      const applied = applyLineRoleModel(input, result, active.usable);
-      const t1 = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      const applied = applySequenceLineRoleModel(input, result, seq.usable, { promote: seq.promote });
+      const t1 = nowMs();
       result = applied.document;
       lineRoleModel = {
+        kind: 'sequence',
+        ...seq.info,
+        linesChanged: applied.stats.linesChanged,
+        headingsPromoted: applied.stats.headingsPromoted,
+        headingsDemoted: applied.stats.headingsDemoted,
+        headingsReleveled: applied.stats.headingsReleveled,
+        scoringMs: Math.round(t1 - t0),
+      };
+    } catch (error) {
+      seqFailure = error instanceof Error ? error.message : String(error);
+    }
+  }
+  const active = lineRoleModel === undefined ? getPdfLineRoleModel() : null;
+  if (active !== null) {
+    const t0 = nowMs();
+    try {
+      const applied = applyLineRoleModel(input, result, active.usable);
+      const t1 = nowMs();
+      result = applied.document;
+      lineRoleModel = {
+        kind: 'gbdt',
+        ...(seqFailure !== undefined ? { fellBackFromSequence: seqFailure } : {}),
         ...active.info,
         linesChanged: applied.stats.linesChanged,
         headingsPromoted: applied.stats.headingsPromoted,

@@ -281,7 +281,7 @@ export function StatusPage() {
             <p className={styles.empty}>{t('status.a11yUnavailable')}</p>
           )}
           <RealPdfA11yCard corpus={report?.pdfA11yCorpus} />
-          <LineRoleModelCard model={report?.lineRoleModel} />
+          <LineRoleModelCard model={report?.lineRoleModel} {...(report?.lineRoleSeqModel !== undefined ? { seq: report.lineRoleSeqModel } : {})} />
         </section>
       </main>
 

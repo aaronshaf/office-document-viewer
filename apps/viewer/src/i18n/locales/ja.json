@@ -474,7 +474,13 @@
       "fontsSubstituted_one": "{{count}} 件のフォントを代替",
       "fontsSubstituted_other": "{{count}} 件のフォントを代替",
       "lineRoleModel": "構造：学習モデル＋ヒューリスティック",
-      "lineRoleModelTitle": "ヒューリスティックに加え、学習済みの行ロールモデル {{version}}（リリース {{tag}}、sha256 {{sha}}…）で見出しレベルを補正しています。URL に ?lineRoleModel=0 を付けると無効にできます。"
+      "lineRoleModelTitle": "ヒューリスティックに加え、学習済みの行ロールモデル {{version}}（リリース {{tag}}、sha256 {{sha}}…）で見出しレベルを補正しています。URL に ?lineRoleModel=0 を付けると無効にできます。",
+      "lineRoleSeqModel": "構造：系列モデル＋ヒューリスティック",
+      "lineRoleSeqModelTitle": "ヒューリスティックに加え、オプトインの系列型行ロールモデル {{version}}（リリース {{tag}}、sha256 {{sha}}…）で見出しレベルを補正しています。URL から ?lineRoleModel=seq を外すと既定のモデルに戻ります。",
+      "lineRoleSeqFallbackGbdt": "構造：学習モデル（系列モデルは利用不可）",
+      "lineRoleSeqFallbackGbdtTitle": "?lineRoleModel=seq が指定されましたが、この文書では系列モデルを使えませんでした（{{reason}}）。代わりに既定の学習モデル {{version}}（リリース {{tag}}、sha256 {{sha}}…）が実行されました。",
+      "lineRoleSeqFallbackHeuristics": "構造：ヒューリスティックのみ（系列モデルは利用不可）",
+      "lineRoleSeqFallbackHeuristicsTitle": "?lineRoleModel=seq が指定されましたが、この文書では系列モデルも既定の学習モデルも使えなかったため、構造はヒューリスティックのみで構築されました。"
     },
     "selection": {
       "actions": "選択範囲の操作"
@@ -890,6 +896,18 @@
       "liveUnavailable": "ライブ確認に失敗しました（{{reason}}）。文書はヒューリスティックのみで処理されます。",
       "liveDisabled": "このページではモデルが無効です（?lineRoleModel=0）。",
       "headingCaveat": "レベルを区別しない見出し F1 は、ヒューリスティックと比べて有意に高いとは言えません。文書内では、ヒューリスティックが見つけた見出しの降格とレベル補正のみを行い、見出しを新たに追加することはありません。"
+    },
+    "lineRoleSeqModel": {
+      "title": "系列型行ロールモデル（オプトイン・既定ではありません）",
+      "intro": "文書全体を行の系列と行テキストとして読む BiGRU です。ビューアの URL に ?lineRoleModel=seq を付けると使えます。上の学習モデルが既定で、フォールバックでもあります。",
+      "badgeOptIn": "オプトイン：?lineRoleModel=seq",
+      "metrics": "固定 v3 TEST（{{docs}} 文書、5 シード平均）：マクロ F1 {{macro}}（既定モデルは {{baseMacro}}）・見出し F1 {{head}}（{{baseHead}}）・h1/h2/h3 F1 {{h1}}/{{h2}}/{{h3}}",
+      "release": "リリースアセット：{{version}}・タグ {{tag}}・sha256 {{sha}}…・{{bytes}} バイト",
+      "liveNotChecked": "このページでは読み込まれていません。/status?lineRoleModel=seq を開くとライブ確認を実行します。",
+      "liveChecking": "デプロイ済みの系列モデルを確認中…",
+      "liveActive": "ライブ確認に成功：このサイトはリリース {{tag}}（sha256 {{sha}}…）を配信し、検証に合格しました。",
+      "liveUnavailable": "ライブ確認に失敗（{{reason}}）— ?lineRoleModel=seq は既定の学習モデル、次にヒューリスティックへフォールバックします。",
+      "caveat": "注意：向上の一部は行テキストを読むことによるものです（テキストを使う GBDT でもマクロ F1 の差の約半分は埋まります）。スコアは固定 v3 ラベル（ラベラーの正解。TEST 行の 22.5% は未対応の “other”）で、人手アノテーションではありません。h4〜h6 のレベル別 F1 は低いです。文書内では、ヒューリスティックが見つけた見出しの降格とレベル補正のみを行います。既定ではありません。"
     }
   },
   "compare": {
@@ -984,6 +1002,7 @@
       "tableSummary": "{{rows}} 行、{{cols}} 列",
       "figureNoAlt": "説明のない図"
     },
-    "lineRoleModelBadge": "学習モデル {{version}}＋ヒューリスティック"
+    "lineRoleModelBadge": "学習モデル {{version}}＋ヒューリスティック",
+    "lineRoleSeqModelBadge": "系列モデル {{version}}＋ヒューリスティック"
   }
 }

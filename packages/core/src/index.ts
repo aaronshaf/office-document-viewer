@@ -501,7 +501,9 @@ export { parseOdfStarWeights } from './formats/odf/units.js';
 // PDF (ISO 32000-1 / 32000-2)
 export {
   getPdfLineRoleModel,
+  getPdfSeqLineRoleModel,
   setPdfLineRoleModel,
+  setPdfSeqLineRoleModel,
   type PdfLineRoleModelInfo,
 } from './formats/pdf/lineRoleModelRegistry.js';
 export { parsePdf, type PdfA11yMode, type PdfParseOptions } from './formats/pdf/index.js';

@@ -1,4 +1,4 @@
-import { ensureLineRoleModel } from './lineRoleModelLoader';
+import { ensureLineRoleModels, type LineRoleModelMode } from './lineRoleModelLoader';
 import type {
   DocumentParseErrorCode,
   OfficeDocumentIR,
@@ -9,7 +9,7 @@ export interface ParseWorkerRequest {
   readonly id: number;
   readonly bytes: ArrayBuffer;
   /** Line-role model settings decided on the main thread (the worker cannot see the page URL's query). */
-  readonly lineRoleModel?: { readonly enabled: boolean; readonly baseUrl: string };
+  readonly lineRoleModel?: { readonly enabled: boolean; readonly baseUrl: string; readonly mode?: LineRoleModelMode };
 }
 
 export type ParseWorkerProgressMessage = {
@@ -175,7 +175,7 @@ async function onParseWorkerMessage(event: MessageEvent<ParseWorkerRequest>): Pr
     await warmWasmMedia();
     // Never throws: on any failure the heuristics run alone.
     if (lineRoleModel !== undefined) {
-      await ensureLineRoleModel(lineRoleModel.enabled, lineRoleModel.baseUrl);
+      await ensureLineRoleModels(lineRoleModel.mode ?? (lineRoleModel.enabled ? 'gbdt' : 'off'), lineRoleModel.baseUrl);
     }
   }
   const { DocumentParseError, parseDocumentWithProgress } = await loadCoreParseModule();

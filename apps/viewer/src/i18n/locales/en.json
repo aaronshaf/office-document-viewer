@@ -474,7 +474,13 @@
       "fontsSubstituted_one": "{{count}} font substituted",
       "fontsSubstituted_other": "{{count}} fonts substituted",
       "lineRoleModel": "Structure: learned model + heuristics",
-      "lineRoleModelTitle": "Heading levels refined by the learned line-role model {{version}} (release {{tag}}, sha256 {{sha}}…) on top of the heuristics. Add ?lineRoleModel=0 to the URL to turn it off."
+      "lineRoleModelTitle": "Heading levels refined by the learned line-role model {{version}} (release {{tag}}, sha256 {{sha}}…) on top of the heuristics. Add ?lineRoleModel=0 to the URL to turn it off.",
+      "lineRoleSeqModel": "Structure: sequence model + heuristics",
+      "lineRoleSeqModelTitle": "Heading levels refined by the opt-in sequence line-role model {{version}} (release {{tag}}, sha256 {{sha}}…) on top of the heuristics. Remove ?lineRoleModel=seq from the URL to return to the default model.",
+      "lineRoleSeqFallbackGbdt": "Structure: learned model (sequence model unavailable)",
+      "lineRoleSeqFallbackGbdtTitle": "?lineRoleModel=seq was requested but the sequence model could not be used for this document ({{reason}}). The default learned model {{version}} (release {{tag}}, sha256 {{sha}}…) ran instead.",
+      "lineRoleSeqFallbackHeuristics": "Structure: heuristics only (sequence model unavailable)",
+      "lineRoleSeqFallbackHeuristicsTitle": "?lineRoleModel=seq was requested but neither the sequence model nor the default learned model could be used for this document, so the heuristics alone built the structure."
     },
     "selection": {
       "actions": "Selection actions"
@@ -890,7 +896,19 @@
     },
     "readingOrderSub": "Kendall τ · paragraph & column order",
     "structureF1": "Structure F1",
-    "structureF1Sub": "mean across headings · tables · footnotes"
+    "structureF1Sub": "mean across headings · tables · footnotes",
+    "lineRoleSeqModel": {
+      "title": "Sequence line-role model (opt-in, not the default)",
+      "intro": "A BiGRU that reads the whole document as a sequence of lines plus the line text. Add ?lineRoleModel=seq to the viewer URL to use it; the learned model above stays the default and is the fallback.",
+      "badgeOptIn": "Opt-in: ?lineRoleModel=seq",
+      "metrics": "Frozen-v3 TEST ({{docs}} docs, 5-seed mean): macro-F1 {{macro}} vs {{baseMacro}} for the default model · heading F1 {{head}} vs {{baseHead}} · h1/h2/h3 F1 {{h1}}/{{h2}}/{{h3}}",
+      "release": "Release asset: {{version}} · tag {{tag}} · sha256 {{sha}}… · {{bytes}} bytes",
+      "liveNotChecked": "Not loaded on this page. Open /status?lineRoleModel=seq to run the live check.",
+      "liveChecking": "Checking the deployed sequence model…",
+      "liveActive": "Live check passed: this site serves release {{tag}} (sha256 {{sha}}…) and it verified.",
+      "liveUnavailable": "Live check failed ({{reason}}) — ?lineRoleModel=seq falls back to the default learned model, then to the heuristics.",
+      "caveat": "Caveats: part of the gain comes from reading the line text (a text-aware GBDT closes about half of the macro-F1 gap); scores use frozen v3 labels (the labeler's ground truth, 22.5% of TEST lines are unmatched “other”), not human annotation; per-level F1 for h4–h6 is weak. In documents it still only demotes and re-levels headings the heuristics found. Not the default."
+    }
   },
   "compare": {
     "title": "Compare manuscripts",
@@ -984,6 +1002,7 @@
       "tableSummary": "{{rows}} rows, {{cols}} columns",
       "figureNoAlt": "Figure without description"
     },
-    "lineRoleModelBadge": "Learned model {{version}} + heuristics"
+    "lineRoleModelBadge": "Learned model {{version}} + heuristics",
+    "lineRoleSeqModelBadge": "Sequence model {{version}} + heuristics"
   }
 }

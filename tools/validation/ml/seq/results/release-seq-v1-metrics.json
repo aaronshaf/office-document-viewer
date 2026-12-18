@@ -1,0 +1,40 @@
+{
+  "trainedAt": "2026-12-18T09:54:32Z",
+  "splitVersion": 3,
+  "labels": "frozen v3 labels (dump labeler ground truth; 22.5% of TEST lines are unmatched `other`)",
+  "testDocs": 169,
+  "variant": "seq_text_d128_int8 (2-layer BiGRU d=128 + char-CNN over line text, int8 rows + fp16 scales); shipped weights = seed 1, scores below are the 5-seed mean from tools/validation/ml/seq/results/r2_tables.md",
+  "macroF1": 0.6383,
+  "headingF1": 0.7618,
+  "h1": 0.6008,
+  "h2": 0.7785,
+  "h3": 0.7649,
+  "headingLevelAcc": 0.7147,
+  "listItemF1": 0.6498,
+  "captionF1": 0.6135,
+  "footnoteF1": 0.6784,
+  "baseline": {
+    "name": "LightGBM B (the shipped model-line-role-v1 recipe, same 169-doc TEST, same labels)",
+    "macroF1": 0.5271,
+    "headingF1": 0.6659,
+    "h1": 0.5147,
+    "h2": 0.6709,
+    "h3": 0.6816,
+    "headingLevelAcc": 0.6224,
+    "listItemF1": 0.5845,
+    "captionF1": 0.3846,
+    "footnoteF1": 0.6374
+  },
+  "caveats": [
+    "A large part of the gain over LightGBM comes from the char-CNN over the line text (a lexical LightGBM with the same text closes about half of the macro-F1 gap: 0.587 vs 0.527 vs 0.638).",
+    "h1-h3 and heading F1 are measured against frozen v3 labels; the shipped viewer policy only demotes / re-levels headings the heuristics found.",
+    "Round-trip documents dominate the training set; the labels are the labeler's ground truth, not human annotation of arbitrary PDFs.",
+    "Opt-in (?lineRoleModel=seq); the GBDT stays the default."
+  ],
+  "parity": {
+    "ok": true,
+    "maxAbsDiff": 8.6e-06,
+    "rows": 162,
+    "note": "TS runtime (seqNet.ts) vs the quantised (int8) torch model, full windowed contract (128/64 blend) on one 162-line, multi-page TEST document: max |log-prob diff| over 162x15 values; argmax identical on all 162 lines"
+  }
+}

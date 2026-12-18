@@ -5,6 +5,10 @@
  * ON by default. Anything that goes wrong (404, offline, timeout, sha/size/schema mismatch, incompatible feature
  * set) resolves to `unavailable` and the heuristic structure inference simply runs alone.
  * Kill switch: `?lineRoleModel=0` (or `false`) in the page URL, or `VITE_LINE_ROLE_MODEL=0` at build time.
+ *
+ * Opt-in second model: `?lineRoleModel=seq` (or `VITE_LINE_ROLE_MODEL=seq`) additionally loads the sequence
+ * (BiGRU + text) model from `models/line-role-seq.manifest.json`. The GBDT is still loaded as its fallback, so a
+ * 404 / hash mismatch / runtime failure of the sequence model degrades to the default GBDT, then to the heuristics.
  */
 import type { LineRoleModelManifest } from '@office-document-viewer/pdf-a11y';
 
@@ -20,6 +24,23 @@ export function isLineRoleModelEnabled(search: string, envFlag?: string): boolea
   if (q !== null) return !OFF.has(q.toLowerCase());
   if (envFlag !== undefined && OFF.has(envFlag.toLowerCase())) return false;
   return true;
+}
+
+export type LineRoleModelMode = 'off' | 'gbdt' | 'seq';
+
+/** `?lineRoleModel=` beats the build env: 0/false/off -> off, seq -> sequence model (opt-in), anything else -> GBDT. */
+export function lineRoleModelMode(search: string, envFlag?: string): LineRoleModelMode {
+  const q = new URLSearchParams(search).get('lineRoleModel');
+  const v = (q ?? envFlag)?.toLowerCase();
+  if (v === undefined) return 'gbdt';
+  if (OFF.has(v)) return 'off';
+  return v === 'seq' || v === 'sequence' ? 'seq' : 'gbdt';
+}
+
+/** Mode requested by this page load (`?lineRoleModel=` beats `VITE_LINE_ROLE_MODEL`). */
+export function requestedLineRoleModelMode(): LineRoleModelMode {
+  const env = (import.meta as { env?: Record<string, string | undefined> }).env;
+  return lineRoleModelMode(typeof location !== 'undefined' ? location.search : '', env?.['VITE_LINE_ROLE_MODEL']);
 }
 
 export type LineRoleModelLoadState =
@@ -129,6 +150,99 @@ export async function probeLineRoleModel(
       fetchImpl: withTimeout(fetchImpl),
     });
     assertUsableLineRoleModel(model);
+    return { state: 'active', manifest };
+  } catch (error) {
+    return { state: 'unavailable', reason: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+// ------------------------------------------------------------------------------------------------ sequence model
+
+export type SeqLoadState =
+  | { readonly state: 'active'; readonly manifest: import('@office-document-viewer/pdf-a11y').SeqModelManifest }
+  | { readonly state: 'disabled' }
+  | { readonly state: 'unavailable'; readonly reason: string };
+
+export async function loadAndRegisterSeqLineRoleModel(
+  baseUrl: string,
+  fetchImpl: FetchFn = (url) => fetch(url, { cache: 'no-cache' }),
+): Promise<SeqLoadState> {
+  const core = await lazyCore();
+  try {
+    const { assertUsableSeqModel, loadSeqModelFromManifest } = await lazyA11y();
+    const { model, manifest } = await loadSeqModelFromManifest(`${baseUrl}models/line-role-seq.manifest.json`, {
+      fetchImpl: withTimeout(fetchImpl),
+    });
+    const usable = assertUsableSeqModel(model);
+    core.setPdfSeqLineRoleModel(usable, {
+      modelVersion: manifest.modelVersion,
+      ...(manifest.releaseTag !== undefined ? { releaseTag: manifest.releaseTag } : {}),
+      sha256: manifest.sha256,
+    });
+    return { state: 'active', manifest };
+  } catch (error) {
+    core.setPdfSeqLineRoleModel(null);
+    return { state: 'unavailable', reason: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+let cachedSeq: { readonly key: string; at: number; readonly promise: Promise<SeqLoadState> } | undefined;
+
+/** Memoised like {@link ensureLineRoleModel}; `enabled: false` clears the registered sequence model. */
+export function ensureSeqLineRoleModel(enabled: boolean, baseUrl: string, fetchImpl?: FetchFn): Promise<SeqLoadState> {
+  if (!enabled) {
+    cachedSeq = undefined;
+    return lazyCore().then(
+      (core) => {
+        core.setPdfSeqLineRoleModel(null);
+        return { state: 'disabled' } as const;
+      },
+      () => ({ state: 'disabled' }) as const,
+    );
+  }
+  if (cachedSeq !== undefined && cachedSeq.key === baseUrl && (cachedSeq.at === 0 || Date.now() - cachedSeq.at < RETRY_AFTER_FAILURE_MS)) {
+    return cachedSeq.promise;
+  }
+  const entry = { key: baseUrl, at: 0, promise: undefined as unknown as Promise<SeqLoadState> };
+  entry.promise = loadAndRegisterSeqLineRoleModel(baseUrl, fetchImpl).then((s) => {
+    if (s.state !== 'active') entry.at = Date.now();
+    return s;
+  });
+  cachedSeq = entry;
+  return entry.promise;
+}
+
+export function resetSeqLineRoleModelCache(): void {
+  cachedSeq = undefined;
+}
+
+/**
+ * Applies a mode: `off` clears both models, `gbdt` loads the default model only, `seq` loads the sequence model AND the
+ * GBDT (its fallback). Never throws.
+ */
+export async function ensureLineRoleModels(
+  mode: LineRoleModelMode,
+  baseUrl: string,
+  fetchImpl?: FetchFn,
+): Promise<{ readonly gbdt: LineRoleModelLoadState; readonly seq: SeqLoadState }> {
+  const [gbdt, seq] = await Promise.all([
+    ensureLineRoleModel(mode !== 'off', baseUrl, fetchImpl),
+    ensureSeqLineRoleModel(mode === 'seq', baseUrl, fetchImpl),
+  ]);
+  return { gbdt, seq };
+}
+
+/** Verifies what the site serves for the sequence model WITHOUT registering it (the /status live check). Never throws. */
+export async function probeSeqLineRoleModel(
+  baseUrl: string,
+  fetchImpl: FetchFn = (url) => fetch(url, { cache: 'no-cache' }),
+): Promise<SeqLoadState> {
+  try {
+    const { assertUsableSeqModel, loadSeqModelFromManifest } = await lazyA11y();
+    const { model, manifest } = await loadSeqModelFromManifest(`${baseUrl}models/line-role-seq.manifest.json`, {
+      fetchImpl: withTimeout(fetchImpl),
+    });
+    assertUsableSeqModel(model);
     return { state: 'active', manifest };
   } catch (error) {
     return { state: 'unavailable', reason: error instanceof Error ? error.message : String(error) };

@@ -4,7 +4,10 @@ import styles from '../StatusPage.module.css';
 import {
   isLineRoleModelEnabled,
   probeLineRoleModel,
+  probeSeqLineRoleModel,
+  requestedLineRoleModelMode,
   type LineRoleModelLoadState,
+  type SeqLoadState,
 } from '../../lib/lineRoleModelLoader';
 import { fmtScore } from './statusHelpers';
 import {
@@ -20,9 +23,72 @@ import {
   historyChartPoints,
   sortPerClassBySupport,
   type LineRoleModelStatus,
+  type LineRoleSeqModelStatus,
 } from './lineRoleModelHelpers';
 
-export function LineRoleModelCard({ model }: { readonly model: LineRoleModelStatus | undefined }) {
+function LineRoleSeqRow({ seq }: { readonly seq: LineRoleSeqModelStatus }) {
+  const { t, i18n } = useTranslation();
+  const optedIn = requestedLineRoleModelMode() === 'seq';
+  const [live, setLive] = useState<SeqLoadState | 'checking' | 'not-checked'>(optedIn ? 'checking' : 'not-checked');
+  useEffect(() => {
+    if (!optedIn) return;
+    let cancelled = false;
+    const env = (import.meta as { env?: Record<string, string | undefined> }).env;
+    void probeSeqLineRoleModel(env?.['BASE_URL'] ?? '/').then((s) => {
+      if (!cancelled) setLive(s);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [optedIn]);
+  const f = (v: number) => fmtScore(v);
+  return (
+    <div style={{ marginTop: '1rem', paddingTop: '0.75rem', borderTop: '1px solid var(--border-subtle)' }} data-testid="line-role-seq-row">
+      <h3 className={styles.factsCardTitle} style={{ fontSize: '14px' }}>
+        {t('status.lineRoleSeqModel.title')}{' '}
+        <span className={styles.toneWarn} data-testid="line-role-seq-badge">{t('status.lineRoleSeqModel.badgeOptIn')}</span>
+      </h3>
+      <p className={styles.lede} style={{ fontSize: '12px' }}>{t('status.lineRoleSeqModel.intro')}</p>
+      <p className={styles.lede} style={{ fontSize: '12px' }} data-testid="line-role-seq-metrics">
+        {t('status.lineRoleSeqModel.metrics', {
+          docs: seq.metrics.testDocs,
+          macro: f(seq.metrics.macroF1),
+          baseMacro: f(seq.metrics.baseline.macroF1),
+          head: f(seq.metrics.headingF1),
+          baseHead: f(seq.metrics.baseline.headingF1),
+          h1: f(seq.metrics.h1),
+          h2: f(seq.metrics.h2),
+          h3: f(seq.metrics.h3),
+        })}
+      </p>
+      <p className={styles.lede} style={{ fontSize: '12px' }} data-testid="line-role-seq-release">
+        {t('status.lineRoleSeqModel.release', {
+          version: seq.modelVersion,
+          tag: seq.releaseTag,
+          sha: shortSha(seq.sha256),
+          bytes: seq.sizeBytes.toLocaleString(i18n.language),
+        })}{' '}
+        <a className={styles.footerLink} href={`https://github.com/${seq.repository}/releases/tag/${seq.releaseTag}`} target="_blank" rel="noopener noreferrer">
+          {t('status.lineRoleModel.releaseLink')}
+        </a>
+      </p>
+      <p className={styles.lede} style={{ fontSize: '12px' }} role="status" data-testid="line-role-seq-live">
+        {live === 'not-checked'
+          ? t('status.lineRoleSeqModel.liveNotChecked')
+          : live === 'checking'
+            ? t('status.lineRoleSeqModel.liveChecking')
+            : live.state === 'active'
+              ? t('status.lineRoleSeqModel.liveActive', { tag: live.manifest.releaseTag ?? '—', sha: shortSha(live.manifest.sha256) })
+              : live.state === 'disabled'
+                ? t('status.lineRoleSeqModel.liveNotChecked')
+                : t('status.lineRoleSeqModel.liveUnavailable', { reason: live.reason })}
+      </p>
+      <p className={styles.lede} style={{ fontSize: '12px' }} data-testid="line-role-seq-caveat">{t('status.lineRoleSeqModel.caveat')}</p>
+    </div>
+  );
+}
+
+export function LineRoleModelCard({ model, seq }: { readonly model: LineRoleModelStatus | undefined; readonly seq?: LineRoleSeqModelStatus }) {
   const { t, i18n } = useTranslation();
   const rows = useMemo(
     () =>
@@ -234,6 +300,7 @@ export function LineRoleModelCard({ model }: { readonly model: LineRoleModelStat
           {t('status.lineRoleModel.trainerLink')}
         </a>
       </p>
+      {seq !== undefined && <LineRoleSeqRow seq={seq} />}
     </section>
   );
 }

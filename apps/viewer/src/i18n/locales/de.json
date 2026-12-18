@@ -474,7 +474,13 @@
       "fontsSubstituted_one": "{{count}} Schrift ersetzt",
       "fontsSubstituted_other": "{{count}} Schriften ersetzt",
       "lineRoleModel": "Struktur: gelerntes Modell + Heuristiken",
-      "lineRoleModelTitle": "Überschriftenebenen durch das gelernte Zeilenrollen-Modell {{version}} (Release {{tag}}, sha256 {{sha}}…) zusätzlich zu den Heuristiken verfeinert. Mit ?lineRoleModel=0 in der URL abschaltbar."
+      "lineRoleModelTitle": "Überschriftenebenen durch das gelernte Zeilenrollen-Modell {{version}} (Release {{tag}}, sha256 {{sha}}…) zusätzlich zu den Heuristiken verfeinert. Mit ?lineRoleModel=0 in der URL abschaltbar.",
+      "lineRoleSeqModel": "Struktur: Sequenzmodell + Heuristiken",
+      "lineRoleSeqModelTitle": "Überschriftenebenen durch das optionale Sequenz-Zeilenrollenmodell {{version}} (Release {{tag}}, sha256 {{sha}}…) zusätzlich zu den Heuristiken verfeinert. Mit dem Entfernen von ?lineRoleModel=seq aus der URL kehren Sie zum Standardmodell zurück.",
+      "lineRoleSeqFallbackGbdt": "Struktur: gelerntes Modell (Sequenzmodell nicht verfügbar)",
+      "lineRoleSeqFallbackGbdtTitle": "?lineRoleModel=seq wurde angefordert, aber das Sequenzmodell war für dieses Dokument nicht nutzbar ({{reason}}). Stattdessen lief das gelernte Standardmodell {{version}} (Release {{tag}}, sha256 {{sha}}…).",
+      "lineRoleSeqFallbackHeuristics": "Struktur: nur Heuristiken (Sequenzmodell nicht verfügbar)",
+      "lineRoleSeqFallbackHeuristicsTitle": "?lineRoleModel=seq wurde angefordert, aber weder das Sequenzmodell noch das gelernte Standardmodell war für dieses Dokument nutzbar; die Struktur stammt allein aus den Heuristiken."
     },
     "selection": {
       "actions": "Aktionen für Auswahl"
@@ -890,6 +896,18 @@
       "liveUnavailable": "Live-Prüfung fehlgeschlagen ({{reason}}) – Dokumente nutzen nur Heuristiken.",
       "liveDisabled": "Modell für diese Seite deaktiviert (?lineRoleModel=0).",
       "headingCaveat": "Das ebenenunabhängige Überschriften-F1 ist nicht signifikant besser als das der Heuristik. In Dokumenten stuft das Modell nur von den Heuristiken gefundene Überschriften herab oder ändert deren Ebene; es fügt nie Überschriften hinzu."
+    },
+    "lineRoleSeqModel": {
+      "title": "Sequenz-Zeilenrollenmodell (optional, nicht Standard)",
+      "intro": "Ein BiGRU, das das ganze Dokument als Folge von Zeilen samt Zeilentext liest. Mit ?lineRoleModel=seq in der Viewer-URL verwenden; das gelernte Modell oben bleibt Standard und Rückfall.",
+      "badgeOptIn": "Optional: ?lineRoleModel=seq",
+      "metrics": "Eingefrorener v3-TEST ({{docs}} Dokumente, Mittel über 5 Seeds): Makro-F1 {{macro}} vs. {{baseMacro}} beim Standardmodell · Überschriften-F1 {{head}} vs. {{baseHead}} · h1/h2/h3-F1 {{h1}}/{{h2}}/{{h3}}",
+      "release": "Release-Asset: {{version}} · Tag {{tag}} · sha256 {{sha}}… · {{bytes}} Bytes",
+      "liveNotChecked": "Auf dieser Seite nicht geladen. Öffnen Sie /status?lineRoleModel=seq für die Live-Prüfung.",
+      "liveChecking": "Das bereitgestellte Sequenzmodell wird geprüft…",
+      "liveActive": "Live-Prüfung bestanden: Diese Seite liefert Release {{tag}} (sha256 {{sha}}…) und es wurde verifiziert.",
+      "liveUnavailable": "Live-Prüfung fehlgeschlagen ({{reason}}) — ?lineRoleModel=seq fällt auf das gelernte Standardmodell und dann auf die Heuristiken zurück.",
+      "caveat": "Einschränkungen: Ein Teil des Gewinns stammt aus dem Lesen des Zeilentexts (ein textbewusstes GBDT schließt etwa die Hälfte der Makro-F1-Lücke); die Werte nutzen eingefrorene v3-Labels (Ground Truth des Labelers, 22,5 % der TEST-Zeilen sind nicht zugeordnetes „other“), keine menschliche Annotation; das F1 je Ebene für h4–h6 ist schwach. In Dokumenten stuft es weiterhin nur von den Heuristiken gefundene Überschriften herab oder ändert deren Ebene. Nicht der Standard."
     }
   },
   "compare": {
@@ -984,6 +1002,7 @@
       "tableSummary": "{{rows}} Zeilen, {{cols}} Spalten",
       "figureNoAlt": "Abbildung ohne Beschreibung"
     },
-    "lineRoleModelBadge": "Gelerntes Modell {{version}} + Heuristiken"
+    "lineRoleModelBadge": "Gelerntes Modell {{version}} + Heuristiken",
+    "lineRoleSeqModelBadge": "Sequenzmodell {{version}} + Heuristiken"
   }
 }

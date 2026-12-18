@@ -11,7 +11,7 @@ import type { DocumentLineRoleAnalysis, LineRoleAssignment } from './lineRoleInf
 
 export type LineFeatureVector = Record<string, number | null>;
 
-const SECTION_START_RE =
+export const SECTION_START_RE =
   /^(?:chapter|section|part|appendix|abstract|introduction|conclusion|references|bibliography|acknowledgements|acknowledgments)\b/i;
 
 const BULLET_START_RE = /^(?:[•●▪◦‣▸►○■□–—\-*+]\s+|[・①-⑳]\s*)/;
