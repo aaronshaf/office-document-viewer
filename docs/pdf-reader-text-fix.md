@@ -65,3 +65,11 @@ rfc9457 0.969 → 0.972; the other sample PDFs unchanged (the two image-only PDF
   the anchor.
 - Ambiguous hyphenation without a dictionary will always be wrong sometimes (`re-size`).
 - tracemonkey still has a small-caps run `FORCESSTACK` and the `activmain` column-merge from the PDF's own layout.
+
+## Evidence
+
+Live, rfc9457 Reader mode at 390 px: `docs/evidence/reader-text-before.png` (before the fix) vs
+`docs/evidence/reader-text-after.png` and `reader-list-after.png` (after the deploy of `20acfba`).
+Live DOM check after deploy: "and SHOULD comprise" / "they SHOULD be" present and no glued variants, computed
+`hyphens: manual`, the list is one `<ol>` with 3 items and 2 px item gaps, 15 anchors on page 9; tracemonkey has none
+of `onloop traces | mapgiving | variablexis | thatLOmust` and reads "Note that LO must".
