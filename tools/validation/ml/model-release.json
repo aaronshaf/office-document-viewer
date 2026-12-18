@@ -1,0 +1,20 @@
+{
+  "format": "odv-model-release-v1",
+  "repository": "aaronshaf/office-document-viewer",
+  "modelVersion": "2026-12-18-e31a023c",
+  "releaseTag": "model-line-role-v1",
+  "assetName": "line-role-2026-12-18-e31a023c.json",
+  "sha256": "e31a023ccce4182c2c62f5cb4a64c6b1935a4c7ab0a240f34be38d5b0eb8a21e",
+  "sizeBytes": 464966,
+  "schemaVersion": 2,
+  "splitVersion": 2,
+  "trainedAt": "2026-12-18T03:25:17Z",
+  "parity": {
+    "maxAbsDiff": 0,
+    "rows": 82247
+  },
+  "metrics": {
+    "macroF1": 0.594469,
+    "hybridMacroF1": 0.57347
+  }
+}
