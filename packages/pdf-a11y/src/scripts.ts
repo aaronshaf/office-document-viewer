@@ -374,6 +374,9 @@ export const COMPOUND_PREFIXES: ReadonlySet<string> = new Set([
   'pre',
 ]);
 
+/** Prefixes that are also common word-initial syllables; see {@link dehyphenateProseJoin}. */
+const AMBIGUOUS_PREFIXES: ReadonlySet<string> = new Set(['ex', 'co', 're', 'sub', 'pre']);
+
 /**
  * PROSE ONLY. Joins a hyphen-wrapped line pair into one word, or returns
  * `undefined` when the pair is not a dehyphenation candidate (caller joins with
@@ -382,7 +385,15 @@ export const COMPOUND_PREFIXES: ReadonlySet<string> = new Set([
  * - `inter-` + `national` → `international`
  * - `self-` + `driving`   → `self-driving` (compound prefix keeps its hyphen)
  * - `state-of-the-` + `art` → `state-of-the-art` (already hyphenated compound)
+ * - `API-` + `specific` → `API-specific` (all-caps acronym stem keeps its hyphen)
  * - soft hyphen (U+00AD) is always removed
+ *
+ * Rule (hard hyphen at a line end): join only when the next line starts with a lowercase letter AND the
+ * word before the hyphen is >= 2 letters, is not already hyphenated, is not an acronym and is not a
+ * compound prefix. Otherwise the hyphen is kept (and the lines are space-joined when the next line
+ * starts uppercase/digit: "Retry-" + "After" is handled by the caller as a plain wrap).
+ * A hyphen in the middle of a line is never touched. The rule is page/column independent: paragraphs are
+ * assembled from consecutive lines, so a wrap across a page or column break takes the same path.
  */
 export function dehyphenateProseJoin(prev: string, next: string): string | undefined {
   const p = prev.replace(/\s+$/, '');
@@ -403,6 +414,14 @@ export function dehyphenateProseJoin(prev: string, next: string): string | undef
   // Need at least 2 letters before the hyphen to be a wrapped word (not "x-").
   if (word.replace(/[^\p{L}]/gu, '').length < 2) return undefined;
   if (word.includes('-') || word.includes('‐')) return `${stem}-${n}`;
-  if (COMPOUND_PREFIXES.has(word.toLowerCase())) return `${stem}-${n}`;
+  // An all-caps acronym stem is never a split syllable: "API-" + "specific" is "API-specific", not "APIspecific".
+  if (/^\p{Lu}{2,}$/u.test(word)) return `${stem}-${n}`;
+  const lw = word.toLowerCase();
+  if (COMPOUND_PREFIXES.has(lw)) {
+    // Short prefixes are also ordinary first syllables ("re-lated", "ex-pensive", "sub-stance"): they keep the
+    // hyphen only before a vowel ("re-enter", "pre-empt", "co-operate"). The rest are always compound prefixes.
+    if (!AMBIGUOUS_PREFIXES.has(lw) || /^[aeiouy]/i.test(n)) return `${stem}-${n}`;
+    return stem + n;
+  }
   return stem + n;
 }

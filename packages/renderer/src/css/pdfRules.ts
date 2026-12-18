@@ -291,7 +291,20 @@ export const PDF_RULES = `
 
 .odv-pdf-reflow-page {
   max-width: 48rem;
-  margin: 0 auto 1.5rem;
+  margin: 0 auto;
+}
+
+/* Reader mode is one continuous text flow: the page boundary must not add a gap (a list or paragraph
+   that runs over a page break would otherwise show a blank band where the running header was dropped). */
+.odv-pdf-reflow-page:last-of-type {
+  margin-bottom: 1.5rem;
+}
+
+/* PDF text is already set (justified/ragged) from the source: do not let the browser hyphenate it
+   ("appropri-ate"); only real hyphens, which are part of the text, may break. */
+.odv-mode-reflow .odv-pdf-reflow-page .odv-paragraph {
+  -webkit-hyphens: manual;
+  hyphens: manual;
 }
 
 /* Inferred figure landmark (Pages mode): zero painted ink and no pointer capture, so the

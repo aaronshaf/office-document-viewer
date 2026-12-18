@@ -469,7 +469,21 @@ function weldItems(sortedAsc: readonly Item[], rtl: boolean): string {
   let inferredTrack = 0;
   if (ordered.length >= 4) {
     const singles = ordered.filter((i) => [...i.text.trim()].length === 1).length;
-    if (singles >= ordered.length * 0.6) {
+    // A Latin prose row that merely contains a few one-letter spans (italic math variables "L", "O" between long
+    // runs) is not letter-spaced text: inferring a tracking value there swallowed the word gaps around the
+    // variables ("that LO must" -> "thatLOmust"). Tracked text is single glyphs end to end, so a long Latin run
+    // next to >= 2 single Latin letters rules the inference out. (Punctuation / CJK / RTL singles still infer.)
+    const longestLatinRun = ordered.reduce((n, i) => (/\p{Script=Latin}/u.test(i.text) ? Math.max(n, [...i.text.trim()].length) : n), 0);
+    const latinSingles = ordered.filter((i) => /^\p{Script=Latin}$/u.test(i.text.trim())).length;
+    let singleRun = 0;
+    let maxSingleRun = 0;
+    for (const i of ordered) {
+      singleRun = /^\p{Script=Latin}$/u.test(i.text.trim()) ? singleRun + 1 : 0;
+      maxSingleRun = Math.max(maxSingleRun, singleRun);
+    }
+    // ("F","I","G","U","R","E" is a run of 6 single letters: tracked; "L","O" between long runs is a run of 2.)
+    const mathVariableRow = longestLatinRun > 8 && latinSingles >= 2 && maxSingleRun <= 3;
+    if (singles >= ordered.length * 0.6 && !mathVariableRow) {
       const gaps: number[] = [];
       for (let i = 1; i < ordered.length; i++) {
         const a = ordered[i - 1] as Item;

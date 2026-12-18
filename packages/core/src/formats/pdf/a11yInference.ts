@@ -215,13 +215,31 @@ function inlineRuns(
         },
       });
     } else if (node.kind === 'link') {
-      out.push({
+      const textNode: InlineNode = {
         kind: 'text',
         text: node.text,
         style: {
           ...(fallbackFontSizePt !== undefined ? { fontSizePt: fallbackFontSizePt } : {}),
         },
-      });
+      };
+      // External /URI -> absolute link; internal /Dest or GoTo -> in-document anchor of that page's reflow section.
+      const safeHref =
+        node.href !== undefined && /^(https?:|mailto:|tel:)/i.test(node.href.trim()) ? node.href.trim() : undefined;
+      const href =
+        safeHref !== undefined
+          ? safeHref
+          : node.targetPage !== undefined
+            ? `#odv-pdf-page-${node.targetPage}`
+            : undefined;
+      if (href === undefined) out.push(textNode);
+      else {
+        out.push({
+          kind: 'hyperlink',
+          href,
+          external: !href.startsWith('#'),
+          children: [textNode],
+        });
+      }
     } else if (node.kind === 'note-ref') {
       out.push({
         kind: 'footnoteRef',
@@ -898,5 +916,67 @@ export function applyPdfA11yInference(
     };
   });
 
-  return { pages, a11yInference: mapSummary(result.summary, lineRoleModel) };
+  return { pages: mergeListsAcrossPages(pages), a11yInference: mapSummary(result.summary, lineRoleModel) };
+}
+
+function listMarkerNumber(markerText: string): number | undefined {
+  const m = /\d{1,4}|[A-Za-z]\b/.exec(markerText);
+  if (m === null) return undefined;
+  const n = Number(m[0]);
+  if (Number.isFinite(n)) return n;
+  return m[0].toLowerCase().charCodeAt(0) - 96;
+}
+
+/**
+ * A list that runs over a page break is ONE list: the running header/footer between the two pages is
+ * dropped as an artifact, so reader mode must not show the page boundary as a list boundary
+ * (gap, restart, two `<ol>`s). When page N ends with a list item and page N+1 opens with list items that
+ * continue it (ordered: first marker number = last number + 1; bullets: same marker and level), the
+ * continuation items move to the end of page N and share its `listId`. Page N+1 keeps its anchor/section.
+ */
+export function mergeListsAcrossPages(pages: PdfPage[]): PdfPage[] {
+  for (let i = 0; i + 1 < pages.length; i++) {
+    const cur = pages[i]!;
+    const next = pages[i + 1]!;
+    const tail = cur.blocks[cur.blocks.length - 1];
+    const head = next.blocks[0];
+    if (tail?.kind !== 'paragraph' || head?.kind !== 'paragraph') continue;
+    const a = tail.list;
+    const b = head.list;
+    if (a === undefined || b === undefined || a.ordered !== b.ordered || head.headingLevel !== undefined) continue;
+    if (a.level !== b.level) continue;
+    if (a.ordered) {
+      const na = listMarkerNumber(a.markerText);
+      const nb = listMarkerNumber(b.markerText);
+      if (na === undefined || nb === undefined || nb !== na + 1) continue;
+    } else if (a.markerText.trim() !== b.markerText.trim()) {
+      continue;
+    }
+    let end = 0;
+    while (end < next.blocks.length) {
+      const blk = next.blocks[end]!;
+      if (blk.kind !== 'paragraph' || blk.list === undefined || blk.headingLevel !== undefined) break;
+      end += 1;
+    }
+    // Never empty the next page: an empty `blocks` makes reader mode fall back to raw spans.
+    if (end === 0 || end >= next.blocks.length) continue;
+    // Figures anchored at the head of the next page would lose their slot if the items moved.
+    if ((next.inferredFigures ?? []).some((f) => f.blockIndex !== undefined && f.blockIndex < end)) continue;
+    const moved = next.blocks.slice(0, end).map((blk) =>
+      blk.kind === 'paragraph' && blk.list !== undefined ? { ...blk, list: { ...blk.list, listId: a.listId } } : blk,
+    );
+    pages[i] = { ...cur, blocks: [...cur.blocks, ...moved] };
+    pages[i + 1] = {
+      ...next,
+      blocks: next.blocks.slice(end),
+      ...(next.inferredFigures !== undefined
+        ? {
+            inferredFigures: next.inferredFigures.map((f) =>
+              f.blockIndex !== undefined ? { ...f, blockIndex: f.blockIndex - end } : f,
+            ),
+          }
+        : {}),
+    };
+  }
+  return pages;
 }

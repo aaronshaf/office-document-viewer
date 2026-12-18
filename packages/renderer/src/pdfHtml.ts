@@ -2300,6 +2300,10 @@ function renderReflowBlocks(blocks: readonly BlockNode[], ctx: RenderContext): s
   return parts.join('');
 }
 
+function reflowListId(block: BlockNode): string | undefined {
+  return block.kind === 'paragraph' && block.headingLevel === undefined ? block.list?.listId : undefined;
+}
+
 function renderReflowPage(
   page: PdfPage,
   doc: PdfDocumentIR,
@@ -2316,7 +2320,20 @@ function renderReflowPage(
     const interleaved: string[] = [];
     for (let i = 0; i < blocks.length; i += 1) {
       interleaved.push(renderReflowFiguresAt(page, i));
-      interleaved.push(renderReflowBlocks([blocks[i]!], ctx));
+      // Items of one list render as ONE <ol>/<ul> (not one list per item) unless a figure interrupts them.
+      let end = i + 1;
+      const listId = reflowListId(blocks[i]!);
+      if (listId !== undefined) {
+        while (
+          end < blocks.length &&
+          reflowListId(blocks[end]!) === listId &&
+          renderReflowFiguresAt(page, end) === ''
+        ) {
+          end += 1;
+        }
+      }
+      interleaved.push(renderReflowBlocks(blocks.slice(i, end), ctx));
+      i = end - 1;
     }
     interleaved.push(renderReflowFiguresAt(page, blocks.length));
     inner =

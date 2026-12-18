@@ -26,6 +26,7 @@ import { matchOutlineToLines } from './outline.js';
 import { appendScriptProjection, dehyphenateProseJoin, isCjkChar, joinWrappedLines, sanitizeA11yText } from './scripts.js';
 import type {
   PdfA11yInlineNode,
+  PdfA11yLinkInput,
   PdfA11yListItem,
   PdfA11yBlockNode,
   PdfA11yOutlineEntry,
@@ -178,11 +179,43 @@ function appendToLast(nodes: Inline[], text: string, line: VisualLine): void {
   else pushText(nodes, text, line.isMono ? { mono: true } : {});
 }
 
+/** True when two inline link nodes point at the same destination. */
+function sameLinkTarget(a: { href?: string; targetPage?: number }, b: PdfA11yLinkInput): boolean {
+  return a.href === b.href && a.targetPage === b.targetPage;
+}
+
+/**
+ * The /Link annotation covering a text span, if any. A span belongs to a link when most of its width
+ * (>= 60 %) lies inside the annotation rectangle and its x-height centre is within the rectangle's
+ * vertical extent. Spans only partly covered stay plain text (we never split a span).
+ */
+function linkForSpan(
+  span: { readonly xPt: number; readonly yPt: number; readonly fontSizePt: number; readonly widthPt?: number; readonly text: string },
+  links: readonly PdfA11yLinkInput[],
+): PdfA11yLinkInput | undefined {
+  const width = span.widthPt !== undefined && span.widthPt > 0 ? span.widthPt : [...span.text].length * span.fontSizePt * 0.5;
+  if (!(width > 0)) return undefined;
+  const cy = span.yPt - 0.3 * span.fontSizePt;
+  let best: PdfA11yLinkInput | undefined;
+  let bestOverlap = 0;
+  for (const l of links) {
+    if (l.href === undefined && l.targetPage === undefined) continue;
+    if (cy < l.rect.y0 || cy > l.rect.y1) continue;
+    const overlap = Math.min(span.xPt + width, l.rect.x1) - Math.max(span.xPt, l.rect.x0);
+    if (overlap >= 0.6 * width && overlap > bestOverlap) {
+      best = l;
+      bestOverlap = overlap;
+    }
+  }
+  return best;
+}
+
 /** Inline nodes for `line.text.slice(from)`, aligned back onto the line's spans (styles + footnote refs). */
 function lineInlines(
   line: VisualLine,
   from: number,
   noteRefs: ReadonlyMap<string, NoteRefInfo> | undefined,
+  links?: readonly PdfA11yLinkInput[],
 ): Inline[] {
   const text = line.text;
   const nodes: Inline[] = [];
@@ -227,7 +260,25 @@ function lineInlines(
       appendToLast(nodes, gap, line);
       nodes.push({ kind: 'note-ref', marker: ref.marker, targetFootnoteId: ref.targetFootnoteId });
     } else {
-      pushText(nodes, gap + text.slice(start, seg.end), styleOf(seg.span, line.isMono));
+      const link = links !== undefined && links.length > 0 ? linkForSpan(seg.span, links) : undefined;
+      if (link !== undefined) {
+        const label = text.slice(start, seg.end);
+        const prev = nodes[nodes.length - 1];
+        if (prev !== undefined && prev.kind === 'link' && sameLinkTarget(prev, link) && (gap === '' || gap === ' ')) {
+          // One /Link annotation spanning several words ("Section" + "10.2.3") stays one anchor.
+          nodes[nodes.length - 1] = { ...prev, text: prev.text + gap + label };
+        } else {
+          pushText(nodes, gap, styleOf(seg.span, line.isMono));
+          nodes.push({
+            kind: 'link',
+            text: label,
+            ...(link.href !== undefined ? { href: link.href } : {}),
+            ...(link.targetPage !== undefined ? { targetPage: link.targetPage } : {}),
+          });
+        }
+      } else {
+        pushText(nodes, gap + text.slice(start, seg.end), styleOf(seg.span, line.isMono));
+      }
     }
     prevEnd = seg.end;
   }
@@ -251,15 +302,17 @@ function appendProseLine(para: Para, lineText: string, lineNodes: Inline[], line
   const prevTrim = para.text.replace(/\s+$/, '');
   const nextTrim = lineText.replace(/^\s+/, '');
   const d = dehyphenateProseJoin(para.text, lineText);
-  const nodes = lineNodes.map((n) =>
-    n.kind === 'text' ? ({ ...n, text: n.text.replace(/^\s+/, '') } as Inline) : n,
+  // Only the line's FIRST node loses its leading whitespace (the join separator is added above).
+  // Stripping every node ate the space before a bold/italic/mono run ("and" + "SHOULD" -> "andSHOULD").
+  const nodes = lineNodes.map((n, i) =>
+    i === 0 && n.kind === 'text' ? ({ ...n, text: n.text.replace(/^\s+/, '') } as Inline) : n,
   );
   if (d !== undefined) {
     const removedHyphen = d.length === prevTrim.length - 1 + nextTrim.length;
     if (removedHyphen) {
       const lastIdx = para.nodes.length - 1;
       const last = para.nodes[lastIdx];
-      if (last !== undefined && last.kind === 'text') {
+      if (last !== undefined && (last.kind === 'text' || last.kind === 'link')) {
         para.nodes[lastIdx] = { ...last, text: last.text.replace(/\s+$/, '').slice(0, -1) };
       }
     }
@@ -286,11 +339,12 @@ function proseOf(
   lines: readonly VisualLine[],
   from: number,
   noteRefs: ReadonlyMap<string, NoteRefInfo> | undefined,
+  links?: readonly PdfA11yLinkInput[],
 ): Para {
   const para: Para = { text: '', nodes: [] };
   lines.forEach((l, idx) => {
     const start = idx === 0 ? from : 0;
-    appendProseLine(para, l.text.slice(start).replace(/^\s+/, idx === 0 ? '' : ''), lineInlines(l, start, noteRefs), l);
+    appendProseLine(para, l.text.slice(start).replace(/^\s+/, idx === 0 ? '' : ''), lineInlines(l, start, noteRefs, links), l);
   });
   para.text = appendScriptProjection(para.text.replace(/\s+/g, ' ').trim());
   return para;
@@ -1785,7 +1839,7 @@ export function buildDocumentSemanticBlocks(
       };
       const listItems: PdfA11yListItem[] = items.map((u) => {
         const l0 = u.lines[0] as VisualLine;
-        const para = proseOf(u.lines, u.marker.prefixLen, noteRefs);
+        const para = proseOf(u.lines, u.marker.prefixLen, noteRefs, page.links);
         const author = u.marker.author;
         return {
           level: levelOf(l0.x0),
@@ -1846,7 +1900,7 @@ export function buildDocumentSemanticBlocks(
         blocks.push(buildCodeBlock(u.lines, page.pageNumber));
         codeBlocksInferred++;
       } else if (u.kind === 'heading') {
-        const para = proseOf(u.lines, 0, noteRefs);
+        const para = proseOf(u.lines, 0, noteRefs, page.links);
         const author = u.authorLevel !== undefined;
         const l0 = u.lines[0] as VisualLine;
         const ratio = l0.size / body;
@@ -1881,7 +1935,7 @@ export function buildDocumentSemanticBlocks(
         });
         if (!author) headingsInferred++;
       } else {
-        const para = proseOf(u.lines, 0, noteRefs);
+        const para = proseOf(u.lines, 0, noteRefs, page.links);
         if (para.text === '') continue;
         const l0 = u.lines[0] as VisualLine;
         const author = u.lines.every((l) => l.role === 'P');
