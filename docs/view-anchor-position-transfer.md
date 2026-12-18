@@ -59,7 +59,7 @@ Position sweep (`docs/evidence/view-anchor-live-sweep.json`): 24 positions over 
 hart-natural-law-thesis.docx and pages-hamsci-methodology.pages, each Pages → Reader → Pages:
 **23 / 24** return to the same passage *and* the same page; Reader shows the same passage in 24 / 24 where the
 viewport had text. Example (tracemonkey, 40 %): Pages page 6 "our prediction algorithm is based…" → Reader scroll
-fraction 0.358 (a proportional mapping would have said 0.400) with that paragraph at the top → Pages page 6, same
+fraction 0.362 (a proportional mapping would have said 0.400) with that paragraph at the top → Pages page 6, same
 paragraph. DOCX at 70 %: Pages p.24 "Cartesian rationality…" → Reader fraction 0.502 (not 0.70) → back p.24.
 
 ## Where it still drifts (honest list)
