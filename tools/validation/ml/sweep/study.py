@@ -27,7 +27,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import lib  # noqa: E402
 
 HERE = Path(__file__).resolve().parent
-CFG = json.loads((HERE / "sweep_config.json").read_text())
+CFG = json.loads(Path(os.path.expanduser(os.environ.get("SWEEP_CONFIG") or str(HERE / "sweep_config.json"))).read_text())
 CFG["study_name"] = os.environ.get("STUDY_NAME") or CFG["study_name"]  # e.g. lineRole-sweep3-audited for a re-run on new labels
 WORK = Path(os.path.expanduser(os.environ.get("WORK_DIR", CFG["work_dir"])))
 CACHE = Path(os.path.expanduser(os.environ.get("CACHE_DIR", str(WORK / "cache") if "WORK_DIR" in os.environ else CFG["cache_dir"])))
@@ -55,6 +55,15 @@ def suggest(trial: optuna.Trial) -> dict:
         else:
             cfg[name] = trial.suggest_categorical(name, spec[1])
     return cfg
+
+
+def clip(p: dict) -> dict:
+    """Clip numeric params to the search bounds (Optuna rejects out-of-range enqueued values)."""
+    p = dict(p)
+    for k, spec in CFG["space"].items():
+        if k in p and spec[0] in ("int", "int_log", "float", "float_log"):
+            p[k] = type(p[k])(min(max(p[k], spec[1]), spec[2]))
+    return p
 
 
 def b_params() -> dict:
@@ -127,7 +136,21 @@ def cmd_init(_: argparse.Namespace) -> None:
     study = optuna.create_study(study_name=CFG["study_name"], storage=storage(), direction="maximize", load_if_exists=True)
     if not study.trials:
         study.enqueue_trial(b_params(), skip_if_exists=True)
-        print("created study, enqueued recipe B as the first trial")
+        n = 1
+        ws = CFG.get("warm_start")
+        if ws:  # phase-1 best regions (complete trials, best first) + recipe B / best with a short-paper page threshold
+            led = [json.loads(l) for l in Path(os.path.expanduser(ws["ledger"])).read_text().splitlines() if l.strip()]
+            led = sorted((r for r in led if r["state"] == "COMPLETE"), key=lambda r: -r["value"])[: ws["top"]]
+            for r in led:
+                if is_recipe_b(r["params"]):
+                    continue
+                study.enqueue_trial(clip({**b_params(), **{k: v for k, v in r["params"].items() if k in CFG["space"]}}))
+                n += 1
+            for pages, w in ws.get("long_variants", []):
+                for base in (b_params(), clip({**b_params(), **{k: v for k, v in led[0]["params"].items() if k in CFG["space"]}})):
+                    study.enqueue_trial(clip({**base, "long_pages": pages, "long_doc_w": w}))
+                    n += 1
+        print(f"created study, enqueued {n} warm-start trials (recipe B first)")
     else:
         print(f"study exists with {len(study.trials)} trials")
 

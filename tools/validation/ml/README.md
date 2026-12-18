@@ -860,3 +860,15 @@ Reading (honest):
 5. Context: the document-as-sequence model above (ML-O, which has its own char-CNN over the line text) is still far ahead of any per-line
    LightGBM variant on this TEST (macro-F1 0.633 vs lex 0.560 vs B 0.527; heading F1 0.739 vs 0.680 vs 0.664); the lexical columns close
    roughly a third of that macro-F1 gap for the shipped GBDT format without changing the runtime architecture.
+
+## Hyper-parameter sweep (ML-P, `sweep/`)
+
+Noise-aware tuning of the LightGBM line-role model: grouped-by-document 5-fold CV over TRAIN+VAL (repeated with different fold
+seeds; TEST never used for selection), Optuna TPE + pruning over LightGBM params and training choices (feature groups, class /
+corpus / document-length / long-document weights), re-scoring of the top configs with fresh fold seeds, then **one** TEST
+evaluation of the frozen config with a paired document bootstrap. Result in short: on the audited labels a `ctx+dh`
+config (16 leaves, lr 0.063, ~84 rounds, 954 KB, parity PASS) improves heading F1 (+0.04) and h1-h3 level F1 (+0.03..0.04)
+beyond the bootstrap CI on the full 169-doc TEST, while composite / macro-F1 do not clear their CI because the single-document
+`code` class collapses; seed ensembles and thesis/paper split models do not help. Details, tables and caveats:
+[`sweep/RESULTS.md`](sweep/RESULTS.md). Run / resume: `sweep/sweep_continue.sh` (header documents the knobs); the ledger lives in
+`~/odv-ml-work/sweep4/ledger.jsonl`.

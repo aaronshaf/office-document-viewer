@@ -100,7 +100,7 @@ DEFAULT_CFG: dict[str, Any] = {
     "max_bin": 255, "patience": 12, "max_rounds": 48,
     # data / weights
     "feature_set": "base", "weight_power": 0.5, "heading_boost": 1.0, "disagree_boost": 1.0,
-    "w_roundtrip": 1.0, "w_arxiv_b1": 1.0, "w_arxiv_b2": 1.0, "doc_norm_alpha": 0.0, "long_doc_w": 1.0,
+    "w_roundtrip": 1.0, "w_arxiv_b1": 1.0, "w_arxiv_b2": 1.0, "doc_norm_alpha": 0.0, "long_doc_w": 1.0, "long_pages": 60,
 }
 
 
@@ -111,7 +111,7 @@ def row_weights(data: Data, rows: np.ndarray, cfg: dict[str, Any]) -> np.ndarray
     y = data.y[rows]
     corpus_w = np.array([cfg["w_roundtrip"], cfg["w_arxiv_b1"], cfg["w_arxiv_b2"]])
     dw = corpus_w[data.doc_corpus[d]]
-    dw = dw * np.where(data.doc_pages[d] >= LONG_DOC_PAGES, cfg["long_doc_w"], 1.0)
+    dw = dw * np.where(data.doc_pages[d] >= cfg.get("long_pages", LONG_DOC_PAGES), cfg["long_doc_w"], 1.0)
     alpha = cfg["doc_norm_alpha"]
     if alpha:
         dw = dw * (data.doc_n[d] / 1000.0) ** (-alpha)
