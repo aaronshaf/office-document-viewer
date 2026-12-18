@@ -17,6 +17,8 @@ export interface LineRoleModelHistoryEntry {
   readonly trainedAt: string;
   /** Scores are only comparable within one splitVersion; absent = 1. */
   readonly splitVersion?: number;
+  /** Number of TEST documents the scores were measured on (splitVersion 3 grew TEST from 91 to 169 docs). */
+  readonly testDocs?: number;
   readonly macroF1Model: number | null;
   readonly macroF1Heuristic: number | null;
   readonly headingF1Model: number | null;
