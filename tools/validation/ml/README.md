@@ -527,6 +527,53 @@ uv run python audit_eval.py --cache real-audit.npz --before runs/v3_s* --after r
 uv run --with pyarrow python export_dataset.py --combined combined-audit.jsonl --out ~/odv-ml-work/datasets/v4-audit-2026-12-18 --version v4-audit-2026-12-18
 ```
 
+## splitVersion 4: arXiv batch 3 appended (TEST 169 -> 265 docs)
+
+`splits/splits-v4.json` is `splits-v3.json` plus the 414 batch-3 arXiv documents (`make_split.py --latex latex.jsonl latex-b2.jsonl latex-b3.jsonl
+--check-against splits/splits-v3.json`: all 1,246 re-read old docs kept their split, the 500 `synth2` docs are carried over, 414 new docs hash in:
+231 train / 87 val / 96 test; nothing rebalanced; `test_make_split.py` re-derives every v3 and v4 entry from the hash rule and asserts v4 only adds docs).
+Real TRAIN is now 652 docs (was 421), VAL 243 (was 156), TEST 265 (49 round-trip + 42 batch-1 + 78 batch-2 + 96 batch-3 arXiv; 371k lines, was 169 docs / 227k).
+Batch-3 features are a NEW dump (`latex-b3.jsonl`, 745,804 lines, never merged into the older files; `combined4.jsonl` is the v4 union). Details of the batch
+(source mix, acceptance bar, spot-check) are in `latex-corpus/README.md`. **Comparability break**: scores on the 265-doc TEST are not comparable with the
+169-doc (v3) or 91-doc (v2) TESTs; use the subset columns below.
+
+Memory note: the batch-3 training runs used a compact float64 per-row feature container (identical values, checked cell-for-cell against the dict
+loader on 20k rows; peak ~6.4 GB RSS for the 2.3M-row `combined4.jsonl`, the plain dict loader was OOM-killed at an 11 GB cap). Master's
+`FeatureStore`/`FeatRow` loader (ML-N) does the same job and is what this branch ships; the two give identical matrices.
+
+Recipe B (real only, `--train-sources roundtrip,latex`, defaults) re-trained on the enlarged TRAIN, **3 seeds each side** (before = the splitVersion-3 recipe,
+seeds 42/1/2, already reported; after = splitVersion 4, seeds 42/1/2; the before models are scored on the v4 TEST rows, so on the batch-3 docs they are zero-shot);
+mean +- sd over seeds, paired document bootstrap (1,000 resamples) of the seed-averaged difference, "sig" = 95% interval excludes 0 (`before_after.py`):
+
+| TEST subset | metric | heuristic | before (v3 recipe) | after (v4 recipe) | after - before [95% CI] |
+|---|---|---|---|---|---|
+| original 91 docs | macro-F1 | 0.349 | 0.537 +- 0.025 | 0.533 +- 0.023 | -0.010 [-0.052, +0.012] ns |
+| original 91 docs | heading F1 | 0.668 | 0.627 +- 0.008 | 0.608 +- 0.011 | -0.018 [-0.046, +0.009] ns |
+| v3 TEST, 169 docs | macro-F1 | 0.284 | 0.527 +- 0.018 | 0.526 +- 0.017 | -0.001 [-0.017, +0.014] ns |
+| v3 TEST, 169 docs | heading F1 | 0.662 | 0.666 +- 0.006 | 0.675 +- 0.007 | +0.008 [-0.015, +0.036] ns |
+| **full v4 TEST, 265 docs** | macro-F1 | 0.287 | 0.527 +- 0.017 | 0.536 +- 0.015 | +0.010 [-0.004, +0.028] ns |
+| **full v4 TEST, 265 docs** | heading F1 | 0.669 | 0.682 +- 0.003 | 0.694 +- 0.006 | +0.012 [-0.006, +0.032] ns |
+| 96 new batch-3 docs only | macro-F1 | 0.287 | 0.498 +- 0.004 | 0.544 +- 0.004 | +0.046 [+0.013, +0.081] sig |
+| 96 new batch-3 docs only | heading F1 | 0.684 | 0.713 +- 0.015 | 0.730 +- 0.006 | +0.017 [-0.008, +0.045] ns |
+
+Per-class F1 on the full v4 TEST (before -> after): significant gains only for `caption` 0.338 -> 0.386, `h2` 0.676 -> 0.691, `formula` 0.273 -> 0.287;
+`other` is lower on the original 91 (0.430 -> 0.378, sig) and on the v3 TEST (0.474 -> 0.453, sig), flat on batch 3 and ns on the full TEST. On the batch-3 docs alone the gains are `caption`
+(0.276 -> 0.393), `h5` (0.153 -> 0.292), `formula`, and `code` (0.03 -> 0.29, one or two documents; its seed sd is 0.2-0.4 everywhere, read nothing into it).
+
+Reading: **batch 3 does not clearly help.** On the original distribution (91 docs) the point estimates are slightly lower (macro -0.010, heading -0.018, both ns;
+the batch-2 regression of -0.04 did not get worse and is no longer significant, but it did not recover either). On the combined 265-doc TEST macro-F1 (+0.010) and
+heading F1 (+0.012) are positive but their intervals include 0. The only significant improvement is on the new documents themselves (+0.046 macro), i.e. the same
+in-distribution adaptation seen after batch 2, and 96 of the 265 TEST docs are now batch-3 docs, so the full-TEST point estimate is partly that adaptation.
+The spot-check shows batch-3 heading labels are noisier (67% PDF-side vs 81% for batch 2) and 27.7% of its lines fall back to `other`, which likely caps
+the benefit. The model is not promoted: `runtimeActive` stays false and `model-status.json` is unchanged. Every run is on `~/odv-ml-work/leaderboard.jsonl`
+(`corpus-v4`, seeds 42/1/2; `corpus-v3`, `corpus-v2` rows are back-filled).
+
+## Job queue, backlog and leaderboard
+
+`ml/queue/` is a memory-aware job queue with systemd scopes, a backlog fed by an idle hook, and `leaderboard.py`; see `ml/queue/README.md`
+(`./queue.sh status|enqueue|cancel|log|install|seed-backlog`). The batch-3 pipeline itself ran through it as chained jobs
+(fetch -> process -> dump -> split -> train x3 -> before/after).
+
 ## Input contract
 
 JSONL, one object per line:

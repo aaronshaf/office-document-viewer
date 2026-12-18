@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# name: nightly-retrain
+# cpu: 6
+# mem_gb: 11
+# prio: 10
+# retries: 1
+# timeout: 14400
+# repeat: 86400
+# Canonical retrain: recipe B (real only, defaults, seed 42) on the CURRENT corpus (~/odv-ml-work/current.env), appended to the
+# leaderboard. Skipped (exit 0) when the corpus/split version is unchanged since the last nightly run.
+set -euo pipefail
+source ~/odv-ml-work/current.env
+STAMP=~/odv-ml-work/queue/backlog/.last/nightly-data-stamp
+NOW="$DATASET_VERSION $(stat -c '%s %Y' "$COMBINED")"
+if [ -f "$STAMP" ] && [ "$(cat "$STAMP")" = "$NOW" ]; then echo "corpus unchanged ($NOW); nothing to do"; exit 0; fi
+cd "$ODV_REPO/tools/validation/ml"
+OUT=~/odv-ml-work/runs-nightly/$DATASET_VERSION-s42
+mkdir -p "$OUT/.." ~/odv-ml-work/work-nightly
+uv run python train.py --data "$COMBINED" --out "$OUT" --work-dir ~/odv-ml-work/work-nightly --train-sources roundtrip,latex --split-version "$SPLIT_VERSION"
+uv run python leaderboard.py add "$OUT" --dataset-version "$DATASET_VERSION" --note "nightly canonical recipe B seed 42" --name "nightly-$DATASET_VERSION-s42"
+echo "$NOW" > "$STAMP"

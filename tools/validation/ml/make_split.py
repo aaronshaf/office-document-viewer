@@ -24,7 +24,7 @@ import re
 from collections import Counter
 from pathlib import Path
 
-SPLIT_VERSION = 3  # 2 = original corpus (latex batch 1); 3 = + latex batch 2. Same hash rule: no old doc moved.
+SPLIT_VERSION = 4  # 2 = original corpus (latex batch 1); 3 = + latex batch 2; 4 = + latex batch 3. Same hash rule: no old doc moved.
 TRAIN_FRAC = 0.6
 VAL_FRAC = 0.2  # test gets the remaining 0.2
 

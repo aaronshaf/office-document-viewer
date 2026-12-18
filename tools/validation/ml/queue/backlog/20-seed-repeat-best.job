@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# name: seed-repeat
+# cpu: 6
+# mem_gb: 11
+# prio: 20
+# retries: 1
+# timeout: 14400
+# repeat: 43200
+# One more training seed (101, 102, ...) of the current best recipe (B) on the current corpus; appended to the leaderboard.
+# Seeds already on the leaderboard for this dataset version are skipped, so repeated runs accumulate a seed distribution.
+set -euo pipefail
+source ~/odv-ml-work/current.env
+cd "$ODV_REPO/tools/validation/ml"
+SEED=$(python3 - <<PY
+import json, os
+b = os.path.expanduser("~/odv-ml-work/leaderboard.jsonl")
+used = set()
+if os.path.exists(b):
+    for l in open(b):
+        r = json.loads(l)
+        if r.get("datasetVersion") == "$DATASET_VERSION" and r.get("recipe") == "B":
+            used.add(r.get("seed"))
+s = 101
+while s in used: s += 1
+print(s)
+PY
+)
+OUT=~/odv-ml-work/runs-seeds/$DATASET_VERSION-s$SEED
+mkdir -p "$OUT/.." ~/odv-ml-work/work-nightly
+uv run python train.py --data "$COMBINED" --out "$OUT" --work-dir ~/odv-ml-work/work-nightly --train-sources roundtrip,latex --split-version "$SPLIT_VERSION" --seed "$SEED"
+uv run python leaderboard.py add "$OUT" --dataset-version "$DATASET_VERSION" --note "seed repeat" --name "$DATASET_VERSION-B-s$SEED"

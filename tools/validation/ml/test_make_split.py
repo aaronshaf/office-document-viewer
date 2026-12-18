@@ -39,6 +39,27 @@ class SplitV2Compat(unittest.TestCase):
             source, _, name = doc.partition("/")
             self.assertEqual(assign(source, name), split, doc)
 
+    def test_splits_v3_and_v4_are_append_only(self) -> None:
+        """v3 and v4 hash-rule entries are reproduced, and v4 only adds docs to v3 (nothing moves)."""
+        import json
+        from pathlib import Path
+
+        d = Path(__file__).parent / "splits"
+        v3 = json.loads((d / "splits-v3.json").read_text())["docs"]
+        for name in ("splits-v3.json", "splits-v4.json"):
+            p = d / name
+            if not p.is_file():
+                continue
+            for doc, split in json.loads(p.read_text())["docs"].items():
+                source, _, rest = doc.partition("/")
+                if not source.startswith("synth"):
+                    self.assertEqual(assign(source, rest), split, doc)
+        v4p = d / "splits-v4.json"
+        if v4p.is_file():
+            v4 = json.loads(v4p.read_text())["docs"]
+            self.assertTrue(all(v4.get(k) == v for k, v in v3.items()))
+            self.assertGreater(len(v4), len(v3))
+
 
 if __name__ == "__main__":
     unittest.main()
