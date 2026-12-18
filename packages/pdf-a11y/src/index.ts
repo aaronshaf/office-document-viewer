@@ -229,7 +229,7 @@ function interleavePageBlocks(
 ): readonly PdfA11yBlockNode[] {
   const figureSpanSets = figures.map((f) => spanIdSet(f));
   const filtered = semantic.filter((b) => {
-    if (b.kind !== 'paragraph') return true;
+    if (b.kind !== 'paragraph' && b.kind !== 'code-block') return true;
     const ids = spanIdSet(b);
     return !figureSpanSets.some((fig) => isSubsetOf(ids, fig));
   });

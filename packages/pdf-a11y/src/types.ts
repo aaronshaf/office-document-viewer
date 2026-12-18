@@ -237,6 +237,10 @@ export type PdfA11yBlockNode =
       readonly figureKind: 'figure' | 'chart' | 'diagram';
       readonly alt: string;
       readonly caption?: string;
+      /** Boxed text listing: its text one line per row (indent and blank lines preserved), rendered preformatted. */
+      readonly textLines?: readonly string[];
+      /** Diagram node labels, one per node. */
+      readonly nodes?: readonly string[];
       /** True when no author or image alt text was available for the graphic. */
       readonly altMissing?: boolean;
       readonly provenance: PdfA11yProvenance;

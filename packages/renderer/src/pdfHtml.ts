@@ -2244,7 +2244,20 @@ function normalizeReflowBlocks(
 }
 
 function renderReflowFigure(fig: PdfInferredFigure): string {
-  return `<figure class="odv-pdf-reflow-figure" data-a11y-source="inferred" data-figure-kind="${escapeAttr(fig.kind)}"><figcaption>${escapeHtml(fig.summary)}</figcaption></figure>`;
+  const attrs = `class="odv-pdf-reflow-figure" data-a11y-source="inferred" data-figure-kind="${escapeAttr(fig.kind)}"`;
+  const caption = fig.caption?.trim();
+  if (fig.textLines !== undefined && fig.textLines.length > 0) {
+    // Boxed text listing: preformatted, one source line per row; the caption stays with its own box.
+    const pre = `<pre class="odv-code-block odv-pdf-reflow-listing" data-a11y-source="inferred"><code>${escapeHtml(fig.textLines.join('\n'))}</code></pre>`;
+    const cap = caption !== undefined && caption !== '' ? `<figcaption>${escapeHtml(caption)}</figcaption>` : '';
+    return `<figure ${attrs} data-figure-listing="true">${pre}${cap}</figure>`;
+  }
+  if (fig.kind === 'diagram' && fig.nodes !== undefined && fig.nodes.length > 0) {
+    const items = fig.nodes.map((n) => `<li>${escapeHtml(n)}</li>`).join('');
+    const head = caption !== undefined && caption !== '' ? `Inferred diagram — ${caption}` : 'Inferred diagram';
+    return `<figure ${attrs}><figcaption>${escapeHtml(head)}</figcaption><ul class="odv-pdf-reflow-figure-nodes">${items}</ul></figure>`;
+  }
+  return `<figure ${attrs}><figcaption>${escapeHtml(fig.summary)}</figcaption></figure>`;
 }
 
 /** Reader mode: inferred figures with a fixed `blockIndex`, inserted at that slot in the block stream. */

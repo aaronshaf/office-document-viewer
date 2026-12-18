@@ -1066,6 +1066,10 @@ export interface PdfInferredFigure {
   readonly caption?: string;
   /** Explicitly prefixed inferential description for assistive technology (e.g. "Inferred bar chart: ..."). */
   readonly summary: string;
+  /** Boxed text listing: text one line per row (indent / blank lines kept); Reader renders it preformatted. */
+  readonly textLines?: readonly string[];
+  /** Diagram node labels, one per node (Reader renders a list instead of a run-on sentence). */
+  readonly nodes?: readonly string[];
   /** Reading-order slot in `PdfPage.blocks` when the figure belongs inline (Reader mode). */
   readonly blockIndex?: number;
 }

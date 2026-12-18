@@ -310,6 +310,100 @@ function extractDiagramNodes(
   };
 }
 
+/**
+ * A boxed text listing (code, zone file, ABNF grammar...): the figure's graphics are one frame (possibly drawn as
+ * concentric rects: border + fill) and the text inside it is several lines of prose-like text, not short node labels.
+ * Returns the text one line per row (indent and blank lines preserved), or null for real graphics.
+ */
+function extractBoxedListing(
+  graphics: readonly NormalizedGraphic[],
+  spans: readonly SpanBox[],
+): { lines: string[]; spanIds: string[] } | null {
+  const frames = graphics.filter((g) => (g.raw.kind === 'rect' || g.raw.kind === 'curve-bbox') && g.w >= 60 && g.h >= 24);
+  if (frames.length === 0) return null;
+  const outer = frames.reduce((a, b) => (b.w * b.h > a.w * a.h ? b : a));
+  // Everything else in the cluster must be a concentric copy of the frame (border + fill), not a diagram part.
+  const tol = 6;
+  for (const g of graphics) {
+    if (g === outer) continue;
+    const nested =
+      g.bbox.x0 >= outer.bbox.x0 - 1 &&
+      g.bbox.x1 <= outer.bbox.x1 + 1 &&
+      g.bbox.y0 >= outer.bbox.y0 - 1 &&
+      g.bbox.y1 <= outer.bbox.y1 + 1 &&
+      g.bbox.x0 - outer.bbox.x0 <= tol &&
+      outer.bbox.x1 - g.bbox.x1 <= tol &&
+      g.bbox.y0 - outer.bbox.y0 <= tol &&
+      outer.bbox.y1 - g.bbox.y1 <= tol;
+    if (!nested) return null;
+  }
+  const inside = spans
+    .filter(
+      (s) =>
+        s.cx >= outer.bbox.x0 &&
+        s.cx <= outer.bbox.x1 &&
+        s.cy >= outer.bbox.y0 &&
+        s.cy <= outer.bbox.y1 &&
+        s.span.rotationDeg !== 90 &&
+        s.span.rotationDeg !== 270,
+    )
+    .sort((a, b) => a.span.yPt - b.span.yPt || a.span.xPt - b.span.xPt);
+  if (inside.length === 0) return null;
+
+  // Group into visual lines by baseline.
+  const rows: SpanBox[][] = [];
+  for (const s of inside) {
+    const last = rows[rows.length - 1];
+    const ref = last?.[0];
+    if (last && ref && Math.abs(s.span.yPt - ref.span.yPt) <= Math.max(1.5, 0.35 * Math.max(ref.span.fontSizePt, s.span.fontSizePt))) {
+      last.push(s);
+    } else {
+      rows.push([s]);
+    }
+  }
+  for (const r of rows) r.sort((a, b) => a.span.xPt - b.span.xPt);
+  if (rows.length < 3) return null;
+
+  const rowText = (r: readonly SpanBox[]): string => {
+    let out = '';
+    let prevEnd: number | null = null;
+    for (const s of r) {
+      const t = s.text.replace(/\s+/g, ' ').trim();
+      if (t === '') continue;
+      if (prevEnd !== null) {
+        const gap = s.span.xPt - prevEnd;
+        const charW = s.span.fontSizePt * 0.5;
+        if (gap > charW * 2.5) out += ' '.repeat(Math.min(8, Math.round(gap / charW)));
+        else if (gap > s.span.fontSizePt * 0.12) out += ' ';
+      }
+      out += t;
+      prevEnd = s.span.xPt + estimateSpanWidth(s.span, s.text);
+    }
+    return out;
+  };
+  const texts = rows.map(rowText);
+  const nonEmpty = texts.filter((t) => t.trim() !== '');
+  const avgLen = nonEmpty.reduce((n, t) => n + t.length, 0) / Math.max(1, nonEmpty.length);
+  // Node-label boxes hold a few words; a listing holds several lines of running text.
+  if (nonEmpty.length < 3 || avgLen < 14) return null;
+
+  const fs = inside.reduce((n, s) => n + s.span.fontSizePt, 0) / inside.length;
+  const charW = fs * 0.5;
+  const pitches: number[] = [];
+  for (let i = 1; i < rows.length; i++) pitches.push((rows[i]![0]!.span.yPt - rows[i - 1]![0]!.span.yPt));
+  const sortedPitch = [...pitches].sort((a, b) => a - b);
+  const medianPitch = sortedPitch[Math.floor(sortedPitch.length / 2)] ?? fs * 1.2;
+  const left = Math.min(...rows.map((r) => r[0]!.span.xPt));
+
+  const lines: string[] = [];
+  rows.forEach((r, i) => {
+    if (i > 0 && (pitches[i - 1] ?? 0) > medianPitch * 1.7) lines.push('');
+    const indent = Math.min(24, Math.max(0, Math.round((r[0]!.span.xPt - left) / charW)));
+    lines.push(' '.repeat(indent >= 2 ? indent : 0) + texts[i]!);
+  });
+  return { lines, spanIds: inside.map((s) => s.span.id) };
+}
+
 export function inferPageFigures(
   page: PdfA11yPageInput,
   captionLines: readonly FigureCaptionInput[],
@@ -332,13 +426,21 @@ export function inferPageFigures(
   }
   const headingBoxes = detectHeadingStopLines(page, allSpans, allGraphics, captionSpanIdSet);
 
-  const results: FigureBlockNode[] = [];
-
+  // ---- per-caption geometry (column extent + hard stops at neighbouring captions / headings) ----
+  interface CaptionCtx {
+    readonly idx: number;
+    readonly cap: FigureCaptionInput;
+    readonly capText: string;
+    readonly colX0: number;
+    readonly colX1: number;
+    readonly hardMinY: number;
+    readonly hardMaxY: number;
+  }
+  const ctxs: CaptionCtx[] = [];
   for (let idx = 0; idx < matchedCaptions.length; idx++) {
     const entry = matchedCaptions[idx];
     if (!entry) continue;
     const cap = entry.raw;
-    const capText = entry.cleanedText;
 
     // Column-bounded horizontal extent: [caption.x0 - 40, caption.x1 + 40],
     // clipped at midpoint against horizontally adjacent captions in the same Y neighborhood.
@@ -367,63 +469,104 @@ export function inferPageFigures(
       }
     }
 
-    // Vertical window bounds (<= 260pt above/below, stopping at next caption or heading)
-    let minY = cap.bbox.y0 - 260;
-    let maxY = cap.bbox.y1 + 260;
-
+    // Hard vertical stops: a graphic may not cross the next caption or heading in this column.
+    let hardMinY = -Infinity;
+    let hardMaxY = Infinity;
     for (let j = 0; j < matchedCaptions.length; j++) {
       if (j === idx) continue;
       const other = matchedCaptions[j]?.raw;
       if (!other) continue;
       if (overlap1D(colX0, colX1, other.bbox.x0, other.bbox.x1) <= 0) continue;
       if (other.bbox.y1 <= cap.bbox.y0) {
-        minY = Math.max(minY, other.bbox.y1);
+        hardMinY = Math.max(hardMinY, other.bbox.y1);
       } else if (other.bbox.y0 >= cap.bbox.y1) {
-        maxY = Math.min(maxY, other.bbox.y0);
+        hardMaxY = Math.min(hardMaxY, other.bbox.y0);
       }
     }
-
     for (const hBox of headingBoxes) {
       if (overlap1D(colX0, colX1, hBox.x0, hBox.x1) <= 0) continue;
       if (hBox.y1 <= cap.bbox.y0) {
-        minY = Math.max(minY, hBox.y1);
+        hardMinY = Math.max(hardMinY, hBox.y1);
       } else if (hBox.y0 >= cap.bbox.y1) {
-        maxY = Math.min(maxY, hBox.y0);
+        hardMaxY = Math.min(hardMaxY, hBox.y0);
       }
     }
+    ctxs.push({ idx, cap, capText: entry.cleanedText, colX0, colX1, hardMinY, hardMaxY });
+  }
 
-    const colGraphics = allGraphics.filter((g) => belongsToColumn(g.bbox, colX0, colX1));
-    const colImages = allImages.filter((img) => belongsToColumn(img.bbox, colX0, colX1));
+  // ---- one-to-one caption <-> graphic assignment (closest pair first) ----
+  interface Choice {
+    readonly side: 'above' | 'below';
+    readonly gap: number;
+    readonly graphics: readonly NormalizedGraphic[];
+    readonly images: readonly PdfA11yImageInput[];
+  }
+  const WINDOW = 260;
+  const claimedGraphics = new Set<NormalizedGraphic>();
+  const claimedImages = new Set<PdfA11yImageInput>();
 
-    const aboveGraphics = colGraphics.filter((g) => g.bbox.y1 <= cap.bbox.y0 + 4 && g.bbox.y0 >= minY - 2);
-    const aboveImages = colImages.filter((img) => img.bbox.y1 <= cap.bbox.y0 + 4 && img.bbox.y0 >= minY - 2);
-    const belowGraphics = colGraphics.filter((g) => g.bbox.y0 >= cap.bbox.y1 - 4 && g.bbox.y1 <= maxY + 2);
-    const belowImages = colImages.filter((img) => img.bbox.y0 >= cap.bbox.y1 - 4 && img.bbox.y1 <= maxY + 2);
-
-    const aboveCount = aboveGraphics.length + aboveImages.length;
-    const belowCount = belowGraphics.length + belowImages.length;
-
-    let chosenSide: 'above' | 'below' = 'above';
-    if (aboveCount === 0 && belowCount > 0) {
-      chosenSide = 'below';
-    } else if (aboveCount > 0 && belowCount > 0) {
-      const aboveMaxY = Math.max(
-        ...aboveGraphics.map((g) => g.bbox.y1),
-        ...aboveImages.map((img) => img.bbox.y1),
+  /** Best side for one caption among the graphics/images no closer caption has claimed. */
+  const choose = (c: CaptionCtx): Choice | null => {
+    const { cap } = c;
+    const inCol = (b: PdfA11yBBox): boolean => belongsToColumn(b, c.colX0, c.colX1);
+    // A graphic belongs to a side when its edge nearest the caption lies within the window
+    // (a tall boxed listing is allowed to extend further away) and it does not cross a hard stop.
+    const above = <T extends { bbox: PdfA11yBBox }>(items: readonly T[]): T[] =>
+      items.filter(
+        (g) => inCol(g.bbox) && g.bbox.y1 <= cap.bbox.y0 + 4 && g.bbox.y1 >= cap.bbox.y0 - WINDOW && g.bbox.y0 >= c.hardMinY - 2,
       );
-      const belowMinY = Math.min(
-        ...belowGraphics.map((g) => g.bbox.y0),
-        ...belowImages.map((img) => img.bbox.y0),
+    const below = <T extends { bbox: PdfA11yBBox }>(items: readonly T[]): T[] =>
+      items.filter(
+        (g) => inCol(g.bbox) && g.bbox.y0 >= cap.bbox.y1 - 4 && g.bbox.y0 <= cap.bbox.y1 + WINDOW && g.bbox.y1 <= c.hardMaxY + 2,
       );
-      const aboveGap = Math.max(0, cap.bbox.y0 - aboveMaxY);
-      const belowGap = Math.max(0, belowMinY - cap.bbox.y1);
-      if (belowGap + 8 < aboveGap) {
-        chosenSide = 'below';
-      }
+    const freeG = allGraphics.filter((g) => !claimedGraphics.has(g));
+    const freeI = allImages.filter((i) => !claimedImages.has(i));
+    const aG = above(freeG);
+    const aI = above(freeI);
+    const bG = below(freeG);
+    const bI = below(freeI);
+    const aboveCount = aG.length + aI.length;
+    const belowCount = bG.length + bI.length;
+    if (aboveCount === 0 && belowCount === 0) return null;
+    const aboveGap =
+      aboveCount === 0
+        ? Infinity
+        : Math.max(0, cap.bbox.y0 - Math.max(...aG.map((g) => g.bbox.y1), ...aI.map((i) => i.bbox.y1)));
+    const belowGap =
+      belowCount === 0
+        ? Infinity
+        : Math.max(0, Math.min(...bG.map((g) => g.bbox.y0), ...bI.map((i) => i.bbox.y0)) - cap.bbox.y1);
+    // Prefer the graphic above (figure captions usually sit below) unless the one below is clearly closer.
+    const side: 'above' | 'below' = belowCount > 0 && (aboveCount === 0 || belowGap + 8 < aboveGap) ? 'below' : 'above';
+    return side === 'above'
+      ? { side, gap: aboveGap, graphics: aG, images: aI }
+      : { side, gap: belowGap, graphics: bG, images: bI };
+  };
+
+  const assigned = new Map<number, Choice>();
+  const pending = new Set(ctxs.map((c) => c.idx));
+  while (pending.size > 0) {
+    let best: { c: CaptionCtx; choice: Choice } | null = null;
+    for (const c of ctxs) {
+      if (!pending.has(c.idx)) continue;
+      const choice = choose(c);
+      if (choice === null) continue;
+      if (best === null || choice.gap < best.choice.gap) best = { c, choice };
     }
+    if (best === null) break;
+    assigned.set(best.c.idx, best.choice);
+    pending.delete(best.c.idx);
+    for (const g of best.choice.graphics) claimedGraphics.add(g);
+    for (const i of best.choice.images) claimedImages.add(i);
+  }
 
-    const clusterGraphics = chosenSide === 'above' ? aboveGraphics : belowGraphics;
-    const clusterImages: readonly PdfA11yImageInput[] = chosenSide === 'above' ? aboveImages : belowImages;
+  const results: FigureBlockNode[] = [];
+
+  for (const c of ctxs) {
+    const { idx, cap, capText } = c;
+    const choice = assigned.get(idx);
+    const clusterGraphics: readonly NormalizedGraphic[] = choice?.graphics ?? [];
+    const clusterImages: readonly PdfA11yImageInput[] = choice?.images ?? [];
 
     const clusterBoxes: PdfA11yBBox[] = [
       cap.bbox,
@@ -452,8 +595,21 @@ export function inferPageFigures(
     let rule = 'caption-figure';
     let confidence = 0.8;
     const extraSpanIds: string[] = [];
+    let textLines: string[] | undefined;
+    let nodes: string[] | undefined;
 
-    if (hasOrthogonalAxes && bars.length >= 2) {
+    const listing =
+      clusterImages.length === 0 && !(hasOrthogonalAxes && bars.length >= 2)
+        ? extractBoxedListing(clusterGraphics, clusterSpans)
+        : null;
+
+    if (listing !== null) {
+      textLines = listing.lines;
+      alt = `Inferred listing (${listing.lines.filter((l) => l.trim() !== '').length} lines) — ${capText}`;
+      rule = 'caption-listing';
+      confidence = 0.86;
+      extraSpanIds.push(...listing.spanIds);
+    } else if (hasOrthogonalAxes && bars.length >= 2) {
       figureKind = 'chart';
       alt = `Inferred bar chart (${bars.length} bars) — ${capText}`;
       rule = 'caption-bar-chart';
@@ -468,6 +624,7 @@ export function inferPageFigures(
         rule = 'caption-diagram';
         confidence = 0.84;
         extraSpanIds.push(...nodeSpanIds);
+        nodes = nodeLabels;
       } else if (hasOrthogonalAxes && hasCurves) {
         figureKind = 'chart';
         alt = `Inferred chart — ${capText}`;
@@ -485,7 +642,7 @@ export function inferPageFigures(
 
     const spanIds = Array.from(new Set([...cap.spanIds, ...extraSpanIds]));
     const hadImageAlt = clusterImages.some((img) => img.alt !== undefined && cleanLabel(img.alt) !== null);
-    const altMissing = !hadImageAlt && figureKind === 'figure';
+    const altMissing = !hadImageAlt && figureKind === 'figure' && textLines === undefined;
 
     results.push({
       kind: 'figure',
@@ -493,6 +650,8 @@ export function inferPageFigures(
       figureKind,
       alt,
       caption: capText,
+      ...(textLines !== undefined ? { textLines } : {}),
+      ...(nodes !== undefined ? { nodes } : {}),
       ...(altMissing ? { altMissing: true } : {}),
       provenance: {
         source: 'inferred',
@@ -520,6 +679,18 @@ export function inferStandaloneImageFigures(
     const w = Math.abs(img.bbox.x1 - img.bbox.x0);
     const h = Math.abs(img.bbox.y1 - img.bbox.y0);
     if (w < 28 || h < 28) continue;
+    // Stacked copies of one picture (blend-mode layers, shadow/mask pairs) are one figure, not N identical ones.
+    if (
+      results.some(
+        (r) =>
+          Math.abs(r.provenance.bbox.x0 - img.bbox.x0) <= 1.5 &&
+          Math.abs(r.provenance.bbox.y0 - img.bbox.y0) <= 1.5 &&
+          Math.abs(r.provenance.bbox.x1 - img.bbox.x1) <= 1.5 &&
+          Math.abs(r.provenance.bbox.y1 - img.bbox.y1) <= 1.5,
+      )
+    ) {
+      continue;
+    }
     const cleaned = img.alt !== undefined ? cleanLabel(img.alt) : null;
     const altMissing = cleaned === null;
     const alt = cleaned ?? 'Figure without alternative text';

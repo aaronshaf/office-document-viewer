@@ -361,6 +361,15 @@ export const PDF_RULES = `
   line-height: 1.45;
 }
 
+.odv-pdf-reflow-figure .odv-pdf-reflow-listing {
+  margin: 0 0 0.5rem;
+}
+
+.odv-pdf-reflow-figure-nodes {
+  margin: 0.4rem 0 0;
+  padding-inline-start: 1.25rem;
+}
+
 /* Inferred code block (Reader mode): monospace, whitespace preserved, wraps instead of overflowing. */
 .odv-code-block {
   margin: 1rem 0;

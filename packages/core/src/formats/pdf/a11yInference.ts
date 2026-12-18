@@ -434,6 +434,8 @@ function figureFromBlock(block: Extract<PdfA11yBlockNode, { readonly kind: 'figu
     },
     ...(block.caption !== undefined ? { caption: block.caption } : {}),
     summary: block.alt,
+    ...(block.textLines !== undefined ? { textLines: block.textLines } : {}),
+    ...(block.nodes !== undefined ? { nodes: block.nodes } : {}),
   };
 }
 
