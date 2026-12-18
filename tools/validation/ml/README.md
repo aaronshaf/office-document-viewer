@@ -568,6 +568,64 @@ The spot-check shows batch-3 heading labels are noisier (67% PDF-side vs 81% for
 the benefit. The model is not promoted: `runtimeActive` stays false and `model-status.json` is unchanged. Every run is on `~/odv-ml-work/leaderboard.jsonl`
 (`corpus-v4`, seeds 42/1/2; `corpus-v3`, `corpus-v2` rows are back-filled).
 
+## splitVersion 5: PMC batch 4 appended (TEST 265 -> 374 docs)
+
+`splits/splits-v5.json` is `splits-v4.json` plus the 597 PMC documents (`make_split.py --pmc ... --check-against splits/splits-v4.json`: all 1,660 re-read old docs kept their split, the 500
+`synth2` docs are carried over, 597 new docs hash in with source `pmc`, same sha256 rule as `latex`: 363 train / 125 val / 109 test). **The v4 TEST is unchanged** (265 docs; `test_make_split.py`
+re-derives every v3 / v4 / v5 entry from the hash rule and asserts v5 only adds `pmc/*` docs). v5 TEST = 374 docs, 461,590 lines. Real TRAIN 1,015 docs (1.29M lines). Batch-4 features are a NEW dump
+(`~/odv-ml-work/pmc-b4/pmc-b4.jsonl`, 469,611 lines; `combined5.jsonl` = v4 union + PMC, never merged into older files). Source mix, licences, journal / publisher / year / language spread, the heading-numbering
+table, heading spot-check and the label-noise clusters are in `latex-corpus/README.md` ("Batch 4"). The canonical parquet of the PMC rows is `~/odv-ml-work/datasets/v5-pmc-2026-12-18/` (same format as
+`v4-audit-2026-12-18`: 121 float32 feature columns = v4's 71 + the newer ctx / dh / lex columns; PMC labels come from the already-audited labeler, so `label_v3 == label_audit`).
+
+**Labeler caveat (confound).** PMC labels come from the current labeler (audit matcher fixes F1-F5, 7.1% unmatched); the arXiv rows in the training file are the frozen v3 labels (26-28% unmatched in batches 2/3), because
+the leaderboard and splitVersion comparability rest on them. A model trained on both therefore also learns "PMC conventions" (few `other`, many `list_item` bibliographies) that differ from the arXiv ones.
+
+**Memory.** The 2.19M-row real-only file does not fit a 6 GB cap with the float64 loader (OOM-killed in the loader with float64, and again in the OOF hybrid tuning with float32). `dataset.load_jsonl` now fills ONE preallocated matrix (no `np.vstack` copy) and honours
+`ODV_FEATURE_DTYPE=float32` (training peak 5.9 GB RSS inside the 6 GB cap); `train.py` got `--parity-test-sample N` and `--no-suspects` (the pure-Python exporter needs ~13 min per 460k rows and ~1 h for the suspect-label pass over all rows;
+the exporter itself is unchanged and its parity check still ran, on 30k TEST + 3k train + 3k val rows: PASS in all six runs, max abs diff <= 2.7e-9) and `lean_combined.py` (drops synthetic rows, `outline_*` features and the text; the recipe never uses them).
+`--hybrid-tune val` instead of the OOF tuning (also memory); the hybrid columns of these rows are therefore not comparable with the earlier leaderboard rows. Model columns are unaffected.
+Because float32 differs from the v4 float64 runs, "before" is re-trained on the same float32 pipeline (`B4f_s*`: TRAIN = roundtrip + arXiv only, i.e. exactly the v4 recipe); the original float64 `B4_s*` models score within noise of it
+(v4 TEST macro-F1 0.536 vs 0.542; orig-91 heading F1 0.613 vs 0.624; PMC TEST heading F1 0.672 vs 0.652; the only significant float64 -> float32 differences are on the PMC TEST: heading F1 -0.020, unnumbered-heading F1 -0.022; `pmc_eval_f32check`).
+
+Recipe B (real only, defaults of `train.py`, `--train-sources roundtrip,latex` before / `roundtrip,latex,pmc` after), **3 seeds each side** (42, 1, 2), mean +- sd over seeds, paired document bootstrap (1,000 resamples)
+of the seed-averaged difference, "sig" = 95% interval excludes 0 (`pmc_eval.py`; `before` scores the PMC TEST zero-shot). Heading F1 is level-agnostic (any `h1..h6` vs any); "numbered" / "unnumbered" restrict the
+heading F1 to PDF lines that do / do not start with a number (`startsWithNumbering`), for gold, prediction and the false positives alike. "excl. code": macro-F1 without the `code` class (1-2 documents; its F1 swings 0.0-0.9 with the seed).
+
+| TEST subset | metric | heuristic | before | after | after - before [95% CI] |
+|---|---|---|---|---|---|
+| original 91 docs | macro-F1 | 0.349 | 0.549 +- 0.004 | 0.531 +- 0.024 | -0.008 [-0.034, +0.027] ns |
+| original 91 docs | macro-F1 (excl. code) | 0.320 | 0.523 +- 0.004 | 0.535 +- 0.007 | +0.010 [-0.005, +0.024] ns |
+| original 91 docs | heading F1 | 0.668 | 0.624 +- 0.015 | 0.629 +- 0.016 | +0.004 [-0.020, +0.032] ns |
+| original 91 docs | heading F1, unnumbered lines | 0.526 | 0.481 +- 0.016 | 0.491 +- 0.015 | +0.009 [-0.021, +0.041] ns |
+| v4 TEST, 265 docs | macro-F1 | 0.287 | 0.542 +- 0.002 | 0.526 +- 0.013 | -0.011 [-0.031, +0.010] ns |
+| v4 TEST, 265 docs | macro-F1 (excl. code) | 0.263 | 0.533 +- 0.004 | 0.535 +- 0.004 | +0.002 [-0.008, +0.011] ns |
+| v4 TEST, 265 docs | heading F1 | 0.669 | 0.697 +- 0.007 | 0.687 +- 0.008 | -0.009 [-0.023, +0.004] ns |
+| v4 TEST, 265 docs | heading F1, numbered lines | 0.850 | 0.888 +- 0.006 | 0.886 +- 0.003 | -0.003 [-0.012, +0.006] ns |
+| v4 TEST, 265 docs | heading F1, unnumbered lines | 0.524 | 0.559 +- 0.010 | 0.548 +- 0.012 | -0.011 [-0.029, +0.007] ns |
+| **new PMC TEST, 109 docs** | macro-F1 | 0.311 | 0.374 +- 0.009 | 0.542 +- 0.014 | +0.175 [+0.135, +0.225] sig |
+| **new PMC TEST, 109 docs** | heading F1 | 0.633 | 0.652 +- 0.017 | 0.790 +- 0.008 | +0.138 [+0.093, +0.186] sig |
+| **new PMC TEST, 109 docs** | heading F1, numbered lines | 0.515 | 0.854 +- 0.010 | 0.916 +- 0.005 | +0.062 [+0.030, +0.097] sig |
+| **new PMC TEST, 109 docs** | heading F1, unnumbered lines | 0.657 | 0.602 +- 0.018 | 0.760 +- 0.009 | +0.157 [+0.102, +0.220] sig |
+| full v5 TEST, 374 docs | macro-F1 | 0.266 | 0.475 +- 0.001 | 0.495 +- 0.010 | +0.025 [+0.004, +0.047] sig |
+| full v5 TEST, 374 docs | macro-F1 (excl. code) | 0.247 | 0.469 +- 0.004 | 0.506 +- 0.005 | +0.038 [+0.027, +0.050] sig |
+| full v5 TEST, 374 docs | heading F1 | 0.660 | 0.685 +- 0.008 | 0.715 +- 0.008 | +0.030 [+0.013, +0.049] sig |
+| full v5 TEST, 374 docs | heading F1, numbered lines | 0.812 | 0.884 +- 0.006 | 0.890 +- 0.004 | +0.006 [-0.003, +0.016] ns |
+| full v5 TEST, 374 docs | heading F1, unnumbered lines | 0.569 | 0.573 +- 0.009 | 0.619 +- 0.012 | +0.046 [+0.022, +0.073] sig |
+
+(Full per-class tables: `~/odv-ml-work/pmc-b4/pmc_eval.md`; the heuristic column of the numbered / unnumbered rows is the shipped heuristic on the same lines.) On the PMC TEST, `after` per class (before -> after): `h2` 0.533 -> 0.731,
+`h3` 0.420 -> 0.762, `list_item` 0.620 -> 0.873, `caption` 0.275 -> 0.574, `footnote` 0.066 -> 0.334, `table_cell` 0.362 -> 0.488, `other` 0.163 -> 0.359 (all sig; `h4` / `h5` ns, 142 / 9 lines).
+On the old distributions the only significant per-class moves are `body` -0.012 (orig-91) / -0.009 (v4), `list_item` -0.023 and `h5` -0.021 (v4), `other` +0.058 / +0.016 and `h4` +0.109 (orig-91).
+
+Reading: **the new corpus helps on the new corpus, and it does not help on the old one.** (1) On the PMC TEST the arXiv-trained model is barely better than the shipped heuristic (macro-F1 0.374 vs 0.311; unnumbered-heading F1 0.602, *below* the heuristic's
+0.657): a model trained on arXiv layouts does not transfer to publisher templates. Adding PMC TRAIN lifts it to 0.542 macro / 0.790 heading F1 (+0.175 / +0.138, sig), and the unnumbered-heading F1 from 0.602 to 0.760.
+(2) On the 91 original and the 265 v4 TEST documents nothing is distinguishable from zero: macro-F1 -0.008 / -0.011 (ns, driven by `code`: excl. `code` the point estimates are +0.010 / +0.002), heading F1 +0.004 / -0.009 (ns),
+unnumbered-heading F1 +0.009 / -0.011 (ns). The model is not worse on arXiv, but it is not better either, as after batches 2 and 3. (3) The full v5 TEST gain (+0.025 macro, +0.030 heading) is the PMC part of it:
+109 of 374 TEST docs are PMC, so it is mostly the in-distribution adaptation again, and the "unnumbered" gain (+0.046) is likewise carried by PMC (79% of PMC gold heading lines are unnumbered, vs 54% in the v4 TEST).
+(4) Numbered headings were never the problem (F1 0.85-0.92 everywhere, before and after); the model's weakness is unnumbered headings (0.48-0.60 before), and PMC is where unnumbered headings are the majority.
+Caveats: the "before" model never saw a publisher template, so the PMC gain is partly the unavoidable domain gap; the labeler difference described above is a second confound; only 3 seeds; `h4`-`h6`, `formula` and `code` are too rare / too
+document-specific to read anything into. The model is not promoted: `runtimeActive` stays false, `model-status.json` unchanged. All six runs are on `~/odv-ml-work/leaderboard.jsonl` (`corpus-v5`: `B5_s*` after, `B4f_s*` before).
+`~/odv-ml-work/current.env` was NOT switched to `combined5` (the nightly queue jobs train with `--train-sources roundtrip,latex` and would silently drop `pmc`, and this branch is not merged yet).
+
 ## Job queue, backlog and leaderboard
 
 `ml/queue/` is a memory-aware job queue with systemd scopes, a backlog fed by an idle hook, and `leaderboard.py`; see `ml/queue/README.md`

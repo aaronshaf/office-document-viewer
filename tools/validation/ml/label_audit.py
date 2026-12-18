@@ -51,6 +51,15 @@ def load_doc_meta(gt_dir: Path) -> dict[str, dict]:
     return meta
 
 
+def load_pmc_meta(manifest: Path) -> dict[str, dict]:
+    """PMC batch 4: doc type = publisher (the template family) + two-column flag; keys are `pmc/<id>` like the dump docs."""
+    out: dict[str, dict] = {}
+    for p in json.loads(manifest.read_text())["papers"]:
+        pub = (p.get("publisher") or "?")[:28]
+        out["pmc/" + p["id"]] = {"kind": f"{pub}{'/2col' if p.get('twocolumn') else '/1col'}"}
+    return out
+
+
 def pattern(text: str, size_ratio: float, bold: float) -> str:
     s = text.strip()
     compact = re.sub(r"[\W_]+", "", s)
@@ -85,6 +94,7 @@ def main() -> None:
     ap.add_argument("--cache", type=Path, required=True)
     ap.add_argument("--oof", type=Path, required=True)
     ap.add_argument("--gt-dir", type=Path, required=True)
+    ap.add_argument("--pmc-manifest", type=Path, help="manifest-pmc.json: cluster `pmc` rows by publisher / column layout")
     ap.add_argument("--labels", choices=("v3", "audit"), default="v3", help="which label set the OOF run was trained / is audited against")
     ap.add_argument("--min-conf", type=float, default=0.8)
     ap.add_argument("--top", type=int, default=50)
@@ -107,10 +117,13 @@ def main() -> None:
     y, text, doc, src, m, page = (d[k][idx] for k in (ycol, "text", "doc", "source", mcol, "page"))
     pred = proba.argmax(1)
     conf = proba.max(1)
-    meta = load_doc_meta(a.gt_dir)
+    meta = load_doc_meta(a.gt_dir) if a.gt_dir.is_dir() else {}
+    pmc_meta = load_pmc_meta(a.pmc_manifest) if a.pmc_manifest else {}
     pages_rt = d["x"][idx, names.index("doc_pageCount")]
 
     def dtype_of(i: int) -> str:
+        if src[i] == "pmc":
+            return "pmc/" + pmc_meta.get(doc[i], {"kind": "unknown"})["kind"]
         if src[i] == "latex":
             mm = meta.get(doc[i])
             if mm is None:

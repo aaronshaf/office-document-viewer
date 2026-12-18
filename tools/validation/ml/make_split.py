@@ -4,6 +4,7 @@ Inputs (each a `--dump-features` JSONL; its own `split` field is ignored and ove
   --roundtrip  round-trip set (DOCX/ODT -> LibreOffice PDF, GT from the source)
   --synth      synthetic generator corpus (always TRAIN; never evaluated on)
   --latex      arXiv LaTeX corpus; several dump files may be given (batch 1, batch 2, ...)
+  --pmc        PMC Open Access corpus (batch 4; publisher PDF + JATS labels), `source` = pmc, same hash rule as latex
   --tagged     optional extra real PDFs with tagged-PDF GT (always TEST; skipped when absent)
 
 Split rule (append-only, deterministic): the group key of a document is hashed with sha256 and mapped to
@@ -24,7 +25,7 @@ import re
 from collections import Counter
 from pathlib import Path
 
-SPLIT_VERSION = 4  # 2 = original corpus (latex batch 1); 3 = + latex batch 2; 4 = + latex batch 3. Same hash rule: no old doc moved.
+SPLIT_VERSION = 5  # 2 = original corpus (latex batch 1); 3 = + latex batch 2; 4 = + latex batch 3; 5 = + PMC batch 4. Same hash rule: no old doc moved.
 TRAIN_FRAC = 0.6
 VAL_FRAC = 0.2  # test gets the remaining 0.2
 
@@ -67,6 +68,7 @@ def main() -> None:
         "always TRAIN, and appended to the manifest without touching any existing assignment",
     )
     p.add_argument("--latex", type=Path, nargs="+", required=True)
+    p.add_argument("--pmc", type=Path, nargs="*", default=[], help="PMC batch-4 dump files (source `pmc`)")
     p.add_argument("--tagged", type=Path)
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--manifest", type=Path)
@@ -77,7 +79,7 @@ def main() -> None:
     )
     a = p.parse_args()
 
-    sources = [("roundtrip", a.roundtrip), ("synth", a.synth)] + [("latex", f) for f in a.latex]
+    sources = [("roundtrip", a.roundtrip), ("synth", a.synth)] + [("latex", f) for f in a.latex] + [("pmc", f) for f in a.pmc]
     for spec in a.synth_extra:
         name, _, path = spec.partition("=")
         if not name.startswith("synth") or name == "synth" or not path:

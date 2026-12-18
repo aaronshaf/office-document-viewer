@@ -427,8 +427,10 @@ def check_parity_all_splits(
     splits: dict[str, list[dict[str, Any]]],
     xs: dict[str, np.ndarray],
     seed: int,
+    test_sample: int | None = None,
 ) -> dict[str, Any]:
-    """Full test split plus a seeded sample of train/val rows (the exporter must be exact everywhere)."""
+    """Full test split (or a seeded sample of `test_sample` rows: the pure-Python scorer needs ~13 min for a 460k-row TEST) plus a
+    seeded sample of train/val rows (the exporter must be exact everywhere)."""
     rng = np.random.default_rng(seed)
     picked_rows: list[dict[str, Any]] = []
     picked_x: list[np.ndarray] = []
@@ -436,8 +438,10 @@ def check_parity_all_splits(
         rows = splits[name]
         if not rows:
             continue
-        if name == "test":
+        if name == "test" and (test_sample is None or test_sample >= len(rows)):
             idx = np.arange(len(rows))
+        elif name == "test":
+            idx = np.sort(rng.choice(len(rows), size=test_sample, replace=False))
         else:
             k = min(PARITY_EXTRA_SAMPLE, len(rows))
             idx = np.sort(rng.choice(len(rows), size=k, replace=False))
@@ -585,6 +589,14 @@ def parse_args() -> argparse.Namespace:
         ),
     )
     p.add_argument("--oof-folds", type=int, default=5)
+    p.add_argument("--no-suspects", action="store_true", help="skip the suspect-label report (full-corpus pure-Python scoring)")
+    p.add_argument(
+        "--parity-test-sample",
+        type=int,
+        default=None,
+        help="check exporter parity on a seeded sample of this many TEST rows instead of all of them (default: all; the exporter "
+        "itself is unchanged, this only shortens the check for very large TEST splits)",
+    )
     p.add_argument(
         "--train-sources",
         default="",
@@ -796,7 +808,7 @@ def main() -> None:
     if written > args.max_export_bytes:
         print(f"WARNING: export exceeds {args.max_export_bytes} bytes", file=sys.stderr)
 
-    parity = check_parity_all_splits(booster, exported, splits, xs, args.seed)
+    parity = check_parity_all_splits(booster, exported, splits, xs, args.seed, args.parity_test_sample)
     status = "PASS" if parity["ok"] else "FAIL"
     print(
         f"parity vs LightGBM predict_proba ({parity['nRows']} rows, {parity['numIteration']} iterations): {status}"
@@ -805,10 +817,14 @@ def main() -> None:
     if not parity["ok"]:
         print("parity check failed: exported JSON does not reproduce LightGBM; not emitting fixtures", file=sys.stderr)
 
-    all_proba = predict_proba_rows(exported, rows)
     suspect_path = args.work_dir / "suspect-labels.jsonl"
-    n_suspects = write_suspects(rows, all_proba, suspect_path)
-    print(f"suspect labels (pred≠label, p>0.9): {n_suspects} -> {suspect_path}")
+    if args.no_suspects:  # scoring every row with the pure-Python exporter takes about an hour for 2.2M rows
+        n_suspects = 0
+        print("suspect labels: skipped (--no-suspects)")
+    else:
+        all_proba = predict_proba_rows(exported, rows)
+        n_suspects = write_suspects(rows, all_proba, suspect_path)
+        print(f"suspect labels (pred≠label, p>0.9): {n_suspects} -> {suspect_path}")
 
     split_docs = {s: len({r["doc"] for r in splits[s]}) for s in ("train", "val", "test")}
 
