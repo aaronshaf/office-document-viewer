@@ -167,6 +167,50 @@ class FallbackTitleTests(unittest.TestCase):
         self.assertFalse(apply_fallback_title(parsed, "Another Title"))  # already has one
 
 
+class AuditFixTests(unittest.TestCase):
+    """ML-N label audit: systematic parser label errors."""
+
+    def _parse_src(self, src):
+        with tempfile.TemporaryDirectory() as td:
+            (Path(td) / "main.tex").write_text(src, encoding="utf-8")
+            return parse_tex_source(Path(td))
+
+    def test_color_switch_names_do_not_leak_into_text(self):
+        self.assertEqual(latex_to_text(r"{\color{black} Demand} Models"), "Demand Models")
+        self.assertEqual(latex_to_text(r"a \color[rgb]{0.1,0.2,0.3}b \textcolor{red}{c}"), "a b c")
+        self.assertEqual(latex_to_text(r"\definecolor{x}{rgb}{1,0,0}visible"), "visible")
+
+    def test_color_in_heading_keeps_heading_text_clean(self):
+        p = self._parse_src(
+            "\\documentclass{article}\\title{T}\\begin{document}\\section{{\\color{black}Newsvendor} Models}\n"
+            "Some long enough paragraph of text here.\\end{document}"
+        )
+        self.assertEqual([b.text for b in p.blocks if b.kind == "heading"], ["newsvendor models"])
+
+    def test_chapters_sit_above_sections(self):
+        src = (
+            "\\documentclass{book}\\title{T}\\begin{document}\\chapter{One}\n"
+            "Some long enough paragraph of text here.\n\\section{Sec}\n\\subsection{Sub}\n"
+            "Another long enough paragraph of text.\\end{document}"
+        )
+        heads = [(b.source_cmd, b.heading_level, b.role) for b in self._parse_src(src).blocks if b.kind == "heading"]
+        self.assertEqual(heads, [("chapter", 1, "h2"), ("section", 2, "h3"), ("subsection", 3, "h4")])
+
+    def test_parts_shift_everything_and_plain_articles_are_untouched(self):
+        src = (
+            "\\documentclass{book}\\title{T}\\begin{document}\\part{P}\\chapter{One}\n"
+            "Some long enough paragraph of text here.\n\\section{Sec}\\end{document}"
+        )
+        heads = [(b.source_cmd, b.heading_level) for b in self._parse_src(src).blocks if b.kind == "heading"]
+        self.assertEqual(heads, [("part", 1), ("chapter", 2), ("section", 3)])
+        art = (
+            "\\documentclass{article}\\title{T}\\begin{document}\\section{A}\n"
+            "Some long enough paragraph of text here.\n\\subsection{B}\\end{document}"
+        )
+        heads = [(b.source_cmd, b.heading_level, b.role) for b in self._parse_src(art).blocks if b.kind == "heading"]
+        self.assertEqual(heads, [("section", 1, "h2"), ("subsection", 2, "h3")])
+
+
 class AlignFixTests(unittest.TestCase):
     def test_strip_cites_and_refs(self):
         from latex_corpus.align import strip_cites, strip_refs

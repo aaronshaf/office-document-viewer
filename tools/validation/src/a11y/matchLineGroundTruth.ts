@@ -29,6 +29,10 @@ export type LineMatchReason =
   | 'exact'
   | 'contained'
   | 'tokens'
+  /** ML-N audit inferences (external arXiv labeler only): class-generated heading, reference-list entry, bullet glyph. */
+  | 'generated-heading'
+  | 'bibliography'
+  | 'bullet'
   | 'unmatched';
 
 export interface LineLabelResult {
