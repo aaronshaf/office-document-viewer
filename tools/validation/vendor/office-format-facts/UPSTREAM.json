@@ -1,7 +1,7 @@
 {
   "repository": "https://github.com/aaronshaf/office-format-facts",
   "license": "Apache-2.0",
-  "commit": "883d9f425e851c7474378e7c5de1f249e6f0becc",
+  "commit": "1a83a78ae1caa492c082e2baa78441e13ba4716b",
   "excludedSuites": [
     "formula-semantics.json",
     "spreadsheet-cells.json",
@@ -128,6 +128,8 @@
     "sml-xlsx-slicer-cache-table-column.json",
     "sml-xlsx-slicer-cache-table.json",
     "sml-xlsx-slicer-cross-filtering.json",
+    "sml-xlsx-slicer-items-non-olap.json",
+    "sml-xlsx-slicer-items-olap.json",
     "sml-xlsx-slicer-source-data.json",
     "sml-xlsx-slicer-structure-examples.json",
     "sml-xlsx-slicer-styles.json",
