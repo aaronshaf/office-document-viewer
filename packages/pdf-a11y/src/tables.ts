@@ -2244,6 +2244,29 @@ function detectValleyGridTables(
   return tables;
 }
 
+/** Number of anchor clusters when anchors closer than `mergeWithin` pt (paragraph indents) are merged. */
+function countDistinctColumnAnchors(anchors: readonly number[], mergeWithin: number): number {
+  return midpointsOfDistinctColumns(anchors, mergeWithin).length + 1;
+}
+
+/** Midpoints between consecutive merged anchor clusters (the gutters between real columns). */
+function midpointsOfDistinctColumns(anchors: readonly number[], mergeWithin: number): number[] {
+  const sorted = [...anchors].sort((a, b) => a - b);
+  const clusters: number[][] = [];
+  for (const a of sorted) {
+    const last = clusters[clusters.length - 1];
+    if (last !== undefined && a - (last[last.length - 1] as number) < mergeWithin) last.push(a);
+    else clusters.push([a]);
+  }
+  const mids: number[] = [];
+  for (let i = 0; i + 1 < clusters.length; i++) {
+    const left = clusters[i] as number[];
+    const right = clusters[i + 1] as number[];
+    mids.push(((left[left.length - 1] as number) + (right[0] as number)) / 2);
+  }
+  return mids;
+}
+
 function detectAlignedColumnTables(
   page: PdfA11yPageInput,
   bodySizePt: number,
@@ -2425,15 +2448,26 @@ function detectAlignedColumnTables(
           }
           const avgCharsPerCell = nonEmptyCells > 0 ? totalChars / nonEmptyCells : 0;
           let isTwoColProse = false;
+          // Paragraph first-line indents add extra anchors inside each prose column
+          // (e.g. x = 54 / 66 and 317 / 329 on a two-column paper); count distinct
+          // columns, not distinct indents.
+          const effectiveColCount = countDistinctColumnAnchors(
+            anchors,
+            Math.max(20, 2.2 * Math.max(bodySizePt, ...lineRun.map((l) => l.fontSizePt))),
+          );
           // 1. Long cells in a 2-column table are prose regardless of row count (3, 4, 5+ rows).
           const proseCharLimit = cjkHeavy ? 42 : 26;
-          if (colCount === 2 && avgCharsPerCell > proseCharLimit) isTwoColProse = true;
+          if (effectiveColCount === 2 && avgCharsPerCell > proseCharLimit) isTwoColProse = true;
           // 2. A column gap near the page centre across most of the page width is a 2-column
           //    PAGE layout (also catches reference lists whose text splits into 3 "columns").
           if (
             !isTwoColProse &&
-            colCount === 2 &&
-            looksLikeFullHeightTwoColumnProse(lineRun, page, gutterBounds)
+            effectiveColCount === 2 &&
+            looksLikeFullHeightTwoColumnProse(
+              lineRun,
+              page,
+              effectiveColCount === colCount ? gutterBounds : [tableLeft, ...midpointsOfDistinctColumns(anchors, Math.max(20, 2.2 * Math.max(bodySizePt, ...lineRun.map((l) => l.fontSizePt)))), tableRight],
+            )
           ) {
             isTwoColProse = true;
           }

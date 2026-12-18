@@ -117,6 +117,7 @@ import {
 import { detectTablesOnPage, stitchCrossPageTables } from './tables.js';
 import { labelPageWidgets } from './widgets.js';
 import type {
+  PdfA11yBBox,
   PdfA11yBlockNode,
   PdfA11yDocument,
   PdfA11yDocumentInput,
@@ -233,15 +234,44 @@ function interleavePageBlocks(
     return !figureSpanSets.some((fig) => isSubsetOf(ids, fig));
   });
 
-  type Tagged = { readonly y: number; readonly block: PdfA11yBlockNode };
-  const tagged: Tagged[] = [];
-  const y0 = (b: PdfA11yBlockNode): number => b.provenance.bbox.y0;
-  for (const b of filtered) tagged.push({ y: y0(b), block: b });
-  for (const t of tables) tagged.push({ y: y0(t), block: t });
-  for (const f of figures) tagged.push({ y: y0(f), block: f });
-  for (const m of formulas) tagged.push({ y: y0(m), block: m });
-  tagged.sort((a, b) => a.y - b.y || 0);
-  return [...tagged.map((t) => t.block), ...footnotes];
+  // `filtered` is already in column-aware reading order (XY-cut: left column, then right column).
+  // A global y-sort would interleave the columns paragraph-by-paragraph on every multi-column page,
+  // so tables / figures / formulas are *inserted* into that sequence instead of re-sorting it.
+  const inserted: PdfA11yBlockNode[] = [...tables, ...figures, ...formulas].sort(
+    (a, b) => a.provenance.bbox.y0 - b.provenance.bbox.y0 || a.provenance.bbox.x0 - b.provenance.bbox.x0,
+  );
+  const out: PdfA11yBlockNode[] = [...filtered];
+  for (const x of inserted) out.splice(insertionIndex(out, x), 0, x);
+  return [...out, ...footnotes];
+}
+
+function horizontalOverlapFraction(a: PdfA11yBBox, b: PdfA11yBBox): number {
+  const overlap = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0);
+  const narrower = Math.min(a.x1 - a.x0, b.x1 - b.x0);
+  return narrower > 0 ? Math.max(0, overlap) / narrower : 0;
+}
+
+/**
+ * Where a non-text block (table / figure / formula) belongs in an already column-ordered sequence:
+ * right after the last block above it that shares its horizontal extent (same column or a full-width
+ * band), else just before the first block below it that does, else by plain y-order.
+ */
+function insertionIndex(sequence: readonly PdfA11yBlockNode[], x: PdfA11yBlockNode): number {
+  const xb = x.provenance.bbox;
+  let lastAbove = -1;
+  let firstBelow = -1;
+  for (let i = 0; i < sequence.length; i++) {
+    const b = (sequence[i] as PdfA11yBlockNode).provenance.bbox;
+    if (horizontalOverlapFraction(xb, b) < 0.3) continue;
+    if (b.y0 <= xb.y0) lastAbove = i;
+    else if (firstBelow < 0) firstBelow = i;
+  }
+  if (lastAbove >= 0) {
+    return lastAbove + 1;
+  }
+  if (firstBelow >= 0) return firstBelow;
+  const next = sequence.findIndex((b) => b.provenance.bbox.y0 > xb.y0);
+  return next < 0 ? sequence.length : next;
 }
 
 function countInferredArtifacts(partitions: readonly PagePartition[]): number {
