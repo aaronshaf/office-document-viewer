@@ -10,6 +10,7 @@ import {
   type SeqLoadState,
 } from '../../lib/lineRoleModelLoader';
 import { fmtScore } from './statusHelpers';
+import { ModelHistoryChart } from './ModelHistoryChart';
 import {
   LINE_ROLE_MODEL_REPO_URL,
   deltaToneClass,
@@ -19,8 +20,6 @@ import {
   releaseUrl,
   shortSha,
   hasHybridMetrics,
-  historyChartPath,
-  historyChartPoints,
   sortPerClassBySupport,
   type LineRoleModelStatus,
   type LineRoleSeqModelStatus,
@@ -113,14 +112,10 @@ export function LineRoleModelCard({ model, seq }: { readonly model: LineRoleMode
     };
   }, []);
   const history = model?.history ?? [];
-  const chartPoints = useMemo(() => historyChartPoints(history), [history]);
   if (!model) return null;
 
   const macro = model.metrics.macroF1;
   const hybrid = hasHybridMetrics(model);
-  const chartW = 280;
-  const chartH = 72;
-  const modelPath = historyChartPath(chartPoints, chartW, chartH, 8);
 
   const trainedLabel = (() => {
     try {
@@ -187,37 +182,7 @@ export function LineRoleModelCard({ model, seq }: { readonly model: LineRoleMode
         </p>
       )}
 
-      {chartPoints.length >= 2 && (
-        <figure className={styles.distCard} style={{ marginTop: '0.75rem' }}>
-          <figcaption className={styles.distHeader}>
-            <span className={styles.distTitle}>{t('status.lineRoleModel.historyTitle')}</span>
-          </figcaption>
-          <svg
-            width="100%"
-            viewBox={`0 0 ${chartW} ${chartH}`}
-            role="img"
-            aria-label={t('status.lineRoleModel.historyAria', {
-              n: chartPoints.length,
-              latest: fmtScore(chartPoints[chartPoints.length - 1]?.model ?? null),
-            })}
-          >
-            {[0.25, 0.5, 0.75].map((tick) => (
-              <line
-                key={tick}
-                x1={0}
-                x2={chartW}
-                y1={8 + (1 - tick) * (chartH - 16)}
-                y2={8 + (1 - tick) * (chartH - 16)}
-                stroke="var(--border-subtle)"
-                strokeWidth={0.5}
-              />
-            ))}
-            {modelPath && (
-              <path d={modelPath} fill="none" stroke="var(--accent)" strokeWidth={2} />
-            )}
-          </svg>
-        </figure>
-      )}
+      <ModelHistoryChart history={history} />
 
       <div className={styles.tableWrap} style={{ marginTop: '0.75rem' }}>
         <table className={styles.table}>
