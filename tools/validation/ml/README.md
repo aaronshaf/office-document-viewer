@@ -419,6 +419,114 @@ math) there. Suspected causes of the regression, not tested: heading-level conve
 (`\chapter` -> h2 with 440-page docs dominating TRAIN rows), math-heavy and single-column layouts that are rare in the
 original TEST, and 26% `other` label noise in batch 2. The model is not promoted: `runtimeActive` stays false.
 
+## Label audit (ML-N): systematic label errors in the arXiv corpus
+
+Question: are noisy / convention-dependent labels what caps the heading score (batch-2's +372 papers did not help)?
+Short answer: **label noise is real and large for the non-heading classes, but fixing the systematic part does not move
+heading detection on the frozen TEST** (details and significance below). Everything here is evaluation-side tooling +
+label-pipeline fixes; no model is promoted (`runtimeActive` stays false). Artefacts live in `~/odv-ml-work/audit/2026-12-18/`
+(append-only; old files untouched), the canonical dataset in `~/odv-ml-work/datasets/v4-audit-2026-12-18/` (float32
+parquet, `README.md`, `schema.json`; columns `label_v3` = frozen original, `label_audit` = audited).
+
+**Protocol.** (1) `audit_cache.py` + `audit_oof.py`: 5-fold grouped-by-document out-of-fold predictions of the current real-only
+recipe over real TRAIN+VAL documents only (577 docs, 752,888 lines; TEST rows are dropped before anything is fit; OOF accuracy
+0.660). (2) `label_audit.py`: confident (p > 0.8) disagreements (14,505 lines) clustered by (corpus, label->pred, matcher,
+doc type, line pattern); 712 clusters, the top 50 cover 75% (`reports/label-audit-2026-12-18.{md,json}`, each annotated with
+diagnosis / fix / status). (3) `audit_doctypes.py`: per document type (paper < 25 p, long paper 25-79 p, thesis/book) heading
+conventions and match coverage. (4) Fixes below, regenerated into a NEW dir (`reparse.py` -> `audit/2026-12-18/gt`,
+TS re-dump -> `dump-out-v2`, `audit_merge.py` -> `combined-audit.jsonl`). (5) `audit_train.py` / `audit_eval.py`: the real-only
+recipe (same `train.py` booster, weights, early stopping; 3 seeds 42/1/2) on v3 vs audited labels, scored on TEST against BOTH
+label sets with the paired document bootstrap of `bootstrap_ci.py` (1,000 resamples). The v3 baseline reproduces the
+splitVersion-3 table above exactly (169-doc TEST: macro 0.527, heading F1 0.666).
+
+**What the audit found (per document type).**
+
+| doc type | docs | mean pages | fallback title | chapter docs | chapter == section level (v3 -> now) | lowest heading level h1 / h2 / other | unmatched lines v3 -> now |
+|---|---|---|---|---|---|---|---|
+| paper (< 25 p) | 346 | 13.6 | 10 | 0 | 0 -> 0 | 2 / 338 / 6 | 24.3% -> 17.2% |
+| long paper (25-79 p) | 177 | 38.8 | 13 | 0 | 0 -> 0 | 1 / 172 / 4 | 25.3% -> 18.0% |
+| thesis / book | 28 | 120.5 | 12 | 22 | **21 -> 0** | 0 / 28 / 0 | 26.0% -> 18.5% |
+
+Heading levels are consistent within a document type except for **theses: in 21 of 22 chapter-using docs `\chapter` and
+`\section` were both "Heading 1"** (both h2), i.e. the chapter/section distinction the PDFs show (different sizes) was
+labelled as one level (3 of those 21 are TEST documents). 26% of batch-2 lines were unmatched because (a) 435/551 papers have
+`missing_input` notes (included files absent: their text is in the PDF but not in the GT), (b) the TeX flattener drops
+`\cite` / `\ref` / inline math, so a PDF line containing them is not a substring of the GT paragraph, (c) bibliographies of
+papers without a `.bbl`, (d) class-generated headings (References, Acknowledgments, Contents) and appendix numbering (`B.5`),
+(e) colour switches leaking into text.
+
+**Fixes (code + tests).** `latex-corpus`: **F6** `\color{..}` / `\pagecolor` / `\definecolor` no longer leak the colour name
+(`{\color{black}Demand}` -> `blackDemand`; colour-name leaks changed the GT text of 195/551 papers); **F4** `\part` parsed and heading levels nest
+(`part` > `chapter` > `section` ...; plain articles untouched; 31 papers' heading levels changed). `externalGtCorpus.ts`
+(`ExternalBlockLabeler`): **F2** a 1-2 character / bare-number line matches a table-cell or formula block only on that block's
+page; **F1** shingle (8-gram) fuzzy match after stripping citations / cross-references (same patterns as `align.py`), so lines
+whose citations, inline math or hyphenation the GT lacks still reach their paragraph / caption / list / footnote block;
+**F3** class-generated headings (`References`, `Acknowledgments and Disclosure of Funding`, `Contents`, ...) get the top
+sectioning level, unmatched lines after a bibliography heading are `list_item` until running text resumes, `[n]` markers
+prefer list-item blocks, TOC dot-leader lines stay body, chapter / part / appendix prefixes (`B.5`, `PART 1 -`) are stripped
+before heading matching; **F5** bullet-glyph lines -> `list_item`; the arXiv margin stamp -> `artifact`. New match reasons
+`generated-heading`, `bibliography`, `bullet` (the shingle match reports as `tokens`). Tests: `externalGtCorpus.test.ts`
+(+7), `tests/test_tex_parse.py` (+4), `test_audit_merge.py`. The `reparse.py` regeneration is byte-identical for the 335 papers
+no fix touches (pipeline determinism check).
+
+**Effect on labels.** 85,122 of 901,591 arXiv lines (9.4%; TRAIN 46.6k, VAL 19.7k, TEST 18.9k) change: `other`->`body`
+40.6k, `other`->`list_item` 19.2k, `body`->`caption` 9.6k, `other`->`caption` 2.4k, `other`->`code` 1.1k, `h2`->`h3` 1.0k
+(chapter docs), `formula`->`artifact` 0.9k. Unmatched share 25.0% -> 17.8%. Round-trip rows are unchanged (no `soffice` on
+pika: not re-dumpable). **Splits are unchanged** (`splits-v3.json`; same doc -> split, no new splitVersion) and **TEST-v3 is frozen**:
+the training file keeps v3 labels on TEST rows, the audited TEST labels are a separate file (`test-audited.jsonl`). Both sets are scored.
+
+**Results** (real-only recipe, 3 seeds, mean; paired document bootstrap of the seed-averaged difference, * = 95% interval
+excludes 0; before = trained on v3 labels, after = trained on audited labels):
+
+| TEST docs | TEST labels | macro-F1 | heading F1 (any level) | heading-level F1 (h1-h3) | h2 | h3 |
+|---|---|---|---|---|---|---|
+| all 169 | v3 (frozen) | 0.527 -> 0.515 (-0.014 [-0.036, +0.009]) | 0.666 -> 0.674 (+0.009 [-0.007, +0.025]) | 0.622 -> 0.609 (-0.012 [-0.058, +0.025]) | 0.671 -> 0.661 (ns) | 0.682 -> 0.643 (-0.036, ns) |
+| all 169 | audited | 0.481 -> 0.505 (**+0.024 [+0.007, +0.043]***) | 0.724 -> 0.741 (**+0.017 [+0.000, +0.032]***, borderline) | 0.604 -> 0.636 (**+0.031 [+0.006, +0.055]***) | 0.641 -> 0.686 (**+0.043***) | 0.671 -> 0.718 (**+0.045***) |
+| original 91 | v3 | 0.537 -> 0.528 (-0.016 [-0.070, +0.013]) | 0.627 -> 0.631 (+0.005 [-0.027, +0.033]) | 0.557 -> 0.553 (ns) | 0.691 -> 0.688 (ns) | 0.632 -> 0.641 (ns) |
+| original 91 | audited | 0.548 -> 0.562 (+0.012 [-0.015, +0.039]) | 0.709 -> 0.718 (+0.010 [-0.022, +0.037]) | 0.614 -> 0.615 (ns) | 0.730 -> 0.737 (ns) | 0.765 -> 0.777 (ns) |
+| 78 batch-2 | audited | 0.451 -> 0.476 (**+0.037 [+0.012, +0.086]***) | 0.733 -> 0.755 (**+0.021 [+0.006, +0.036]***) | 0.646 -> 0.704 (**+0.056 [+0.021, +0.100]***) | 0.596 -> 0.659 (**+0.062***) | 0.608 -> 0.679 (**+0.070***) |
+
+Per class on all 169 docs, audited labels (before -> after): body 0.821 -> 0.840*, list_item 0.611 -> 0.667*, caption 0.381 -> 0.494*,
+artifact 0.755 -> 0.761*, table_cell / formula / footnote unchanged (ns). On the frozen v3 labels `caption` (0.385 -> 0.317*) and
+`other` (0.474 -> 0.396*) are significantly *lower*: the v3-trained model had learned the v3 labeler's quirks (caption
+continuation lines = `body`, GT-less lines = `other`), the audited model deliberately does not. Full per-class tables with CIs:
+`reports/label-audit-eval-2026-12-18.json`.
+
+**Honest reading.** (1) Scores on audited TEST labels are *not* an apples-to-apples win: the audited model and the audited TEST
+labels come from the same (improved) labeler, so part of the gain is agreeing with the new labeler; the frozen-v3 column is the
+only comparison that cannot be flattered by the audit, and there **nothing is significant for macro-F1 / heading F1 /
+heading-level F1** (heading +0.009, ns). (2) What the audit does show with significance is that the non-heading classes were
+mislabeled in bulk (caption, list_item, body, `other` = "GT-less"), and that the heading *labels* of theses were wrong
+(chapter == section) and now nest. (3) **The hypothesised heading cap is not label noise of this kind**: on the original 91
+documents heading F1 stays 0.63 (v3 labels) / 0.72 (audited) with or without the audit (ns), and the batch-2 regression
+(original-91 `h2` 0.74 -> 0.69 when batch 2 was added) is not repaired (audited-label `h2` 0.730 -> 0.737, ns). (4) Post-hoc
+diagnostics on TEST (not a recipe choice, do not tune on them): training without the 28 thesis/book docs: original-91 heading
+F1 +0.017 (ns), batch-2 macro-F1 -0.015*; training on papers < 25 p only: original-91 heading F1 0.718 -> 0.763 (**+0.044***, equals the
+heuristic's 0.761) but batch-2 heading-level F1 -0.054* and macro-F1 -0.021* - i.e. a document-type-conditioned model
+(or per-type heads) is the lever for heading quality, not more mixed data. Dropping unmatched lines from TRAIN/VAL and scoring only
+matched TEST lines: macro-F1 +0.016* (audited labels), heading F1 +0.002 (ns). (5) OOF accuracy rose 0.660 -> 0.704, but the *count* of
+confident disagreements did not fall (14.5k -> 15.5k): labels moved (new `caption`/`list_item` boundaries), so cluster counts
+across label sets are indicative only (`linesAfterAudit` in the report).
+
+**Not fixed (identified).** Running headers `AUTHOR: TITLE` on every page labelled `body` (needs a margin-band + repetition rule
+*before* block matching; one more full re-dump); 17.8% still unmatched (63k running-text lines of papers whose `\input` files
+are missing, 25k math-heavy lines, 14k single characters, 9k numbered math lines); `\paragraph` run-in headings share the
+line with body text; round-trip (DOCX/ODT) cluster noise (RTL text, glued list numbers) needs `soffice`; abstract heading is
+not a heading in the GT (left as is: ambiguous).
+
+Reproduce (work dir `~/odv-ml-work/audit/2026-12-18`, <= 6 cores):
+
+```bash
+uv run python audit_cache.py --data combined3.jsonl --out real-v3.npz && uv run python audit_oof.py --cache real-v3.npz --out oof-v3.npz
+python -m latex_corpus.reparse --work-dir ~/odv-ml-work/latex --old-gt ~/odv-ml-work/latex/gt --out-gt $W/gt   # from tools/validation/latex-corpus
+bun tools/validation/src/a11y/runPdfA11yBench.ts --set=external --gt-dir=<dir with pdf/ + gt/> --dump-features=out.jsonl  # 2 shards, MemoryMax=4G each
+uv run python audit_merge.py --doc-prefix latex/ --base combined3.jsonl --new-dumps out*.jsonl --out combined-audit.jsonl --test-audited-out test-audited.jsonl
+uv run python audit_cache.py --data combined-audit.jsonl --out real-audit.npz
+uv run python audit_train.py --cache real-audit.npz --out runs --labels v3      # and --labels audit
+uv run python audit_eval.py --cache real-audit.npz --before runs/v3_s* --after runs/audit_s* --splits-v2 splits/splits-v2.json --out eval.json
+uv run --with pyarrow python export_dataset.py --combined combined-audit.jsonl --out ~/odv-ml-work/datasets/v4-audit-2026-12-18 --version v4-audit-2026-12-18
+```
+
 ## Input contract
 
 JSONL, one object per line:

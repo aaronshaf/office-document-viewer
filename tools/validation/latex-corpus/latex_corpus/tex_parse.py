@@ -196,7 +196,7 @@ DROP_ONE_RE = re.compile(
 DROP_TWO = {"setlength", "addtolength", "setcounter", "addtocounter"}
 SKIP_FIRST = {"textcolor", "href", "colorbox"}
 # Colour switches print nothing, but the generic "unknown command: keep its braces" rule used to leak the colour
-# name into the text (`{\\color{black} Demand}` -> `blackDemand`): the audit found it in 405 batch-1/2 papers.
+# name into the text (`{\\color{black} Demand}` -> `blackDemand`): the audit found colour-name leaks in the GT text of 195 of 551 batch-1/2 papers.
 DROP_COLOR_ARGS = {"color": 1, "pagecolor": 1, "definecolor": 3, "colorlet": 2}
 
 

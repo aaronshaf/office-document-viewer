@@ -42,7 +42,7 @@ def build(combined: Path, out: Path, version: str, splits: Path | None, chunk: i
             la = r.get("label_audit", r["label"]) if r.get("source") == "latex" else r["label"]
             mv3 = r.get("matched_v3", r.get("matched", 1)) if r.get("source") == "latex" else r.get("matched", 1)
             ma = r.get("matched_audit", r.get("matched", 1)) if r.get("source") == "latex" else r.get("matched", 1)
-            vals = [r["doc"], r["split"], r.get("source", "real"), r["page"], r["line"], r["text"], r["heuristic"], lv3, la, mv3, ma]
+            vals = [r["doc"], r["split"], r.get("source", "real"), r["page"], r["line"], r["text"].encode("utf-8", "replace").decode("utf-8"), r["heuristic"], lv3, la, mv3, ma]
             for k, v in zip(META, vals):
                 cols[k].append(v)
             f = r["features"]

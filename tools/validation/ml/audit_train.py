@@ -18,12 +18,21 @@ import train as T
 from classes import NUM_CLASS
 
 
-def run(cache: Path, out: Path, labels: str, seed: int, threads: int) -> dict:
+def run(cache: Path, out: Path, labels: str, seed: int, threads: int, drop_kinds: frozenset[str] = frozenset(),
+        gt_dir: Path | None = None, drop_unmatched: bool = False) -> dict:
     d = np.load(cache, allow_pickle=True)
     y_all = d["y" if labels == "v3" else "y_audit"].astype(np.int32)
     split = d["split"]
     x = d["x"]
     tr, va, te = (np.where(split == s)[0] for s in ("train", "val", "test"))
+    if drop_kinds:  # diagnostic: drop whole documents of these types (see label_audit.doc_kind) from TRAIN and VAL
+        from label_audit import load_doc_meta
+        meta = load_doc_meta(gt_dir)
+        gone = np.array([meta.get(str(x), {}).get("kind") in drop_kinds for x in d["doc"]])
+        tr, va = tr[~gone[tr]], va[~gone[va]]
+    if drop_unmatched:  # diagnostic: lines no GT block explains (`other` fallback) are unknown, not `other`
+        m = d["matched" if labels == "v3" else "matched_audit"]
+        tr, va = tr[m[tr] == 1], va[m[va] == 1]
     params = dict(T.DEFAULT_PARAMS)
     params.update(seed=seed, num_threads=threads)
     names = [str(n) for n in d["names"]]
@@ -47,6 +56,11 @@ if __name__ == "__main__":
     ap.add_argument("--labels", choices=("v3", "audit"), required=True)
     ap.add_argument("--seeds", default="42,1,2")
     ap.add_argument("--threads", type=int, default=6)
+    ap.add_argument("--drop-kinds", default="", help="diagnostic: comma list of doc kinds removed from TRAIN/VAL (e.g. thesis/book)")
+    ap.add_argument("--gt-dir", type=Path)
+    ap.add_argument("--tag", default="")
+    ap.add_argument("--drop-unmatched", action="store_true")
     a = ap.parse_args()
     for s in a.seeds.split(","):
-        print(run(a.cache, a.out / f"{a.labels}_s{s}", a.labels, int(s), a.threads), flush=True)
+        print(run(a.cache, a.out / f"{a.labels}{a.tag}_s{s}", a.labels, int(s), a.threads,
+                  frozenset(k for k in a.drop_kinds.split(",") if k), a.gt_dir, a.drop_unmatched), flush=True)

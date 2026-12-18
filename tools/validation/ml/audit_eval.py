@@ -32,6 +32,7 @@ def main() -> None:
     ap.add_argument("--after", type=Path, nargs="+", required=True)
     ap.add_argument("--splits-v2", type=Path)
     ap.add_argument("--boot", type=int, default=1000)
+    ap.add_argument("--matched-only", action="store_true", help="score only TEST lines that some GT block explains (matched == 1 under the respective label set)")
     ap.add_argument("--out", type=Path, required=True)
     a = ap.parse_args()
     d = np.load(a.cache, allow_pickle=True)
@@ -39,6 +40,7 @@ def main() -> None:
     docs_all = d["doc"][idx]
     heur = d["h"][idx]
     labels = {"v3": d["y"][idx], "audit": d["y_audit"][idx]}
+    matched = {"v3": d["matched"][idx], "audit": d["matched_audit"][idx]}
     orig = None
     if a.splits_v2:
         keep = {k for k, v in json.loads(a.splits_v2.read_text())["docs"].items() if v == "test"}
@@ -57,11 +59,14 @@ def main() -> None:
         dix = np.array([di[x] for x in docs_all[mask]])
         draws = rng.integers(0, len(docs), size=(a.boot, len(docs)))
         for lab_name, y_full in labels.items():
-            y = y_full[mask]
+            keep = mask
+            if a.matched_only:
+                keep = mask & (matched[lab_name] == 1)
+            y = y_full[keep]
 
             def cms(pred: np.ndarray) -> np.ndarray:
                 cm = np.zeros((len(docs), NUM_CLASS, NUM_CLASS))
-                np.add.at(cm, (dix, y, pred[mask]), 1)
+                np.add.at(cm, (dix[keep[mask]], y, pred[keep]), 1)
                 return cm
 
             side_cms = {"heuristic": [cms(heur)], "before": [cms(p) for p in preds["before"]], "after": [cms(p) for p in preds["after"]]}
@@ -82,7 +87,8 @@ def main() -> None:
                     "delta": round(float(np.nanmean(diff)), 4), "ciLo": round(float(lo), 4), "ciHi": round(float(hi), 4),
                     "significant": bool(lo > 0 or hi < 0),
                 })
-            report[f"{sub} | TEST labels: {lab_name}"] = {"docs": len(docs), "lines": int(mask.sum()), "rows": rows}
+            report[f"{sub} | TEST labels: {lab_name}" + (" (matched lines only)" if a.matched_only else "")] = {
+                "docs": len(docs), "lines": int(keep.sum()), "rows": rows}
     a.out.write_text(json.dumps(report, indent=1) + "\n")
     for k, v in report.items():
         print(f"\n### {k}  ({v['docs']} docs, {v['lines']} lines)")

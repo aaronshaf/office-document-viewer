@@ -89,6 +89,8 @@ def main() -> None:
     ap.add_argument("--min-conf", type=float, default=0.8)
     ap.add_argument("--top", type=int, default=50)
     ap.add_argument("--examples", type=int, default=4)
+    ap.add_argument("--counts-out", type=Path, help="also write {corpus|label->pred|doc type|pattern: lines} for EVERY cluster (matcher dropped from the key), "
+                    "so a later run on audited labels can be compared cluster by cluster")
     ap.add_argument("--out-json", type=Path, required=True)
     ap.add_argument("--out-md", type=Path)
     ap.add_argument("--doc-report", type=Path)
@@ -123,6 +125,11 @@ def main() -> None:
                dtype_of(i), pattern(str(text[i]), float(sr[i]) if sr[i] == sr[i] else 1.0, float(bold[i]) if bold[i] == bold[i] else 0.0))
         clusters[key].append(int(i))
     ranked = sorted(clusters.items(), key=lambda kv: -len(kv[1]))
+    if a.counts_out:
+        counts: collections.Counter = collections.Counter()
+        for key, members in clusters.items():
+            counts["|".join((key[0], key[1], key[3], key[4]))] += len(members)
+        a.counts_out.write_text(json.dumps(counts.most_common(), indent=0) + "\n")
     out = []
     rng = np.random.default_rng(0)
     for rank, (key, members) in enumerate(ranked[: a.top], start=1):

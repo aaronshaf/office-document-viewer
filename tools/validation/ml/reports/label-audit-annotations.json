@@ -1,0 +1,252 @@
+{
+ "1": {
+  "diagnosis": "TeX text lacks inline math / \\cite / missing \\input files, so plain body lines miss the containment test and fall back to `other`",
+  "fix": "F1 fuzzy shingle match (citations / inline math / hyphenation dropped from the TeX text)",
+  "status": "partially-fixed"
+ },
+ "2": {
+  "diagnosis": "same as 1 (long papers)",
+  "fix": "F1 fuzzy shingle match (citations / inline math / hyphenation dropped from the TeX text)",
+  "status": "partially-fixed"
+ },
+ "3": {
+  "diagnosis": "same as 1; line-end hyphenation plus dropped citations",
+  "fix": "F1 fuzzy shingle match (citations / inline math / hyphenation dropped from the TeX text)",
+  "status": "partially-fixed"
+ },
+ "4": {
+  "diagnosis": "short exact hits: a stray '1.'/'2'/'n' line equals some table cell anywhere in the doc -> table_cell",
+  "fix": "F2 short-exact guard (1-2 char / bare-number lines only match table-cell or formula blocks on the block's own page)",
+  "status": "fixed"
+ },
+ "5": {
+  "diagnosis": "same as 4 (theses)",
+  "fix": "F2 short-exact guard (1-2 char / bare-number lines only match table-cell or formula blocks on the block's own page)",
+  "status": "fixed"
+ },
+ "6": {
+  "diagnosis": "thesis chapters whose \\input files are missing: text absent from GT",
+  "fix": "F1 fuzzy shingle match (citations / inline math / hyphenation dropped from the TeX text)",
+  "status": "partially-fixed"
+ },
+ "7": {
+  "diagnosis": "same as 3 (long papers)",
+  "fix": "F1 fuzzy shingle match (citations / inline math / hyphenation dropped from the TeX text)",
+  "status": "partially-fixed"
+ },
+ "8": {
+  "diagnosis": "math-heavy unmatched appendix text; label `other` is 'unknown', model says list_item",
+  "fix": null,
+  "status": "open"
+ },
+ "9": {
+  "diagnosis": "same as 4 (3 docs, one dominates)",
+  "fix": "F2 short-exact guard (1-2 char / bare-number lines only match table-cell or formula blocks on the block's own page)",
+  "status": "fixed"
+ },
+ "10": {
+  "diagnosis": "same as 4 (papers)",
+  "fix": "F2 short-exact guard (1-2 char / bare-number lines only match table-cell or formula blocks on the block's own page)",
+  "status": "fixed"
+ },
+ "11": {
+  "diagnosis": "single-character math symbol matches a `formula` block anywhere",
+  "fix": "F2 short-exact guard (1-2 char / bare-number lines only match table-cell or formula blocks on the block's own page)",
+  "status": "fixed"
+ },
+ "12": {
+  "diagnosis": "caption continuation lines are correctly labelled caption; the model reads them as body",
+  "fix": null,
+  "status": "label-correct (model error)"
+ },
+ "13": {
+  "diagnosis": "single-character unmatched fragments ('c', '{z'): `other` vs artifact is arbitrary",
+  "fix": null,
+  "status": "ambiguous"
+ },
+ "14": {
+  "diagnosis": "round-trip Arabic/RTL document: GT text never matches the extracted (visual-order) lines; round-trip PDFs cannot be re-dumped on pika (no soffice)",
+  "fix": null,
+  "status": "open"
+ },
+ "15": {
+  "diagnosis": "code listings (prompts) inside 2 docs not parsed as code blocks",
+  "fix": "F1 fuzzy shingle match (citations / inline math / hyphenation dropped from the TeX text)",
+  "status": "partially-fixed"
+ },
+ "16": {
+  "diagnosis": "same as 13",
+  "fix": null,
+  "status": "ambiguous"
+ },
+ "17": {
+  "diagnosis": "footnote text split over lines with math / citations",
+  "fix": "F1 fuzzy shingle match (citations / inline math / hyphenation dropped from the TeX text)",
+  "status": "partially-fixed"
+ },
+ "18": {
+  "diagnosis": "running chapter header ('Chapter 6. ... 87') is correctly `artifact`; model sees a heading",
+  "fix": null,
+  "status": "label-correct (model error)"
+ },
+ "19": {
+  "diagnosis": "bullet glyph lines ('\u2022 Theorem 2 ...') of non-itemize lists never reach GT",
+  "fix": "F5 bullet-glyph lines -> list_item",
+  "status": "fixed"
+ },
+ "20": {
+  "diagnosis": "thesis body lines with math (see 6)",
+  "fix": "F1 fuzzy shingle match (citations / inline math / hyphenation dropped from the TeX text)",
+  "status": "partially-fixed"
+ },
+ "21": {
+  "diagnosis": "fallback-title papers: same as 1",
+  "fix": "F1 fuzzy shingle match (citations / inline math / hyphenation dropped from the TeX text)",
+  "status": "partially-fixed"
+ },
+ "22": {
+  "diagnosis": "round-trip: list item numbers glued to text ('3.\u03ba-ET Molecular ...')",
+  "fix": null,
+  "status": "open"
+ },
+ "23": {
+  "diagnosis": "caption text lines labelled body by the fallback tokens matcher (caption role lost)",
+  "fix": "F1 fuzzy shingle match (citations / inline math / hyphenation dropped from the TeX text)",
+  "status": "fixed"
+ },
+ "24": {
+  "diagnosis": "running section header with page number is correctly `artifact`",
+  "fix": null,
+  "status": "label-correct (model error)"
+ },
+ "25": {
+  "diagnosis": "math-heavy body lines the shingle matcher refuses on purpose",
+  "fix": null,
+  "status": "open"
+ },
+ "26": {
+  "diagnosis": "round-trip: footnote vs body split in 2 docs",
+  "fix": null,
+  "status": "open"
+ },
+ "27": {
+  "diagnosis": "list item vs body: \\item paragraphs wrapped over lines",
+  "fix": null,
+  "status": "ambiguous"
+ },
+ "28": {
+  "diagnosis": "table / figure text lines of 2 docs predicted h6",
+  "fix": null,
+  "status": "label-correct (model error)"
+ },
+ "29": {
+  "diagnosis": "footnote text (see 17)",
+  "fix": "F1 fuzzy shingle match (citations / inline math / hyphenation dropped from the TeX text)",
+  "status": "partially-fixed"
+ },
+ "30": {
+  "diagnosis": "1 doc with code-like prompt text",
+  "fix": "F1 fuzzy shingle match (citations / inline math / hyphenation dropped from the TeX text)",
+  "status": "partially-fixed"
+ },
+ "31": {
+  "diagnosis": "body vs list_item boundary inside enumerate-like paragraphs",
+  "fix": null,
+  "status": "ambiguous"
+ },
+ "32": {
+  "diagnosis": "math-garbled lines labelled body through the fallback",
+  "fix": null,
+  "status": "open"
+ },
+ "33": {
+  "diagnosis": "body vs list_item (see 31)",
+  "fix": null,
+  "status": "ambiguous"
+ },
+ "34": {
+  "diagnosis": "see 1",
+  "fix": "F1 fuzzy shingle match (citations / inline math / hyphenation dropped from the TeX text)",
+  "status": "partially-fixed"
+ },
+ "35": {
+  "diagnosis": "\\part headings never parsed; 'PART 1 - X' printed with a prefix",
+  "fix": "F4 chapter/part level nesting + heading-number prefixes (PART 1, B.5, Appendix C.)",
+  "status": "fixed"
+ },
+ "36": {
+  "diagnosis": "prompt / listing text labelled body, really code (2 docs)",
+  "fix": "F1 fuzzy shingle match (citations / inline math / hyphenation dropped from the TeX text)",
+  "status": "partially-fixed"
+ },
+ "37": {
+  "diagnosis": "round-trip body vs list_item",
+  "fix": null,
+  "status": "open"
+ },
+ "38": {
+  "diagnosis": "numeric table cells '.6469\u00b1.03' unmatched",
+  "fix": null,
+  "status": "open"
+ },
+ "39": {
+  "diagnosis": "caption lines labelled body (see 23)",
+  "fix": "F1 fuzzy shingle match (citations / inline math / hyphenation dropped from the TeX text)",
+  "status": "fixed"
+ },
+ "40": {
+  "diagnosis": "caption continuation lines with 'Table 11.' references stripped by the TeX flattener",
+  "fix": "F1 fuzzy shingle match (citations / inline math / hyphenation dropped from the TeX text)",
+  "status": "fixed"
+ },
+ "41": {
+  "diagnosis": "running page header 'AUTHORS: TITLE' on every page labelled body (matches the title block); should be artifact",
+  "fix": null,
+  "status": "open (identified, not fixed: needs a margin-band + repetition rule before block matching, i.e. another full re-dump)"
+ },
+ "42": {
+  "diagnosis": "math-garbled lines labelled body",
+  "fix": null,
+  "status": "open"
+ },
+ "43": {
+  "diagnosis": "round-trip h1 vs body (title page of Spanish thesis)",
+  "fix": null,
+  "status": "open"
+ },
+ "44": {
+  "diagnosis": "round-trip list_item vs body (bibliography)",
+  "fix": null,
+  "status": "open"
+ },
+ "45": {
+  "diagnosis": "caption vs body (see 12)",
+  "fix": null,
+  "status": "label-correct (model error)"
+ },
+ "46": {
+  "diagnosis": "short unmatched code-like lines",
+  "fix": null,
+  "status": "ambiguous"
+ },
+ "47": {
+  "diagnosis": "unmatched thesis text",
+  "fix": "F1 fuzzy shingle match (citations / inline math / hyphenation dropped from the TeX text)",
+  "status": "partially-fixed"
+ },
+ "48": {
+  "diagnosis": "footnote text in math-heavy thesis",
+  "fix": "F1 fuzzy shingle match (citations / inline math / hyphenation dropped from the TeX text)",
+  "status": "partially-fixed"
+ },
+ "49": {
+  "diagnosis": "numbered-looking math lines ('4 with pairwise ...')",
+  "fix": null,
+  "status": "open"
+ },
+ "50": {
+  "diagnosis": "appendix headings 'A Checkpoints' / 'C Proof of Lemma 2' matched to body",
+  "fix": "F4 chapter/part level nesting + heading-number prefixes (PART 1, B.5, Appendix C.)",
+  "status": "fixed"
+ }
+}
