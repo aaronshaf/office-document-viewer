@@ -645,3 +645,113 @@ that part is not like-for-like). 0.3-1.1 MB fp16 weights, ONNX-exportable, a dep
 Stacking LightGBM scores (+0.014) and distilling it do not pay; Viterbi transition decoding does not help. Not wired into
 the viewer, weights not published. Round 2: trained to plateau (5 seeds), int8 = 0.55 MB with no measurable loss, still +0.05 macro / +0.078 heading F1 over a lexical-feature LightGBM, replicates on audited labels. Details, ablations (GRU vs Transformer, window length, +text), export notes:
 [`seq/README.md`](seq/README.md).
+
+## Lexical features + stacked text model (schema v4/v5, `ml/textfeat`)
+
+Hypothesis: headings / captions / footnotes / lists / code are signalled by the *text* of the line, and the schema-v3
+features under-use it (before this change only `startsWithNumbering`, `startsWithBullet`, `endsWithPunct/Colon`,
+`isAllCaps`, `capitalizedRatio`, `wordCount` and two English-only keyword flags existed).
+
+### What was added (all strictly additive; no existing column changes name, value or position)
+
+* **`lex_*` (31 columns, `LEX_FEATURE_NAMES`, `LINE_FEATURE_SCHEMA_VERSION = 4`)**: `computeLexicalFeatures(text)` in
+  `lineFeatures.ts`, a pure function of the trimmed line text, mirrored by `lex_features.py` (so a dump can be upgraded
+  from its `text` column). Unicode general categories instead of English words: digit / punctuation / symbol / math
+  (Sm, Greek, math-alphanumerics) / CJK fractions, title-case word ratio, all-caps word fraction, comma density; ending
+  cues (`,;` / hyphenated break / sentence terminator after closing quotes / digit / `(3.1)` equation number / `;{}`),
+  `startsLower`; leading markers (roman or `A.` / `A.1`, `[12]` / `[Smith99]`, superscript or `*†‡§¶`, CJK `第N章` / `一、`,
+  any symbol/dash/punctuation bullet); `Figure|Table` + id (+ separator) captions in en/de/fr/es/ru/zh/ja; keyword flags
+  for Abstract / References / Appendix+Acknowledgements / Chapter-Section-Part in the same languages (+ ko headings);
+  URL/DOI; code cues (`{}[]<>=;_\|&#$^~` density, assignment/operator tokens, language-neutral code starts such as
+  `#include`, `def `, `//`); TOC dot leaders. Parity: `fixtures/lex-parity-fixture.json` (108 hand-picked multilingual
+  lines, checked by `lexicalFeatures.test.ts` and `test_lex_features.py`) **and** 0 mismatches over 65,841 unique real
+  lines (TS vs Python, all 31 columns) plus 0 mismatches between a fresh TS re-dump and the old dump on the 71 older
+  columns (162,897 rows, 11.6 M cells).
+* **`txt_p_<class>` (15 columns, schema 5)**: `text_stack.py` trains a hashed char 2-4-gram (FNV-1a over code points,
+  2^13 buckets, digits -> `0`, first 64 code points + boundary markers, binary tf, `1/sqrt(nnz)` row scale) multinomial
+  logistic regression on real TRAIN lines (class-balanced, power 0.5), **out-of-fold** (grouped by document, 5 folds) for TRAIN
+  rows and the all-TRAIN model for VAL/TEST, using the *dequantised* int8 weights that the export contains. Text alone:
+  VAL / TEST macro-F1 0.366 / 0.359 (OOF on TRAIN 0.344: no leakage; C = 1 beat 4 and 16). Exportability: a companion
+  `odv-textlr-v1` JSON, **165 KB** (int8 weights, 15 x 8192, base64; limit was 300 KB), scored in TS by `textModel.ts`
+  (pinned to the Python reference by `fixtures/textlr-fixture.json`; also 0.0000057 max abs difference on 17,228 real val/test
+  rows vs the dump). `odv-gbdt-v1` itself is untouched; a model using `txt_p_*` is exported with `meta.schemaVersion` 5
+  and `meta.companion = "odv-textlr-v1"`. The release tooling accepts schema 2-4 only, so a schema-5 model cannot be published
+  until a loader wires the companion (not done: evaluation only). A linear SVM was not pursued: it has no probabilities and
+  the LR already sits at the text-only ceiling of this corpus; `--C`/`--max-iter` are the only knobs.
+
+### Data (versioned, never committed): `~/odv-ml-work/textfeat/`
+
+* `combined3-lex-v4x.jsonl` = `combined3.jsonl` + `lex_*`. The round-trip PDFs are not on pika, but the arXiv PDFs (both batches)
+  are, so **every arXiv row (901,591) is a fresh TS dump** (`runPdfA11yBench.ts --dump-features --set=external`, run in
+  chunks of 30 docs to bound memory; text, labels and `charCount` agree with the frozen rows, 0 disagreements) and takes its
+  `lex_*` from TS on the **full** line text. Round-trip/synthetic rows (116,442) are derived from the dump's `text`, **which
+  the dump truncates to 80 chars**: for longer lines the fraction/head cues are computed on the prefix (approximate) and the six
+  tail cues `lex_ends*` are `null` (38,786 rows). Hence the arXiv-only TEST subset is the clean read; the round-trip subset
+  (49 docs) is approximate and shows no gain. A re-dump of the round-trip set would fix this.
+* `combined3-textfeat-v1.jsonl` = the above + `txt_p_*`. Splits unchanged (`splits-v3.json`).
+* Memory: `dataset.load_jsonl` now stores features in one float64 matrix (`FeatRow` views) - train.py's peak RSS fell from 13.4 GB to
+  4.5-5.4 GB with bit-identical models (`test_dataset_lean.py`); `before_after.py` / `bootstrap_ci.py` load only TEST.
+
+### Evaluation (splitVersion 3 TEST, recipe B = `--train-sources roundtrip,latex`, identical params)
+
+`ablate_features.py` trains the exact recipe-B booster (`train_booster`) in-process for every (config, seed) and keeps the
+per-document TEST confusion matrices; it reproduces `train.py` exactly (base seeds 42/1/2 = 0.5327 / 0.5028 / 0.5458, the committed
+`B3_s*` numbers; `train.py --exclude-features '^(outline_|txt_)' --seed 42` = 0.578 test macro-F1, parity PASS, 485 KB, same as the in-process
+`lex` seed 42). 6 seeds (42,1,2,3,4,5), paired document bootstrap (1,000 resamples) of the seed-averaged difference; **sig** =
+95% interval excludes 0. Variants were compared on VAL macro-F1 (base 0.494 +- 0.009, lex 0.539, txt 0.534, lex+txt 0.546, 6 seeds); TEST
+numbers below are for the final variants only (the group ablations are diagnostics, not used to select).
+"macro w/o code" drops the `code` class: TEST code is one dominant document, so its F1 flips between ~0.03 and ~0.97 across
+seeds/variants (base 0.61 +- 0.27, lex 0.50 +- 0.32) and dominates macro-F1 noise.
+
+All 169 TEST docs (226,511 lines), mean over 6 seeds, delta vs base [95% CI]:
+
+| metric | heuristic | base (B) | + lex | + txt | + lex + txt | lex - base | lex+txt - base |
+|---|---|---|---|---|---|---|---|
+| macro-F1 | 0.284 | 0.527 | 0.560 | 0.547 | 0.553 | +0.033 [+0.020,+0.046] sig | +0.031 [+0.017,+0.046] sig |
+| macro-F1 w/o code | 0.257 | 0.521 | 0.565 | 0.543 | 0.565 | +0.044 [+0.032,+0.055] sig | +0.044 [+0.033,+0.056] sig |
+| heading F1 (any level) | 0.662 | 0.664 | 0.680 | 0.687 | 0.702 | +0.016 [+0.005,+0.028] sig | +0.037 [+0.010,+0.074] sig |
+| h1-h3 mean F1 | 0.454 | 0.628 | 0.649 | 0.632 | 0.651 | +0.021 [+0.003,+0.038] sig | +0.023 [+0.004,+0.043] sig |
+| h1 / h2 / h3 | .38/.53/.45 | .530/.669/.683 | .558/.688/.703 | .497/.716/.682 | .527/.722/.703 | h1 +0.026 ns, h2 +0.018 sig, h3 +0.020 sig | h1 -0.004 ns, h2 +0.052 sig, h3 +0.020 sig |
+| list_item | 0.530 | 0.584 | 0.618 | 0.609 | 0.612 | +0.034 [+0.009,+0.063] sig | +0.028 [+0.001,+0.061] sig |
+| caption | 0.012 | 0.385 | 0.391 | 0.413 | 0.420 | +0.006 ns | +0.034 [-0.007,+0.076] ns |
+| footnote | 0.442 | 0.642 | 0.659 | 0.652 | 0.649 | +0.019 [+0.002,+0.041] sig | +0.007 ns |
+| table_cell | 0.000 | 0.368 | 0.417 | 0.409 | 0.424 | +0.049 [+0.008,+0.091] sig | +0.056 [+0.012,+0.100] sig |
+| code | 0.633 | 0.608 | 0.496 | 0.607 | 0.401 | -0.109 ns [-0.250,+0.019] | -0.144 ns [-0.224,+0.001] |
+
+Original 91 TEST docs (6 seeds): macro-F1 0.533 -> 0.555 (+0.022 [+0.001,+0.039] sig), w/o code 0.527 -> 0.555 (+0.027 sig), heading F1
+0.630 -> 0.646 (+0.016 ns), h1-h3 0.562 -> 0.588 (+0.025 sig), list_item 0.752 -> 0.773 (+0.032 sig), table_cell 0.421 -> 0.415 (ns),
+footnote 0.819 -> 0.817 (ns), caption 0.404 -> 0.391 (ns). lex+txt: macro-F1 +0.018 ns, heading F1 +0.010 ns, h2 +0.040 sig.
+arXiv-only subset (120 docs, exact TS lexical features): lex macro-F1 0.520 -> 0.544 (+0.029 sig), w/o code 0.538 -> 0.580 (+0.042 sig),
+heading F1 0.694 -> 0.711 (+0.017 sig), list_item +0.042 sig, table_cell +0.053 sig, h2 +0.023 sig; lex+txt heading F1 +0.042 sig, h2 +0.051 sig,
+caption +0.035 [-0.002,+0.079] ns. Round-trip-only (49 docs, approximate lexical): no significant gain (macro-F1 +0.005 ns; h2 -0.022 sig).
+Seed noise (sd across seeds) is 0.005-0.03 on macro-F1 and up to 0.05 on h1; 3-seed (42,1,2) results give the same signs with larger
+swings (lex macro-F1 +0.047 on 169 docs, `code` flips).
+
+Group ablations (drop one lex group from `lex`, 6 seeds, all 169 docs, delta vs full `lex`, w/o-code macro-F1 / heading F1): char-class
+fractions (`digit/punct/symbol/math/cjk/titleCase/upperWord/startsLower/commaFrac`) -0.027 sig / -0.033 sig (h1 -0.065 sig, list -0.014 sig);
+URL + dot leader -0.015 sig / -0.010 ns; leading markers -0.006 sig / -0.015 ns (list_item -0.011 sig); caption + section keywords -0.003 /
+-0.012 ns (footnote -0.010 sig); ending cues -0.003 / -0.010 ns; code cues -0.003 / -0.013 ns (code F1 -0.094 sig). Individually the
+keyword / caption / code / ending groups are small and statistically indistinguishable from redundant with the rest; the broad character-class
+statistics carry most of the gain. The multilingual keyword lists are therefore cheap insurance rather than a measured win here (the
+corpus is ~all English).
+
+Full `train.py` exports (seed 42, with hybrid thresholds, parity vs LightGBM on 232,511 rows): `lex` 485 KB, schema 4, parity PASS, hybrid test
+macro-F1 0.575 / heading F1 0.672 (model 0.578 / 0.665; base B model 0.533 / 0.658); `lex+txt` 494 KB, schema 5 + companion, parity PASS,
+hybrid test macro-F1 0.560 / heading F1 0.714 (model 0.525 / 0.701, seed-42 `code` collapse).
+
+Reading (honest):
+1. **Lexical features help, modestly and significantly**: +0.03 macro-F1 (+0.044 without `code`), +0.016 heading F1, +0.02 h1-h3, and +0.03-0.05 on
+   list_item / table_cell / footnote, consistent across seeds, the 91-doc and 169-doc TEST and the arXiv subset. Captions do not move
+   (the heuristics' `Figure N:` handling plus the layout cues already carry them; F1 0.39 is limited by labels, not features).
+2. **Heading F1 gains are real but small** (level-agnostic +0.016 [+0.005,+0.028]); still well below any threshold that would justify turning
+   the runtime model on by itself. `h2`/`h3` gain, `h1` is noisy (+-0.05 across seeds).
+3. **The stacked text model adds little on top of `lex`**: lex+txt vs lex is n.s. on macro-F1 (-0.002) and on heading F1 (+0.020 [-0.005,+0.055]);
+   it does improve `h2` (+0.034 sig) and `caption` (+0.028 sig) and hurts `footnote` (-0.011 sig) and h1 (n.s.). Alone, txt gives +0.020 macro-F1.
+   It also makes the `code` document less stable (a text-only model sees one document's code as prose), and it costs a 165 KB companion and
+   a new schema. By VAL macro-F1 lex+txt (0.546) edges lex (0.539) but within one seed sd (0.007-0.008).
+4. **Recommendation**: ship `lex` (schema 4: additive columns, same `odv-gbdt-v1` format, +3 KB model, no companion). Keep `text_stack.py` /
+   `textModel.ts` as an option if heading-level quality becomes the priority (h2 +0.05) and the `code` instability is addressed (e.g. merge
+   `txt_p_code` away or add code-heavy training docs). No model weights, dumps or corpora were committed or published.
+5. Context: the document-as-sequence model above (ML-O, which has its own char-CNN over the line text) is still far ahead of any per-line
+   LightGBM variant on this TEST (macro-F1 0.633 vs lex 0.560 vs B 0.527; heading F1 0.739 vs 0.680 vs 0.664); the lexical columns close
+   roughly a third of that macro-F1 gap for the shipped GBDT format without changing the runtime architecture.

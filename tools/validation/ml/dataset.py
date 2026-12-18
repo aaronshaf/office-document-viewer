@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
@@ -17,8 +18,57 @@ class DatasetError(ValueError):
     pass
 
 
-def load_jsonl(path: Path) -> list[dict[str, Any]]:
+class FeatureStore:
+    """All feature values of a loaded file in one float64 matrix (NaN = null): ~1.2 GB for 1M rows x 150 features,
+    instead of ~12 GB of per-row Python dicts. `FeatRow` is a read-mostly Mapping view of one row."""
+
+    def __init__(self, names: list[str], matrix: np.ndarray) -> None:
+        self.names = names
+        self.index = {n: i for i, n in enumerate(names)}
+        self.matrix = matrix
+
+
+class FeatRow(Mapping):  # type: ignore[type-arg]
+    __slots__ = ("store", "i")
+
+    def __init__(self, store: FeatureStore, i: int) -> None:
+        self.store = store
+        self.i = i
+
+    def __getitem__(self, key: str) -> float | None:
+        j = self.store.index[key]  # KeyError like a dict
+        v = self.store.matrix[self.i, j]
+        return None if v != v else float(v)
+
+    def __iter__(self):  # type: ignore[no-untyped-def]
+        return iter(self.store.names)
+
+    def __len__(self) -> int:
+        return len(self.store.names)
+
+    def __setitem__(self, key: str, value: float | None) -> None:
+        self.store.matrix[self.i, self.store.index[key]] = float("nan") if value is None else float(value)
+
+
+def _to_floats(feats: dict[str, Any], names: list[str]) -> list[float]:
+    return [_as_float_or_nan(feats.get(n)) for n in names]
+
+
+def load_jsonl(path: Path, only_split: str | None = None, lean: bool = True) -> list[dict[str, Any]]:
+    """Parses a line-role JSONL. `lean` (default) stores each row's `features` as a `FeatRow` view into one shared float64
+    matrix (memory ~10x lower); rows of other splits than `only_split` are dropped while streaming."""
     rows: list[dict[str, Any]] = []
+    names: list[str] = []
+    name_set: set[str] = set()
+    chunks: list[np.ndarray] = []
+    buf: list[list[float]] = []
+
+    def flush() -> None:
+        nonlocal buf
+        if buf:
+            chunks.append(np.array(buf, dtype=np.float64))
+            buf = []
+
     with path.open("r", encoding="utf-8") as fh:
         for lineno, line in enumerate(fh, start=1):
             text = line.strip()
@@ -28,9 +78,33 @@ def load_jsonl(path: Path) -> list[dict[str, Any]]:
                 obj = json.loads(text)
             except json.JSONDecodeError as exc:
                 raise DatasetError(f"{path}:{lineno}: invalid JSON ({exc})") from exc
+            if only_split is not None and obj.get("split") != only_split:
+                continue
+            if lean:
+                feats = obj.get("features")
+                if not isinstance(feats, dict):
+                    raise DatasetError(f"{path}:{lineno}: each row must have a features object")
+                if not names or not name_set.issuperset(feats):
+                    flush()  # chunks keep the width they were created with; padded at the end
+                    new = [k for k in feats if k not in name_set]
+                    names.extend(new)
+                    name_set.update(new)
+                row_vals = _to_floats(feats, names)
+                buf.append(row_vals)
+                if len(buf) >= 50_000:
+                    flush()
+                obj["features"] = len(rows)  # placeholder, replaced below
             rows.append(obj)
     if not rows:
         raise DatasetError(f"{path}: empty JSONL")
+    if lean:
+        flush()
+        width = len(names)
+        mats = [c if c.shape[1] == width else np.pad(c, ((0, 0), (0, width - c.shape[1])), constant_values=np.nan) for c in chunks]
+        store = FeatureStore(names, np.vstack(mats) if len(mats) > 1 else mats[0])
+        del chunks, mats
+        for i, r in enumerate(rows):
+            r["features"] = FeatRow(store, i)
     return rows
 
 
@@ -58,6 +132,9 @@ def derive_feature_names(rows: list[dict[str, Any]]) -> list[str]:
     names: set[str] = set()
     for row in rows:
         feats = row.get("features")
+        if isinstance(feats, FeatRow):
+            names.update(feats.store.names)
+            break  # one store per file
         if not isinstance(feats, dict):
             raise DatasetError("each row must have a features object")
         names.update(str(k) for k in feats.keys())
@@ -98,7 +175,7 @@ def validate_and_index(rows: list[dict[str, Any]]) -> None:
             raise DatasetError(f"row {i}: unknown label {label!r}")
         if heuristic not in CLASS_TO_INDEX:
             raise DatasetError(f"row {i}: unknown heuristic {heuristic!r}")
-        if not isinstance(row["features"], dict):
+        if not isinstance(row["features"], Mapping):
             raise DatasetError(f"row {i}: features must be an object")
 
 
@@ -108,9 +185,20 @@ def rows_to_matrix(
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     n = len(rows)
     k = len(feature_names)
-    x = np.empty((n, k), dtype=np.float64)
     y = np.empty(n, dtype=np.int32)
     h = np.empty(n, dtype=np.int32)
+    if n > 0 and all(isinstance(r["features"], FeatRow) for r in rows[:1]):
+        store = rows[0]["features"].store
+        if all(r["features"].store is store for r in rows):
+            ridx = np.fromiter((r["features"].i for r in rows), dtype=np.int64, count=n)
+            cols = np.array([store.index.get(nm, -1) for nm in feature_names])
+            x = store.matrix[ridx][:, np.maximum(cols, 0)]
+            x[:, cols < 0] = np.nan
+            for i, row in enumerate(rows):
+                y[i] = CLASS_TO_INDEX[row["label"]]
+                h[i] = CLASS_TO_INDEX[row["heuristic"]]
+            return x, y, h
+    x = np.empty((n, k), dtype=np.float64)
     for i, row in enumerate(rows):
         feats = row["features"]
         for j, name in enumerate(feature_names):

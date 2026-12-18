@@ -79,7 +79,49 @@ export const DOCHIST_FEATURE_NAMES: readonly string[] = [
   'dh_clusterLineFrac',
 ];
 
-export const LINE_FEATURE_SCHEMA_VERSION = 3;
+/**
+ * Lexical features (schema v4, `ml/textfeat`): cues from the TEXT of the line only (pure function of the trimmed
+ * string, no layout), so they work for any document and are mirrored exactly by `tools/validation/ml/lex_features.py`
+ * (parity fixture `fixtures/lex-parity-fixture.json`, generated from the unit test). Language-robust by design:
+ * character classes use Unicode general categories / scripts; the only word lists are the small multilingual
+ * keyword sets below (en, de, fr, es, ru, zh, ja, ko-ish headings), kept to Abstract / References / Appendix+
+ * Acknowledgements / Chapter / Figure / Table.
+ */
+export const LEX_FEATURE_NAMES: readonly string[] = [
+  'lex_digitFrac',
+  'lex_punctFrac',
+  'lex_symbolFrac',
+  'lex_mathFrac',
+  'lex_cjkFrac',
+  'lex_titleCaseWordRatio',
+  'lex_upperWordFrac',
+  'lex_endsComma',
+  'lex_endsHyphen',
+  'lex_endsSentence',
+  'lex_endsDigit',
+  'lex_endsParenNum',
+  'lex_endsCodeTerm',
+  'lex_startsLower',
+  'lex_leadAlphaNum',
+  'lex_leadBracketRef',
+  'lex_leadSuper',
+  'lex_leadCJKNum',
+  'lex_leadSymbol',
+  'lex_captionFigure',
+  'lex_captionTable',
+  'lex_kwAbstract',
+  'lex_kwReferences',
+  'lex_kwBackmatter',
+  'lex_kwChapter',
+  'lex_hasUrl',
+  'lex_commaFrac',
+  'lex_codeTokenFrac',
+  'lex_hasAssign',
+  'lex_codeStart',
+  'lex_dotLeader',
+];
+
+export const LINE_FEATURE_SCHEMA_VERSION = 4;
 
 export function staticLineFeatureNames(): readonly string[] {
   const base = [
@@ -126,7 +168,8 @@ export function staticLineFeatureNames(): readonly string[] {
     ...DOCHIST_FEATURE_NAMES,
   ];
   const heur = LINE_ROLE_LABELS.map((l) => `heur_${l}`);
-  return [...base, ...heur];
+  // lexical columns are strictly appended: every pre-v4 column keeps its name, value and position
+  return [...base, ...heur, ...LEX_FEATURE_NAMES];
 }
 
 function wordCount(text: string): number {
@@ -406,6 +449,205 @@ function monoShare(line: VisualLine): number {
   return chars > 0 ? mono / chars : 0;
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// Lexical features (see LEX_FEATURE_NAMES). Everything below is a pure function of the line text.
+// ---------------------------------------------------------------------------------------------------------------
+
+const ABSTRACT_KW = ['abstract', 'zusammenfassung', 'résumé', 'resume', 'resumen', 'resumo', 'riassunto', 'аннотация', 'реферат', '摘要', '要旨', '概要', '요약'];
+const REFERENCES_KW = [
+  'references', 'reference', 'bibliography', 'literaturverzeichnis', 'literatur', 'bibliographie', 'références', 'referencias',
+  'bibliografía', 'bibliografia', 'список литературы', 'литература', 'библиография', '参考文献', '参考资料', '參考文獻', '참고문헌',
+];
+const BACKMATTER_KW = [
+  'appendices', 'appendix', 'anhang', 'annexes', 'annexe', 'anexo', 'apéndice', 'apendice', 'приложение', '附录', '附錄', '付録', '부록',
+  'acknowledgements', 'acknowledgments', 'acknowledgement', 'acknowledgment', 'danksagung', 'remerciements', 'agradecimientos',
+  'благодарности', 'благодарность', '致谢', '致謝', '謝辞', '감사의 글',
+];
+const CHAPTER_KW = ['chapter', 'kapitel', 'chapitre', 'capítulo', 'capitulo', 'глава', 'section', 'abschnitt', 'sección', 'раздел', 'part', 'teil', 'partie', 'parte', 'часть'];
+const FIGURE_KW = ['figure', 'fig', 'abbildung', 'abb', 'figura', 'рисунок', 'рис', '图', '圖', '図'];
+const TABLE_KW = ['table', 'tab', 'tabelle', 'tabla', 'cuadro', 'tableau', 'таблица', 'табл', '表'];
+
+const LEX_NUM_PREFIX_RE = /^(?:\d+(?:\.\d+)*\.?|[ivxlcdm]+[.)]|[a-z][.)])\s*/;
+const LEX_ID = String.raw`(?:\d+(?:[.\-–]\d+)*[a-z]?|[ivxlc]+|[a-z]\.\d+)`;
+const LEX_SEP_AFTER_ID = /^[.:：。|—–-]/;
+const LEX_CAPTION_RE_CACHE = new Map<string, RegExp>();
+const LEX_HAS_URL_RE = /(?:https?:\/\/|www\.|ftp:\/\/|doi:|arxiv:|(?<![\p{L}\p{N}])10\.\d{4,9}\/)/u;
+const LEX_ASSIGN_RE = /(?:==|!=|<=|>=|=>|->|:=|\+\+|&&|\|\||::|\w\s?=\s?\S)/;
+const LEX_CODE_START_RE =
+  /^(?:\/\/|\/\*|\*\/|#include|#define|#!|\$ |>>> |\.\.\. |import |from \S+ import|def |class |function |return |var |let |const |public |private |static |void |int |if \(|for \(|while \(|<\/?[a-z]+[ >])/;
+const LEX_DOT_LEADER_RE = /(?:\.\s?){4,}|…{2,}|(?:·\s?){4,}/u;
+const LEX_ENDS_PAREN_NUM_RE = /[(（[]\s*\d{1,3}(?:\.\d{1,2})?[a-z]?\s*[)）\]]$/;
+const LEX_LEAD_ALPHANUM_RE = /^(?:(?:[A-Za-z]|[ivxlcdm]{2,6}|[IVXLCDM]{2,6})[.)](?=\s|$)|[A-Z](?:\.\d+)+(?=\s|$))/;
+const LEX_LEAD_BRACKET_RE = /^[[［]\s*[\p{L}\p{N}][\p{L}\p{N}\s,;–-]{0,20}[\]］]/u;
+const LEX_LEAD_CJK_NUM_RE = /^(?:第\s*[0-9０-９一二三四五六七八九十百千零〇]+\s*[章节節条條部篇编編课課]|[一二三四五六七八九十]+[、.．])/u;
+const LEX_SUPER_CHARS = '¹²³*†‡§¶∗';
+const LEX_CODE_TOKEN_CHARS = '{}[]<>=;_\\|&#$^~';
+const LEX_COMMA_CHARS = ',;，；、';
+const LEX_CLOSERS_RE = /[\p{Pe}\p{Pf}"'”’»]/u;
+
+function isCjkChar(cp: number): boolean {
+  return (
+    (cp >= 0x3040 && cp <= 0x30ff) ||
+    (cp >= 0x3400 && cp <= 0x4dbf) ||
+    (cp >= 0x4e00 && cp <= 0x9fff) ||
+    (cp >= 0xac00 && cp <= 0xd7af) ||
+    (cp >= 0xf900 && cp <= 0xfaff)
+  );
+}
+
+function isMathChar(c: string, cp: number): boolean {
+  return /\p{Sm}/u.test(c) || (cp >= 0x0370 && cp <= 0x03ff) || (cp >= 0x1d400 && cp <= 0x1d7ff);
+}
+
+function lexKeywordMatch(s: string, list: readonly string[]): number {
+  for (const kw of list) {
+    if (!s.startsWith(kw)) continue;
+    const rest = s.slice(kw.length);
+    if (rest === '') return 1;
+    const cp = kw.codePointAt(0) ?? 0;
+    if (cp >= 0x2e80) {
+      if ([...rest].length <= 12) return 1;
+      continue;
+    }
+    const c = rest[0]!;
+    if (':.—–-：。'.includes(c)) return 1;
+    if (/\s/.test(c)) {
+      const words = rest.trim().split(/\s+/).filter((w) => w.length > 0).length;
+      if (words <= 5) return 1;
+    }
+  }
+  return 0;
+}
+
+function lexChapterMatch(s: string): number {
+  for (const kw of CHAPTER_KW) {
+    if (!s.startsWith(kw)) continue;
+    const rest = s.slice(kw.length).trimStart();
+    if (rest !== s.slice(kw.length) && /^(?:\d+|[ivxlcdm]+)(?![\p{L}])/u.test(rest)) return 1;
+  }
+  return 0;
+}
+
+function lexCaptionLevel(s: string, list: readonly string[]): number {
+  const key = list.join('|');
+  let re = LEX_CAPTION_RE_CACHE.get(key);
+  if (re === undefined) {
+    re = new RegExp(`^(?:${list.join('|')})\\.?\\s*(${LEX_ID})`, 'u');
+    LEX_CAPTION_RE_CACHE.set(key, re);
+  }
+  const m = re.exec(s);
+  if (m === null) return 0;
+  const after = s.slice(m[0].length);
+  // a bare Latin keyword + roman-looking id glued to a longer word ("table" + "i" of "item") is not a caption
+  if (/^[\p{L}]/u.test(after) && /[a-z]$/.test(m[1]!) && !/\d/.test(m[1]!)) return 0;
+  return LEX_SEP_AFTER_ID.test(after) ? 2 : 1;
+}
+
+/** Lexical features of one line of text. Pure; mirrored by `lex_features.py`. */
+export function computeLexicalFeatures(rawText: string): Record<string, number> {
+  const text = rawText.trim();
+  const chars = [...text];
+  let n = 0;
+  let digits = 0;
+  let punct = 0;
+  let symbol = 0;
+  let math = 0;
+  let cjk = 0;
+  let codeTok = 0;
+  let commas = 0;
+  for (const c of chars) {
+    if (/\s/u.test(c)) continue;
+    n += 1;
+    const cp = c.codePointAt(0)!;
+    if (/\p{Nd}/u.test(c)) digits += 1;
+    else if (/\p{P}/u.test(c)) punct += 1;
+    else if (/\p{S}/u.test(c)) symbol += 1;
+    if (isMathChar(c, cp)) math += 1;
+    if (isCjkChar(cp)) cjk += 1;
+    if (LEX_CODE_TOKEN_CHARS.includes(c)) codeTok += 1;
+    if (LEX_COMMA_CHARS.includes(c)) commas += 1;
+  }
+  const frac = (k: number): number => (n > 0 ? k / n : 0);
+
+  let upperFirst = 0;
+  let casedFirst = 0;
+  let upperWords = 0;
+  let upperCandidates = 0;
+  let tokens = 0;
+  for (const tok of text.split(/\s+/)) {
+    if (tok === '') continue;
+    tokens += 1;
+    let first = true;
+    let lu = 0;
+    let ll = 0;
+    for (const c of tok) {
+      if (/\p{Lu}/u.test(c)) {
+        lu += 1;
+        if (first) upperFirst += 1;
+        if (first) casedFirst += 1;
+        first = false;
+      } else if (/\p{Ll}/u.test(c)) {
+        ll += 1;
+        if (first) casedFirst += 1;
+        first = false;
+      } else if (/\p{L}/u.test(c)) first = false;
+    }
+    if (lu + ll >= 2) {
+      upperCandidates += 1;
+      if (ll === 0) upperWords += 1;
+    }
+  }
+
+  const last = chars.length > 0 ? chars[chars.length - 1]! : '';
+  const prevOfLast = chars.length > 1 ? chars[chars.length - 2]! : '';
+  let k = chars.length;
+  while (k > 0 && LEX_CLOSERS_RE.test(chars[k - 1]!)) k -= 1;
+  const core = k > 0 ? chars[k - 1]! : '';
+  const firstChar = chars.length > 0 ? chars[0]! : '';
+  const lower = text.toLowerCase();
+  const stripped = lower.replace(LEX_NUM_PREFIX_RE, '');
+
+  return {
+    lex_digitFrac: frac(digits),
+    lex_punctFrac: frac(punct),
+    lex_symbolFrac: frac(symbol),
+    lex_mathFrac: frac(math),
+    lex_cjkFrac: frac(cjk),
+    lex_titleCaseWordRatio: casedFirst > 0 ? upperFirst / casedFirst : 0,
+    lex_upperWordFrac: upperCandidates > 0 ? upperWords / upperCandidates : 0,
+    lex_endsComma: last !== '' && LEX_COMMA_CHARS.includes(last) ? 1 : 0,
+    lex_endsHyphen: (last === '-' || last === '‐' || last === '‑' || last === '­') && /\p{L}/u.test(prevOfLast) ? 1 : 0,
+    lex_endsSentence: core !== '' && '.!?…。！？｡'.includes(core) ? 1 : 0,
+    lex_endsDigit: last !== '' && /\p{Nd}/u.test(last) ? 1 : 0,
+    lex_endsParenNum: LEX_ENDS_PAREN_NUM_RE.test(text) ? 1 : 0,
+    lex_endsCodeTerm: last === ';' || last === '{' || last === '}' ? 1 : 0,
+    lex_startsLower: firstChar !== '' && /\p{Ll}/u.test(firstChar) ? 1 : 0,
+    lex_leadAlphaNum: LEX_LEAD_ALPHANUM_RE.test(text) ? 1 : 0,
+    lex_leadBracketRef: LEX_LEAD_BRACKET_RE.test(text) ? 1 : 0,
+    lex_leadSuper:
+      firstChar !== '' && (LEX_SUPER_CHARS.includes(firstChar) || /[⁰-₟]/u.test(firstChar)) ? 1 : 0,
+    lex_leadCJKNum: LEX_LEAD_CJK_NUM_RE.test(text) ? 1 : 0,
+    lex_leadSymbol:
+      firstChar !== '' &&
+      /[\p{S}\p{Pd}\p{Po}]/u.test(firstChar) &&
+      (chars.length === 1 || /\s/u.test(chars[1]!))
+        ? 1
+        : 0,
+    lex_captionFigure: lexCaptionLevel(lower, FIGURE_KW),
+    lex_captionTable: lexCaptionLevel(lower, TABLE_KW),
+    lex_kwAbstract: lexKeywordMatch(stripped, ABSTRACT_KW),
+    lex_kwReferences: lexKeywordMatch(stripped, REFERENCES_KW),
+    lex_kwBackmatter: lexKeywordMatch(stripped, BACKMATTER_KW),
+    lex_kwChapter: lexChapterMatch(lower),
+    lex_hasUrl: LEX_HAS_URL_RE.test(lower) ? 1 : 0,
+    lex_commaFrac: tokens > 0 ? commas / tokens : 0,
+    lex_codeTokenFrac: frac(codeTok),
+    lex_hasAssign: LEX_ASSIGN_RE.test(text) ? 1 : 0,
+    lex_codeStart: LEX_CODE_START_RE.test(text) ? 1 : 0,
+    lex_dotLeader: LEX_DOT_LEADER_RE.test(text) ? 1 : 0,
+  };
+}
+
 export interface ComputeLineFeaturesInput {
   readonly analysis: DocumentLineRoleAnalysis;
   readonly pageIndex: number;
@@ -550,6 +792,7 @@ export function computeLineFeatures(input: ComputeLineFeaturesInput): LineFeatur
     dh_clusterRank: clusterIdx < 0 ? null : clusterIdx + 1,
     dh_clusterLineFrac:
       stats.nonEmptyLines > 0 && clusterIdx >= 0 ? (stats.lineCountByCluster.get(hKey) ?? 0) / stats.nonEmptyLines : null,
+    ...computeLexicalFeatures(trimmed),
     outline_docHasOutline: stats.hasOutline ? 1 : 0,
     outline_matchesEntry: outlineHit !== undefined ? 1 : 0,
     outline_entryLevel: outlineHit?.level ?? null,

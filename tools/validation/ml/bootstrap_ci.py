@@ -98,7 +98,7 @@ def main() -> None:
     a = ap.parse_args()
     EXTRA.extend(c for c in a.classes.split(",") if c)
     metrics = (*METRICS, *EXTRA)
-    rows = [r for r in load_jsonl(a.data) if r["split"] == "test"]
+    rows = load_jsonl(a.data, only_split="test")
     if a.only_docs_from:
         keep = {d for d, sp in json.loads(a.only_docs_from.read_text())["docs"].items() if sp == "test"}
         rows = [r for r in rows if r["doc"] in keep]
