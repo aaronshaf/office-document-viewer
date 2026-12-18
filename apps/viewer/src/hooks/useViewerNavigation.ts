@@ -146,6 +146,29 @@ export function useViewerNavigation({
   const effectiveFitToWidth = mode !== 'reflow' && fitToWidth;
   const zoom = effectiveFitToWidth ? fitZoom : manualZoom;
 
+  const stopAnchorHoldRef = useRef<(() => void) | null>(null);
+  // The anchor we last restored and where it left the scroll. While the user has not scrolled since, that exact
+  // anchor (mid-line character included) is still the position, so a second switch round-trips without drifting
+  // by the line-start granularity of a fresh capture.
+  const restoredAnchorRef = useRef<{ readonly anchor: ViewAnchor; scrollTop: number } | null>(null);
+  const currentAnchor = useCallback((ws: HTMLElement, st: HTMLElement): ViewAnchor | null => {
+    const restored = restoredAnchorRef.current;
+    if (restored !== null && Math.abs(ws.scrollTop - restored.scrollTop) < 2) {
+      return restored.anchor;
+    }
+    return captureViewAnchor(ws, st);
+  }, []);
+  const holdAt = useCallback((ws: HTMLElement, st: HTMLElement, anchor: ViewAnchor, result: ReturnType<typeof restoreViewAnchor>) => {
+    const record = { anchor, scrollTop: ws.scrollTop };
+    restoredAnchorRef.current = record;
+    stopAnchorHoldRef.current?.();
+    stopAnchorHoldRef.current = holdAnchorPosition(ws, st, anchor, result, {
+      onSettled: (scrollTop) => {
+        record.scrollTop = scrollTop;
+      },
+    });
+  }, []);
+
   // Semantic position transfer. Switching Pages <-> Reader remounts the document and changing zoom re-wraps it,
   // so a raw scrollTop (or fraction) lands on different text. While the OLD layout is still in the DOM (render
   // runs before commit), remember which text is at the top of the viewport (or the selection, if on screen);
@@ -159,11 +182,10 @@ export function useViewerNavigation({
     const ws = workspaceRef.current;
     const st = stageRef.current;
     if (viewRestoredRef.current && ws !== null && st !== null && doc.kind !== 'presentation') {
-      const anchor = captureViewAnchor(ws, st);
+      const anchor = currentAnchor(ws, st);
       pendingAnchorRef.current = anchor === null ? null : { anchor, doc };
     }
   }
-  const stopAnchorHoldRef = useRef<(() => void) | null>(null);
 
   const stepZoom = useCallback(
     (direction: -1 | 1): void => {
@@ -657,10 +679,9 @@ export function useViewerNavigation({
     if (pending === null || pending.doc !== doc || workspace === null || stage === null) {
       return;
     }
-    stopAnchorHoldRef.current?.();
     const result = restoreViewAnchor(workspace, stage, pending.anchor);
-    stopAnchorHoldRef.current = holdAnchorPosition(workspace, stage, pending.anchor, result);
-  }, [doc, mode, zoom, stageRef, workspaceRef]);
+    holdAt(workspace, stage, pending.anchor, result);
+  }, [doc, mode, zoom, holdAt, stageRef, workspaceRef]);
 
   useEffect(
     () => () => {
@@ -706,9 +727,7 @@ export function useViewerNavigation({
           if (anchor === undefined) {
             return false;
           }
-          const result = restoreViewAnchor(workspace, stage, anchor);
-          stopAnchorHoldRef.current?.();
-          stopAnchorHoldRef.current = holdAnchorPosition(workspace, stage, anchor, result);
+          holdAt(workspace, stage, anchor, restoreViewAnchor(workspace, stage, anchor));
           return true;
         })()
       ) {
@@ -767,7 +786,7 @@ export function useViewerNavigation({
         const stage = stageRef.current;
         const live =
           workspace !== null && stage !== null && !snapshot.isPresentation && !snapshot.structureOpen
-            ? captureViewAnchor(workspace, stage)
+            ? currentAnchor(workspace, stage)
             : null;
         const b = live === null ? undefined : encodeAnchorParam(live);
         onChange(
@@ -778,7 +797,7 @@ export function useViewerNavigation({
         );
       }, delayMs);
     },
-    [stageRef, workspaceRef],
+    [currentAnchor, stageRef, workspaceRef],
   );
 
   // Discrete changes (mode, zoom, slide, page) sync after a short debounce so rapid stepping stays quiet.

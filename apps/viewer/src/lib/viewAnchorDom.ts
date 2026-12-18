@@ -346,7 +346,22 @@ export function captureViewAnchor(workspace: HTMLElement, stage: HTMLElement): V
     }
   }
   if (probes.length === 0) {
-    return null;
+    // Nothing readable on screen (a full-page image, a gap): anchor on the end of the nearest text above, so the
+    // other layout opens right after it instead of at a proportional guess.
+    let above = -1;
+    let aboveBottom = Number.NEGATIVE_INFINITY;
+    blocks.forEach((b, index) => {
+      const r = blockRect(b);
+      if (r.height > 0 && r.bottom <= top + 1 && r.bottom >= aboveBottom) {
+        above = index;
+        aboveBottom = r.bottom;
+      }
+    });
+    const block = above >= 0 ? blocks[above] : undefined;
+    if (block === undefined) {
+      return null;
+    }
+    probes.push({ index: above, position: { offset: Math.max(0, block.text.length - ANCHOR_SNIPPET_CHARS), top } });
   }
 
   const points: AnchorPoint[] = [];
@@ -454,7 +469,11 @@ export function holdAnchorPosition(
   stage: HTMLElement,
   anchor: ViewAnchor,
   initial: RestoreResult,
-  options: { readonly durationMs?: number } = {},
+  options: {
+    readonly durationMs?: number;
+    /** Called with the scroll position each time the hold leaves the target in place. */
+    readonly onSettled?: (scrollTop: number) => void;
+  } = {},
 ): () => void {
   const durationMs = options.durationMs ?? 900;
   let target = initial.target;
@@ -515,8 +534,10 @@ export function holdAnchorPosition(
     }
     lastTop = workspace.scrollTop;
     lastHeight = workspace.scrollHeight;
+    options.onSettled?.(lastTop);
     frame = requestAnimationFrame(tick);
   };
+  options.onSettled?.(lastTop);
   frame = requestAnimationFrame(tick);
   return stop;
 }

@@ -1,7 +1,9 @@
 import { defineConfig, devices } from '@playwright/test';
 
 const PORT = Number(process.env.PW_PORT ?? 4173);
-const BASE_URL = `http://127.0.0.1:${PORT}`;
+// Set ODV_BASE_URL (with trailing slash) to run the specs against a deployed site instead of `pnpm preview`.
+const LIVE_BASE_URL = process.env.ODV_BASE_URL;
+const BASE_URL = LIVE_BASE_URL ?? `http://127.0.0.1:${PORT}`;
 
 export default defineConfig({
   testDir: './e2e',
@@ -15,12 +17,16 @@ export default defineConfig({
     baseURL: BASE_URL,
     trace: 'retain-on-failure',
   },
-  webServer: {
-    command: `pnpm exec vite preview --port ${PORT} --strictPort`,
-    url: BASE_URL,
-    reuseExistingServer: !process.env.CI,
-    timeout: 120_000,
-  },
+  ...(LIVE_BASE_URL !== undefined
+    ? {}
+    : {
+        webServer: {
+          command: `pnpm exec vite preview --port ${PORT} --strictPort`,
+          url: BASE_URL,
+          reuseExistingServer: !process.env.CI,
+          timeout: 120_000,
+        },
+      }),
   projects: [
     {
       name: 'desktop',

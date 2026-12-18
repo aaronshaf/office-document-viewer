@@ -14,7 +14,7 @@ const DECK = '/test-documents/sample-deck.pptx';
 const MAX_POST_SWITCH_JUMP_PX = 40;
 
 async function open(page: Page, file: string, params: string): Promise<void> {
-  await page.goto(`/?file=${encodeURIComponent(file)}&${params}`);
+  await page.goto(`?file=${encodeURIComponent(file)}&${params}`);
   await expect(page.getByTestId('document-stage')).toHaveAttribute('data-doc-loaded', 'true', {
     timeout: 45_000,
   });
@@ -23,7 +23,10 @@ async function open(page: Page, file: string, params: string): Promise<void> {
 }
 
 interface TopText {
+  /** Squashed text of the block at the top. */
   readonly text: string;
+  /** Squashed text of the block right after it (a one-line tail at the top is allowed to match the next block). */
+  readonly next: string;
   readonly page: number | null;
   readonly top: number;
 }
@@ -63,18 +66,37 @@ async function topText(page: Page): Promise<TopText> {
     const best = tied.reduce((a, b) => (b.index < a.index ? b : a));
     const holder = best.el.closest<HTMLElement>('[data-page],[data-page-number]');
     const rawPage = holder?.getAttribute('data-page') ?? holder?.getAttribute('data-page-number') ?? null;
+    const following = rows.filter((r) => r.index > best.index).sort((a, b) => a.index - b.index)[0];
     return {
-      text: squash(best.el.textContent ?? '').slice(0, 60),
+      text: squash(best.el.textContent ?? '').slice(0, 8000),
+      next: squash(following?.el.textContent ?? '').slice(0, 8000),
       page: rawPage === null ? null : Number(rawPage),
       top: Math.round(best.top),
     };
   });
 }
 
+/**
+ * Same passage? Paginated flow documents split a paragraph at page breaks, and Reader/Pages wrap differently, so
+ * the top block can be a fragment of the other layout's block: compare by shared 20-character windows.
+ */
 function sameText(a: TopText, b: TopText): boolean {
-  const x = a.text.slice(0, 24);
-  const y = b.text.slice(0, 24);
-  return x === y || a.text.includes(y) || b.text.includes(x);
+  const shares = (x: string, y: string): boolean => {
+    if (x.length === 0 || y.length === 0) {
+      return false;
+    }
+    if (x.length <= 20) {
+      return y.includes(x);
+    }
+    for (let i = 0; i + 20 <= Math.min(x.length, 200); i += 10) {
+      if (y.includes(x.slice(i, i + 20))) {
+        return true;
+      }
+    }
+    return false;
+  };
+  // The top block, or (when only the last line of it was visible) the block after it, may stand in for either.
+  return shares(a.text, b.text) || shares(b.text, a.text) || shares(a.next, b.text) || shares(b.next, a.text) || shares(a.text, b.next);
 }
 
 async function urlParams(page: Page): Promise<URLSearchParams> {
@@ -268,4 +290,26 @@ test.describe('semantic reading position across Pages / Reader', () => {
     await page.waitForTimeout(800);
     await expect.poll(async () => (await urlParams(page)).get('slide')).toBe('3');
   });
+
+  for (const [label, file, fractions] of [
+    ['tracemonkey (two-column PDF)', TRACEMONKEY, [0.25, 0.4, 0.7]],
+    ['rfc9457 (single-column PDF)', RFC, [0.1, 0.25, 0.4, 0.55]],
+    ['DOCX thesis', THESIS, [0.1, 0.25, 0.4, 0.55, 0.7, 0.85]],
+  ] as const) {
+    test(`sweep ${label}: Pages -> Reader -> Pages returns to the same passage and page`, async ({ page }) => {
+      test.setTimeout(120_000);
+      await open(page, file, 'mode=paginated&zoom=fit');
+      for (const fraction of fractions) {
+        await scrollToFraction(page, fraction);
+        const before = await topText(page);
+        await switchMode(page, 'Reader');
+        const reader = await topText(page);
+        await switchMode(page, 'Pages');
+        const back = await topText(page);
+        expect(sameText(before, reader), `${label} @${fraction}: Reader ${reader.text.slice(0, 30)} vs ${before.text.slice(0, 30)}`).toBe(true);
+        expect(sameText(before, back), `${label} @${fraction}: back ${back.text.slice(0, 30)} vs ${before.text.slice(0, 30)}`).toBe(true);
+        expect(back.page, `${label} @${fraction}: page`).toBe(before.page);
+      }
+    });
+  }
 });
