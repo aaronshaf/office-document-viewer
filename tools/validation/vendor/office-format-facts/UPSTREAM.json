@@ -1,7 +1,7 @@
 {
   "repository": "https://github.com/aaronshaf/office-format-facts",
   "license": "Apache-2.0",
-  "commit": "0a02d3b04521c274301ee0e4cf5b0622b3d6ad55",
+  "commit": "a55a36841fefa03c8c82127aba8e25ad378cbd13",
   "excludedSuites": [
     "formula-semantics.json",
     "spreadsheet-cells.json",
@@ -123,6 +123,8 @@
     "sml-xlsx-pivot-whatif-changes-allocation.json",
     "sml-xlsx-pivot-whatif-edits-structure.json",
     "sml-xlsx-pivotvalues-server-formatting.json",
+    "sml-xlsx-rich-value-linked-entity-variants.json",
+    "sml-xlsx-rich-value-service-custom-function-types.json",
     "sml-xlsx-slicer-cache-pivot-view.json",
     "sml-xlsx-slicer-cache-pivotcache.json",
     "sml-xlsx-slicer-cache-table-column.json",
