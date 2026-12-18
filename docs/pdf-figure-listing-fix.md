@@ -49,3 +49,8 @@ real diagram, claimed-box), `tools/validation/tests/pdfFigureListing.test.ts` (r
 - Multi-box figures that mix a text listing and graphics still become a diagram with node text.
 - Italic nonterminals are not preserved inside the preformatted block (plain text only).
 - Two captions sharing one multi-panel figure: the closer caption gets the graphic, the other stays caption-only.
+
+## Evidence (live Pages, Reader, page 6)
+
+`docs/evidence/figure-listing-before-live.png` (two "Inferred diagram" blobs) →
+`docs/evidence/figure-listing-after-live.png` (two preformatted blocks, each with its own caption below; 8 ABNF lines).
