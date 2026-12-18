@@ -130,6 +130,7 @@ class StyleConfig:
     toc: bool
     seed: int
     renderer: str = "chromium"
+    extras: dict[str, Any] = field(default_factory=dict)  # profile v2 knobs (see variety.py)
 
     def as_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -332,13 +333,31 @@ def _list_items(rng, pool: SentencePool, list_id: str, n: int, ordered: bool, ne
     return items
 
 
-def build_document(seed: int, pool: SentencePool, template: str | None = None, renderer: str = "chromium") -> Document:
+def build_document(
+    seed: int,
+    pool: SentencePool,
+    template: str | None = None,
+    renderer: str = "chromium",
+    profile: str = "v1",
+) -> Document:
     import random
+
+    from . import variety
+
+    v2 = profile == "v2"
 
     rng = random.Random(seed)
     template = template or pick_template(rng)
     style = sample_style(rng, template, seed)
     style.renderer = renderer
+    if v2:
+        variety.apply_style_v2(rng, style)
+
+    def new_table(n: int) -> list[Block]:
+        return variety.make_table(rng, pool, n) if v2 else _table(rng, pool, n)[0]
+
+    def new_code() -> Block:
+        return variety.make_code(rng) if v2 else _code(rng)
 
     title = pool.titleish(rng)
     # Make titles unique per seed.
@@ -370,7 +389,12 @@ def build_document(seed: int, pool: SentencePool, template: str | None = None, r
         for _ in range(n):
             ns = 1 if extra_short else rng.randint(1, 2)
             text = pool.paragraph(rng, ns)
-            blocks.append(Block(kind="paragraph", text=text, role="body"))
+            blk = Block(kind="paragraph", text=text, role="body")
+            if v2 and rng.random() < (0.45 if template in {"manual", "code"} else 0.12):
+                blk.text, toks = variety.add_inline_code(rng, text)
+                if toks:
+                    blk.extra["code_tokens"] = toks
+            blocks.append(blk)
             if rng.random() < 0.22 and template not in {"slides", "resume"}:
                 fn_n += 1
                 fn = f"{fn_n} {pool.take(rng, 1)[0]}"
@@ -466,6 +490,24 @@ def build_document(seed: int, pool: SentencePool, template: str | None = None, r
         want_formula = rng.random() < 0.4
         n_fig = 1
 
+    if template == "datasheet":
+        max_wp, n_sections, paras_per = 2, 3, 1
+        n_table, n_fig = 4, 1
+        want_formula = want_code = False
+    elif template == "manual":
+        max_wp, n_sections, paras_per = 2, 4, 1
+        n_code, n_table, n_fig = 4, 1, 1
+        want_code = True
+        want_formula = False
+    elif template == "newsletter":
+        max_wp, n_sections, paras_per = 2, 5, 1
+        n_fig, n_table = 2, 1
+        want_formula = want_code = False
+    elif template == "form":
+        max_wp, n_sections, paras_per = 1, 3, 1
+        n_table, n_fig = 3, 0
+        want_fig = want_formula = want_code = False
+
     headings_for_toc: list[str] = []
     fig_budget, tab_budget, form_budget, code_budget = n_fig, n_table, n_formula, n_code
 
@@ -485,7 +527,7 @@ def build_document(seed: int, pool: SentencePool, template: str | None = None, r
                 blocks.append(_formula(rng))
                 form_budget = max(0, form_budget - 1)
             if wp == 5:
-                blocks.append(_code(rng))
+                blocks.append(new_code())
                 code_budget = max(0, code_budget - 1)
     else:
         for s in range(n_sections):
@@ -517,14 +559,13 @@ def build_document(seed: int, pool: SentencePool, template: str | None = None, r
                     if tab_budget > 0 and want_table:
                         tab_n += 1
                         tab_budget -= 1
-                        tbl, _ = _table(rng, pool, tab_n)
-                        blocks.extend(tbl)
+                        blocks.extend(new_table(tab_n))
                     if form_budget > 0 and want_formula:
                         form_budget -= 1
                         blocks.append(_formula(rng))
                     if code_budget > 0 and want_code:
                         code_budget -= 1
-                        blocks.append(_code(rng))
+                        blocks.append(new_code())
 
     while fig_budget > 0 and want_fig:
         fig_n += 1
@@ -533,14 +574,13 @@ def build_document(seed: int, pool: SentencePool, template: str | None = None, r
     while tab_budget > 0 and want_table:
         tab_n += 1
         tab_budget -= 1
-        tbl, _ = _table(rng, pool, tab_n)
-        blocks.extend(tbl)
+        blocks.extend(new_table(tab_n))
     while form_budget > 0 and want_formula:
         form_budget -= 1
         blocks.append(_formula(rng))
     while code_budget > 0 and want_code:
         code_budget -= 1
-        blocks.append(_code(rng))
+        blocks.append(new_code())
 
     if style.toc and headings_for_toc:
         toc_blocks = [
@@ -569,7 +609,7 @@ def build_document(seed: int, pool: SentencePool, template: str | None = None, r
         seen_c.add(c)
 
     return Document(
-        doc_id=f"synth-{seed:06d}-{template}",
+        doc_id=f"{'synth2' if v2 else 'synth'}-{seed:06d}-{template}",
         title=title,
         abstract=abstract,
         blocks=blocks,

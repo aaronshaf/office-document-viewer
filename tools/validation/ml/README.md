@@ -154,13 +154,118 @@ Reading: (1) real data matters most - B beats A by ~0.3 macro-F1 (significant); 
 heuristic on headings. (2) Adding synthetic to real did **not** help on this TEST (C < B on VAL and TEST; weights
 1/3/5 are within noise of each other, w=1 is best on VAL). Largest damage is `code`: TEST code is 1,544 lines of
 which 1,522 are one document, so `code`/macro-F1 are high-variance, but C predicts that document as `body` while B
-gets it right - the synthetic code lines (line-numbered, different gutter) appear to teach a synthetic-specific cue.
+gets it right. (ML-J: the synthetic code had no gutter; see "Synthetic fix" below.)
 (3) The macro-F1 gain over the heuristic is mostly classes the heuristic never emits (`table_cell`, `other`,
 `formula`); level-agnostic heading F1 improves only +0.02 (n.s. for the model, marginally significant for the
 hybrid), i.e. heading quality is roughly unchanged within noise. (4) Synthetic `table_cell` labels are nearly absent
 (table lines merge several cells; the containment labeler cannot match them), so synthetic data teaches no tables.
 Best by VAL macro-F1: B (real-only), exported as the `/status` model (465 KB, parity PASS; weights not committed,
 `runtimeActive` stays false).
+
+## Synthetic fix (ML-J): why synthetic hurt, what was wrong, what changed
+
+ML-I left three suspicions: a code gutter cue, ~25 synthetic `table_cell` lines, and "synthetic doesn't help".
+Tested on the same splitVersion 2 TEST/VAL (rows hash-identical; B reproduces 0.594 / 0.573 exactly).
+
+**Diagnosis (v1 batch, 500 docs).**
+
+| finding | v1 synthetic | real (round-trip / arXiv) | v2 batch `2026-12-17-b2` |
+|---|---|---|---|
+| long lines (>=25 chars) with no spaces | 86% | 3.8% / 0.7% | 0.3% |
+| median `wordCount` of `body` lines | 1 | 11 / 9 | 7 |
+| median font-size ratio of h1 / h2 / h3 lines | 5.8 / 4.8 / 2.7 | 1.0 / 1.1 / 1.1 (arXiv 1.3 / 1.2 / 1.0) | 1.28 / 1.18 / 1.14 |
+| GT lines the labeler could not match (`other`) | 7.3% | - | 0.9% |
+| synthetic `table_cell` lines | 25 | 3.5k + 10k | 3,195 |
+| tables surviving into the dump | 5 / 496 | - | 337 / 754 |
+| synthetic `code` lines (mono, mean width / column, chars) | 1,994 (0.16, 19) | 2,280 (0.48, 44) | 6,091 (0.33, 34) |
+
+1. **Table labels were never a labeler bug** (`synth/table_coverage.py`): 491 of 496 tables were *detected by the
+   pipeline's table detector*, which removes the spans of detected tables from the line stream
+   (`consumedSpanIds`), so those cells never become dump lines at all. Only the 5 undetected (and perfectly
+   labeled) tables left 25 lines. The real corpus gets its `table_cell` lines from tables the detector misses.
+   v2 therefore mixes ruled, borderless, booktabs, zebra, key/value, text-heavy and auto-width tables (the
+   labeler already handled merged-row lines through its row-concatenation fallback; mislabeled cell-like lines are
+   ~2%).
+2. **The code gutter hypothesis was wrong**: v1 code blocks had *no* line numbers (`startsWithNumbering` = 0 for
+   synthetic and real code). What differs: synthetic code lines are short/narrow (median 16 chars, 0.14 of the
+   column vs 46 / 0.50), small, and live in 10pt documents (real TEST code is an 18pt document). Removing the v1
+   synthetic code rows from TRAIN (`--drop-synth-classes code`) restores `code` F1 from 0.033 to 0.915, so
+   the synthetic code rows *are* what breaks `code` - through distribution mismatch, not a gutter.
+3. **Two larger generator defects were found while checking features** (not hypothesized in ML-I):
+   Chromium's PDF output has no space glyphs (one text run per glyph), which the ODV reader turns into spaceless
+   lines (86% of long lines; `wordCount` ~1; list markers glued to the text so the GT labeler could not strip them
+   -> 7% `other`), and the v1 heading CSS gave "Heading 1" up to 11x the body size (a 100pt heading). Chromium also
+   embeds CFF/variable fonts as Type 3, which hides mono fonts (`monoFraction` 0) and drops spaces.
+
+**Changes.** `generate.py --profile v2` (v1 is bit-for-bit unchanged; v2 ids are `synth2-*`):
+TrueType-only font stacks, Chromium output re-written through `pdftocairo -pdf` (`renderers.normalize_pdf`),
+realistic heading scale (30% same-size bold), 15 templates (adds `datasheet`, `manual`, `newsletter`, `form`),
+page sizes letter/A4/A5/legal, 1-3 columns, body 8.5-20pt, margins, line height, list marker types,
+paragraph indent vs spacing, header/footer variants, 7 table styles with caption above/below, and code blocks in
+7 languages x {box, plain, paragraph-per-line, shaded} with and without line numbers, prompts/`##` output, long
+lines, and inline `<code>` in body text. `-raw` reading order is used as a second page-matching text so
+multi-column docs are not discarded (0 of 500 vs 19-20). New batch: `~/odv-ml-work/synth/2026-12-17-b2`
+(500 docs, seed 200000, never committed). `make_split.py --synth-extra synth2=...` adds it to TRAIN only; the
+manifest gained 500 entries and **no existing assignment moved** (874 old entries compared).
+
+```bash
+python3 generate.py --n 500 --seed 200000 --profile v2 --out ~/odv-ml-work/synth/2026-12-17-b2
+bun tools/validation/src/a11y/runPdfA11yBench.ts --dump-features=$W/ablate/synth2.jsonl --set=synth \
+  --gt-dir=$W/synth/2026-12-17-b2
+python3 synth/table_coverage.py --dump $W/ablate/synth2.jsonl --gt-dir $W/synth/2026-12-17-b2
+uv run python make_split.py --roundtrip ... --synth $W/ablate/synth.jsonl --synth-extra synth2=$W/ablate/synth2.jsonl \
+  --latex ... --out $W/ablate/combined-b2.jsonl --manifest splits/splits-v2.json
+uv run python train.py --data $W/ablate/combined-b2.jsonl --out $W/ablate/runs-b2/S2_w0.1 \
+  --train-sources synth2,roundtrip,latex --synth-weight 0.1      # real rows weight 1, synthetic 0.1
+uv run python bootstrap_ci.py --data ... --baseline B --run B=... --run S2w0.1=...   # paired deltas + per-class CIs
+```
+
+**Results** (same TEST, seed 1; `--synth-weight` = synthetic weight with real = 1, on top of class balancing;
+model argmax, level-agnostic heading F1; S1 = v1 batch, S2 = new batch; macro-F1 selection on VAL only):
+
+| run | val macro-F1 | test macro-F1 | macro-F1 w/o `code` | heading F1 | code | table_cell | h1 | h2 | h3 | list_item |
+|---|---|---|---|---|---|---|---|---|---|---|
+| **B real only** | 0.573 | **0.594** | 0.570 | 0.685 | 0.911 | 0.439 | 0.410 | 0.749 | 0.630 | 0.751 |
+| S1 v1 w=0.1 | 0.565 | 0.506 | 0.543 | 0.649 | 0.032 | 0.444 | 0.280 | 0.738 | 0.677 | 0.754 |
+| S1 v1 w=0.3 | 0.530 | 0.510 | 0.547 | 0.669 | 0.030 | 0.447 | 0.340 | 0.705 | 0.652 | 0.752 |
+| S1 v1 w=1.0 (= ML-I C1) | 0.530 | 0.446 | 0.478 | 0.657 | 0.033 | 0.387 | 0.414 | 0.643 | 0.570 | 0.742 |
+| S1 v1 w=1.0, synthetic `code` rows dropped | 0.573 | 0.558 | 0.531 | 0.655 | 0.915 | 0.435 | 0.356 | 0.696 | 0.601 | 0.748 |
+| S2 new w=0.1 | **0.594** | 0.557 | 0.524 | 0.627 | 0.975 | 0.436 | 0.260 | 0.727 | 0.705 | 0.760 |
+| S2 new w=0.3 | 0.536 | 0.523 | 0.561 | 0.691 | 0.032 | 0.445 | 0.381 | 0.693 | 0.689 | 0.754 |
+| S2 new w=1.0 | 0.565 | 0.568 | 0.537 | 0.692 | 0.971 | 0.447 | 0.450 | 0.667 | 0.650 | 0.740 |
+
+Three seeds (1/2/3; mean +- sd; the table above is seed 1):
+
+| run | val macro-F1 | test macro-F1 | macro-F1 w/o `code` | heading F1 | code | h3 | h2 |
+|---|---|---|---|---|---|---|---|
+| B | 0.575 +- 0.007 | **0.579 +- 0.017** | 0.550 +- 0.020 | 0.684 +- 0.012 | 0.955 +- 0.031 | 0.633 | 0.741 |
+| S2 w=0.1 | 0.588 +- 0.018 | 0.566 +- 0.007 | 0.535 +- 0.008 | 0.653 +- 0.032 | 0.966 +- 0.014 | 0.707 | 0.715 |
+| S2 w=0.3 | 0.544 +- 0.021 | 0.526 +- 0.034 | 0.541 +- 0.016 | 0.664 +- 0.020 | 0.340 +- 0.435 | 0.681 | 0.694 |
+| S2 w=1.0 | 0.559 +- 0.006 | 0.558 +- 0.022 | 0.534 +- 0.015 | 0.679 +- 0.020 | 0.874 +- 0.121 | 0.653 | 0.683 |
+
+Paired document-level bootstrap vs B on TEST (300 resamples, seed 1 models; `bootstrap_ci.py --baseline B`),
+delta [95% CI]:
+
+| vs B | macro-F1 | heading F1 | code | table_cell | h1 | h2 | h3 | list_item |
+|---|---|---|---|---|---|---|---|---|
+| S1 w=1.0 | -0.116 [-0.173, -0.040] sig | -0.028 ns | -0.697 ns | -0.054 sig | +0.012 ns | -0.107 sig | -0.058 sig | -0.009 ns |
+| S2 w=0.1 | -0.034 [-0.087, +0.014] ns | -0.051 ns | -0.041 ns | -0.001 ns | -0.138 ns | -0.024 ns | +0.072 [+0.025, +0.127] sig | +0.009 ns |
+| S2 w=0.3 | -0.054 [-0.086, +0.000] ns | +0.007 ns | -0.752 sig | +0.008 ns | -0.021 ns | -0.055 sig | +0.057 [+0.010, +0.117] sig | +0.003 ns |
+| S2 w=1.0 | -0.023 [-0.068, +0.016] ns | +0.008 [-0.033, +0.051] ns | -0.036 ns | +0.009 ns | +0.044 ns | -0.082 sig | +0.019 ns | -0.011 ns |
+
+Reading (honest): **synthetic data still does not help.** (1) The fixed generator removes most of the damage
+(macro-F1 at w=1: 0.446 -> 0.568; `code` collapses to ~0.03 in only 2 of 9 runs, both at w=0.3), so the v1 batch was actively harmful and
+v2 is merely neutral-to-slightly-negative. (2) No variant beats B on TEST: best v2 test macro-F1 0.568 (w=1.0)
+and 0.557 (w=0.1) vs 0.594, and over three seeds B 0.579 vs 0.566 / 0.558 - differences are inside the
+seed noise (+-0.02) and the paired CIs include 0. (3) VAL would pick S2 w=0.1 (0.594 > B 0.573, seed-mean 0.588
+vs 0.575, again within noise), which then loses on TEST, so it is not adopted. (4) Where synthetic data moves
+things: `h3` improves significantly (+0.06 to +0.07 at w<=0.3) but `h2` degrades (-0.02 to -0.08) and `h1` is
+noisy, so heading F1 is flat (+0.01 at best, ns). `table_cell` and `list_item` do not move at all even with
+3k realistic synthetic table lines: real table lines are what the model is missing, not table syntax. (5)
+`code` is one TEST document (1,522 of 1,549 lines), so it flips 0.03 <-> 0.97 between seeds/weights (w=0.3: 2
+of 3 seeds collapse); read macro-F1 together with "w/o `code`", where B (0.550) still leads every synthetic
+variant (0.534-0.541). Not changed: the exported `/status` model stays B (no variant beats B on VAL *and* TEST;
+none is significant).
 
 ## Input contract
 

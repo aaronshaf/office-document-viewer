@@ -3,6 +3,7 @@ from __future__ import annotations
 import unittest
 
 from make_split import assign, group_key, unit
+from train import is_synth_source
 
 
 class MakeSplitTests(unittest.TestCase):
@@ -18,8 +19,13 @@ class MakeSplitTests(unittest.TestCase):
         self.assertEqual(assign("roundtrip", "hart-thesis"), assign("roundtrip", "hart-thesis-odt"))
         self.assertEqual(group_key("roundtrip", "zenodo-7850012-a"), group_key("roundtrip", "zenodo-7850012-bb"))
         self.assertEqual(assign("synth", "synth-1"), "train")
+        self.assertEqual(assign("synth2", "synth2-200001-datasheet"), "train")  # later batches: train only
         self.assertEqual(assign("tagged", "x"), "test")
         self.assertTrue(0.0 <= unit("k") < 1.0)
+
+    def test_synth_sources(self) -> None:
+        self.assertTrue(is_synth_source("synth") and is_synth_source("synth2"))
+        self.assertFalse(is_synth_source("roundtrip") or is_synth_source("latex") or is_synth_source(None))
 
 
 if __name__ == "__main__":
