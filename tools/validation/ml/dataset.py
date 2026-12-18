@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
@@ -55,8 +56,13 @@ def _to_floats(feats: dict[str, Any], names: list[str]) -> list[float]:
 
 
 def load_jsonl(path: Path, only_split: str | None = None, lean: bool = True) -> list[dict[str, Any]]:
-    """Parses a line-role JSONL. `lean` (default) stores each row's `features` as a `FeatRow` view into one shared float64
-    matrix (memory ~10x lower); rows of other splits than `only_split` are dropped while streaming."""
+    """Parses a line-role JSONL. `lean` (default) stores each row's `features` as a `FeatRow` view into one shared matrix
+    (memory ~10x lower); rows of other splits than `only_split` are dropped while streaming.
+
+    The matrix is float64 (NaN = missing) unless `ODV_FEATURE_DTYPE=float32`: that halves it (2.2M rows x 118 features: 2.1 -> 1.0 GB)
+    and is what makes the batch-4 (PMC) corpus trainable inside a 6 GB cap. The matrix is filled in place (never a second copy via
+    `np.vstack`); values differ from float64 only by float32 rounding (relative 6e-8). Default behaviour is unchanged."""
+    dtype = np.float32 if os.environ.get("ODV_FEATURE_DTYPE", "").lower() == "float32" else np.float64
     rows: list[dict[str, Any]] = []
     names: list[str] = []
     name_set: set[str] = set()
@@ -66,7 +72,7 @@ def load_jsonl(path: Path, only_split: str | None = None, lean: bool = True) -> 
     def flush() -> None:
         nonlocal buf
         if buf:
-            chunks.append(np.array(buf, dtype=np.float64))
+            chunks.append(np.array(buf, dtype=dtype))
             buf = []
 
     with path.open("r", encoding="utf-8") as fh:
@@ -100,9 +106,15 @@ def load_jsonl(path: Path, only_split: str | None = None, lean: bool = True) -> 
     if lean:
         flush()
         width = len(names)
-        mats = [c if c.shape[1] == width else np.pad(c, ((0, 0), (0, width - c.shape[1])), constant_values=np.nan) for c in chunks]
-        store = FeatureStore(names, np.vstack(mats) if len(mats) > 1 else mats[0])
-        del chunks, mats
+        # fill one preallocated matrix chunk by chunk, freeing each chunk as it is copied (peak = matrix + one chunk)
+        mat = np.full((len(rows), width), np.nan, dtype=dtype)
+        at = 0
+        while chunks:
+            c = chunks.pop(0)
+            mat[at:at + len(c), : c.shape[1]] = c
+            at += len(c)
+            del c
+        store = FeatureStore(names, mat)
         for i, r in enumerate(rows):
             r["features"] = FeatRow(store, i)
     return rows

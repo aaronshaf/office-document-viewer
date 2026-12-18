@@ -1,0 +1,1178 @@
+{
+ "accepted": 597,
+ "processed": 630,
+ "coverage": {
+  "median": 0.9067,
+  "p25": 0.8429,
+  "p75": 0.9394,
+  "min": 0.7015
+ },
+ "strictCoverage": {
+  "median": 0.904,
+  "min": 0.6989
+ },
+ "outcomes": {
+  "accepted": 597,
+  "low_coverage": 33
+ },
+ "license": {
+  "CC-BY-4.0": 563,
+  "CC-BY-3.0": 22,
+  "CC-BY-2.5": 6,
+  "CC0": 3,
+  "CC-BY-2.0": 3
+ },
+ "journals": 327,
+ "maxPerJournal": 15,
+ "topJournals": [
+  [
+   "Cureus",
+   15
+  ],
+  [
+   "PLoS One",
+   15
+  ],
+  [
+   "Int J Mol Sci",
+   14
+  ],
+  [
+   "Molecules",
+   13
+  ],
+  [
+   "Sci Rep",
+   13
+  ],
+  [
+   "Sensors (Basel)",
+   12
+  ],
+  [
+   "Materials (Basel)",
+   10
+  ],
+  [
+   "Nat Commun",
+   10
+  ],
+  [
+   "Front Immunol",
+   9
+  ],
+  [
+   "Front Microbiol",
+   9
+  ],
+  [
+   "Nutrients",
+   7
+  ],
+  [
+   "Front Public Health",
+   7
+  ],
+  [
+   "Int J Environ Res Public Health",
+   6
+  ],
+  [
+   "Polymers (Basel)",
+   6
+  ],
+  [
+   "Front Plant Sci",
+   6
+  ]
+ ],
+ "publishers": 87,
+ "topPublishers": [
+  [
+   "Multidisciplinary Digital Publishing Institute (MDPI)",
+   137
+  ],
+  [
+   "Frontiers Media SA",
+   73
+  ],
+  [
+   "BMC",
+   66
+  ],
+  [
+   "Wiley",
+   43
+  ],
+  [
+   "Nature Publishing Group",
+   37
+  ],
+  [
+   "?",
+   29
+  ],
+  [
+   "PLOS",
+   27
+  ],
+  [
+   "Elsevier",
+   18
+  ],
+  [
+   "Oxford University Press",
+   18
+  ],
+  [
+   "Cureus Inc.",
+   15
+  ],
+  [
+   "Springer",
+   10
+  ],
+  [
+   "Impact Journals, LLC",
+   6
+  ],
+  [
+   "Taylor & Francis",
+   5
+  ],
+  [
+   "The Pan African Medical Journal",
+   5
+  ],
+  [
+   "Pan American Health Organization",
+   5
+  ]
+ ],
+ "years": {
+  "2011": 1,
+  "2013": 1,
+  "2015": 24,
+  "2016": 31,
+  "2017": 36,
+  "2018": 32,
+  "2019": 38,
+  "2020": 50,
+  "2021": 67,
+  "2022": 83,
+  "2023": 76,
+  "2024": 68,
+  "2025": 77,
+  "2026": 13
+ },
+ "lang": {
+  "en": 561,
+  "de": 12,
+  "es": 6,
+  "pt": 7,
+  "fr": 6,
+  "ru": 5
+ },
+ "twocolumn": 458,
+ "pagesMedian": 11,
+ "pagesMax": 41,
+ "withTables": 303,
+ "withLists": 576,
+ "withFootnotes": 485,
+ "withCaptions": 404,
+ "jatsSecLabeledShare": 0.074,
+ "numbering": {
+  "roundtrip": {
+   "headings": 1241,
+   "numbered": 571,
+   "unnumbered": 670,
+   "numberedShare": 0.46,
+   "docs": 65,
+   "docsWith3plus": 53,
+   "docsMostlyUnnumbered": 31,
+   "byLevel": {
+    "h2": [
+     304,
+     209
+    ],
+    "h3": [
+     281,
+     255
+    ],
+    "h4": [
+     81,
+     90
+    ],
+    "h5": [
+     4,
+     17
+    ],
+    "h6": [
+     0,
+     0
+    ]
+   }
+  },
+  "arxiv-b1": {
+   "headings": 4245,
+   "numbered": 2401,
+   "unnumbered": 1844,
+   "numberedShare": 0.566,
+   "docs": 176,
+   "docsWith3plus": 176,
+   "docsMostlyUnnumbered": 55,
+   "byLevel": {
+    "h2": [
+     999,
+     997
+    ],
+    "h3": [
+     478,
+     1338
+    ],
+    "h4": [
+     58,
+     57
+    ],
+    "h5": [
+     309,
+     9
+    ],
+    "h6": [
+     0,
+     0
+    ]
+   }
+  },
+  "arxiv-b2": {
+   "headings": 11438,
+   "numbered": 6137,
+   "unnumbered": 5301,
+   "numberedShare": 0.537,
+   "docs": 368,
+   "docsWith3plus": 362,
+   "docsMostlyUnnumbered": 135,
+   "byLevel": {
+    "h2": [
+     2733,
+     2630
+    ],
+    "h3": [
+     1388,
+     3097
+    ],
+    "h4": [
+     541,
+     389
+    ],
+    "h5": [
+     635,
+     21
+    ],
+    "h6": [
+     4,
+     0
+    ]
+   }
+  },
+  "arxiv-b3": {
+   "headings": 11836,
+   "numbered": 7029,
+   "unnumbered": 4807,
+   "numberedShare": 0.594,
+   "docs": 404,
+   "docsWith3plus": 399,
+   "docsMostlyUnnumbered": 138,
+   "byLevel": {
+    "h2": [
+     2526,
+     2998
+    ],
+    "h3": [
+     1629,
+     3468
+    ],
+    "h4": [
+     328,
+     530
+    ],
+    "h5": [
+     316,
+     33
+    ],
+    "h6": [
+     8,
+     0
+    ]
+   }
+  },
+  "pmc": {
+   "headings": 11633,
+   "numbered": 3375,
+   "unnumbered": 8258,
+   "numberedShare": 0.29,
+   "docs": 581,
+   "docsWith3plus": 565,
+   "docsMostlyUnnumbered": 376,
+   "byLevel": {
+    "h2": [
+     3704,
+     1087
+    ],
+    "h3": [
+     3939,
+     1827
+    ],
+    "h4": [
+     568,
+     449
+    ],
+    "h5": [
+     45,
+     6
+    ],
+    "h6": [
+     2,
+     6
+    ]
+   }
+  }
+ },
+ "numberingByJournal": {
+  "Int J Mol Sci": {
+   "headings": 320,
+   "numberedShare": 0.88
+  },
+  "Molecules": {
+   "headings": 276,
+   "numberedShare": 0.91
+  },
+  "Front Microbiol": {
+   "headings": 276,
+   "numberedShare": 0.14
+  },
+  "Front Immunol": {
+   "headings": 266,
+   "numberedShare": 0.09
+  },
+  "Sensors (Basel)": {
+   "headings": 255,
+   "numberedShare": 0.85
+  },
+  "Front Pharmacol": {
+   "headings": 232,
+   "numberedShare": 0.43
+  },
+  "PLoS One": {
+   "headings": 227,
+   "numberedShare": 0.03
+  },
+  "Front Public Health": {
+   "headings": 189,
+   "numberedShare": 0.12
+  },
+  "Materials (Basel)": {
+   "headings": 188,
+   "numberedShare": 0.9
+  },
+  "Polymers (Basel)": {
+   "headings": 169,
+   "numberedShare": 0.89
+  },
+  "Front Plant Sci": {
+   "headings": 159,
+   "numberedShare": 0.0
+  },
+  "Nat Commun": {
+   "headings": 148,
+   "numberedShare": 0.0
+  },
+  "Nutrients": {
+   "headings": 136,
+   "numberedShare": 0.91
+  },
+  "BMC Public Health": {
+   "headings": 136,
+   "numberedShare": 0.0
+  },
+  "Sci Rep": {
+   "headings": 131,
+   "numberedShare": 0.0
+  },
+  "Healthcare (Basel)": {
+   "headings": 115,
+   "numberedShare": 0.72
+  },
+  "Oncotarget": {
+   "headings": 110,
+   "numberedShare": 0.01
+  },
+  "Int J Environ Res Public Health": {
+   "headings": 103,
+   "numberedShare": 0.87
+  },
+  "J Nanobiotechnology": {
+   "headings": 100,
+   "numberedShare": 0.0
+  },
+  "PeerJ": {
+   "headings": 100,
+   "numberedShare": 0.0
+  },
+  "PLoS Negl Trop Dis": {
+   "headings": 93,
+   "numberedShare": 0.0
+  },
+  "Cureus": {
+   "headings": 92,
+   "numberedShare": 0.0
+  },
+  "Arq Bras Cardiol": {
+   "headings": 91,
+   "numberedShare": 0.69
+  },
+  "eLife": {
+   "headings": 91,
+   "numberedShare": 0.0
+  },
+  "Cells": {
+   "headings": 90,
+   "numberedShare": 0.86
+  },
+  "Front Cardiovasc Med": {
+   "headings": 89,
+   "numberedShare": 0.0
+  },
+  "Biomolecules": {
+   "headings": 87,
+   "numberedShare": 0.83
+  },
+  "BMC Plant Biol": {
+   "headings": 82,
+   "numberedShare": 0.0
+  },
+  "Trials": {
+   "headings": 82,
+   "numberedShare": 0.0
+  },
+  "Ecol Evol": {
+   "headings": 81,
+   "numberedShare": 0.0
+  },
+  "Pharmaceuticals (Basel)": {
+   "headings": 79,
+   "numberedShare": 0.77
+  },
+  "Pharmaceutics": {
+   "headings": 79,
+   "numberedShare": 0.7
+  },
+  "Heliyon": {
+   "headings": 79,
+   "numberedShare": 0.66
+  },
+  "Mol Syst Biol": {
+   "headings": 78,
+   "numberedShare": 0.0
+  },
+  "iScience": {
+   "headings": 76,
+   "numberedShare": 0.0
+  },
+  "Diagnostics (Basel)": {
+   "headings": 75,
+   "numberedShare": 0.81
+  },
+  "BMC Med": {
+   "headings": 73,
+   "numberedShare": 0.0
+  },
+  "Mediators Inflamm": {
+   "headings": 70,
+   "numberedShare": 0.5
+  },
+  "Front Genet": {
+   "headings": 70,
+   "numberedShare": 0.0
+  },
+  "Front Oncol": {
+   "headings": 70,
+   "numberedShare": 0.5
+  },
+  "Front Cell Infect Microbiol": {
+   "headings": 62,
+   "numberedShare": 0.0
+  },
+  "BMC Health Serv Res": {
+   "headings": 62,
+   "numberedShare": 0.0
+  },
+  "Rev Panam Salud Publica": {
+   "headings": 62,
+   "numberedShare": 0.0
+  },
+  "Foods": {
+   "headings": 62,
+   "numberedShare": 0.87
+  },
+  "Cancers (Basel)": {
+   "headings": 59,
+   "numberedShare": 0.9
+  },
+  "J Clin Med": {
+   "headings": 59,
+   "numberedShare": 0.85
+  },
+  "BMC Genomics": {
+   "headings": 59,
+   "numberedShare": 0.0
+  },
+  "Genome Biol": {
+   "headings": 59,
+   "numberedShare": 0.0
+  },
+  "BMC Musculoskelet Disord": {
+   "headings": 58,
+   "numberedShare": 0.0
+  },
+  "Front Aging Neurosci": {
+   "headings": 55,
+   "numberedShare": 0.36
+  },
+  "Front Med (Lausanne)": {
+   "headings": 54,
+   "numberedShare": 0.0
+  },
+  "BJPsych Open": {
+   "headings": 54,
+   "numberedShare": 0.0
+  },
+  "J Pers Med": {
+   "headings": 53,
+   "numberedShare": 0.92
+  },
+  "Medicine (Baltimore)": {
+   "headings": 52,
+   "numberedShare": 0.79
+  },
+  "Front Psychol": {
+   "headings": 51,
+   "numberedShare": 0.0
+  },
+  "BMC Psychol": {
+   "headings": 51,
+   "numberedShare": 0.0
+  },
+  "MAK Collect Occup Health Saf": {
+   "headings": 50,
+   "numberedShare": 0.96
+  },
+  "World J Emerg Surg": {
+   "headings": 50,
+   "numberedShare": 0.0
+  },
+  "PLoS Biol": {
+   "headings": 48,
+   "numberedShare": 0.0
+  },
+  "BMC Bioinformatics": {
+   "headings": 48,
+   "numberedShare": 0.04
+  },
+  "Plants (Basel)": {
+   "headings": 46,
+   "numberedShare": 0.93
+  },
+  "Stem Cell Res Ther": {
+   "headings": 46,
+   "numberedShare": 0.0
+  },
+  "Front Pediatr": {
+   "headings": 45,
+   "numberedShare": 0.76
+  },
+  "Micromachines (Basel)": {
+   "headings": 45,
+   "numberedShare": 0.8
+  },
+  "Hum Genomics": {
+   "headings": 44,
+   "numberedShare": 0.0
+  },
+  "Cell Death Dis": {
+   "headings": 44,
+   "numberedShare": 0.0
+  },
+  "JBMR Plus": {
+   "headings": 43,
+   "numberedShare": 0.0
+  },
+  "Life (Basel)": {
+   "headings": 43,
+   "numberedShare": 0.91
+  },
+  "JMIR Med Inform": {
+   "headings": 43,
+   "numberedShare": 0.0
+  },
+  "BMC Complement Med Ther": {
+   "headings": 43,
+   "numberedShare": 0.0
+  },
+  "Glob Health Action": {
+   "headings": 42,
+   "numberedShare": 0.0
+  },
+  "Front Vet Sci": {
+   "headings": 41,
+   "numberedShare": 0.63
+  },
+  "Brain Pathol": {
+   "headings": 41,
+   "numberedShare": 0.0
+  },
+  "Genes (Basel)": {
+   "headings": 41,
+   "numberedShare": 0.93
+  },
+  "Antioxidants (Basel)": {
+   "headings": 41,
+   "numberedShare": 0.83
+  },
+  "Front Surg": {
+   "headings": 41,
+   "numberedShare": 0.0
+  },
+  "Front Neurosci": {
+   "headings": 40,
+   "numberedShare": 0.0
+  },
+  "World Allergy Organ J": {
+   "headings": 39,
+   "numberedShare": 0.0
+  },
+  "Front Hum Neurosci": {
+   "headings": 39,
+   "numberedShare": 0.0
+  },
+  "Syst Rev": {
+   "headings": 39,
+   "numberedShare": 0.0
+  },
+  "J Org Design": {
+   "headings": 39,
+   "numberedShare": 0.0
+  },
+  "PhytoKeys": {
+   "headings": 38,
+   "numberedShare": 0.0
+  },
+  "Probl Endokrinol (Mosk)": {
+   "headings": 38,
+   "numberedShare": 0.0
+  },
+  "BMC Fam Pract": {
+   "headings": 37,
+   "numberedShare": 0.0
+  },
+  "Vision (Basel)": {
+   "headings": 37,
+   "numberedShare": 0.92
+  },
+  "Front Syst Neurosci": {
+   "headings": 36,
+   "numberedShare": 0.47
+  },
+  "World J Surg Oncol": {
+   "headings": 36,
+   "numberedShare": 0.0
+  },
+  "Emerg Microbes Infect": {
+   "headings": 36,
+   "numberedShare": 0.0
+  },
+  "Cell Commun Signal": {
+   "headings": 35,
+   "numberedShare": 0.0
+  },
+  "AIDS Res Ther": {
+   "headings": 35,
+   "numberedShare": 0.0
+  },
+  "BMC Psychiatry": {
+   "headings": 35,
+   "numberedShare": 0.0
+  },
+  "Res Child Adolesc Psychopathol": {
+   "headings": 35,
+   "numberedShare": 0.0
+  },
+  "SAGE Open Nurs": {
+   "headings": 35,
+   "numberedShare": 0.0
+  },
+  "Biomimetics (Basel)": {
+   "headings": 34,
+   "numberedShare": 0.88
+  },
+  "Commun Biol": {
+   "headings": 34,
+   "numberedShare": 0.0
+  },
+  "Bioeng Transl Med": {
+   "headings": 34,
+   "numberedShare": 0.0
+  },
+  "PLoS Comput Biol": {
+   "headings": 34,
+   "numberedShare": 0.0
+  },
+  "Front Bioeng Biotechnol": {
+   "headings": 34,
+   "numberedShare": 0.0
+  },
+  "Int J Biol Sci": {
+   "headings": 34,
+   "numberedShare": 0.0
+  },
+  "Bioengineered": {
+   "headings": 34,
+   "numberedShare": 0.0
+  },
+  "PLoS Pathog": {
+   "headings": 33,
+   "numberedShare": 0.0
+  },
+  "Viruses": {
+   "headings": 33,
+   "numberedShare": 0.88
+  },
+  "Animals (Basel)": {
+   "headings": 33,
+   "numberedShare": 0.94
+  },
+  "RSC Adv": {
+   "headings": 32,
+   "numberedShare": 0.75
+  },
+  "BMC Womens Health": {
+   "headings": 32,
+   "numberedShare": 0.22
+  },
+  "Ther Innov Regul Sci": {
+   "headings": 32,
+   "numberedShare": 0.0
+  },
+  "BMC Med Inform Decis Mak": {
+   "headings": 31,
+   "numberedShare": 0.0
+  },
+  "Erkenntnis": {
+   "headings": 31,
+   "numberedShare": 0.94
+  },
+  "BMC Biol": {
+   "headings": 31,
+   "numberedShare": 0.0
+  },
+  "Mol Genet Metab Rep": {
+   "headings": 31,
+   "numberedShare": 0.68
+  },
+  "Cell Oncol (Dordr)": {
+   "headings": 31,
+   "numberedShare": 0.77
+  },
+  "Neuropsychopharmacology": {
+   "headings": 31,
+   "numberedShare": 0.0
+  },
+  "Pan Afr Med J": {
+   "headings": 31,
+   "numberedShare": 0.0
+  },
+  "BMC Pulm Med": {
+   "headings": 31,
+   "numberedShare": 0.0
+  },
+  "PLoS Genet": {
+   "headings": 31,
+   "numberedShare": 0.0
+  },
+  "BMC Cardiovasc Disord": {
+   "headings": 31,
+   "numberedShare": 0.0
+  },
+  "Cell Prolif": {
+   "headings": 30,
+   "numberedShare": 0.0
+  },
+  "Unfallchirurgie (Heidelb)": {
+   "headings": 30,
+   "numberedShare": 0.0
+  },
+  "G3 (Bethesda)": {
+   "headings": 30,
+   "numberedShare": 0.0
+  },
+  "Pediatr Nephrol": {
+   "headings": 30,
+   "numberedShare": 0.0
+  },
+  "J Cardiovasc Magn Reson": {
+   "headings": 30,
+   "numberedShare": 0.0
+  },
+  "BMC Med Genomics": {
+   "headings": 30,
+   "numberedShare": 0.0
+  },
+  "Crit Care": {
+   "headings": 30,
+   "numberedShare": 0.0
+  },
+  "BMC Prim Care": {
+   "headings": 29,
+   "numberedShare": 0.0
+  },
+  "J Cancer": {
+   "headings": 29,
+   "numberedShare": 0.66
+  },
+  "AMB Express": {
+   "headings": 29,
+   "numberedShare": 0.0
+  },
+  "ScientificWorldJournal": {
+   "headings": 28,
+   "numberedShare": 0.75
+  },
+  "Hortic Res": {
+   "headings": 28,
+   "numberedShare": 0.0
+  },
+  "Oxf Open Digit Health": {
+   "headings": 28,
+   "numberedShare": 0.0
+  },
+  "Physiol Rep": {
+   "headings": 28,
+   "numberedShare": 0.0
+  },
+  "Nature": {
+   "headings": 28,
+   "numberedShare": 0.0
+  },
+  "NPJ Regen Med": {
+   "headings": 27,
+   "numberedShare": 0.0
+  },
+  "J Headache Pain": {
+   "headings": 27,
+   "numberedShare": 0.0
+  },
+  "Scand J Trauma Resusc Emerg Med": {
+   "headings": 27,
+   "numberedShare": 0.0
+  },
+  "BMC Gastroenterol": {
+   "headings": 27,
+   "numberedShare": 0.0
+  },
+  "Front Psychiatry": {
+   "headings": 27,
+   "numberedShare": 0.0
+  },
+  "Front Cell Dev Biol": {
+   "headings": 27,
+   "numberedShare": 0.0
+  },
+  "J Orthop Surg Res": {
+   "headings": 26,
+   "numberedShare": 0.0
+  },
+  "NPJ Digit Med": {
+   "headings": 26,
+   "numberedShare": 0.0
+  },
+  "Int J Neuropsychopharmacol": {
+   "headings": 26,
+   "numberedShare": 0.0
+  },
+  "EMBO J": {
+   "headings": 26,
+   "numberedShare": 0.0
+  },
+  "MethodsX": {
+   "headings": 26,
+   "numberedShare": 0.0
+  },
+  "Food Sci Nutr": {
+   "headings": 25,
+   "numberedShare": 0.0
+  },
+  "JPRAS Open": {
+   "headings": 25,
+   "numberedShare": 0.0
+  },
+  "BMC Complement Altern Med": {
+   "headings": 25,
+   "numberedShare": 0.0
+  },
+  "BMC Pediatr": {
+   "headings": 25,
+   "numberedShare": 0.0
+  },
+  "BMJ Open Sport Exerc Med": {
+   "headings": 25,
+   "numberedShare": 0.0
+  },
+  "Ann Clin Microbiol Antimicrob": {
+   "headings": 25,
+   "numberedShare": 0.0
+  },
+  "Front Chem": {
+   "headings": 25,
+   "numberedShare": 0.0
+  },
+  "BMC Anesthesiol": {
+   "headings": 25,
+   "numberedShare": 0.0
+  },
+  "Radiat Oncol": {
+   "headings": 25,
+   "numberedShare": 0.0
+  },
+  "J Transl Med": {
+   "headings": 24,
+   "numberedShare": 0.0
+  },
+  "J Exp Orthop": {
+   "headings": 24,
+   "numberedShare": 0.0
+  },
+  "Biomed Res Int": {
+   "headings": 24,
+   "numberedShare": 0.71
+  },
+  "Dis Model Mech": {
+   "headings": 24,
+   "numberedShare": 0.0
+  },
+  "BMC Obes": {
+   "headings": 24,
+   "numberedShare": 0.0
+  },
+  "Mov Ecol": {
+   "headings": 23,
+   "numberedShare": 0.0
+  },
+  "Pathogens": {
+   "headings": 23,
+   "numberedShare": 0.87
+  },
+  "Front Pain Res (Lausanne)": {
+   "headings": 23,
+   "numberedShare": 0.57
+  },
+  "Int J Implant Dent": {
+   "headings": 23,
+   "numberedShare": 0.0
+  },
+  "Health Qual Life Outcomes": {
+   "headings": 23,
+   "numberedShare": 0.0
+  },
+  "Medicina (Kaunas)": {
+   "headings": 22,
+   "numberedShare": 0.86
+  },
+  "Microorganisms": {
+   "headings": 22,
+   "numberedShare": 0.91
+  },
+  "BMC Med Educ": {
+   "headings": 22,
+   "numberedShare": 0.0
+  },
+  "JMIR Diabetes": {
+   "headings": 22,
+   "numberedShare": 0.0
+  },
+  "Open Med (Wars)": {
+   "headings": 22,
+   "numberedShare": 0.59
+  },
+  "Infect Dis Poverty": {
+   "headings": 22,
+   "numberedShare": 0.0
+  },
+  "Stress Health": {
+   "headings": 22,
+   "numberedShare": 0.0
+  },
+  "Nervenarzt": {
+   "headings": 21,
+   "numberedShare": 0.0
+  },
+  "Brain Behav": {
+   "headings": 21,
+   "numberedShare": 0.24
+  },
+  "Front Cell Neurosci": {
+   "headings": 21,
+   "numberedShare": 0.52
+  },
+  "Health Inf Sci Syst": {
+   "headings": 21,
+   "numberedShare": 0.0
+  },
+  "Bundesgesundheitsblatt Gesundheitsforschung Gesundheitsschutz": {
+   "headings": 20,
+   "numberedShare": 0.0
+  },
+  "Clin Transl Allergy": {
+   "headings": 20,
+   "numberedShare": 0.0
+  },
+  "Water Resour Res": {
+   "headings": 20,
+   "numberedShare": 0.9
+  },
+  "Adv Pharm Bull": {
+   "headings": 20,
+   "numberedShare": 0.0
+  },
+  "Med Health Care Philos": {
+   "headings": 20,
+   "numberedShare": 0.0
+  },
+  "Cancer Med": {
+   "headings": 20,
+   "numberedShare": 0.0
+  }
+ },
+ "spotCheck": [
+  {
+   "id": "PMC13738638.1",
+   "xmlSecTitles": 13,
+   "gtHeadings": 15,
+   "foundLabeledInPdf": 14,
+   "missExamples": [
+    "fuente de financiamiento:"
+   ]
+  },
+  {
+   "id": "PMC10439664.1",
+   "xmlSecTitles": 22,
+   "gtHeadings": 29,
+   "foundLabeledInPdf": 27,
+   "missExamples": [
+    "isolation of total rna, microrna, and qrt-pcr",
+    "changes in the tlrs in the ad-induced renal fibros"
+   ]
+  },
+  {
+   "id": "PMC10612081.1",
+   "xmlSecTitles": 18,
+   "gtHeadings": 25,
+   "foundLabeledInPdf": 18,
+   "missExamples": [
+    "acknowledgments",
+    "supplementary materials",
+    "author contributions"
+   ]
+  },
+  {
+   "id": "PMC7788867.1",
+   "xmlSecTitles": 5,
+   "gtHeadings": 13,
+   "foundLabeledInPdf": 13,
+   "missExamples": []
+  },
+  {
+   "id": "PMC9026914.1",
+   "xmlSecTitles": 22,
+   "gtHeadings": 25,
+   "foundLabeledInPdf": 25,
+   "missExamples": []
+  },
+  {
+   "id": "PMC12030625.1",
+   "xmlSecTitles": 11,
+   "gtHeadings": 16,
+   "foundLabeledInPdf": 11,
+   "missExamples": [
+    "author contributions",
+    "institutional review board statement",
+    "informed consent statement"
+   ]
+  },
+  {
+   "id": "PMC9030012.1",
+   "xmlSecTitles": 9,
+   "gtHeadings": 17,
+   "foundLabeledInPdf": 9,
+   "missExamples": [
+    "acknowledgments",
+    "supplementary materials",
+    "author contributions"
+   ]
+  },
+  {
+   "id": "PMC9884032.1",
+   "xmlSecTitles": 16,
+   "gtHeadings": 17,
+   "foundLabeledInPdf": 17,
+   "missExamples": []
+  },
+  {
+   "id": "PMC9653232.1",
+   "xmlSecTitles": 15,
+   "gtHeadings": 20,
+   "foundLabeledInPdf": 7,
+   "missExamples": [
+    "orthologue assignment",
+    "phylogenetic analyses",
+    "ancestral state reconstructions (asr)"
+   ]
+  },
+  {
+   "id": "PMC11356971.1",
+   "xmlSecTitles": 16,
+   "gtHeadings": 23,
+   "foundLabeledInPdf": 16,
+   "missExamples": [
+    "acknowledgments",
+    "supplementary materials",
+    "author contributions"
+   ]
+  },
+  {
+   "id": "PMC6637193.1",
+   "xmlSecTitles": 24,
+   "gtHeadings": 28,
+   "foundLabeledInPdf": 7,
+   "missExamples": [
+    "introduction",
+    "small sample size",
+    "delayed effect"
+   ]
+  },
+  {
+   "id": "PMC5429905.1",
+   "xmlSecTitles": 12,
+   "gtHeadings": 15,
+   "foundLabeledInPdf": 13,
+   "missExamples": [
+    "acknowledgements",
+    "conflict of interest"
+   ]
+  }
+ ],
+ "spotCheckTotal": {
+  "xmlSecTitles": 183,
+  "gtHeadings": 243,
+  "foundLabeledInPdf": 177
+ }
+}

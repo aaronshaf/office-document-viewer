@@ -1,0 +1,1493 @@
+{
+ "summary": {
+  "oofRows": 378793,
+  "oofDocs": 488,
+  "oofAccuracy": 0.8659,
+  "confidentDisagreements": 6778,
+  "minConf": 0.8,
+  "clustersTotal": 1109,
+  "top50Coverage": 0.446
+ },
+ "clusters": [
+  {
+   "rank": 1,
+   "corpus": "pmc",
+   "labelToPred": "other->body",
+   "matcher": "unmatched",
+   "docType": "pmc/Universidad Nacional de Lanú/2col",
+   "pattern": "running-text",
+   "lines": 214,
+   "docs": 1,
+   "topDocShare": 1.0,
+   "examples": [
+    {
+     "doc": "pmc/PMC13877316.1",
+     "page": 4,
+     "text": "res de otros sistemas de conocimiento. La pluralización pos que sufrieron y que ",
+     "p": 0.85
+    },
+    {
+     "doc": "pmc/PMC13877316.1",
+     "page": 6,
+     "text": "En las versiones en español y en inglés de los diálo- hito fundamental para enfr",
+     "p": 0.82
+    },
+    {
+     "doc": "pmc/PMC13877316.1",
+     "page": 8,
+     "text": "convierta únicamente en una filosofía del cuidado y se cedimientos considerados ",
+     "p": 0.86
+    },
+    {
+     "doc": "pmc/PMC13877316.1",
+     "page": 7,
+     "text": "como sujetos productores de saber y como participan- decisivo para ampliar la cu",
+     "p": 0.84
+    }
+   ]
+  },
+  {
+   "rank": 2,
+   "corpus": "pmc",
+   "labelToPred": "body->artifact",
+   "matcher": "matched",
+   "docType": "pmc/Frontiers Media SA/2col",
+   "pattern": "short-text",
+   "lines": 183,
+   "docs": 17,
+   "topDocShare": 0.148,
+   "examples": [
+    {
+     "doc": "pmc/PMC10070693.1",
+     "page": 4,
+     "text": "frontiersin.org",
+     "p": 0.84
+    },
+    {
+     "doc": "pmc/PMC8287420.1",
+     "page": 3,
+     "text": "Yang et al.",
+     "p": 0.89
+    },
+    {
+     "doc": "pmc/PMC10400362.1",
+     "page": 7,
+     "text": "frontiersin.org",
+     "p": 0.87
+    },
+    {
+     "doc": "pmc/PMC12630569.1",
+     "page": 5,
+     "text": "Junkiert-Czarnecka et al.",
+     "p": 0.88
+    }
+   ]
+  },
+  {
+   "rank": 3,
+   "corpus": "pmc",
+   "labelToPred": "other->body",
+   "matcher": "unmatched",
+   "docType": "pmc/Frontiers Media SA/2col",
+   "pattern": "running-text",
+   "lines": 160,
+   "docs": 42,
+   "topDocShare": 0.069,
+   "examples": [
+    {
+     "doc": "pmc/PMC7779635.1",
+     "page": 5,
+     "text": "(a1, a4, a5, a11, and a13) alone, or combined pan-IFNa/b did",
+     "p": 0.89
+    },
+    {
+     "doc": "pmc/PMC8716485.1",
+     "page": 6,
+     "text": "differences among groups (Supplementary Figure S7D).",
+     "p": 0.88
+    },
+    {
+     "doc": "pmc/PMC12660258.1",
+     "page": 18,
+     "text": "research and/or publication of this article. The study was sponsored",
+     "p": 0.98
+    },
+    {
+     "doc": "pmc/PMC6538768.1",
+     "page": 5,
+     "text": "medium. Anti-MX (25, 26) and anti-IL8 (27) were used",
+     "p": 0.83
+    }
+   ]
+  },
+  {
+   "rank": 4,
+   "corpus": "pmc",
+   "labelToPred": "list_item->artifact",
+   "matcher": "matched",
+   "docType": "pmc/Multidisciplinary Digital Pu/1col",
+   "pattern": "trailing-page-number",
+   "lines": 147,
+   "docs": 10,
+   "topDocShare": 0.197,
+   "examples": [
+    {
+     "doc": "pmc/PMC10178862.1",
+     "page": 2,
+     "text": "Int. J. Environ. Res. Public Health 2023, 20, 5711",
+     "p": 0.96
+    },
+    {
+     "doc": "pmc/PMC7600181.1",
+     "page": 21,
+     "text": "Polymers 2020, 12, 2202",
+     "p": 0.87
+    },
+    {
+     "doc": "pmc/PMC6473581.1",
+     "page": 9,
+     "text": "Pharmacy 2019, 7, 18",
+     "p": 0.92
+    },
+    {
+     "doc": "pmc/PMC12154277.1",
+     "page": 8,
+     "text": "Cells 2025, 14, 785",
+     "p": 0.92
+    }
+   ]
+  },
+  {
+   "rank": 5,
+   "corpus": "pmc",
+   "labelToPred": "other->list_item",
+   "matcher": "unmatched",
+   "docType": "pmc/Frontiers Media SA/2col",
+   "pattern": "running-text",
+   "lines": 142,
+   "docs": 24,
+   "topDocShare": 0.141,
+   "examples": [
+    {
+     "doc": "pmc/PMC7959729.1",
+     "page": 14,
+     "text": "Oberwinkler, J., and Philipp, S. E. (2014). “TRPM3,” in mammalian transient",
+     "p": 0.94
+    },
+    {
+     "doc": "pmc/PMC12116464.1",
+     "page": 12,
+     "text": "Oliveira, P., et al. (2015). Physical exercise improves brain cortex and cerebel",
+     "p": 0.96
+    },
+    {
+     "doc": "pmc/PMC8426343.1",
+     "page": 10,
+     "text": "Oliva-Córdova, L. M., Garcia-Cabot, A., and Amado-Salvatierra, H. R. (2021). UN ",
+     "p": 0.83
+    },
+    {
+     "doc": "pmc/PMC7959729.1",
+     "page": 15,
+     "text": "Tombola, F., Pathak, M. M., and Isacoff, E. Y. (2005). Voltage-sensing arginines",
+     "p": 0.92
+    }
+   ]
+  },
+  {
+   "rank": 6,
+   "corpus": "pmc",
+   "labelToPred": "body->artifact",
+   "matcher": "matched",
+   "docType": "pmc/Frontiers Media SA/2col",
+   "pattern": "math-heavy",
+   "lines": 128,
+   "docs": 12,
+   "topDocShare": 0.133,
+   "examples": [
+    {
+     "doc": "pmc/PMC11409425.1",
+     "page": 9,
+     "text": "10.3389/fncel.2024.1459884",
+     "p": 0.92
+    },
+    {
+     "doc": "pmc/PMC12417398.1",
+     "page": 9,
+     "text": "10.3389/fped.2025.1609934",
+     "p": 0.82
+    },
+    {
+     "doc": "pmc/PMC12417398.1",
+     "page": 2,
+     "text": "10.3389/fped.2025.1609934",
+     "p": 0.88
+    },
+    {
+     "doc": "pmc/PMC10070693.1",
+     "page": 12,
+     "text": "10.3389/fnsys.2023.1045940",
+     "p": 0.91
+    }
+   ]
+  },
+  {
+   "rank": 7,
+   "corpus": "pmc",
+   "labelToPred": "list_item->artifact",
+   "matcher": "matched",
+   "docType": "pmc/Multidisciplinary Digital Pu/2col",
+   "pattern": "trailing-page-number",
+   "lines": 116,
+   "docs": 7,
+   "topDocShare": 0.319,
+   "examples": [
+    {
+     "doc": "pmc/PMC9228846.1",
+     "page": 5,
+     "text": "Micromachines 2022, 13, 967",
+     "p": 0.81
+    },
+    {
+     "doc": "pmc/PMC10049629.1",
+     "page": 3,
+     "text": "Int. J. Mol. Sci. 2023, 24, 5184",
+     "p": 0.95
+    },
+    {
+     "doc": "pmc/PMC10975615.1",
+     "page": 2,
+     "text": "Molecules 2024, 29, 1197",
+     "p": 0.93
+    },
+    {
+     "doc": "pmc/PMC9457279.1",
+     "page": 9,
+     "text": "Materials 2022, 15, 5818",
+     "p": 0.94
+    }
+   ]
+  },
+  {
+   "rank": 8,
+   "corpus": "pmc",
+   "labelToPred": "other->body",
+   "matcher": "unmatched",
+   "docType": "pmc/Multidisciplinary Digital Pu/2col",
+   "pattern": "running-text",
+   "lines": 115,
+   "docs": 33,
+   "topDocShare": 0.122,
+   "examples": [
+    {
+     "doc": "pmc/PMC8304134.1",
+     "page": 13,
+     "text": "standard deviation based on three technical replicates. Asterisks indicate signi",
+     "p": 0.87
+    },
+    {
+     "doc": "pmc/PMC9571400.1",
+     "page": 13,
+     "text": "formed on 96-well plates for 10 min, and the absorbance was measured at 405 nm. ",
+     "p": 0.91
+    },
+    {
+     "doc": "pmc/PMC6747574.1",
+     "page": 13,
+     "text": "have a contrary influence on UP velocities. It waspecimens than the mixes which ",
+     "p": 0.88
+    },
+    {
+     "doc": "pmc/PMC7923260.1",
+     "page": 7,
+     "text": "contact angle reached 157antisymmetric Si–O–Si stretching vibrations were locate",
+     "p": 0.86
+    }
+   ]
+  },
+  {
+   "rank": 9,
+   "corpus": "pmc",
+   "labelToPred": "list_item->body",
+   "matcher": "matched",
+   "docType": "pmc/Multidisciplinary Digital Pu/2col",
+   "pattern": "running-text",
+   "lines": 106,
+   "docs": 9,
+   "topDocShare": 0.33,
+   "examples": [
+    {
+     "doc": "pmc/PMC5551796.1",
+     "page": 15,
+     "text": "between wavelength (l) and average grain size (D): when l > 2pD and l 2pD, the r",
+     "p": 0.85
+    },
+    {
+     "doc": "pmc/PMC6747574.1",
+     "page": 18,
+     "text": "Similar to strength values, low ultrasonic pulse velocity values were obtained. ",
+     "p": 0.96
+    },
+    {
+     "doc": "pmc/PMC9030012.1",
+     "page": 4,
+     "text": "- NP antigen: tube with antigen corresponding to the nucleocapsid protein.",
+     "p": 0.88
+    },
+    {
+     "doc": "pmc/PMC6747574.1",
+     "page": 18,
+     "text": "Low compressive and flexural strength values were obtained. Reduction in strengt",
+     "p": 0.96
+    }
+   ]
+  },
+  {
+   "rank": 10,
+   "corpus": "pmc",
+   "labelToPred": "other->list_item",
+   "matcher": "unmatched",
+   "docType": "pmc/Frontiers Media SA/2col",
+   "pattern": "math-heavy",
+   "lines": 105,
+   "docs": 21,
+   "topDocShare": 0.276,
+   "examples": [
+    {
+     "doc": "pmc/PMC7584050.1",
+     "page": 25,
+     "text": "doi: 10.1176/appi.ajp.2016.16050503",
+     "p": 0.81
+    },
+    {
+     "doc": "pmc/PMC8282897.1",
+     "page": 10,
+     "text": "Zhang, B. H., Yang, Q., Li, Z. H., and Hao, J. C. (2015). Colloids",
+     "p": 0.92
+    },
+    {
+     "doc": "pmc/PMC7959729.1",
+     "page": 13,
+     "text": "doi: 10.1172/JCI41348",
+     "p": 0.82
+    },
+    {
+     "doc": "pmc/PMC4360779.1",
+     "page": 10,
+     "text": "Lu, W., Zhang, C., Yi, Z., Li, Z., Wu, Z., and Fang, Y. (2012). Association",
+     "p": 0.93
+    }
+   ]
+  },
+  {
+   "rank": 11,
+   "corpus": "pmc",
+   "labelToPred": "other->body",
+   "matcher": "unmatched",
+   "docType": "pmc/Nature Publishing Group/2col",
+   "pattern": "running-text",
+   "lines": 104,
+   "docs": 18,
+   "topDocShare": 0.183,
+   "examples": [
+    {
+     "doc": "pmc/PMC12095749.1",
+     "page": 13,
+     "text": "article are included in the article’s Creative Commons licence, unless",
+     "p": 0.96
+    },
+    {
+     "doc": "pmc/PMC12474879.1",
+     "page": 2,
+     "text": "processes in reforestation43, farmland23 and dryland ecosystems22. However,",
+     "p": 0.92
+    },
+    {
+     "doc": "pmc/PMC5101554.1",
+     "page": 5,
+     "text": "predictions from drug study; Laatikainen et al, 2012))",
+     "p": 0.89
+    },
+    {
+     "doc": "pmc/PMC5101554.1",
+     "page": 2,
+     "text": "similar to (Lotta et al, 1995; Risbrough et al, 2014) or higher",
+     "p": 0.9
+    }
+   ]
+  },
+  {
+   "rank": 12,
+   "corpus": "pmc",
+   "labelToPred": "other->body",
+   "matcher": "unmatched",
+   "docType": "pmc/Multidisciplinary Digital Pu/1col",
+   "pattern": "running-text",
+   "lines": 78,
+   "docs": 22,
+   "topDocShare": 0.103,
+   "examples": [
+    {
+     "doc": "pmc/PMC12734980.1",
+     "page": 6,
+     "text": "presented in Supplementary Figures S1–S4.",
+     "p": 0.9
+    },
+    {
+     "doc": "pmc/PMC7823298.1",
+     "page": 3,
+     "text": "stress (OS), which is responsible for mitochondrial dysfunction. OS prevents the",
+     "p": 0.92
+    },
+    {
+     "doc": "pmc/PMC9563809.1",
+     "page": 10,
+     "text": "membrane shed and regenerate disc membranes by using iron-containing enzymes inc",
+     "p": 0.93
+    },
+    {
+     "doc": "pmc/PMC10748231.1",
+     "page": 8,
+     "text": "quality traits with genotype, irrigation regime, and location (Figuresbetween Qu",
+     "p": 0.88
+    }
+   ]
+  },
+  {
+   "rank": 13,
+   "corpus": "pmc",
+   "labelToPred": "list_item->body",
+   "matcher": "matched",
+   "docType": "pmc/BMC/2col",
+   "pattern": "running-text",
+   "lines": 77,
+   "docs": 7,
+   "topDocShare": 0.766,
+   "examples": [
+    {
+     "doc": "pmc/PMC6318913.1",
+     "page": 8,
+     "text": "movement will be performed in the whole ROM",
+     "p": 0.9
+    },
+    {
+     "doc": "pmc/PMC6318913.1",
+     "page": 8,
+     "text": "reaches full extension in the elbows, the end position",
+     "p": 0.9
+    },
+    {
+     "doc": "pmc/PMC6318913.1",
+     "page": 8,
+     "text": "knees and the whole sole of the feet on the surface",
+     "p": 0.9
+    },
+    {
+     "doc": "pmc/PMC6318913.1",
+     "page": 8,
+     "text": "Shoulder flexion will be tested using dumbbells,",
+     "p": 0.81
+    }
+   ]
+  },
+  {
+   "rank": 14,
+   "corpus": "pmc",
+   "labelToPred": "list_item->body",
+   "matcher": "matched",
+   "docType": "pmc/Multidisciplinary Digital Pu/1col",
+   "pattern": "running-text",
+   "lines": 76,
+   "docs": 12,
+   "topDocShare": 0.25,
+   "examples": [
+    {
+     "doc": "pmc/PMC10417575.1",
+     "page": 3,
+     "text": "multiclass model that can be extended to classes specific to the desired applica",
+     "p": 0.89
+    },
+    {
+     "doc": "pmc/PMC8588153.1",
+     "page": 4,
+     "text": "model facilitates the design process, and allows for more control, thus, the mea",
+     "p": 0.89
+    },
+    {
+     "doc": "pmc/PMC8588153.1",
+     "page": 12,
+     "text": "The least-squares solution is Td = 29.7 s. Only the frequencies up to 100 Hz wer",
+     "p": 0.93
+    },
+    {
+     "doc": "pmc/PMC10417575.1",
+     "page": 3,
+     "text": "image modalities, yet the vessels are mostly homogeneous in structure. Typically",
+     "p": 0.88
+    }
+   ]
+  },
+  {
+   "rank": 15,
+   "corpus": "pmc",
+   "labelToPred": "list_item->body",
+   "matcher": "matched",
+   "docType": "pmc/Elsevier/2col",
+   "pattern": "running-text",
+   "lines": 71,
+   "docs": 2,
+   "topDocShare": 0.915,
+   "examples": [
+    {
+     "doc": "pmc/PMC10485903.1",
+     "page": 13,
+     "text": "oligomers of defined assembly order. Amyloid Proteins: Methods and",
+     "p": 0.92
+    },
+    {
+     "doc": "pmc/PMC10485903.1",
+     "page": 14,
+     "text": "and deposition in Lewy Bodies in Parkinson’s disease. Sci. Rep. 2016,",
+     "p": 0.84
+    },
+    {
+     "doc": "pmc/PMC10485903.1",
+     "page": 13,
+     "text": "isoflavones in vitro: Fluorescence spectroscopy demonstrating direct",
+     "p": 0.95
+    },
+    {
+     "doc": "pmc/PMC10485903.1",
+     "page": 14,
+     "text": "Knowles, T. P. Proliferation of amyloid-β42 aggregates occurs through",
+     "p": 0.86
+    }
+   ]
+  },
+  {
+   "rank": 16,
+   "corpus": "pmc",
+   "labelToPred": "table_cell->artifact",
+   "matcher": "matched",
+   "docType": "pmc/Pan American Health Organiza/2col",
+   "pattern": "single-char",
+   "lines": 62,
+   "docs": 1,
+   "topDocShare": 1.0,
+   "examples": [
+    {
+     "doc": "pmc/PMC8611616.1",
+     "page": 1,
+     "text": "25",
+     "p": 0.92
+    },
+    {
+     "doc": "pmc/PMC8611616.1",
+     "page": 11,
+     "text": "26",
+     "p": 0.82
+    },
+    {
+     "doc": "pmc/PMC8611616.1",
+     "page": 7,
+     "text": "29",
+     "p": 0.82
+    },
+    {
+     "doc": "pmc/PMC8611616.1",
+     "page": 1,
+     "text": "26",
+     "p": 0.9
+    }
+   ]
+  },
+  {
+   "rank": 17,
+   "corpus": "pmc",
+   "labelToPred": "table_cell->artifact",
+   "matcher": "matched",
+   "docType": "pmc/Multidisciplinary Digital Pu/2col",
+   "pattern": "single-char",
+   "lines": 57,
+   "docs": 3,
+   "topDocShare": 0.772,
+   "examples": [
+    {
+     "doc": "pmc/PMC9609714.1",
+     "page": 4,
+     "text": "2",
+     "p": 0.88
+    },
+    {
+     "doc": "pmc/PMC9609714.1",
+     "page": 4,
+     "text": "2",
+     "p": 0.87
+    },
+    {
+     "doc": "pmc/PMC9609714.1",
+     "page": 4,
+     "text": "2",
+     "p": 0.87
+    },
+    {
+     "doc": "pmc/PMC9609714.1",
+     "page": 4,
+     "text": "2",
+     "p": 0.88
+    }
+   ]
+  },
+  {
+   "rank": 18,
+   "corpus": "pmc",
+   "labelToPred": "other->body",
+   "matcher": "unmatched",
+   "docType": "pmc/PeerJ, Inc/1col",
+   "pattern": "running-text",
+   "lines": 57,
+   "docs": 3,
+   "topDocShare": 0.368,
+   "examples": [
+    {
+     "doc": "pmc/PMC6686836.1",
+     "page": 12,
+     "text": "Guishan Gu analyzed the data, prepared figures and/or tables, authored or review",
+     "p": 0.96
+    },
+    {
+     "doc": "pmc/PMC9884032.1",
+     "page": 18,
+     "text": "Supplemental information for this article can be found online at http://dx.doi.o",
+     "p": 0.93
+    },
+    {
+     "doc": "pmc/PMC6686836.1",
+     "page": 12,
+     "text": "The authors declare there are no competing interests.",
+     "p": 0.92
+    },
+    {
+     "doc": "pmc/PMC4768706.1",
+     "page": 20,
+     "text": "(FWF): [P 25608-N15]. KMK and RDB received funding from the US National Library ",
+     "p": 0.83
+    }
+   ]
+  },
+  {
+   "rank": 19,
+   "corpus": "pmc",
+   "labelToPred": "other->body",
+   "matcher": "unmatched",
+   "docType": "pmc/?/2col",
+   "pattern": "running-text",
+   "lines": 54,
+   "docs": 8,
+   "topDocShare": 0.556,
+   "examples": [
+    {
+     "doc": "pmc/PMC6560708.1",
+     "page": 30,
+     "text": "r Also at Borough of Manhattan Community College, City University of New York, N",
+     "p": 0.83
+    },
+    {
+     "doc": "pmc/PMC6560708.1",
+     "page": 30,
+     "text": "m Also at The Collaborative Innovation Center of Quantum Matter (CICQM), Beijing",
+     "p": 0.82
+    },
+    {
+     "doc": "pmc/PMC7557491.1",
+     "page": 6,
+     "text": "patients (Dawson et al. 2010a, 2010b; Mitchell et al. 2017;",
+     "p": 0.85
+    },
+    {
+     "doc": "pmc/PMC6560708.1",
+     "page": 4,
+     "text": "are required to havepT>25 GeV and|η|<2.47, with",
+     "p": 0.97
+    }
+   ]
+  },
+  {
+   "rank": 20,
+   "corpus": "pmc",
+   "labelToPred": "other->body",
+   "matcher": "unmatched",
+   "docType": "pmc/PLOS/1col",
+   "pattern": "running-text",
+   "lines": 54,
+   "docs": 4,
+   "topDocShare": 0.444,
+   "examples": [
+    {
+     "doc": "pmc/PMC4822786.1",
+     "page": 15,
+     "text": "represent percentage of total cells. Bar diagrams represent (B) percentages of C",
+     "p": 0.91
+    },
+    {
+     "doc": "pmc/PMC4406525.1",
+     "page": 19,
+     "text": "panic and Black South or Central America populations. Observations are in gray d",
+     "p": 0.93
+    },
+    {
+     "doc": "pmc/PMC4406525.1",
+     "page": 18,
+     "text": "ðlogðUðR ÞlogðobservedðR ÞÞ logðobservedðR ÞÞ for different values of",
+     "p": 0.92
+    },
+    {
+     "doc": "pmc/PMC4786206.1",
+     "page": 15,
+     "text": "S4 Fig. Box plot showing the number of sequencing reads generated per mosquito a",
+     "p": 0.92
+    }
+   ]
+  },
+  {
+   "rank": 21,
+   "corpus": "pmc",
+   "labelToPred": "other->list_item",
+   "matcher": "unmatched",
+   "docType": "pmc/BMC/2col",
+   "pattern": "math-heavy",
+   "lines": 46,
+   "docs": 6,
+   "topDocShare": 0.761,
+   "examples": [
+    {
+     "doc": "pmc/PMC10882781.1",
+     "page": 26,
+     "text": "Acad Manag Rev. 1997;22(4):853–86. https://doi.org/10.2307/259247.",
+     "p": 0.96
+    },
+    {
+     "doc": "pmc/PMC10882781.1",
+     "page": 26,
+     "text": "org/10.1287/orsc.1090.0446.",
+     "p": 0.93
+    },
+    {
+     "doc": "pmc/PMC6480620.1",
+     "page": 11,
+     "text": "Columbia, Canada. AIDS Behav. 2016;20(7):1408-22.",
+     "p": 0.95
+    },
+    {
+     "doc": "pmc/PMC10882781.1",
+     "page": 26,
+     "text": "Syst. 2017;11(1):43. https://doi.org/10.1186/s13033‑ 017‑ 0150‑6.",
+     "p": 0.96
+    }
+   ]
+  },
+  {
+   "rank": 22,
+   "corpus": "pmc",
+   "labelToPred": "other->list_item",
+   "matcher": "unmatched",
+   "docType": "pmc/Nature Publishing Group/2col",
+   "pattern": "math-heavy",
+   "lines": 45,
+   "docs": 5,
+   "topDocShare": 0.311,
+   "examples": [
+    {
+     "doc": "pmc/PMC8042018.1",
+     "page": 14,
+     "text": "cancer. Clin. Cancer Res. 13,4759–4768 (2007).",
+     "p": 0.97
+    },
+    {
+     "doc": "pmc/PMC10336092.1",
+     "page": 10,
+     "text": "Policy Dimens. 47,13–20 (2017).",
+     "p": 0.86
+    },
+    {
+     "doc": "pmc/PMC6060229.1",
+     "page": 20,
+     "text": "ject (PCaP). Prostate 76, 1053–1066 (2016).",
+     "p": 0.93
+    },
+    {
+     "doc": "pmc/PMC5986822.1",
+     "page": 11,
+     "text": "Acids Res. 44, D822–D826 (2016).",
+     "p": 0.9
+    }
+   ]
+  },
+  {
+   "rank": 23,
+   "corpus": "pmc",
+   "labelToPred": "table_cell->artifact",
+   "matcher": "matched",
+   "docType": "pmc/BMC/2col",
+   "pattern": "single-char",
+   "lines": 43,
+   "docs": 4,
+   "topDocShare": 0.581,
+   "examples": [
+    {
+     "doc": "pmc/PMC9733012.1",
+     "page": 6,
+     "text": "(9)",
+     "p": 0.82
+    },
+    {
+     "doc": "pmc/PMC8053267.1",
+     "page": 16,
+     "text": "2",
+     "p": 0.93
+    },
+    {
+     "doc": "pmc/PMC9733012.1",
+     "page": 6,
+     "text": "(7)",
+     "p": 0.81
+    },
+    {
+     "doc": "pmc/PMC8053267.1",
+     "page": 13,
+     "text": "-4",
+     "p": 0.86
+    }
+   ]
+  },
+  {
+   "rank": 24,
+   "corpus": "pmc",
+   "labelToPred": "list_item->body",
+   "matcher": "matched",
+   "docType": "pmc/PeerJ, Inc/1col",
+   "pattern": "running-text",
+   "lines": 39,
+   "docs": 1,
+   "topDocShare": 1.0,
+   "examples": [
+    {
+     "doc": "pmc/PMC6686836.1",
+     "page": 14,
+     "text": "mucosa of ulcerative colitis. Journal of Gastroenterology and Hepatology 31:9659",
+     "p": 0.85
+    },
+    {
+     "doc": "pmc/PMC6686836.1",
+     "page": 14,
+     "text": "S, Miyake S. 2016. MAIT cells are activated and accumulated in the inflamed",
+     "p": 0.85
+    },
+    {
+     "doc": "pmc/PMC6686836.1",
+     "page": 15,
+     "text": "after in vitro Zika virus infection. PLOS Neglected Tropical Diseases 12(1):e000",
+     "p": 0.9
+    },
+    {
+     "doc": "pmc/PMC6686836.1",
+     "page": 14,
+     "text": "mediated diseases and airways disease. Immunology 148:112",
+     "p": 0.89
+    }
+   ]
+  },
+  {
+   "rank": 25,
+   "corpus": "pmc",
+   "labelToPred": "body->artifact",
+   "matcher": "matched",
+   "docType": "pmc/Nature Publishing Group/2col",
+   "pattern": "short-text",
+   "lines": 38,
+   "docs": 2,
+   "topDocShare": 0.553,
+   "examples": [
+    {
+     "doc": "pmc/PMC12222873.1",
+     "page": 5,
+     "text": "© The Author(s)",
+     "p": 0.85
+    },
+    {
+     "doc": "pmc/PMC12222873.1",
+     "page": 29,
+     "text": "© The Author(s)",
+     "p": 0.85
+    },
+    {
+     "doc": "pmc/PMC6717890.1",
+     "page": 8,
+     "text": "ª 2019 The Authors",
+     "p": 0.92
+    },
+    {
+     "doc": "pmc/PMC12222873.1",
+     "page": 21,
+     "text": "© The Author(s)",
+     "p": 0.85
+    }
+   ]
+  },
+  {
+   "rank": 26,
+   "corpus": "pmc",
+   "labelToPred": "other->list_item",
+   "matcher": "unmatched",
+   "docType": "pmc/Russian Association of Endoc/2col",
+   "pattern": "running-text",
+   "lines": 38,
+   "docs": 3,
+   "topDocShare": 0.868,
+   "examples": [
+    {
+     "doc": "pmc/PMC9762445.1",
+     "page": 9,
+     "text": "йоддефицитных состояний. Сообщение 1 // Вопросы",
+     "p": 0.92
+    },
+    {
+     "doc": "pmc/PMC9762445.1",
+     "page": 8,
+     "text": "естественных наук. — 2014. — № 1. [Yavich PA, Kakhetelidze",
+     "p": 0.83
+    },
+    {
+     "doc": "pmc/PMC9762445.1",
+     "page": 8,
+     "text": "аналитического определения йода // Исследования в области",
+     "p": 0.94
+    },
+    {
+     "doc": "pmc/PMC9762445.1",
+     "page": 8,
+     "text": "А.Ю.Островского. — М.: Медиздат, 2018. — 720 с. [Laboratornaya",
+     "p": 0.89
+    }
+   ]
+  },
+  {
+   "rank": 27,
+   "corpus": "pmc",
+   "labelToPred": "other->list_item",
+   "matcher": "unmatched",
+   "docType": "pmc/Wiley/2col",
+   "pattern": "bib-numbered",
+   "lines": 37,
+   "docs": 4,
+   "topDocShare": 0.892,
+   "examples": [
+    {
+     "doc": "pmc/PMC12446598.1",
+     "page": 9,
+     "text": "[59] A. R. M. Abdin and M. H. Al-Tayyan, “Methodologies Used",
+     "p": 0.81
+    },
+    {
+     "doc": "pmc/PMC11501531.1",
+     "page": 8,
+     "text": "[25] L. Zhang, X. Q. Chen, R. W. Shao, et al., ‘‘Breaking reciprocity",
+     "p": 0.89
+    },
+    {
+     "doc": "pmc/PMC11501531.1",
+     "page": 9,
+     "text": "[62] R. Matsunaga and R. Shimano, ‘‘Higgs amplitude mode in",
+     "p": 0.9
+    },
+    {
+     "doc": "pmc/PMC11501531.1",
+     "page": 9,
+     "text": "[52] H. Krull, N. Bittner, G. S. Uhrig, et al., ‘‘Coupling of Higgs and",
+     "p": 0.89
+    }
+   ]
+  },
+  {
+   "rank": 28,
+   "corpus": "pmc",
+   "labelToPred": "other->body",
+   "matcher": "unmatched",
+   "docType": "pmc/Wiley/2col",
+   "pattern": "running-text",
+   "lines": 35,
+   "docs": 19,
+   "topDocShare": 0.143,
+   "examples": [
+    {
+     "doc": "pmc/PMC11961210.1",
+     "page": 19,
+     "text": "in the Supporting Information section at the end of this",
+     "p": 0.97
+    },
+    {
+     "doc": "pmc/PMC8846975.1",
+     "page": 1,
+     "text": "Attribution License, which permits unrestricted use, distribution, and reproduct",
+     "p": 0.87
+    },
+    {
+     "doc": "pmc/PMC8366085.1",
+     "page": 8,
+     "text": "Additional supporting information may be found online in",
+     "p": 0.92
+    },
+    {
+     "doc": "pmc/PMC8846975.1",
+     "page": 1,
+     "text": "Correspondence should be addressed to Amilia Aminuddin; amilia@ppukm.ukm.edu.my",
+     "p": 0.83
+    }
+   ]
+  },
+  {
+   "rank": 29,
+   "corpus": "pmc",
+   "labelToPred": "list_item->artifact",
+   "matcher": "matched",
+   "docType": "pmc/PLOS/2col",
+   "pattern": "all-caps",
+   "lines": 35,
+   "docs": 2,
+   "topDocShare": 0.543,
+   "examples": [
+    {
+     "doc": "pmc/PMC8031386.1",
+     "page": 14,
+     "text": "PLOSONE",
+     "p": 0.9
+    },
+    {
+     "doc": "pmc/PMC9067691.1",
+     "page": 14,
+     "text": "PLOSONE",
+     "p": 0.86
+    },
+    {
+     "doc": "pmc/PMC9067691.1",
+     "page": 15,
+     "text": "PLOSONE",
+     "p": 0.86
+    },
+    {
+     "doc": "pmc/PMC8031386.1",
+     "page": 12,
+     "text": "PLOSONE",
+     "p": 0.9
+    }
+   ]
+  },
+  {
+   "rank": 30,
+   "corpus": "pmc",
+   "labelToPred": "caption->body",
+   "matcher": "matched",
+   "docType": "pmc/Elsevier/2col",
+   "pattern": "running-text",
+   "lines": 34,
+   "docs": 1,
+   "topDocShare": 1.0,
+   "examples": [
+    {
+     "doc": "pmc/PMC10485903.1",
+     "page": 6,
+     "text": "fraction was calculated by dividing the intensity of oligomer bands by",
+     "p": 0.95
+    },
+    {
+     "doc": "pmc/PMC10485903.1",
+     "page": 4,
+     "text": "different lighting times and run in two gels, stained with either",
+     "p": 0.94
+    },
+    {
+     "doc": "pmc/PMC10485903.1",
+     "page": 6,
+     "text": "sample was analyzed in two SDS-PAGE gels and stained with either",
+     "p": 0.95
+    },
+    {
+     "doc": "pmc/PMC10485903.1",
+     "page": 3,
+     "text": "aligned with the center of a 20 μL sample, 1 mm away from the",
+     "p": 0.94
+    }
+   ]
+  },
+  {
+   "rank": 31,
+   "corpus": "pmc",
+   "labelToPred": "body->artifact",
+   "matcher": "matched",
+   "docType": "pmc/Nature Publishing Group/2col",
+   "pattern": "trailing-page-number",
+   "lines": 32,
+   "docs": 3,
+   "topDocShare": 0.375,
+   "examples": [
+    {
+     "doc": "pmc/PMC12474879.1",
+     "page": 6,
+     "text": "Communications Biology | (2025) 8:1376 6",
+     "p": 0.93
+    },
+    {
+     "doc": "pmc/PMC12474879.1",
+     "page": 8,
+     "text": "Communications Biology | (2025) 8:1376 8",
+     "p": 0.93
+    },
+    {
+     "doc": "pmc/PMC12474879.1",
+     "page": 12,
+     "text": "Communications Biology | (2025) 8:1376 12",
+     "p": 0.94
+    },
+    {
+     "doc": "pmc/PMC12474879.1",
+     "page": 4,
+     "text": "Communications Biology | (2025) 8:1376 4",
+     "p": 0.93
+    }
+   ]
+  },
+  {
+   "rank": 32,
+   "corpus": "pmc",
+   "labelToPred": "other->body",
+   "matcher": "unmatched",
+   "docType": "pmc/Multidisciplinary Digital Pu/2col",
+   "pattern": "short-text",
+   "lines": 32,
+   "docs": 5,
+   "topDocShare": 0.875,
+   "examples": [
+    {
+     "doc": "pmc/PMC12030625.1",
+     "page": 6,
+     "text": "ginseng, Zingiber officinale Roscoe,",
+     "p": 0.91
+    },
+    {
+     "doc": "pmc/PMC12030625.1",
+     "page": 5,
+     "text": "cardiovascular system, neuroprotective",
+     "p": 0.85
+    },
+    {
+     "doc": "pmc/PMC12030625.1",
+     "page": 7,
+     "text": "pubescens), Sichuan lovage rhizome",
+     "p": 0.9
+    },
+    {
+     "doc": "pmc/PMC12030625.1",
+     "page": 7,
+     "text": "rhizome (Notopterygium incisum),",
+     "p": 0.87
+    }
+   ]
+  },
+  {
+   "rank": 33,
+   "corpus": "pmc",
+   "labelToPred": "body->table_cell",
+   "matcher": "matched",
+   "docType": "pmc/BMC/2col",
+   "pattern": "short-text",
+   "lines": 32,
+   "docs": 9,
+   "topDocShare": 0.406,
+   "examples": [
+    {
+     "doc": "pmc/PMC6128005.1",
+     "page": 13,
+     "text": "than 1 cantly greater FEV",
+     "p": 0.93
+    },
+    {
+     "doc": "pmc/PMC10882781.1",
+     "page": 7,
+     "text": "tion.",
+     "p": 0.87
+    },
+    {
+     "doc": "pmc/PMC10882781.1",
+     "page": 16,
+     "text": "tion",
+     "p": 0.94
+    },
+    {
+     "doc": "pmc/PMC6961259.1",
+     "page": 5,
+     "text": "discharge",
+     "p": 0.85
+    }
+   ]
+  },
+  {
+   "rank": 34,
+   "corpus": "pmc",
+   "labelToPred": "other->caption",
+   "matcher": "unmatched",
+   "docType": "pmc/Nature Publishing Group/2col",
+   "pattern": "running-text",
+   "lines": 32,
+   "docs": 5,
+   "topDocShare": 0.594,
+   "examples": [
+    {
+     "doc": "pmc/PMC4963476.1",
+     "page": 5,
+     "text": "the binding between IQ-A1.3 and ICDI1.3 in HEK293 cells. (c) Schematic of co-exp",
+     "p": 0.92
+    },
+    {
+     "doc": "pmc/PMC5399179.1",
+     "page": 2,
+     "text": "II, III and IV; IMM, inner mitochondrial membrane; IMS, intermembrane space; NAD",
+     "p": 0.9
+    },
+    {
+     "doc": "pmc/PMC5101554.1",
+     "page": 4,
+     "text": "decreased in all regions except the ventral hippocampus, in COMT-Met mice vs wil",
+     "p": 0.87
+    },
+    {
+     "doc": "pmc/PMC4963476.1",
+     "page": 6,
+     "text": "(right) illustrates a lack of CDI. (d) Overexpression of PKAc (left) restored CD",
+     "p": 0.92
+    }
+   ]
+  },
+  {
+   "rank": 35,
+   "corpus": "pmc",
+   "labelToPred": "other->body",
+   "matcher": "unmatched",
+   "docType": "pmc/World Health Organization/2col",
+   "pattern": "running-text",
+   "lines": 32,
+   "docs": 1,
+   "topDocShare": 1.0,
+   "examples": [
+    {
+     "doc": "pmc/PMC5034641.1",
+     "page": 1,
+     "text": "Due to its high toxicity, colistin die from previously treatable infections. rel",
+     "p": 0.88
+    },
+    {
+     "doc": "pmc/PMC5034641.1",
+     "page": 1,
+     "text": "Uppsala University, Sweden, the found- that this shift and the broad consensus",
+     "p": 0.84
+    },
+    {
+     "doc": "pmc/PMC5034641.1",
+     "page": 1,
+     "text": "warned that using them improperly Health and several governments. It",
+     "p": 0.95
+    },
+    {
+     "doc": "pmc/PMC5034641.1",
+     "page": 1,
+     "text": "option with a reliable effect against 2000, but it is now shifting from being a",
+     "p": 0.91
+    }
+   ]
+  },
+  {
+   "rank": 36,
+   "corpus": "pmc",
+   "labelToPred": "body->footnote",
+   "matcher": "matched",
+   "docType": "pmc/Frontiers Media SA/2col",
+   "pattern": "short-text",
+   "lines": 31,
+   "docs": 22,
+   "topDocShare": 0.097,
+   "examples": [
+    {
+     "doc": "pmc/PMC9120415.1",
+     "page": 1,
+     "text": "United States",
+     "p": 0.88
+    },
+    {
+     "doc": "pmc/PMC7584050.1",
+     "page": 1,
+     "text": "Kawtar El Abdellati",
+     "p": 0.85
+    },
+    {
+     "doc": "pmc/PMC9493352.1",
+     "page": 1,
+     "text": "Antimicrobials, Resistance",
+     "p": 0.85
+    },
+    {
+     "doc": "pmc/PMC12630569.1",
+     "page": 1,
+     "text": "Anna Junkiert-Czarnecka,",
+     "p": 0.82
+    }
+   ]
+  },
+  {
+   "rank": 37,
+   "corpus": "pmc",
+   "labelToPred": "table_cell->artifact",
+   "matcher": "matched",
+   "docType": "pmc/Frontiers Media SA/2col",
+   "pattern": "single-char",
+   "lines": 30,
+   "docs": 4,
+   "topDocShare": 0.667,
+   "examples": [
+    {
+     "doc": "pmc/PMC6971211.1",
+     "page": 7,
+     "text": "# 7",
+     "p": 0.88
+    },
+    {
+     "doc": "pmc/PMC8287420.1",
+     "page": 6,
+     "text": "2",
+     "p": 0.9
+    },
+    {
+     "doc": "pmc/PMC9493352.1",
+     "page": 9,
+     "text": "1",
+     "p": 0.81
+    },
+    {
+     "doc": "pmc/PMC6971211.1",
+     "page": 6,
+     "text": "# 6",
+     "p": 0.88
+    }
+   ]
+  },
+  {
+   "rank": 38,
+   "corpus": "pmc",
+   "labelToPred": "list_item->body",
+   "matcher": "matched",
+   "docType": "pmc/Oxford University Press/2col",
+   "pattern": "running-text",
+   "lines": 29,
+   "docs": 1,
+   "topDocShare": 1.0,
+   "examples": [
+    {
+     "doc": "pmc/PMC4360238.1",
+     "page": 9,
+     "text": "terization of double MT1/MT2 receptor knockout mice and",
+     "p": 0.87
+    },
+    {
+     "doc": "pmc/PMC4360238.1",
+     "page": 10,
+     "text": "actions of melatonin on the suprachiasmatic circadian clock.",
+     "p": 0.9
+    },
+    {
+     "doc": "pmc/PMC4360238.1",
+     "page": 10,
+     "text": "psychomotor functioning in unmedicated melancholic",
+     "p": 0.86
+    },
+    {
+     "doc": "pmc/PMC4360238.1",
+     "page": 9,
+     "text": "tion of brain monoaminergic transmission by blockade of",
+     "p": 0.89
+    }
+   ]
+  },
+  {
+   "rank": 39,
+   "corpus": "pmc",
+   "labelToPred": "body->other",
+   "matcher": "matched",
+   "docType": "pmc/Frontiers Media SA/2col",
+   "pattern": "math-heavy",
+   "lines": 27,
+   "docs": 20,
+   "topDocShare": 0.074,
+   "examples": [
+    {
+     "doc": "pmc/PMC6965162.1",
+     "page": 1,
+     "text": "doi: 10.3389/fimmu.2019.03040",
+     "p": 0.83
+    },
+    {
+     "doc": "pmc/PMC10070693.1",
+     "page": 1,
+     "text": "DOI 10.3389/fnsys.2023.1045940",
+     "p": 0.84
+    },
+    {
+     "doc": "pmc/PMC12872536.1",
+     "page": 1,
+     "text": "doi: 10.3389/fphar.2025.1738424",
+     "p": 0.82
+    },
+    {
+     "doc": "pmc/PMC7840702.1",
+     "page": 1,
+     "text": "doi: 10.3389/fcimb.2020.593805",
+     "p": 0.86
+    }
+   ]
+  },
+  {
+   "rank": 40,
+   "corpus": "pmc",
+   "labelToPred": "artifact->list_item",
+   "matcher": "matched",
+   "docType": "pmc/Frontiers Media SA/2col",
+   "pattern": "math-heavy",
+   "lines": 27,
+   "docs": 3,
+   "topDocShare": 0.852,
+   "examples": [
+    {
+     "doc": "pmc/PMC7959729.1",
+     "page": 13,
+     "text": "doi: 10.1111/bph.13538",
+     "p": 0.84
+    },
+    {
+     "doc": "pmc/PMC7959729.1",
+     "page": 14,
+     "text": "doi: 10.1073/pnas.0908711106",
+     "p": 0.83
+    },
+    {
+     "doc": "pmc/PMC7959729.1",
+     "page": 14,
+     "text": "1213–1216. doi: 10.1038/nature04700",
+     "p": 0.88
+    },
+    {
+     "doc": "pmc/PMC7959729.1",
+     "page": 15,
+     "text": "doi: 10.1007/s00424-010-0838-9",
+     "p": 0.85
+    }
+   ]
+  }
+ ]
+}

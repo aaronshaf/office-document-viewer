@@ -39,14 +39,21 @@ class SplitV2Compat(unittest.TestCase):
             source, _, name = doc.partition("/")
             self.assertEqual(assign(source, name), split, doc)
 
-    def test_splits_v3_and_v4_are_append_only(self) -> None:
-        """v3 and v4 hash-rule entries are reproduced, and v4 only adds docs to v3 (nothing moves)."""
+    def test_pmc_source_uses_the_latex_hash_rule(self) -> None:
+        self.assertEqual(group_key("pmc", "PMC123.1"), "pmc:PMC123.1")
+        self.assertIn(assign("pmc", "PMC9733012.1"), ("train", "val", "test"))
+        self.assertEqual(assign("pmc", "PMC9733012.1"), assign("pmc", "PMC9733012.1"))
+        frac = sum(assign("pmc", f"PMC{i}.1") == "test" for i in range(2000)) / 2000
+        self.assertTrue(0.15 < frac < 0.25)
+
+    def test_splits_v3_v4_v5_are_append_only(self) -> None:
+        """v3, v4 and v5 hash-rule entries are reproduced, and each only adds docs to the previous one (nothing moves)."""
         import json
         from pathlib import Path
 
         d = Path(__file__).parent / "splits"
         v3 = json.loads((d / "splits-v3.json").read_text())["docs"]
-        for name in ("splits-v3.json", "splits-v4.json"):
+        for name in ("splits-v3.json", "splits-v4.json", "splits-v5.json"):
             p = d / name
             if not p.is_file():
                 continue
@@ -59,6 +66,13 @@ class SplitV2Compat(unittest.TestCase):
             v4 = json.loads(v4p.read_text())["docs"]
             self.assertTrue(all(v4.get(k) == v for k, v in v3.items()))
             self.assertGreater(len(v4), len(v3))
+            v5p = d / "splits-v5.json"
+            if v5p.is_file():
+                v5 = json.loads(v5p.read_text())["docs"]
+                self.assertTrue(all(v5.get(k) == v for k, v in v4.items()))  # TEST of v4 is untouched
+                new = [k for k in v5 if k not in v4]
+                self.assertGreater(len(new), 400)
+                self.assertTrue(all(k.startswith("pmc/") for k in new))
 
 
 if __name__ == "__main__":
