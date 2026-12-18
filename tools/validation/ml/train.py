@@ -138,6 +138,7 @@ def oof_probas(
     params: dict[str, Any],
     n_iter: int,
     folds: int,
+    w_mult: np.ndarray | None = None,
 ) -> tuple[np.ndarray, np.ndarray]:
     """Out-of-fold class probabilities (grouped by document) with the final params and iteration count."""
     from sklearn.model_selection import GroupKFold
@@ -151,6 +152,8 @@ def oof_probas(
     booster_params["objective"] = "multiclass"
     booster_params["zero_as_missing"] = False
     w = balanced_sample_weights(y, power=ACTIVE_WEIGHT_POWER)
+    if w_mult is not None:
+        w = w * w_mult
     for fi, (tr, te) in enumerate(GroupKFold(n_splits=folds).split(x, y, groups=docs)):
         ds = lgb.Dataset(x[tr], label=y[tr], weight=w[tr], free_raw_data=False)
         b = lgb.train(booster_params, ds, num_boost_round=int(n_iter))
@@ -236,10 +239,13 @@ def train_booster(
     num_boost_round: int,
     early_stopping_rounds: int = EARLY_STOPPING_ROUNDS,
     weight_power: float | None = None,
+    w_mult: np.ndarray | None = None,
 ) -> lgb.Booster:
     if weight_power is None:
         weight_power = ACTIVE_WEIGHT_POWER
     w_train = balanced_sample_weights(y_train, power=weight_power)
+    if w_mult is not None:
+        w_train = w_train * w_mult
     w_val = balanced_sample_weights(y_val, power=weight_power)
     train_set = lgb.Dataset(
         x_train,
@@ -571,6 +577,19 @@ def parse_args() -> argparse.Namespace:
         ),
     )
     p.add_argument("--oof-folds", type=int, default=5)
+    p.add_argument(
+        "--train-sources",
+        default="",
+        help="comma list of row `source` values kept in TRAIN (e.g. synth | roundtrip,latex | synth,roundtrip,latex); "
+        "val/test are untouched. Empty = all (rows without a `source` count as real).",
+    )
+    p.add_argument(
+        "--real-weight",
+        type=float,
+        default=1.0,
+        help="extra sample-weight multiplier for real (non-synth) TRAIN rows, on top of class balancing",
+    )
+    p.add_argument("--split-version", type=int, default=2, help="recorded in metrics/status (see make_split.py)")
     p.add_argument("--emit-fixtures", type=Path, help="write parity-model.json and parity-fixture.json here")
     p.add_argument("--max-export-bytes", type=int, default=MAX_EXPORT_BYTES)
     p.add_argument("--write-status", type=Path, help="write model-status.json for the /status dashboard")
@@ -597,6 +616,11 @@ def main() -> None:
         dropped = [n for n in feature_names if exclude_re.search(n)]
         feature_names = [n for n in feature_names if not exclude_re.search(n)]
         print(f"excluded {len(dropped)} features by /{args.exclude_features}/: {dropped}")
+    if args.train_sources:
+        keep = set(args.train_sources.split(","))
+        before = len(splits["train"])
+        splits["train"] = [r for r in splits["train"] if r.get("source", "real") in keep]
+        print(f"train sources {sorted(keep)}: {before} -> {len(splits['train'])} train lines")
     print(f"loaded {len(rows)} rows, {len(feature_names)} features from {args.data}")
     print(f"features: {feature_names}")
     split_label_counts = {s: label_counts(splits[s]) for s in ("train", "val", "test")}
@@ -608,6 +632,8 @@ def main() -> None:
         print(f"  ground-truth unmatched lines (label 'other' fallback): {n_unmatched}/{len(rows)} ({100 * n_unmatched / len(rows):.2f}%)")
 
     xs, ys, hs = make_datasets(splits, feature_names)
+    is_real = {s: np.array([r.get("source") != "synth" for r in splits[s]], dtype=bool) for s in ("train", "val")}
+    wm_train = np.where(is_real["train"], float(args.real_weight), 1.0)
     params = dict(DEFAULT_PARAMS)
     params["seed"] = args.seed
     params["num_leaves"] = min(args.num_leaves, MAX_NUM_LEAVES)
@@ -621,7 +647,7 @@ def main() -> None:
         )
 
     booster = train_booster(
-        xs["train"], ys["train"], xs["val"], ys["val"], feature_names, params, num_boost_round
+        xs["train"], ys["train"], xs["val"], ys["val"], feature_names, params, num_boost_round, w_mult=wm_train
     )
     importance = feature_importance_gain(booster, feature_names)
     print(f"trained best_iteration={booster.best_iteration} val_macro_f1={val_macro_f1(booster, xs['val'], ys['val']):.4f}")
@@ -632,7 +658,7 @@ def main() -> None:
         feature_names = kept
         xs, ys, hs = make_datasets(splits, feature_names)
         booster = train_booster(
-            xs["train"], ys["train"], xs["val"], ys["val"], feature_names, params, num_boost_round
+            xs["train"], ys["train"], xs["val"], ys["val"], feature_names, params, num_boost_round, w_mult=wm_train
         )
         importance = feature_importance_gain(booster, feature_names)
         print(f"retrained best_iteration={booster.best_iteration}")
@@ -691,7 +717,11 @@ def main() -> None:
         tv_x = np.vstack([xs["train"], xs["val"]])
         tv_y = np.concatenate([ys["train"], ys["val"]])
         tv_h = np.concatenate([hs["train"], hs["val"]])
-        tv_proba, tv_folds = oof_probas(tv_rows, tv_x, tv_y, params, n_iter, args.oof_folds)
+        tv_real = np.concatenate([is_real["train"], is_real["val"]])
+        tv_wm = np.concatenate([wm_train, np.ones(len(ys["val"]))])
+        tv_proba, tv_folds = oof_probas(tv_rows, tv_x, tv_y, params, n_iter, args.oof_folds, w_mult=tv_wm)
+        # thresholds are tuned on REAL rows only: that is what the hybrid is deployed on
+        tv_y, tv_h, tv_proba, tv_folds = tv_y[tv_real], tv_h[tv_real], tv_proba[tv_real], tv_folds[tv_real]
         hyb_thr = tune_thresholds(tv_y, tv_h, tv_proba, tv_folds)
         tv_oof_macro = per_class_metrics(tv_y, tv_proba.argmax(axis=1))["macroF1"]
         print(f"hybrid thresholds tuned on {args.oof_folds}-fold grouped OOF over train+val ({len(tv_rows)} lines); OOF model macro-F1 {tv_oof_macro:.3f}")
@@ -736,6 +766,10 @@ def main() -> None:
 
     metrics = {
         "trainedAt": exported["meta"]["trainedAt"],
+        "splitVersion": args.split_version,
+        "trainSources": args.train_sources or "all",
+        "realWeight": args.real_weight,
+        "valMacroF1": round(val_macro_f1(booster, xs["val"], ys["val"]), 6),
         "splitDocs": split_docs,
         "params": {
             "num_leaves": params.get("num_leaves"),

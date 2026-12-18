@@ -66,6 +66,70 @@ level-agnostic heading F1 is below the heuristic's in any fold. They are exporte
 `compare_runs.py label=metrics.json ...` prints the heuristic / model / hybrid test table. Ablation flags:
 `--exclude-features REGEX`, `--merge-code-into-other`.
 
+## Splits and ablation (splitVersion 2)
+
+`make_split.py` merges three `--dump-features` JSONLs into one file with a **fixed per-group hash split**
+(`sha256(groupKey)`, append-only: a new document never moves an old one; `-odt` twins and all files of one
+Zenodo record share a group; manifest in `splits/splits-v2.json`):
+
+```bash
+bun tools/validation/src/a11y/runPdfA11yBench.ts --dump-features=$W/ablate/synth.jsonl --set=synth    --gt-dir=$W/synth
+bun tools/validation/src/a11y/runPdfA11yBench.ts --dump-features=$W/ablate/latex.jsonl --set=external --gt-dir=$W/latex
+uv run python make_split.py --roundtrip $W/line-features.jsonl --synth $W/ablate/synth.jsonl \
+  --latex $W/ablate/latex.jsonl --out $W/ablate/combined.jsonl --manifest splits/splits-v2.json
+uv run python train.py --data $W/ablate/combined.jsonl --out $W/ablate/runs/B --train-sources roundtrip,latex
+uv run python bootstrap_ci.py --data $W/ablate/combined.jsonl --run B=$W/ablate/runs/B ...
+```
+
+- TRAIN = all 500 synthetic docs + 60% of real (round-trip 102 docs, arXiv 105); VAL = 20% real (44 + 32 docs,
+  early stopping and model/weight selection); TEST = 20% real (49 + 42 = 91 docs, 76k lines). Synthetic is never
+  evaluated on. The "7 well-tagged real PDFs" are not in the local corpus cache, so `--tagged` (always TEST) was not used.
+- `train.py --train-sources synth|roundtrip,latex|all --real-weight W`; hybrid thresholds are tuned on **real**
+  out-of-fold rows only. `outline_*` stays excluded.
+- Synthetic `code` blocks are tagged `role: other` by the generator; `externalGtCorpus.ts` now maps blocks that
+  are in `codeBlocks` to `code` (1,994 synthetic code lines instead of 1).
+- **Comparability break:** `model-status.json` carries `splitVersion` (history entries without it are version 1).
+  Scores across versions are not comparable (new TEST is 2x larger and half arXiv; the heuristic itself moves
+  from 0.419 to 0.349 macro-F1).
+
+Results on the same TEST (heuristic macro-F1 0.349; heading = level-agnostic F1; real weight picked on VAL only;
+single seed):
+
+| run | macro-F1 | val macro-F1 | h1 | h2 | h3 | list | table_cell | caption | footnote | code | heading F1 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| heuristic | 0.349 | - | 0.327 | 0.573 | 0.530 | 0.717 | 0.000 | 0.019 | 0.655 | 0.721 | 0.668 |
+| A synthetic only (model) | 0.282 | 0.259 | 0.369 | 0.562 | 0.431 | 0.476 | 0.000 | 0.081 | 0.000 | 0.610 | 0.525 |
+| A hybrid | 0.375 | 0.338 | 0.335 | 0.579 | 0.529 | 0.718 | 0.000 | 0.071 | 0.762 | 0.665 | 0.668 |
+| **B real only (model)** | **0.594** | **0.573** | 0.410 | 0.749 | 0.630 | 0.751 | 0.439 | 0.407 | 0.836 | 0.911 | 0.685 |
+| B hybrid | 0.573 | 0.558 | 0.426 | 0.687 | 0.607 | 0.749 | 0.438 | 0.410 | 0.832 | 0.904 | 0.691 |
+| C synth+real w=1 (model) | 0.446 | 0.530 | 0.414 | 0.643 | 0.570 | 0.742 | 0.387 | 0.320 | 0.668 | 0.033 | 0.657 |
+| C w=3 (model) | 0.515 | 0.521 | 0.380 | 0.711 | 0.640 | 0.751 | 0.448 | 0.380 | 0.699 | 0.031 | 0.670 |
+| C w=5 (model) | 0.511 | 0.513 | 0.389 | 0.715 | 0.647 | 0.752 | 0.437 | 0.397 | 0.719 | 0.030 | 0.700 |
+
+Document-level paired bootstrap on TEST (300 resamples, `bootstrap_ci.py`): 95% intervals are about
++-0.04 on macro-F1 and +-0.06 on heading F1.
+
+| system | macro-F1 | delta vs heuristic | heading F1 | delta vs heuristic |
+|---|---|---|---|---|
+| heuristic | 0.334 [0.286, 0.377] | - | 0.666 [0.603, 0.718] | - |
+| A model | 0.271 | -0.063 (sig) | 0.528 | -0.138 (sig) |
+| A hybrid | 0.362 | +0.028 (sig) | 0.666 | 0.000 |
+| B model | 0.585 [0.543, 0.619] | +0.250 (sig) | 0.685 | +0.019 (n.s.) |
+| B hybrid | 0.559 | +0.225 (sig) | 0.689 | +0.023 [+0.009, +0.039] (sig, small) |
+| C w=1 / 3 / 5 model | 0.469 / 0.520 / 0.515 | +0.135 / +0.186 / +0.181 (sig) | 0.657 / 0.672 / 0.701 | n.s. |
+
+Reading: (1) real data matters most - B beats A by ~0.3 macro-F1 (significant); synthetic-only is worse than the
+heuristic on headings. (2) Adding synthetic to real did **not** help on this TEST (C < B on VAL and TEST; weights
+1/3/5 are within noise of each other, w=1 is best on VAL). Largest damage is `code`: TEST code is 1,544 lines of
+which 1,522 are one document, so `code`/macro-F1 are high-variance, but C predicts that document as `body` while B
+gets it right - the synthetic code lines (line-numbered, different gutter) appear to teach a synthetic-specific cue.
+(3) The macro-F1 gain over the heuristic is mostly classes the heuristic never emits (`table_cell`, `other`,
+`formula`); level-agnostic heading F1 improves only +0.02 (n.s. for the model, marginally significant for the
+hybrid), i.e. heading quality is roughly unchanged within noise. (4) Synthetic `table_cell` labels are nearly absent
+(table lines merge several cells; the containment labeler cannot match them), so synthetic data teaches no tables.
+Best by VAL macro-F1: B (real-only), exported as the `/status` model (465 KB, parity PASS; weights not committed,
+`runtimeActive` stays false).
+
 ## Input contract
 
 JSONL, one object per line:
