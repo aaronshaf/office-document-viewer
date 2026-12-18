@@ -36,6 +36,8 @@ export {
   computeDocLineStats,
   computeLineFeatures,
   CTX_FEATURE_NAMES,
+  LEX_FEATURE_NAMES,
+  computeLexicalFeatures,
   DOCHIST_FEATURE_NAMES,
   headingClusterKey,
   LINE_FEATURE_SCHEMA_VERSION,
@@ -436,4 +438,12 @@ export function inferPdfAccessibility(
     pages,
     summary,
   };
-}
+}export {
+  normalizeForTextModel,
+  parseTextModel,
+  scoreTextModel,
+  textModelBuckets,
+  textModelFeatures,
+  type TextModel,
+  type TextModelJson,
+} from './model/textModel.js';
