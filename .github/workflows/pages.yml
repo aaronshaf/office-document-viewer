@@ -12,6 +12,8 @@ on:
       - 'tsconfig.base.json'
       - 'tools/validation/corpus/fixtures-manifest.json'
       - 'tools/validation/src/corpus/fetchFixtures.mjs'
+      - 'tools/validation/ml/model-release.json'
+      - 'tools/validation/src/models/**'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
 
@@ -53,6 +55,11 @@ jobs:
 
       - name: Materialize external corpus fixtures
         run: pnpm corpus:fetch:fixtures
+
+      # Line-role GBDT weights live in a GitHub Release asset (never in git). The pointer file pins the
+      # sha256; a mismatch fails the build. No pointer / no asset yet => skipped, heuristics stay active.
+      - name: Fetch line-role model (sha256-verified)
+        run: pnpm models:fetch
 
       - name: Build libraries and viewer app
         env:

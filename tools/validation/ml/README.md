@@ -37,6 +37,38 @@ headings down one level, putting both columns on the same base. The report also 
 benchmark `headingF1` of the real pipeline vs the one rebuilt from the dumped `heuristic` column (they must
 agree: the column *is* the pipeline's output).
 
+## Distributing the model (GitHub Releases, not git)
+
+The exported `odv-gbdt-v1.json` (~465 KB) is **never committed** (the staged-file guard rejects
+`odv-gbdt-v1*.json` / `line-role-*.json` and `apps/viewer/public/models/**`; tiny parity fixtures stay allowlisted).
+Instead:
+
+1. **Pointer** — [`model-release.json`](model-release.json) is the only thing in git: `modelVersion`, `releaseTag`
+   (`model-line-role-vN`), `assetName`, `sha256`, `sizeBytes`, `schemaVersion`, `splitVersion`, parity + metric summary.
+   It does not exist until the first publish; everything below degrades gracefully without it.
+2. **Publish** (explicit, never automatic; always preview first):
+
+   ```bash
+   node tools/validation/src/models/publishLineRoleModel.mjs <run>/odv-gbdt-v1.json --dry-run
+   node tools/validation/src/models/publishLineRoleModel.mjs <run>/odv-gbdt-v1.json --yes [--gzip] [--tag model-line-role-vN]
+   ```
+
+   It validates (format, `meta.schemaVersion`, size < 1 MB, `numTrees`), requires the trainer's sibling
+   `metrics.json` (or `--metrics`) with `parity.ok == true` and `splitVersion`, hashes the file, runs
+   `gh release create <next tag> <asset>` (tags are immutable; an existing tag is refused), then rewrites the
+   pointer. Review and commit the pointer in a normal commit.
+3. **Deploy** — `pnpm models:fetch` (run by `.github/workflows/pages.yml` before the build) downloads the asset,
+   **verifies sha256 + size against the pointer (mismatch fails the build)**, and writes
+   `apps/viewer/public/models/line-role-<modelVersion>.json` + `line-role.manifest.json`, so Pages serves it
+   same-origin (release-asset downloads are not CORS-friendly). No pointer, or the asset 404s => it logs a warning
+   and exits 0: heuristics stay active and `runtimeActive` stays `false`. Local cache: `tools/validation/.cache/models/`
+   (gitignored, like `apps/viewer/public/models/`). `ODV_MODEL_FILE=<path>` verifies a local file instead of downloading.
+4. **Runtime** — `loadGbdtModelFromUrl` / `loadGbdtModelFromManifest` (`@office-document-viewer/pdf-a11y`) re-verify
+   size + sha256 + schema in the browser. The viewer only calls it behind an opt-in flag, **default OFF**
+   (`?lineRoleModel=1` or `VITE_LINE_ROLE_MODEL=1`, `apps/viewer/src/lib/lineRoleModelLoader.ts`); enabling it loads and
+   validates the model but does **not** change inference. Flipping `runtimeActive` is a separate, deliberate change.
+5. **/status** — the model card shows release version, tag and sha256 prefix (with a link) once the pointer exists.
+
 ## Feature groups (iteration 2)
 
 Computed in the shared TS fn (`lineFeatures.ts`), so dump time and inference match:

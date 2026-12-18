@@ -877,7 +877,9 @@
       "footnote": "{{bytes}} byte export · {{trees}} trees · parity {{parity}} · trained {{trained}} ·",
       "parityPass": "PASS",
       "parityFail": "FAIL",
-      "trainerLink": "Trainer (tools/validation/ml)"
+      "trainerLink": "Trainer (tools/validation/ml)",
+      "release": "Release asset: {{version}} · tag {{tag}} · sha256 {{sha}}…",
+      "releaseLink": "View release"
     },
     "readingOrderSub": "Kendall τ · paragraph & column order",
     "structureF1": "Structure F1",

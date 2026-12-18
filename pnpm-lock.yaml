@@ -89,6 +89,9 @@ importers:
       '@office-document-viewer/element':
         specifier: workspace:*
         version: link:../../packages/element
+      '@office-document-viewer/pdf-a11y':
+        specifier: workspace:*
+        version: link:../../packages/pdf-a11y
       '@office-document-viewer/renderer':
         specifier: workspace:*
         version: link:../../packages/renderer

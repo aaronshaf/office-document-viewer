@@ -22,3 +22,14 @@ An optional self-hosted nightly workflow (`.github/workflows/nightly.yml`) runs 
 ## GitHub Pages deployment
 
 [`.github/workflows/pages.yml`](../.github/workflows/pages.yml) deploys `apps/viewer` to GitHub Pages automatically on `master` pushes that touch `apps/viewer/**`, `packages/**`, or root build config (or via manual `workflow_dispatch`).
+
+### Line-role model (GitHub Release, not git)
+
+Trained PDF line-role weights are published as a GitHub Release asset (`model-line-role-vN`) and referenced only by
+`tools/validation/ml/model-release.json` (sha256-pinned). The Pages workflow runs `pnpm models:fetch` before the build:
+it verifies the hash (a mismatch fails the deploy) and copies the model under `models/` on the site so browsers load it
+same-origin. With no pointer or no asset yet it is skipped and the heuristic stays in use. Publishing is manual
+(`tools/validation/src/models/publishLineRoleModel.mjs --dry-run`, then `--yes`); see `tools/validation/ml/README.md`.
+The pre-commit large-file guard (`stagedLargeFileGuard.ts`, 1 MB cap + blocked binary extensions) also rejects model
+weight paths (`odv-gbdt-v1*.json`, `line-role-*.json`, `apps/viewer/public/models/**`): models go through releases.
+

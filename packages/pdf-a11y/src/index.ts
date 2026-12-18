@@ -35,6 +35,14 @@ export {
   staticLineFeatureNames,
   type LineFeatureVector,
 } from './model/lineFeatures.js';
+export {
+  REMOTE_MODEL_MAX_BYTES,
+  loadGbdtModelFromManifest,
+  loadGbdtModelFromUrl,
+  parseLineRoleModelManifest,
+  type LineRoleModelManifest,
+  type LoadRemoteModelOptions,
+} from './model/remoteModel.js';
 export type {
   GbdtModel,
   GbdtModelSpec,

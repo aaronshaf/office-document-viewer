@@ -15,6 +15,9 @@ test-results/
 .oracle-gaps-*/
 .cache/
 
+# Line-role model fetched from its GitHub Release by `pnpm models:fetch` (served same-origin by Pages)
+apps/viewer/public/models/
+
 # External corpus document binaries (materialized via `pnpm corpus:fetch:fixtures`, hosted on GitHub Release `corpus-v1`)
 apps/viewer/public/test-documents/*.docx
 apps/viewer/public/test-documents/*.odt

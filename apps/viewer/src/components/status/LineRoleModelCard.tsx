@@ -8,6 +8,8 @@ import {
   formatDelta,
   formatHybridSummary,
   formatMacroHeadline,
+  releaseUrl,
+  shortSha,
   hasHybridMetrics,
   historyChartPath,
   historyChartPoints,
@@ -158,6 +160,24 @@ export function LineRoleModelCard({ model }: { readonly model: LineRoleModelStat
           </tbody>
         </table>
       </div>
+
+      {model.release && (
+        <p className={styles.lede} style={{ fontSize: '12px' }} data-testid="line-role-model-release">
+          {t('status.lineRoleModel.release', {
+            version: model.release.modelVersion,
+            tag: model.release.releaseTag,
+            sha: shortSha(model.release.sha256),
+          })}{' '}
+          <a
+            className={styles.footerLink}
+            href={releaseUrl(model.release)}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            {t('status.lineRoleModel.releaseLink')}
+          </a>
+        </p>
+      )}
 
       <p className={styles.lede} style={{ marginTop: '0.75rem', fontSize: '12px' }}>
         {t('status.lineRoleModel.footnote', {

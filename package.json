@@ -19,6 +19,8 @@
     "test:tear": "tear test packages/core/tests/tear/coordinator.tear.ts packages/renderer/tests/assets.tear.ts --runs 40",
     "test:tear:deep": "tear test packages/core/tests/tear/coordinator.tear.ts packages/renderer/tests/assets.tear.ts --runs 500",
     "test:spock": "spock check --workers 2 specs/",
+    "models:fetch": "node tools/validation/src/models/fetchLineRoleModel.mjs",
+    "models:publish": "node tools/validation/src/models/publishLineRoleModel.mjs",
     "validate:coverage": "bun tools/validation/src/coverage/runCoverage.ts",
     "validate:oracle": "bun tools/validation/src/oracle/runOracle.ts",
     "validate:bench": "bun tools/validation/src/bench/runBench.ts",

@@ -30,6 +30,13 @@ export const BLOCKED_EXTENSIONS = new Set(
   ].map((e) => `.${e}`),
 );
 
+/**
+ * Trained model weights never go in git: they are published as GitHub Release assets and referenced by the
+ * pointer file `tools/validation/ml/model-release.json` (see tools/validation/ml/README.md). Tiny parity
+ * fixtures under `tools/validation/ml/fixtures/**` are allowlisted and skip this rule.
+ */
+export const MODEL_WEIGHT_PATH_RE = /(^|\/)(odv-gbdt-v1[^/]*\.json(\.gz)?|line-role-[^/]*\.json(\.gz)?|apps\/viewer\/public\/models\/.*)$/;
+
 const ALLOWLIST_PATH = join(dirname(fileURLToPath(import.meta.url)), 'large-file-allowlist.txt');
 
 /** `**` spans `/`; `*` does not cross `/`. */
@@ -123,6 +130,15 @@ export function checkStagedPaths(
   for (const rel of stagedPaths) {
     const path = rel.replace(/\\/g, '/').replace(/^\.\//, '');
     if (path === '' || isAllowlisted(path, patterns)) continue;
+
+    if (MODEL_WEIGHT_PATH_RE.test(path)) {
+      violations.push({
+        path,
+        reason:
+          'model weights are distributed via GitHub Releases, not git (publish with tools/validation/src/models/publishLineRoleModel.mjs; see tools/validation/ml/README.md)',
+      });
+      continue;
+    }
 
     const dot = path.lastIndexOf('.');
     const ext = dot >= 0 ? path.slice(dot).toLowerCase() : '';

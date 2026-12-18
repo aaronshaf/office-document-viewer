@@ -8,6 +8,7 @@ import {
   checkStagedPaths,
   globMatch,
   loadAllowlistPatterns,
+  MODEL_WEIGHT_PATH_RE,
   STAGED_JSONL_MAX_BYTES,
   STAGED_MAX_BYTES,
 } from '../src/ci/stagedLargeFileGuard.js';
@@ -52,5 +53,19 @@ describe('stagedLargeFileGuard', () => {
   it('documents blocked extension set', () => {
     expect(BLOCKED_EXTENSIONS.has('.onnx')).toBe(true);
     expect(BLOCKED_EXTENSIONS.has('.wasm')).toBe(false);
+  });
+
+  it('blocks model weights (distributed via GitHub Releases) but not the pointer or tiny fixtures', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'odv-guard-'));
+    const patterns = loadAllowlistPatterns();
+    for (const p of ['out/odv-gbdt-v1.json', 'apps/viewer/public/models/line-role-2026-12-18-e31a023c.json', 'x/line-role-v.json.gz']) {
+      mkdirSync(dirname(join(dir, p)), { recursive: true });
+      writeFileSync(join(dir, p), '{}');
+      const r = checkStagedPaths([p], patterns, dir);
+      expect(r.ok, p).toBe(false);
+      expect(r.violations[0]?.reason).toMatch(/GitHub Releases/);
+    }
+    expect(MODEL_WEIGHT_PATH_RE.test('tools/validation/ml/model-release.json')).toBe(false);
+    expect(checkStagedPaths(['tools/validation/ml/fixtures/parity-model.json'], patterns, dir).ok).toBe(true);
   });
 });

@@ -25,7 +25,27 @@ export interface LineRoleModelHistoryEntry {
   readonly headingF1Hybrid?: number | null;
 }
 
+/** Mirror of `tools/validation/ml/model-release.json` (the GitHub Release pointer), when a model has been published. */
+export interface LineRoleModelRelease {
+  readonly repository: string;
+  readonly modelVersion: string;
+  readonly releaseTag: string;
+  readonly assetName: string;
+  readonly sha256: string;
+  readonly sizeBytes: number;
+}
+
+export function releaseUrl(release: LineRoleModelRelease): string {
+  return `https://github.com/${release.repository}/releases/tag/${release.releaseTag}`;
+}
+
+export function shortSha(sha256: string): string {
+  return sha256.slice(0, 12);
+}
+
 export interface LineRoleModelStatus {
+  /** Present when a model has been published to a GitHub Release (pointer file exists). */
+  readonly release?: LineRoleModelRelease;
   readonly modelVersion: string;
   readonly trainedAt: string;
   readonly sourceCommit?: string | null;
