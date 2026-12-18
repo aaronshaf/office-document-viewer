@@ -227,6 +227,26 @@ def render_latex(doc: Document, pdf_path: Path, timeout: int = 120) -> None:
         pdf_path.write_bytes(produced.read_bytes())
 
 
+def normalize_pdf(pdf_path: Path, timeout: int = 120) -> None:
+    """Re-write a Chromium PDF with poppler's cairo backend (`pdftocairo -pdf`), in place.
+
+    Chromium (Skia) emits one text run per glyph with positioned gaps and no space glyphs. The ODV PDF reader then
+    joins glyphs of a line without word spaces (75-86% of long lines spaceless vs 4% in real PDFs; list markers
+    glued to the text so the GT labeler cannot strip them), which is a large train/test shift for any text feature.
+    Cairo re-emits the same pages with word-level text, ordinary space handling and TrueType fonts; layout is
+    unchanged.
+    """
+    exe = which("pdftocairo")
+    if not exe:
+        raise RuntimeError("pdftocairo (poppler-utils) not installed")
+    with tempfile.TemporaryDirectory(prefix="odv-synth-cairo-") as tmp:
+        out = Path(tmp) / "out.pdf"
+        proc = subprocess.run([exe, "-pdf", str(pdf_path), str(out)], capture_output=True, timeout=timeout, check=False)
+        if proc.returncode != 0 or not out.is_file() or out.stat().st_size < 200:
+            raise RuntimeError(f"pdftocairo failed rc={proc.returncode}: {proc.stderr[-300:]!r}")
+        pdf_path.write_bytes(out.read_bytes())
+
+
 def render_document(doc: Document, pdf_path: Path, renderer: str) -> str:
     """Return the HTML (for debugging under the work dir) and write pdf_path."""
     html = document_to_html(doc)
@@ -238,4 +258,6 @@ def render_document(doc: Document, pdf_path: Path, renderer: str) -> str:
         render_latex(doc, pdf_path)
     else:
         raise RuntimeError(f"unknown renderer {renderer}")
+    if doc.style.extras.get("profile") == "v2" and renderer == "chromium":
+        normalize_pdf(pdf_path)
     return html

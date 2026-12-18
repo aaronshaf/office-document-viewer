@@ -42,7 +42,7 @@ def unit(key: str) -> float:
 
 
 def assign(source: str, doc: str) -> str:
-    if source == "synth":
+    if source.startswith("synth"):
         return "train"
     if source == "tagged":
         return "test"
@@ -58,6 +58,14 @@ def main() -> None:
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("--roundtrip", type=Path, required=True)
     p.add_argument("--synth", type=Path, required=True)
+    p.add_argument(
+        "--synth-extra",
+        action="append",
+        default=[],
+        metavar="NAME=PATH",
+        help="further synthetic batches as separate `source` values (NAME must start with `synth`, e.g. synth2=b2.jsonl); "
+        "always TRAIN, and appended to the manifest without touching any existing assignment",
+    )
     p.add_argument("--latex", type=Path, required=True)
     p.add_argument("--tagged", type=Path)
     p.add_argument("--out", type=Path, required=True)
@@ -65,6 +73,11 @@ def main() -> None:
     a = p.parse_args()
 
     sources = [("roundtrip", a.roundtrip), ("synth", a.synth), ("latex", a.latex)]
+    for spec in a.synth_extra:
+        name, _, path = spec.partition("=")
+        if not name.startswith("synth") or name == "synth" or not path:
+            raise SystemExit(f"--synth-extra expects NAME=PATH with NAME like synth2, got {spec!r}")
+        sources.append((name, Path(path)))
     if a.tagged is not None and a.tagged.exists():
         sources.append(("tagged", a.tagged))
     manifest: dict[str, dict[str, str]] = {}
@@ -96,7 +109,7 @@ def main() -> None:
         a.manifest.parent.mkdir(parents=True, exist_ok=True)
         payload = {
             "splitVersion": SPLIT_VERSION,
-            "rule": "sha256(groupKey)[:8]/2^64: real <0.6 train, <0.8 val, else test; synth always train; tagged always test",
+            "rule": "sha256(groupKey)[:8]/2^64: real <0.6 train, <0.8 val, else test; synth* always train; tagged always test",
             "docs": {d: v["split"] for d, v in sorted(manifest.items())},
         }
         a.manifest.write_text(json.dumps(payload, indent=1) + "\n", encoding="utf-8")

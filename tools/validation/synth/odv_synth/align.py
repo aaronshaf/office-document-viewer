@@ -14,21 +14,35 @@ from .textnorm import compact_text, normalize_a11y_text
 MIN_COVERAGE = 0.95
 
 
-def pdf_page_texts(pdf_path: Path) -> list[str]:
+_SEP = " zqxjzqxj "
+
+
+def _pdftotext_pages(pdf_path: Path, mode: str) -> list[str]:
     proc = subprocess.run(
-        ["pdftotext", "-layout", str(pdf_path), "-"],
+        ["pdftotext", mode, str(pdf_path), "-"],
         capture_output=True,
         timeout=60,
         check=False,
     )
     if proc.returncode != 0:
         raise RuntimeError(f"pdftotext failed: {proc.stderr[:200]!r}")
-    raw = proc.stdout.decode("utf-8", errors="replace")
-    pages = raw.split("\f")
+    pages = proc.stdout.decode("utf-8", errors="replace").split("\f")
     # Drop trailing empty page from final form feed.
     while pages and pages[-1].strip() == "":
         pages.pop()
     return pages or [""]
+
+
+def pdf_page_texts(pdf_path: Path, multi_reading_order: bool = False) -> list[str]:
+    """Per-page text. With `multi_reading_order`, each page also carries the content-stream order text (after a
+    separator that never occurs inside compact text), because `-layout` interleaves CSS columns and splits
+    multi-line blocks (code, tables) that are contiguous in stream order."""
+    layout = _pdftotext_pages(pdf_path, "-layout")
+    if not multi_reading_order:
+        return layout
+    raw = _pdftotext_pages(pdf_path, "-raw")
+    raw += [""] * (len(layout) - len(raw))
+    return [lay + _SEP + r for lay, r in zip(layout, raw)]
 
 
 def _page_compacts(pages: list[str]) -> list[str]:
@@ -186,7 +200,9 @@ def emit_ground_truth(
                 }
                 for c in b.cells
             ]
-            tables.append({"cells": cells, "adjacencies": _adjacencies(b.cells)})
+            tables.append(
+                {"cells": cells, "adjacencies": _adjacencies(b.cells), "style": b.extra.get("table_kind", "grid")}
+            )
             body_blocks.append({"kind": "table", "text": normalize_a11y_text(b.text), "page": pg, "role": "table_cell"})
             for c in b.cells:
                 labeled.append({"role": "table_cell", "text": c.text, "page": pg})

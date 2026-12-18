@@ -28,8 +28,8 @@ as `h6`. The same shift is what ML-F (arXiv LaTeX GT) uses. JSON files record
 both the round-trip fields and a `blocks[]` array of `{role, text, page}` after
 promotion.
 
-Code listings are round-trip `kind: code` and line-role **`other`** (there is no
-`code` class in `LINE_ROLE_LABELS`). Display equations use role **`formula`**.
+Code listings are round-trip `kind: code`; the generator tags them `role: other` in `blocks[]` and the
+TS labeler maps blocks listed in `codeBlocks` to the **`code`** class. Display equations use role **`formula`**.
 
 ## Renderers
 
@@ -74,6 +74,30 @@ Outputs:
 ~/odv-ml-work/synth/manifest.json
 ```
 
+## Profile v2 (`--profile v2`)
+
+`generate.py --profile v2` (ids `synth2-<seed>-<template>`, new seeds, own output dir, e.g.
+`~/odv-ml-work/synth/2026-12-17-b2`) adds variety and fixes distribution defects found in ML-J; profile `v1`
+(default) is unchanged so the first batch stays reproducible. Everything v2-specific lives in
+`odv_synth/variety.py` (see its docstring for the reasons):
+
+- **TrueType-only fonts** (Liberation, DejaVu, Noto) and **`pdftocairo -pdf` normalisation** of the Chromium PDF.
+  Chromium emits one text run per glyph with no space glyphs and embeds Type1/CFF/variable fonts as Type 3, so the
+  ODV reader produced spaceless lines (86% of long lines vs 4% in real PDFs) and could not see mono fonts.
+- Realistic heading scale (title 1.15-1.9x body, Heading N tapering; 30% same-size bold). v1 gave Heading 1 up
+  to 11x body.
+- Templates `datasheet`, `manual`, `newsletter`, `form` on top of the v1 set; page sizes letter / A4 / A5 / legal /
+  landscape, 1-3 columns, body 8.5-20pt, margins, line height, list marker types, paragraph indent vs spacing,
+  header / footer position.
+- Tables: `grid`, `plain`, `booktabs`, `zebra`, `kv`, `textual`, `narrow` (the table kind is stored in
+  `gt.tables[].style`), caption above or below. The pipeline's table detector removes detected tables from the line
+  stream, so what matters for training is how many cells survive as lines: `table_coverage.py --dump ... --gt-dir ...`
+  reports tables / surviving tables / labeled `table_cell` lines per style (v1: 5 of 496 tables, 25 lines; v2: 337
+  of 754, ~3.2k lines per 500 docs).
+- Code: 7 languages, 4 renderings (`pre` box / plain, paragraph-per-line plain / shaded), optional line numbers,
+  shell prompts and `##` output, long lines, inline `<code>` in body paragraphs.
+- Page matching uses both `pdftotext -layout` and `-raw` text, so multi-column documents are no longer discarded.
+
 ## Feed the ML dump
 
 ```bash
@@ -102,5 +126,7 @@ the known round-trip heading F1 (≈ 0.64).
 cd tools/validation/synth
 python3 -m unittest discover -s tests -q
 ```
+
+(`tests/test_variety.py` covers v1 stability, v2 determinism, font whitelist, table / code variety.)
 
 TypeScript: `vitest` picks up `tools/validation/tests/externalGtCorpus.test.ts`.

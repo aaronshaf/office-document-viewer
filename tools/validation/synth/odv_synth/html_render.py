@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import html
+import re
 from .model import Block, Document, StyleConfig
 
 
@@ -154,16 +155,43 @@ h1.title {{
   margin: 0 0 0.6em 0;
 }}
 {chr(10).join(h_css)}
+{_v2_css(style, footer)}
 """
+
+
+def _v2_css(style: StyleConfig, footer: str) -> str:
+    """Profile v2 additions (empty for v1 documents, so v1 HTML is byte-identical)."""
+    ex = style.extras
+    if ex.get("profile") != "v2":
+        return ""
+    from .variety import variety_css
+
+    page = ""
+    if not ex.get("showHeader", True):
+        page += "@page { @top-center { content: none; } }\n"
+    if ex.get("footerAlign", "center") != "center":
+        a = ex["footerAlign"]
+        page += (
+            "@page { @bottom-center { content: none; } "
+            f"@bottom-{a} {{ content: {footer}; font-family: {style.body_font}; font-size: 8.5pt; color: #333; }} }}\n"
+        )
+    return page + variety_css(ex, style.body_size_pt, style.mono_font, style.same_size_bold_headings).replace(
+        "p code { background: #f1f1f1; }", "p code { background: #f1f1f1; font-size: inherit; }"
+    )
 
 
 def _table_html(block: Block) -> str:
     if not block.cells:
         return ""
+    kind = block.extra.get("table_kind")
     rows: dict[int, list] = {}
     for c in block.cells:
         rows.setdefault(c.row, []).append(c)
-    parts = ["<table>"]
+    if kind is None:
+        parts = ["<table>"]
+    else:
+        cls = f"t-{kind} num-{block.extra.get('numeric_align', 'left')}"
+        parts = [f'<table class="{cls}" style="width:{block.extra.get("width", "auto")}">']
     for r in sorted(rows):
         parts.append("<tr>")
         for c in sorted(rows[r], key=lambda x: x.col):
@@ -173,6 +201,8 @@ def _table_html(block: Block) -> str:
                 span += f' colspan="{c.colspan}"'
             if c.rowspan > 1:
                 span += f' rowspan="{c.rowspan}"'
+            if kind is not None and c.col > 0 and re.match(r"^[\d$.,%]+$", c.text):
+                span += ' class="n"'
             parts.append(f"<{tag}{span}>{_esc(c.text)}</{tag}>")
         parts.append("</tr>")
     parts.append("</table>")
@@ -194,7 +224,13 @@ def _block_html(block: Block, style: StyleConfig) -> str:
     if k == "formula":
         return f'<div class="formula">{_esc(block.text)}</div>'
     if k == "code":
-        return f"<pre><code>{_esc(block.text.rstrip())}</code></pre>"
+        variant = block.extra.get("variant")
+        if variant in {"lines", "lines-shaded"}:
+            lines = "".join(f'<p class="cl">{_esc(ln) or "&nbsp;"}</p>' for ln in block.text.rstrip().split("\n"))
+            shade = " shaded" if variant == "lines-shaded" else ""
+            return f'<div class="codeblock{shade}">{lines}</div>'
+        cls = ' class="c-plain"' if variant == "pre-plain" else ""
+        return f"<pre{cls}><code>{_esc(block.text.rstrip())}</code></pre>"
     if k == "quote":
         return f"<blockquote>{_esc(block.text)}</blockquote>"
     if k == "footnote":
@@ -214,7 +250,10 @@ def _block_html(block: Block, style: StyleConfig) -> str:
         if style.hanging_indent:
             cls.append("hang")
         attr = f' class="{" ".join(cls)}"' if cls else ""
-        return f"<p{attr}>{_esc(block.text)}</p>"
+        body = _esc(block.text)
+        for tok in block.extra.get("code_tokens", []):
+            body = body.replace(_esc(tok), f"<code>{_esc(tok)}</code>", 1)
+        return f"<p{attr}>{body}</p>"
     if k == "list":
         return ""  # grouped by caller
     return f"<p>{_esc(block.text)}</p>"

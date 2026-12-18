@@ -537,6 +537,11 @@ def emit_fixtures(
         emit_hybrid_fixture(exported, rows, hybrid_thresholds, fixtures_dir)
 
 
+def is_synth_source(source: str | None) -> bool:
+    """`synth`, `synth2`, ... : generated corpora (always TRAIN, never evaluated on)."""
+    return source is not None and source.startswith("synth")
+
+
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--data", type=Path, required=True, help="JSONL training file")
@@ -589,6 +594,18 @@ def parse_args() -> argparse.Namespace:
         default=1.0,
         help="extra sample-weight multiplier for real (non-synth) TRAIN rows, on top of class balancing",
     )
+    p.add_argument(
+        "--synth-weight",
+        type=float,
+        default=None,
+        help="sample-weight multiplier for synthetic TRAIN rows with REAL rows fixed at 1 (overrides --real-weight). "
+        "0.1 = a synthetic line counts a tenth of a real one.",
+    )
+    p.add_argument(
+        "--drop-synth-classes",
+        default="",
+        help="comma list of classes whose synthetic TRAIN rows are removed (diagnostic, e.g. code,table_cell)",
+    )
     p.add_argument("--split-version", type=int, default=2, help="recorded in metrics/status (see make_split.py)")
     p.add_argument("--emit-fixtures", type=Path, help="write parity-model.json and parity-fixture.json here")
     p.add_argument("--max-export-bytes", type=int, default=MAX_EXPORT_BYTES)
@@ -621,6 +638,11 @@ def main() -> None:
         before = len(splits["train"])
         splits["train"] = [r for r in splits["train"] if r.get("source", "real") in keep]
         print(f"train sources {sorted(keep)}: {before} -> {len(splits['train'])} train lines")
+    if args.drop_synth_classes:
+        drop = set(args.drop_synth_classes.split(","))
+        before = len(splits["train"])
+        splits["train"] = [r for r in splits["train"] if not (is_synth_source(r.get("source")) and r["label"] in drop)]
+        print(f"dropped synthetic train rows of classes {sorted(drop)}: {before} -> {len(splits['train'])} train lines")
     print(f"loaded {len(rows)} rows, {len(feature_names)} features from {args.data}")
     print(f"features: {feature_names}")
     split_label_counts = {s: label_counts(splits[s]) for s in ("train", "val", "test")}
@@ -632,8 +654,11 @@ def main() -> None:
         print(f"  ground-truth unmatched lines (label 'other' fallback): {n_unmatched}/{len(rows)} ({100 * n_unmatched / len(rows):.2f}%)")
 
     xs, ys, hs = make_datasets(splits, feature_names)
-    is_real = {s: np.array([r.get("source") != "synth" for r in splits[s]], dtype=bool) for s in ("train", "val")}
-    wm_train = np.where(is_real["train"], float(args.real_weight), 1.0)
+    is_real = {s: np.array([not is_synth_source(r.get("source")) for r in splits[s]], dtype=bool) for s in ("train", "val")}
+    if args.synth_weight is not None:
+        wm_train = np.where(is_real["train"], 1.0, float(args.synth_weight))
+    else:
+        wm_train = np.where(is_real["train"], float(args.real_weight), 1.0)
     params = dict(DEFAULT_PARAMS)
     params["seed"] = args.seed
     params["num_leaves"] = min(args.num_leaves, MAX_NUM_LEAVES)
@@ -769,6 +794,8 @@ def main() -> None:
         "splitVersion": args.split_version,
         "trainSources": args.train_sources or "all",
         "realWeight": args.real_weight,
+        "synthWeight": args.synth_weight,
+        "dropSynthClasses": args.drop_synth_classes or None,
         "valMacroF1": round(val_macro_f1(booster, xs["val"], ys["val"]), 6),
         "splitDocs": split_docs,
         "params": {

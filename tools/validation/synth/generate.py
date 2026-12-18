@@ -22,6 +22,7 @@ from odv_synth.align import MIN_COVERAGE, assign_pages, emit_ground_truth, pdf_p
 from odv_synth.corpus import load_sentences
 from odv_synth.html_render import document_to_html
 from odv_synth.model import TEMPLATES, TEMPLATE_WEIGHTS, build_document, role_counts
+from odv_synth.variety import TEMPLATE_WEIGHTS_V2, TEMPLATES_V2
 from odv_synth.renderers import available_renderers, render_document
 
 _SYNTH_DIR = str(Path(__file__).resolve().parent)
@@ -33,11 +34,11 @@ def _init_worker() -> None:
 
 
 def _one(args: tuple) -> dict:
-    seed, template, renderer, out_root, sentences = args
+    seed, template, renderer, out_root, sentences, profile = args
     from odv_synth.corpus import SentencePool as SP
 
     pool = SP(sentences)
-    doc = build_document(seed, pool, template=template, renderer=renderer)
+    doc = build_document(seed, pool, template=template, renderer=renderer, profile=profile)
     out_root = Path(out_root)
     pdf_path = out_root / "pdf" / f"{doc.doc_id}.pdf"
     gt_path = out_root / "gt" / f"{doc.doc_id}.json"
@@ -47,7 +48,7 @@ def _one(args: tuple) -> dict:
         html_path.parent.mkdir(parents=True, exist_ok=True)
         html_path.write_text(html, encoding="utf-8")
         render_document(doc, pdf_path, renderer)
-        pages_txt = pdf_page_texts(pdf_path)
+        pages_txt = pdf_page_texts(pdf_path, multi_reading_order=profile == "v2")
         pages, coverage = assign_pages(doc.blocks, pages_txt)
         if coverage < MIN_COVERAGE:
             pdf_path.unlink(missing_ok=True)
@@ -79,7 +80,7 @@ def _one(args: tuple) -> dict:
         pdf_path.unlink(missing_ok=True)
         return {
             "ok": False,
-            "id": f"synth-{seed:06d}-{template}",
+            "id": f"{'synth2' if profile == 'v2' else 'synth'}-{seed:06d}-{template}",
             "reason": f"{type(e).__name__}: {e}",
             "trace": traceback.format_exc()[-800:],
             "template": template,
@@ -87,18 +88,20 @@ def _one(args: tuple) -> dict:
         }
 
 
-def _plan(n: int, seed: int, renderers: list[str]) -> list[tuple[int, str, str]]:
+def _plan(n: int, seed: int, renderers: list[str], profile: str = "v1") -> list[tuple[int, str, str]]:
     """Balanced templates, cycling renderers, unique seeds."""
     import random
 
     rng = random.Random(seed)
-    names = list(TEMPLATE_WEIGHTS)
-    weights = [TEMPLATE_WEIGHTS[k] for k in names]
+    weights_by = TEMPLATE_WEIGHTS_V2 if profile == "v2" else TEMPLATE_WEIGHTS
+    templates = TEMPLATES_V2 if profile == "v2" else TEMPLATES
+    names = list(weights_by)
+    weights = [weights_by[k] for k in names]
     plan: list[tuple[int, str, str]] = []
     # Guarantee at least a few of each template when n is large enough.
-    base = max(1, n // (len(TEMPLATES) * 4)) if n >= len(TEMPLATES) else 0
+    base = max(1, n // (len(templates) * 4)) if n >= len(templates) else 0
     seq: list[str] = []
-    for t in TEMPLATES:
+    for t in templates:
         seq.extend([t] * base)
     while len(seq) < n:
         seq.append(rng.choices(names, weights=weights, k=1)[0])
@@ -121,6 +124,12 @@ def main(argv: list[str] | None = None) -> int:
         help="comma list; unavailable engines are skipped",
     )
     p.add_argument("--jobs", type=int, default=max(1, min(6, (os.cpu_count() or 2) // 2 or 1)))
+    p.add_argument(
+        "--profile",
+        choices=["v1", "v2"],
+        default="v1",
+        help="v1 = original generator (reproduces the first batch); v2 = more template/font/layout/table/code variety",
+    )
     p.add_argument("--max-attempts", type=int, default=0, help="0 → 4n retries for coverage discards")
     args = p.parse_args(argv)
 
@@ -142,7 +151,7 @@ def main(argv: list[str] | None = None) -> int:
 
     target = args.n
     max_attempts = args.max_attempts or max(target * 4, target + 20)
-    plan = _plan(max_attempts, args.seed, renderers)
+    plan = _plan(max_attempts, args.seed, renderers, args.profile)
 
     kept: list[dict] = []
     failed: list[dict] = []
@@ -157,7 +166,7 @@ def main(argv: list[str] | None = None) -> int:
             failed.append(result)
 
     work = [
-        (seed, template, renderer, str(out), sentences)
+        (seed, template, renderer, str(out), sentences, args.profile)
         for seed, template, renderer in plan
     ]
 
@@ -189,6 +198,14 @@ def main(argv: list[str] | None = None) -> int:
                 fut.cancel()
 
     kept = kept[:target]
+    # Waves submit a few more docs than needed; drop this run's surplus so the directory matches the manifest.
+    # Only ids planned by *this* run are candidates, so other batches in a shared directory are never touched.
+    prefix = "synth2" if args.profile == "v2" else "synth"
+    keep_ids = {d["id"] for d in kept}
+    planned_ids = {f"{prefix}-{seed:06d}-{template}" for seed, template, _ in plan}
+    for sub, ext in (("pdf", ".pdf"), ("gt", ".json"), ("html", ".html")):
+        for stem in planned_ids - keep_ids:
+            (out / sub / f"{stem}{ext}").unlink(missing_ok=True)
     role_tot: dict[str, int] = {}
     templates: dict[str, int] = {}
     render_counts: dict[str, int] = {}
@@ -203,6 +220,7 @@ def main(argv: list[str] | None = None) -> int:
     manifest = {
         "n": len(kept),
         "seed": args.seed,
+        "profile": args.profile,
         "out": str(out),
         "renderersAvailable": avail,
         "renderersUsed": renderers,
