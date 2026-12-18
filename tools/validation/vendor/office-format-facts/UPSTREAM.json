@@ -1,7 +1,7 @@
 {
   "repository": "https://github.com/aaronshaf/office-format-facts",
   "license": "Apache-2.0",
-  "commit": "a03795d7b04415da61129452223ad192c72355f1",
+  "commit": "a5eb450f96ebab5a18fcdd9c36ff06b1ff3f8e47",
   "excludedSuites": [
     "formula-semantics.json",
     "spreadsheet-cells.json",
@@ -117,6 +117,8 @@
     "sml-xlsx-formula-grammar-functions.json",
     "sml-xlsx-named-sheet-views-packaging.json",
     "sml-xlsx-named-sheet-views-reconciliation.json",
+    "sml-xlsx-non-worksheet-pivot-chart-slicer-deps.json",
+    "sml-xlsx-non-worksheet-pivot-workbook-wiring.json",
     "sml-xlsx-part-extensions-registry.json",
     "sml-xlsx-pivotvalues-server-formatting.json",
     "sml-xlsx-slicer-cross-filtering.json",
