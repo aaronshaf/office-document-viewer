@@ -38,12 +38,10 @@ MATH_ENVS = {
     "displaymath",
     "mathpar",
 }
+# Monospace listings become `code` blocks (batch 2); everything else here is dropped.
+CODE_ENVS = {"verbatim", "verbatim*", "Verbatim", "lstlisting", "minted", "alltt", "codeblock"}
 SKIP_ENVS = {
     "comment",
-    "verbatim",
-    "verbatim*",
-    "lstlisting",
-    "minted",
     "tikzpicture",
     "pgfplot",
     "filecontents",
@@ -187,6 +185,17 @@ _SIMPLE_MACROS = re.compile(
 )
 
 
+# Commands whose argument(s) never print as running text. The batch-1 main loop only dropped the command *name*,
+# so keys like `\\cite{Pohozaev}` / `\\label{sec:intro}` leaked into the GT text and broke line containment.
+DROP_ONE_RE = re.compile(
+    r"(?:cite[a-zA-Z]*|[a-z]*ref|cref|Cref|autoref|vref|nameref|label|index|nocite|bibliography|bibliographystyle|"
+    r"includegraphics|vspace|hspace|pagestyle|thispagestyle|hypersetup|pgfplotsset|tikzset|usetikzlibrary|"
+    r"graphicspath|footnotemark|marginpar|phantom|hphantom|vphantom|raisebox)"
+)
+DROP_TWO = {"setlength", "addtolength", "setcounter", "addtocounter"}
+SKIP_FIRST = {"textcolor", "href", "colorbox"}
+
+
 def latex_to_text(s: str, skip_math: bool = True) -> str:
     """Flatten a TeX fragment to normalized prose (best-effort)."""
     s = s.replace("\\,", " ").replace("\\;", " ").replace("\\:", " ")
@@ -244,6 +253,11 @@ def latex_to_text(s: str, skip_math: bool = True) -> str:
                     out.append(latex_to_text(inner, skip_math=skip_math))
                     i = k
                     continue
+            if name in SKIP_FIRST:
+                a1 = _read_cmd_arg(s, j)
+                if a1:
+                    i = a1[1]
+                    continue
             if name in {"texorpdfstring"}:
                 a = _read_cmd_arg(s, j)
                 if a:
@@ -252,8 +266,10 @@ def latex_to_text(s: str, skip_math: bool = True) -> str:
                     b = _read_cmd_arg(s, k)
                     i = b[1] if b else k
                     continue
-            if name in {"label", "cite", "citep", "citet", "ref", "eqref", "pageref", "index", "nocite", "bibliography", "bibliographystyle"}:
+            if name != "href" and (DROP_ONE_RE.fullmatch(name) or name in DROP_TWO):
                 arg = _read_cmd_arg(s, j)
+                if arg and name in DROP_TWO:
+                    arg = _read_cmd_arg(s, arg[1]) or arg
                 i = arg[1] if arg else j
                 continue
             # skip unknown command name, keep following text/braces contents
@@ -491,6 +507,22 @@ def _parse_tabular(body: str) -> list[dict[str, Any]]:
     return cells
 
 
+def apply_fallback_title(parsed: "ParsedPaper", title: str) -> bool:
+    """Source has no `\\title` (custom title pages, theses): use the arXiv metadata title as the Title block, so the
+    heading convention (Title -> h1, \\section -> h2) matches title-bearing papers. Returns True when applied."""
+    norm = normalize_a11y_text(title or "")
+    if parsed.title or len(compact_text(norm)) < 8:
+        return False
+    for b in parsed.blocks:
+        if b.kind == "heading" and b.heading_level:
+            b.role = f"h{min(6, b.heading_level + 1)}"
+    parsed.blocks.insert(0, SourceBlock(kind="paragraph", text=norm, role="h1", is_title=True, source_cmd="title-arxiv-metadata"))
+    parsed.headings_src.insert(0, ("title", title))
+    parsed.title = title
+    parsed.parse_notes.append("fallback_title_from_arxiv_metadata")
+    return True
+
+
 def parse_tex_source(unpacked_dir: Path) -> ParsedPaper:
     notes: list[str] = []
     main = find_main_tex(unpacked_dir)
@@ -569,6 +601,34 @@ def parse_tex_source(unpacked_dir: Path) -> ParsedPaper:
             break
         i = at + 1
 
+    # author / affiliation / address lines (plain body paragraphs in the DOCX round-trip equivalent)
+    author_texts: list[str] = []
+    for m in re.finditer(
+        r"\\(author|affiliation|affil|address|institute|email|thanks|icmlauthor|icmlaffiliation|"
+        r"icmlcorrespondingauthor|correspondingauthor|orcid)(?![A-Za-z])",
+        whole_for_title,
+    ):
+        at = m.end()
+        at = _skip_optional(whole_for_title, at)
+        if m.group(1) in {"icmlauthor", "icmlaffiliation"}:
+            a1 = _read_cmd_arg(whole_for_title, at)
+            if a1:
+                a2 = _read_cmd_arg(whole_for_title, a1[1])
+                author_texts.append(latex_to_text(a1[0], skip_math=True))
+                if a2:
+                    author_texts.append(latex_to_text(a2[0], skip_math=True))
+            continue
+        arg = _read_cmd_arg(whole_for_title, at)
+        if arg:
+            raw = re.sub(r"\\(?:and|And|AND)(?![A-Za-z])", " ", arg[0])
+            raw = re.sub(r"\\thanks\s*\{", "\\thanksx{", raw)
+            author_texts.append(latex_to_text(raw, skip_math=True))
+            for tm in re.finditer(r"\\thanks\s*\{", arg[0]):
+                t = _read_cmd_arg(arg[0], tm.end() - 1)
+                if t:
+                    author_texts.append(latex_to_text(t[0], skip_math=True))
+    author_norm = normalize_a11y_text(" ".join(t for t in author_texts if t))
+
     # abstract
     am = re.search(r"\\begin\{abstract\}(.*?)\\end\{abstract\}", body, re.S)
     if am:
@@ -594,6 +654,18 @@ def parse_tex_source(unpacked_dir: Path) -> ParsedPaper:
             env = m.group(1)
             i += m.end()
             i = _skip_optional(src, i)
+            if env in CODE_ENVS:
+                flush_para()
+                end_tok = f"\\end{{{env}}}"
+                j = src.find(end_tok, i)
+                code_raw = src[i : (len(src) if j < 0 else j)]
+                if env == "minted":
+                    code_raw = re.sub(r"^\s*\{[^}]*\}", "", code_raw)
+                code_norm = normalize_a11y_text(code_raw)
+                if len(compact_text(code_norm)) >= 8:
+                    blocks.append(SourceBlock(kind="code", text=code_norm, role="code", source_cmd=env))
+                i = len(src) if j < 0 else j + len(end_tok)
+                continue
             if env in SKIP_ENVS:
                 skip_until = f"\\end{{{env}}}"
                 continue
@@ -764,6 +836,22 @@ def parse_tex_source(unpacked_dir: Path) -> ParsedPaper:
                     add_heading(name, arg[0])
                     i = arg[1]
                     continue
+            if DROP_ONE_RE.fullmatch(name) and name != "href":
+                arg = _read_cmd_arg(src, j)
+                if arg:
+                    i = arg[1]
+                    continue
+            if name in DROP_TWO:
+                a1 = _read_cmd_arg(src, j)
+                a2 = _read_cmd_arg(src, a1[1]) if a1 else None
+                if a2:
+                    i = a2[1]
+                    continue
+            if name in SKIP_FIRST:
+                a1 = _read_cmd_arg(src, j)
+                if a1:
+                    i = a1[1]
+                    continue
             if name in {"[}"}:
                 # \[ display math
                 end = src.find("\\]", j)
@@ -862,6 +950,12 @@ def parse_tex_source(unpacked_dir: Path) -> ParsedPaper:
         blocks.insert(
             insert_at,
             SourceBlock(kind="paragraph", text=abstract, role="body", source_cmd="abstract"),
+        )
+
+    if len(compact_text(author_norm)) >= 6:
+        blocks.insert(
+            1 if title_text else 0,
+            SourceBlock(kind="paragraph", text=author_norm, role="body", source_cmd="author"),
         )
 
     if not any(b.kind == "heading" for b in blocks) and not title_text:

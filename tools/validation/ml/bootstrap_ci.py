@@ -1,6 +1,7 @@
 """Document-level paired bootstrap on the TEST split: is system X better than the heuristic (or than Y)?
 
   bootstrap_ci.py --data combined.jsonl --run A=dir --run B=dir ... [--boot 300] [--baseline B] [--harmonize]
+                  [--only-docs-from splits-v2.json]
 
 `--baseline LABEL` adds paired differences of every system against `LABEL model` (instead of only the heuristic);
 `--harmonize` adds, for the heuristic and every model/hybrid, the post-hoc heading-consistency variants
@@ -87,12 +88,20 @@ def main() -> None:
     ap.add_argument("--boot", type=int, default=300)
     ap.add_argument("--baseline", help="label of the run to difference every system against (in addition to the heuristic)")
     ap.add_argument("--classes", default="", help="comma list of extra classes to report per-class F1 for (e.g. code,h1)")
+    ap.add_argument(
+        "--only-docs-from",
+        type=Path,
+        help="splits manifest: keep only TEST docs that are `test` in it (e.g. splits-v2.json = the original 91-doc TEST)",
+    )
     ap.add_argument("--json-out", type=Path, help="write {system: {metric: {mean, lo, hi}}} as JSON")
     ap.add_argument("--harmonize", action="store_true", help="add post-hoc heading-consistency variants")
     a = ap.parse_args()
     EXTRA.extend(c for c in a.classes.split(",") if c)
     metrics = (*METRICS, *EXTRA)
     rows = [r for r in load_jsonl(a.data) if r["split"] == "test"]
+    if a.only_docs_from:
+        keep = {d for d, sp in json.loads(a.only_docs_from.read_text())["docs"].items() if sp == "test"}
+        rows = [r for r in rows if r["doc"] in keep]
     docs = sorted({r["doc"] for r in rows})
     didx = {d: i for i, d in enumerate(docs)}
     y = np.array([CLASS_TO_INDEX[r["label"]] for r in rows])

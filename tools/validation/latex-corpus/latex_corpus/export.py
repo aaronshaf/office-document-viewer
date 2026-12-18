@@ -44,6 +44,10 @@ def to_a11y_ground_truth(
                 }
             )
             continue
+        if b.kind == "code":
+            body_blocks.append({"kind": "code", "text": b.text})
+            code_blocks.append(b.text)
+            continue
         if b.kind == "table":
             body_blocks.append({"kind": "table", "text": b.text})
             tables.append({"cells": b.cells, "adjacencies": _adjacencies(b.cells)})

@@ -19,6 +19,51 @@ AFFILIATION_RE = re.compile(
     r"school of|faculty of|gmbh|inc\.|ltd\.)\b",
     re.I,
 )
+# --- batch-2 alignment fixes (cheap causes of "low_coverage"; the 0.70 bar is unchanged) ---------------
+# In-text citations / cross-references are dropped by the TeX flattener (\cite, \ref) but present in the PDF.
+CITE_NUM_RE = re.compile(r"\[\s*\d+(?:\s*[,\u2013-]\s*\d+)*\s*\]")
+CITE_FULL_RE = re.compile(
+    r"[\[(][^\[\]()]{0,240}?(?:et al\.?|\b(?:19|20)\d\d[a-z]?)[^\[\]()]{0,120}?[\])]"
+)
+CITE_TAIL_RE = re.compile(r"[\[(][^\[\]()]*(?:et al\.?|\b(?:19|20)\d\d[a-z]?)[^\[\]()]*$")
+CITE_HEAD_RE = re.compile(r"^[^\[\]()]*(?:et al\.?|\b(?:19|20)\d\d[a-z]?)[^\[\]()]*[\])]")
+REF_RE = re.compile(
+    r"\b(?:Figures?|Figs?\.|Tables?|Sections?|Secs?\.|Eqs?\.|Equations?|Appendix|Appendices|Theorems?|Lemmas?|"
+    r"Algorithms?|Definitions?|Propositions?|Corollar(?:y|ies)|Chapters?|Listings?|Examples?|Remarks?|Assumptions?)"
+    r"\s*\(?[A-Z]?\d+(?:\.\d+)*[a-z]?(?:\s*(?:and|,|–|-)\s*\(?[A-Z]?\d+(?:\.\d+)*[a-z]?)*\)?",
+)
+SECT_SIGN_RE = re.compile(r"§\s*[A-Z]?\d+(?:\.\d+)*")
+# Venue / template stamps printed in the margin of page 1 (not part of the TeX body text).
+VENUE_RE = re.compile(
+    r"\b(?:conference on|workshop|proceedings of|preprint|under review|published as|accepted (?:to|at|for)|"
+    r"submitted to|neurips|icml|iclr|aaai|ijcai|cvpr|iccv|eccv|acl|emnlp|naacl|copyright|©|licensed under|"
+    r"creative commons|all rights reserved|doi:|https?://)\b",
+    re.I,
+)
+VENUE_STRICT_RE = re.compile(
+    r"\b(?:conference on|workshop|proceedings of|preprint|under review|published as|accepted (?:to|at|for)|"
+    r"submitted to|neurips|icml|iclr|aaai|ijcai|cvpr|iccv|eccv|emnlp|naacl)\b",
+    re.I,
+)
+MATH_SYMBOL_RE = re.compile(r"[\u0370-\u03ff\u2190-\u22ff\u27c0-\u27ef\u2980-\u2aff\u2032-\u2034\u2217\u2218\u00b1\u00d7\u00b7]")
+
+
+def strip_cites(text: str) -> str:
+    t = CITE_NUM_RE.sub(" ", text)
+    for _ in range(3):
+        n = CITE_FULL_RE.sub(" ", t)
+        if n == t:
+            break
+        t = n
+    t = CITE_TAIL_RE.sub(" ", t)
+    t = CITE_HEAD_RE.sub(" ", t)
+    return t
+
+
+def strip_refs(text: str) -> str:
+    return SECT_SIGN_RE.sub(" ", REF_RE.sub(" ", text))
+
+
 LONG_LINE = 16
 WINDOW_BEHIND = 6
 WINDOW_AHEAD = 20
@@ -86,6 +131,12 @@ def _line_variants(text: str) -> list[str]:
     squeezed = re.sub(r"(?<=[A-Za-z])\s+(?=[A-Za-z])", "", text)
     if squeezed != text:
         variants.append(compact_text(squeezed))
+    nocite = strip_cites(text)
+    if nocite != text:
+        variants.append(compact_text(nocite))
+    noref = strip_refs(nocite)
+    if noref != nocite:
+        variants.append(compact_text(noref))
     out: list[str] = []
     for v in variants:
         if v and v not in out:
@@ -165,6 +216,7 @@ def align_paper(parsed: ParsedPaper, pdf_lines: list[PdfLine]) -> tuple[list[Ali
     skipped_math = 0
     empty = 0
     eligible = 0
+    relaxed_skips = 0  # lines excluded by the batch-2 denominator relaxations (reported as strictCoverage)
 
     def repeat_key(t: str) -> str:
         return re.sub(r"\d+", "", compact_text(t))
@@ -247,7 +299,10 @@ def align_paper(parsed: ParsedPaper, pdf_lines: list[PdfLine]) -> tuple[list[Ali
 
         eligible += 1
         if not compact0:
-            results.append(AlignedLine(ln.page, ln.line, text, "other", False, "unmatched", 0.0))
+            # glyph junk with no alphanumeric content (stray braces/radicals from display math): not alignable
+            eligible -= 1
+            relaxed_skips += 1
+            results.append(AlignedLine(ln.page, ln.line, text, "other", False, "fragment-skip", 0.0))
             continue
 
         idxs: list[int] = []
@@ -292,7 +347,7 @@ def align_paper(parsed: ParsedPaper, pdf_lines: list[PdfLine]) -> tuple[list[Ali
 
         if not idxs and len(compact0) >= LONG_LINE:
             # token coverage near cursor
-            toks = set(_tokens(text))
+            toks = set(_tokens(strip_refs(strip_cites(text))))
             if toks:
                 lo = max(0, cursor - WINDOW_BEHIND)
                 hi = min(len(gt_blocks), cursor + WINDOW_AHEAD)
@@ -308,6 +363,25 @@ def align_paper(parsed: ParsedPaper, pdf_lines: list[PdfLine]) -> tuple[list[Ali
                     idxs = [best_i]
                     reason = "tokens"
                     score = best_cov
+            if not idxs:
+                # inline-math lines: pdftotext interleaves symbols/sub-superscripts between the words, so judge the
+                # line by its alphabetic words (>= 3 letters) only; needs >= 4 such words, 75% of them in one block.
+                words = {t for t in _tokens(strip_refs(strip_cites(text))) if len(t) >= 3 and not t.isdigit()}
+                if len(words) >= 4:
+                    lo = max(0, cursor - WINDOW_BEHIND)
+                    hi = min(len(gt_blocks), cursor + WINDOW_AHEAD)
+                    best_i, best_cov = None, 0.0
+                    for vi in range(lo, hi):
+                        bt = set(block_tokens[vi])
+                        if not bt:
+                            continue
+                        cov = len(words & bt) / len(words)
+                        if cov > best_cov:
+                            best_cov, best_i = cov, vi
+                    if best_i is not None and best_cov >= 0.75:
+                        idxs = [best_i]
+                        reason = "tokens"
+                        score = best_cov
 
         if not idxs:
             if ln.page <= 2 and AFFILIATION_RE.search(text):
@@ -318,23 +392,49 @@ def align_paper(parsed: ParsedPaper, pdf_lines: list[PdfLine]) -> tuple[list[Ali
                 )
                 continue
             # Tiny fragments (table crumbs, hyphen tails) are not counted against coverage.
-            if len(compact0) < 6:
+            if len(compact0) < 6 or sum(ch.isalpha() for ch in text) < 3:
+                # tiny fragments and letterless number runs (figure ticks, table digits) are not text to align
                 eligible -= 1
+                if len(compact0) >= 6:
+                    relaxed_skips += 1
                 results.append(AlignedLine(ln.page, ln.line, text, "other", False, "fragment-skip", 0.0))
+                continue
+            if (_in_margin(ln) and VENUE_RE.search(text)) or (
+                ln.page == 1 and len(compact0) <= 160 and VENUE_STRICT_RE.search(text)
+            ):
+                eligible += 1
+                labeled += 1
+                results.append(
+                    AlignedLine(ln.page, ln.line, text, "artifact", True, "artifact-template", 0.6)
+                )
+                continue
+            if len(MATH_SYMBOL_RE.findall(text)) >= 3:
+                # inline-math-heavy line whose symbols pdftotext reordered; the TeX flattener dropped the math
+                eligible -= 1
+                relaxed_skips += 1
+                skipped_math += 1
+                results.append(AlignedLine(ln.page, ln.line, text, "formula", False, "math-skip", 0.0))
                 continue
             results.append(AlignedLine(ln.page, ln.line, text, "other", False, "unmatched", 0.0))
             continue
 
         uniq = sorted(set(idxs))
         # short lines: restrict to window around cursor
+        move_cursor = True
         if len(compact0) < LONG_LINE:
-            uniq = [i for i in uniq if cursor - WINDOW_BEHIND <= i <= cursor + WINDOW_AHEAD] or uniq
+            near = [i for i in uniq if cursor - WINDOW_BEHIND <= i <= cursor + WINDOW_AHEAD]
+            if near:
+                uniq = near
+            else:
+                # short string (equation number, "where") that only occurs far away: a coincidental hit, keep the cursor
+                move_cursor = False
         chosen = nearest(uniq)
         if chosen is None:
             results.append(AlignedLine(ln.page, ln.line, text, "other", False, "unmatched", 0.0))
             continue
         block, _ = gt_blocks[chosen]
-        cursor = chosen
+        if move_cursor:
+            cursor = chosen
         role = block.role
         if role == "body" and CAPTION_RE.match(text.strip()) and len(compact0) <= 160:
             role = "caption"
@@ -352,6 +452,8 @@ def align_paper(parsed: ParsedPaper, pdf_lines: list[PdfLine]) -> tuple[list[Ali
         "skippedMath": skipped_math,
         "empty": empty,
         "coverage": round(coverage, 4),
+        "strictCoverage": round(labeled / (eligible + relaxed_skips), 4) if eligible + relaxed_skips else 0.0,
+        "relaxedSkips": relaxed_skips,
         "gtBlocks": len(gt_blocks),
         "reasons": {},
     }

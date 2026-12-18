@@ -355,6 +355,66 @@ Recommendation: keep the schema-v3 features in the dump (cheap, harmless) but do
 or ship a model trained on them; heading quality is limited by label/level ambiguity and corpus size rather than missing
 context. The next lever is data (more real docs, e.g. `ml/latex2`), not features.
 
+## splitVersion 3: arXiv batch 2 appended (TEST 91 -> 169 docs)
+
+`make_split.py --latex a.jsonl b.jsonl` now takes several arXiv dumps; `splits/splits-v3.json` is `splits-v2.json` plus the 372
+batch-2 documents (`--check-against splits/splits-v2.json` asserts that all 874 old docs kept their split; a unit test
+re-derives every v2 entry from the hash rule). New docs: 214 train / 80 val / 78 test. Real TRAIN is now 421 docs (was 207),
+VAL 156, TEST 169 (49 round-trip + 42 batch-1 arXiv + 78 batch-2 arXiv; 226k lines, was 91 docs / 76k).
+(Not to be confused with the feature `schemaVersion` 3 of `ml/headfeat`: that is a feature/export schema, this is the split.)
+**Comparability break**: `model-status.json` carries `splitVersion` 3 and each history entry now also has `testDocs`;
+scores on the 169-doc TEST are not comparable with the 91-doc TEST of splitVersion 2 (the heuristic itself moves from
+0.349 to 0.284 macro-F1). The original 91 docs are still evaluable as a subset: `bootstrap_ci.py` / `before_after.py`
+take `--only-docs-from splits/splits-v2.json`.
+
+Batch-2 dump statistics: 692,854 lines from 372 docs (19 docs are >= 100 pages, max 440), 26.3% of lines unmatched by the
+dump labeler (`other` fallback; batch 1: 20.8%), 4 `h6`, 2.8k `code` lines.
+
+Recipe B (real only, `--train-sources roundtrip,latex`, defaults) re-trained on the enlarged TRAIN, **3 seeds each side**
+(before = the splitVersion-2 recipe at seeds 42/1/2, after = splitVersion 3 at seeds 42/1/2); mean +- sd over seeds,
+paired document bootstrap (1,000 resamples) of the seed-averaged difference. "sig" = 95% interval excludes 0. `before_after.py`.
+
+| TEST | metric | heuristic | before | after | after - before [95% CI] |
+|---|---|---|---|---|---|
+| original 91 docs | macro-F1 | 0.349 | 0.577 +- 0.016 | 0.537 +- 0.025 | -0.040 [-0.081, -0.005] sig |
+| original 91 docs | heading F1 | 0.668 | 0.681 +- 0.008 | 0.627 +- 0.008 | -0.054 [-0.091, -0.023] sig |
+| new 169 docs | macro-F1 | 0.284 | 0.522 +- 0.006 | 0.527 +- 0.018 | +0.003 [-0.021, +0.023] ns |
+| new 169 docs | heading F1 | 0.662 | 0.688 +- 0.011 | 0.666 +- 0.006 | -0.023 [-0.059, +0.009] ns |
+| 78 new batch-2 docs only | macro-F1 | 0.244 | 0.477 +- 0.001 | 0.508 +- 0.019 | +0.035 [+0.012, +0.056] sig |
+| 78 new batch-2 docs only | heading F1 | 0.658 | 0.692 +- 0.015 | 0.691 +- 0.015 | -0.004 [-0.062, +0.044] ns |
+
+Per-class F1 (before -> after, mean of 3 seeds; sig/ns from the paired bootstrap):
+
+| class | orig-91 | new-169 | batch-2-only |
+|---|---|---|---|
+| body | 0.867 -> 0.861 ns | 0.784 -> 0.800 sig | 0.725 -> 0.753 sig |
+| h1 | 0.371 -> 0.349 ns | 0.384 -> 0.515 ns | 0.398 -> 0.766 sig |
+| h2 | 0.738 -> 0.691 sig | 0.655 -> 0.671 ns | 0.606 -> 0.662 ns |
+| h3 | 0.631 -> 0.632 ns | 0.649 -> 0.682 ns | 0.659 -> 0.714 ns |
+| h4 | 0.510 -> 0.493 ns (sd 0.26 / 0.13) | 0.548 -> 0.457 ns | 0.564 -> 0.426 ns |
+| h5 | 0.141 -> 0.068 sig | 0.173 -> 0.183 ns | 0.186 -> 0.223 ns |
+| list_item | 0.751 -> 0.751 ns | 0.562 -> 0.584 ns | 0.402 -> 0.442 ns |
+| caption | 0.386 -> 0.405 ns | 0.314 -> 0.385 sig | 0.278 -> 0.374 sig |
+| footnote | 0.842 -> 0.805 ns | 0.643 -> 0.637 ns | 0.586 -> 0.593 ns |
+| artifact | 0.744 -> 0.733 ns | 0.756 -> 0.754 ns | 0.759 -> 0.757 ns |
+| table_cell | 0.440 -> 0.422 ns | 0.355 -> 0.363 ns | 0.317 -> 0.331 ns |
+| formula | 0.251 -> 0.248 ns | 0.231 -> 0.258 ns | 0.229 -> 0.259 ns |
+| other | 0.470 -> 0.430 sig | 0.434 -> 0.474 sig | 0.422 -> 0.486 sig |
+| code | 0.934 -> 0.629 ns (sd 0.42 after) | 0.824 -> 0.617 ns | 0.545 -> 0.326 ns |
+
+Reading (single recipe, seeds are training noise only; the bootstrap covers document sampling):
+(1) **More real data did not help the original distribution**: on the 91 original TEST docs the model is significantly
+worse (macro -0.04, heading -0.05; sd across seeds is 0.01-0.03, so this is larger than training noise). On the larger mixed
+TEST nothing is distinguishable from zero for macro-F1 or heading F1; heading F1 point estimate is lower. The only
+robust gains are on the new documents themselves (macro +0.035, `h1`, `caption`, `other`), i.e. in-distribution adaptation,
+not general improvement. (2) `code` is one or two documents (in the original TEST 1,522 of 1,544 code lines are one document) and its F1 swings
+with the seed (0.0-0.9); do not read anything into it. `h4`/`h5` also swing (sd up to 0.26). (3) Diagnostic: dropping the
+unmatched (`matched: 0`) batch-2 TRAIN lines (`--drop-unmatched-train-docs`) is *worse* (original-91 macro 0.529, new-169
+0.501, `other` F1 0.36 / 0.16): the unmatched fallback is not the main cause, and `other` is partly real (figure text,
+math) there. Suspected causes of the regression, not tested: heading-level conventions in theses / long documents
+(`\chapter` -> h2 with 440-page docs dominating TRAIN rows), math-heavy and single-column layouts that are rare in the
+original TEST, and 26% `other` label noise in batch 2. The model is not promoted: `runtimeActive` stays false.
+
 ## Input contract
 
 JSONL, one object per line:

@@ -3,7 +3,7 @@
 Inputs (each a `--dump-features` JSONL; its own `split` field is ignored and overwritten):
   --roundtrip  round-trip set (DOCX/ODT -> LibreOffice PDF, GT from the source)
   --synth      synthetic generator corpus (always TRAIN; never evaluated on)
-  --latex      arXiv LaTeX corpus
+  --latex      arXiv LaTeX corpus; several dump files may be given (batch 1, batch 2, ...)
   --tagged     optional extra real PDFs with tagged-PDF GT (always TEST; skipped when absent)
 
 Split rule (append-only, deterministic): the group key of a document is hashed with sha256 and mapped to
@@ -24,7 +24,7 @@ import re
 from collections import Counter
 from pathlib import Path
 
-SPLIT_VERSION = 2
+SPLIT_VERSION = 3  # 2 = original corpus (latex batch 1); 3 = + latex batch 2. Same hash rule: no old doc moved.
 TRAIN_FRAC = 0.6
 VAL_FRAC = 0.2  # test gets the remaining 0.2
 
@@ -66,13 +66,18 @@ def main() -> None:
         help="further synthetic batches as separate `source` values (NAME must start with `synth`, e.g. synth2=b2.jsonl); "
         "always TRAIN, and appended to the manifest without touching any existing assignment",
     )
-    p.add_argument("--latex", type=Path, required=True)
+    p.add_argument("--latex", type=Path, nargs="+", required=True)
     p.add_argument("--tagged", type=Path)
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--manifest", type=Path)
+    p.add_argument(
+        "--check-against",
+        type=Path,
+        help="earlier splits manifest: every doc in it must keep its split (append-only guard); new docs are counted",
+    )
     a = p.parse_args()
 
-    sources = [("roundtrip", a.roundtrip), ("synth", a.synth), ("latex", a.latex)]
+    sources = [("roundtrip", a.roundtrip), ("synth", a.synth)] + [("latex", f) for f in a.latex]
     for spec in a.synth_extra:
         name, _, path = spec.partition("=")
         if not name.startswith("synth") or name == "synth" or not path:
@@ -84,6 +89,7 @@ def main() -> None:
     counts: Counter[tuple[str, str]] = Counter()
     docs_seen: dict[str, str] = {}
     groups: dict[str, str] = {}
+    owner: dict[str, Path] = {}
     with a.out.open("w", encoding="utf-8") as out:
         for source, path in sources:
             with path.open(encoding="utf-8") as fh:
@@ -98,6 +104,8 @@ def main() -> None:
                         raise SystemExit(f"group {g} split inconsistently")
                     if docs_seen.setdefault(doc, split) != split:
                         raise SystemExit(f"doc {doc} in two splits")
+                    if owner.setdefault(doc, path) != path:
+                        raise SystemExit(f"doc {doc} appears in two dump files")
                     row["doc"], row["split"], row["source"] = doc, split, source
                     counts[(source, split)] += 1
                     out.write(json.dumps(row, separators=(",", ":")) + "\n")
@@ -105,6 +113,16 @@ def main() -> None:
     print(f"splitVersion {SPLIT_VERSION}; rows by (source, split):")
     for k in sorted(counts):
         print(f"  {k[0]:9s} {k[1]:5s} lines={counts[k]:7d} docs={sum(1 for d, v in manifest.items() if d.startswith(k[0] + '/') and v['split'] == k[1])}")
+    if a.check_against:
+        old = json.loads(a.check_against.read_text(encoding="utf-8"))["docs"]
+        moved = [d for d, sp in old.items() if d in manifest and manifest[d]["split"] != sp]
+        missing = [d for d in old if d not in manifest]
+        if moved:
+            raise SystemExit(f"append-only violated: {len(moved)} docs changed split, e.g. {moved[:3]}")
+        new = [d for d in manifest if d not in old]
+        by = Counter(manifest[d]["split"] for d in new)
+        print(f"append-only OK vs {a.check_against.name}: {len(old) - len(missing)} old docs unchanged, "
+              f"{len(missing)} old docs absent from inputs, {len(new)} new docs {dict(by)}")
     if a.manifest:
         a.manifest.parent.mkdir(parents=True, exist_ok=True)
         payload = {

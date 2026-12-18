@@ -69,8 +69,11 @@ def history_entry_from_status(status: dict[str, Any]) -> dict[str, Any]:
         "modelVersion": status["modelVersion"],
         "trainedAt": status["trainedAt"],
         # splitVersion 1 = original single-corpus 70/15/15 split; 2 = fixed group-hash split over
-        # round-trip + arXiv + synthetic (see make_split.py). Scores across versions are NOT comparable.
+        # round-trip + arXiv + synthetic (see make_split.py); 3 = same hash rule, arXiv batch 2 appended (TEST grew
+        # from 91 to 169 docs, no old doc moved). Scores across versions are NOT comparable; `testDocs` makes the
+        # size of the TEST set each score was measured on explicit.
         "splitVersion": status.get("splitVersion", 1),
+        **({"testDocs": status["data"]["test"]["docs"]} if (status.get("data") or {}).get("test") else {}),
         "macroF1Model": macro.get("model"),
         "macroF1Heuristic": macro.get("heuristic"),
         "headingF1Model": heading.get("model"),
