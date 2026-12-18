@@ -1,0 +1,8 @@
+# sequence-model experiments (separate venv from the LightGBM `uv sync` env; see seq/README.md)
+torch>=2.5
+numpy>=2.0
+scikit-learn>=1.5
+lightgbm>=4.5
+onnx
+onnxruntime
+onnxscript
