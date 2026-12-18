@@ -267,6 +267,94 @@ of 3 seeds collapse); read macro-F1 together with "w/o `code`", where B (0.550) 
 variant (0.534-0.541). Not changed: the exported `/status` model stays B (no variant beats B on VAL *and* TEST;
 none is significant).
 
+## Context features for headings (schema v3, `ml/headfeat`)
+
+Goal: better heading detection / level assignment from context. Implemented in the shared `lineFeatures.ts`
+(`CTX_FEATURE_NAMES`, `DOCHIST_FEATURE_NAMES`, `LINE_FEATURE_SCHEMA_VERSION = 3`; dump and runtime call the same
+function). A model trained with any `ctx_*`/`dh_*` feature is exported with `meta.schemaVersion` 3 (release tooling accepts
+2 and 3); the shipped/published model is untouched (still schema 2, no weights committed or published).
+
+- **Neighbour (`ctx_*`)**: previous/next font-size ratio (`prev.size / size`), bold delta, same-font-family flag (TS only),
+  vertical gap above/below normalised by the document's *body line height* (median baseline pitch of consecutive
+  body-size lines), indent delta to prev/next (x0 / page width), is-first/last-on-page, distance of the line from the
+  page's first text line (fraction of page height; `yRatio` already carries the distance to the page top).
+- **Document histogram (`dh_*`)**: rank of this line's size among the document's distinct sizes (1 = largest), fraction
+  of lines with that size, number of distinct sizes, number above body size, rank / line-fraction of its `(size, bold)`
+  style cluster. (The body-size ratio was already `fontSizeRatioToBody`.)
+- **Consistency (`harmonizeHeadingRoles` in `hybrid.ts` <-> `harmonize_levels` in `hybrid.py`, pinned by
+  `fixtures/consistency-fixture.json`)**: optional post-model step, per document: `clusters` = every style cluster
+  (`size|bold|family`) takes its most frequent heading level; `compress` = distinct levels present are renumbered
+  consecutively from the document's top level (no skipped level). It never adds or removes a heading, so level-agnostic
+  heading F1 is unchanged by construction. Not wired into the viewer (evaluation only; see results).
+
+**How the data was built (important caveat).** The round-trip PDFs (LibreOffice conversions of the cached Zenodo/ODT
+corpus) and `soffice` are not available on pika, so the 195 round-trip documents could not be re-dumped. Every
+context feature except the two font-family flags is a function of columns the old dump already carries (font size, bold,
+indent, spacing, y, body size, row order), so `ctx_features.py` derives them from the frozen `combined.jsonl` (same
+rows, labels and splits, nothing re-split; synthetic rows dropped, they are never used by B). Faithfulness to the TS
+function is verified two ways: (1) `ctx_features.py --verify <fresh TS dump>`: 263,347 re-dumped arXiv rows x 17
+features, 0 mismatches, max abs diff 1.4e-14; (2) the derived columns of the 208,737 frozen arXiv rows equal the fresh
+TS dump row for row (same text and labels). `test_ctx_features.py` pins the python mirror to a TS-dumped document
+(`fixtures/ctx-parity-fixture.json`). Font family exists only in TS dumps (arXiv), so it is evaluated separately below.
+
+Evaluation: same frozen splitVersion 2 TEST (91 docs, 76,247 lines), real-only training (`--train-sources roundtrip,latex`),
+identical trainer settings, seeds 42/2/3; `base` = B with current features retrained on the same file (seed 42 reproduces
+the committed B exactly: macro-F1 0.594, heading F1 0.685, parity PASS). Bootstrap: `bootstrap_ci.py --baseline base
+--harmonize`, 300 document resamples, paired. "hlevel" = mean F1 of h1..h3.
+
+Ablations (model = raw argmax; mean over 3 seeds, min-max in parentheses):
+
+| run | macro-F1 | heading F1 (level-agnostic) | hlevel (h1-h3) | list_item | table_cell |
+|---|---|---|---|---|---|
+| heuristic | 0.349 | 0.668 | 0.477 | 0.717 | 0.000 |
+| base (B, current features) | 0.579 (0.555-0.594) | 0.684 (0.669-0.699) | 0.589 (0.575-0.596) | 0.750 | 0.444 |
+| + neighbours only | 0.597 (0.589-0.605) | 0.674 (0.661-0.682) | 0.593 (0.579-0.602) | 0.760 | 0.440 |
+| + doc histogram only | 0.578 (0.568-0.583) | 0.657 (0.651-0.665) | 0.584 (0.579-0.589) | 0.762 | 0.405 |
+| + both | 0.577 (0.575-0.580) | 0.663 (0.645-0.679) | 0.577 (0.546-0.602) | 0.761 | 0.415 |
+| base hybrid | 0.562 | 0.690 | 0.575 | 0.746 | 0.445 |
+| neighbours hybrid | 0.578 | 0.690 | 0.583 | 0.758 | 0.443 |
+
+Paired document-level bootstrap vs `base` (per seed 42 / 2 / 3, * = 95% interval excludes 0):
+
+| run | macro-F1 | heading F1 | hlevel | list_item | table_cell |
+|---|---|---|---|---|---|
+| neighbours | +0.004 / +0.034 / +0.017* | -0.007 / -0.008 / -0.017 | +0.006 / +0.004 / +0.001 | +0.011 / +0.004 / +0.020* | +0.007 / -0.011 / -0.008 |
+| doc histogram | -0.012 / +0.013 / -0.006 | -0.030 / -0.004 / -0.049 | -0.018 / +0.010 / -0.007 | +0.015 / +0.008 / +0.016 | -0.006 / -0.057 / -0.055* |
+| both | -0.015 / +0.020 / -0.014 | -0.022 / +0.011 / -0.055* | -0.012 / +0.027 / -0.050* | +0.011 / +0.006 / +0.018 | -0.023 / -0.046 / -0.019 |
+
+(Seed 42, B itself vs heuristic: macro +0.246 sig, heading +0.018 n.s. [-0.018, +0.057], hlevel +0.119 sig.)
+
+Consistency step on top of the seed-42 outputs (deltas vs the same system without the step, same bootstrap):
+
+| system | step | macro-F1 | heading F1 | hlevel (h1-h3) |
+|---|---|---|---|---|
+| heuristic | +clusters | 0.337 (-0.012*) | 0.668 | 0.433 (-0.044*) |
+| heuristic | +no-skip | 0.349 (0) | 0.668 | 0.477 (0) |
+| base model | +clusters | 0.573 | 0.685 | 0.553 |
+| base model | +no-skip | 0.577 | 0.685 | 0.593 |
+| base model | +both | 0.513 | 0.685 | 0.501 |
+| base hybrid | +clusters | 0.553 | 0.691 | 0.525 |
+| base hybrid | +no-skip | 0.572 | 0.691 | 0.568 |
+| base hybrid | +both | 0.504 | 0.691 | 0.467 |
+
+Font family (arXiv/latex only, `--train-sources latex`, 42 TEST docs; the only corpus whose dump carries families):
+adding `ctx_*` + `dh_*` without family vs with the two family flags: heading F1 0.785 vs 0.785, hlevel 0.824 vs 0.825,
+macro-F1 0.588 vs 0.596 (3 seeds) - differences are within the +-0.05 bootstrap interval except macro-F1 on one seed.
+
+Reading (honest): **none of the three pieces improves heading detection or level assignment on this TEST.**
+(1) Neighbour features give a small, consistent gain on `list_item` (+0.004..+0.020, significant on one seed) and
+macro-F1 (+0.004..+0.034, significant on one seed) but heading F1 is -0.007..-0.017 and hlevel +0.001..+0.006, all n.s.
+(2) Document-histogram features hurt or do nothing (heading F1 -0.004..-0.049, `table_cell` -0.055 significant on one
+seed 3): with ~200 training documents the document-level statistics let the trees memorise documents. (3) The cluster
+step is significantly harmful: in the TEST ground truth only 88.6% of heading lines sit in their `(size,bold)` cluster's majority
+level (40 of 231 clusters are mixed, e.g. run-in bold paragraph titles vs subsections at one size), so forcing one level per
+cluster costs more than it fixes (hlevel 0.596 -> 0.553 for the model); no-skip compression is neutral on the raw model
+(0.596 -> 0.593) and negative once clusters are merged. Seed noise (heading F1 range 0.03, macro-F1 range 0.04) is as large as
+any effect, so even the most favourable numbers (neighbours: hlevel +0.006) are not distinguishable from zero.
+Recommendation: keep the schema-v3 features in the dump (cheap, harmless) but do not enable cluster/compress consistency
+or ship a model trained on them; heading quality is limited by label/level ambiguity and corpus size rather than missing
+context. The next lever is data (more real docs, e.g. `ml/latex2`), not features.
+
 ## Input contract
 
 JSONL, one object per line:

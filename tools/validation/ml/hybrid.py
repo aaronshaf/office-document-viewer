@@ -111,3 +111,32 @@ def tune_thresholds(
         "headingOverride": round(float(thr["headingOverride"]), 4),
         "headingDemote": round(float(thr["headingDemote"]), 4),
     }
+
+
+def harmonize_levels(
+    roles: np.ndarray, keys: list[str], clusters: bool = True, compress: bool = True
+) -> np.ndarray:
+    """Document-level heading consistency (python mirror of `harmonizeHeadingRoles` in hybrid.ts).
+
+    `roles` are class indices for ALL lines of ONE document in reading order, `keys` the style-cluster key of each
+    line (TS: `size|bold|family`).  Only lines that already carry a heading role are touched, and they stay
+    headings, so level-agnostic heading F1 cannot change.
+      clusters: every cluster maps to its most frequent level (ties -> the higher outline level, i.e. smaller n).
+      compress: distinct levels present are renumbered consecutively starting at the document's top level.
+    """
+    levels = np.where(np.isin(roles, HEADING_IDX), roles, 0).astype(np.int64)
+    if clusters:
+        counts: dict[str, dict[int, int]] = {}
+        for lv, k in zip(levels.tolist(), keys):
+            if lv:
+                d = counts.setdefault(k, {})
+                d[lv] = d.get(lv, 0) + 1
+        win = {k: min(d.items(), key=lambda kv: (-kv[1], kv[0]))[0] for k, d in counts.items()}
+        levels = np.array([win[k] if lv else 0 for lv, k in zip(levels.tolist(), keys)], dtype=np.int64)
+    if compress:
+        present = sorted({int(v) for v in levels if v})
+        if present:
+            top = present[0]
+            remap = {lv: min(6, top + j) for j, lv in enumerate(present)}
+            levels = np.array([remap[int(v)] if v else 0 for v in levels], dtype=np.int64)
+    return np.where(levels > 0, levels, roles)

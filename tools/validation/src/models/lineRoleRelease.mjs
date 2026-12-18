@@ -20,7 +20,7 @@ export const DEFAULT_REPOSITORY = 'aaronshaf/office-document-viewer';
 export const MODEL_FORMAT = 'odv-gbdt-v1';
 /** Hard cap on the model JSON the repo's tooling will publish or fetch. */
 export const MODEL_MAX_BYTES = 1_000_000;
-export const SUPPORTED_SCHEMA_VERSIONS = [2];
+export const SUPPORTED_SCHEMA_VERSIONS = [2, 3];
 export const TAG_RE = /^model-line-role-v\d+$/;
 export const SHA256_RE = /^[0-9a-f]{64}$/;
 

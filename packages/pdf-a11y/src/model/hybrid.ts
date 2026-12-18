@@ -80,3 +80,69 @@ export function combineRoles(
         : (thresholds.minProb[modelRole] ?? Number.POSITIVE_INFINITY);
   return p >= need ? modelRole : heuristicRole;
 }
+
+// ---------------------------------------------------------------------------
+// Document-level heading consistency (post-model, cheap, optional)
+// ---------------------------------------------------------------------------
+
+export interface HeadingConsistencyLine {
+  readonly role: LineRoleLabel;
+  /** Style cluster of the line, e.g. {@link headingClusterKey}: `size|bold|family`. Lines without one never merge. */
+  readonly clusterKey: string;
+}
+
+export interface HeadingConsistencyOptions {
+  /** Every style cluster maps to ONE heading level (its most frequent; ties go to the higher outline level). */
+  readonly clusters?: boolean;
+  /** No skipped levels: the distinct levels present are renumbered consecutively starting at the document's top level. */
+  readonly compress?: boolean;
+}
+
+/**
+ * Makes heading levels consistent within one document. `lines` are ALL lines in reading order (non-heading
+ * lines pass through untouched; the step never creates or removes a heading, so level-agnostic heading F1 is
+ * unchanged by construction). Mirrored by `harmonize_levels` in `tools/validation/ml/hybrid.py`
+ * (parity: `fixtures/consistency-fixture.json`).
+ */
+export function harmonizeHeadingRoles(
+  lines: readonly HeadingConsistencyLine[],
+  options: HeadingConsistencyOptions = { clusters: true, compress: true },
+): LineRoleLabel[] {
+  const levelOf = (r: LineRoleLabel): number => (isHeadingRole(r) ? Number(r.slice(1)) : 0);
+  let levels = lines.map((l) => levelOf(l.role));
+  if (options.clusters === true) {
+    const counts = new Map<string, Map<number, number>>();
+    levels.forEach((lv, i) => {
+      if (lv === 0) return;
+      const key = (lines[i] as HeadingConsistencyLine).clusterKey;
+      const m = counts.get(key) ?? new Map<number, number>();
+      m.set(lv, (m.get(lv) ?? 0) + 1);
+      counts.set(key, m);
+    });
+    const winner = new Map<string, number>();
+    for (const [key, m] of counts) {
+      let bestLv = 0;
+      let bestN = -1;
+      for (const [lv, n] of m) {
+        if (n > bestN || (n === bestN && lv < bestLv)) {
+          bestLv = lv;
+          bestN = n;
+        }
+      }
+      winner.set(key, bestLv);
+    }
+    levels = levels.map((lv, i) => (lv === 0 ? 0 : (winner.get((lines[i] as HeadingConsistencyLine).clusterKey) ?? lv)));
+  }
+  if (options.compress === true) {
+    const present = [...new Set(levels.filter((lv) => lv > 0))].sort((a, b) => a - b);
+    if (present.length > 0) {
+      const top = present[0] as number;
+      const remap = new Map(present.map((lv, j) => [lv, Math.min(6, top + j)]));
+      levels = levels.map((lv) => (lv === 0 ? 0 : (remap.get(lv) as number)));
+    }
+  }
+  return lines.map((l, i) => {
+    const lv = levels[i] as number;
+    return lv === 0 ? l.role : (`h${lv}` as LineRoleLabel);
+  });
+}
