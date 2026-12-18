@@ -61,3 +61,8 @@ tools/validation/ml/*.pyc
 tools/validation/synth/.venv/
 tools/validation/synth/**/__pycache__/
 tools/validation/synth/.pytest_cache/
+
+# LaTeX corpus builder (PDFs/TeX/GT JSON live in ~/odv-ml-work/latex)
+tools/validation/latex-corpus/.venv/
+tools/validation/latex-corpus/**/__pycache__/
+tools/validation/latex-corpus/**/*.pyc

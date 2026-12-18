@@ -1,0 +1,2 @@
+# The corpus builder uses the Python standard library plus the system
+# `pdftotext` binary (poppler-utils). No PyPI packages are required.
