@@ -67,6 +67,10 @@ def main() -> None:
     ap.add_argument("--only-docs-from", type=Path)
     ap.add_argument("--boot", type=int, default=1000)
     ap.add_argument("--ref", default="LightGBM B")
+    ap.add_argument("--label-key", default="y", help="y (default; v3 labels for data.npz, audit labels for data_v4.npz) | y_v3")
+    ap.add_argument("--view", default="all", choices=["all", "clean", "core"],
+                    help="clean: drop lines whose TRUE label is `other` and lines the dump labeler could not match (matched=0); "
+                         "core: also drop TRUE table_cell/formula lines (macro-F1 is then over the remaining classes only)")
     ap.add_argument("--md", type=Path)
     ap.add_argument("--json-out", type=Path)
     ap.add_argument("--cols", default="macro,head,hlevel,f1_h1,f1_h2,f1_h3,f1_list_item,f1_table_cell")
@@ -80,10 +84,15 @@ def main() -> None:
         sel = rows[ok]
     else:
         sel = rows
+    if a.view != "all":
+        drop = (d["matched_v3" if a.label_key == "y_v3" else "matched"][sel] == 0) | (d[a.label_key][sel] == CI["other"])
+        if a.view == "core":
+            drop |= np.isin(d[a.label_key][sel], [CI["table_cell"], CI["formula"]])
+        sel = sel[~drop]
     systems = load_systems(a, rows)  # predictions for all test rows
     pos = np.searchsorted(rows, sel)
     udoc, di = np.unique(d["doc"][sel], return_inverse=True)
-    y = d["y"][sel].astype(int)
+    y = d[a.label_key][sel].astype(int)
     cms = {}
     for k, plist in systems.items():
         cm = np.zeros((len(plist), len(udoc), NUM_CLASS, NUM_CLASS))
@@ -102,7 +111,7 @@ def main() -> None:
         point[k] = {c: pm[c].mean() for c in pm}
         point[k]["sd"] = {c: (pm[c].std() if len(pm[c]) > 1 else 0.0) for c in pm}
     ref = a.ref if a.ref in res else None
-    lines = [f"TEST docs={len(udoc)} lines={len(sel)} boot={a.boot}; seeds per system: " + ", ".join(f"{k}={len(v)}" for k, v in systems.items())]
+    lines = [f"view={a.view} TEST docs={len(udoc)} lines={len(sel)} boot={a.boot}; seeds per system: " + ", ".join(f"{k}={len(v)}" for k, v in systems.items())]
     lines.append("| system | " + " | ".join(cols) + " |")
     lines.append("|---|" + "---|" * len(cols))
     for k in res:

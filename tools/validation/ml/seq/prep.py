@@ -35,6 +35,7 @@ def main() -> None:
         names = sorted(json.loads(next(a.data.open()))["features"])
     names = sorted(n for n in names if not (ex and ex.search(n)))
     print(len(names), "features")
+    XB: list[np.ndarray] = []  # float64 chunks (python lists of floats would need several GB)
     X, Y, H, SP, DOC, PG, LN, M, SRC, TXT = [], [], [], [], [], [], [], [], [], []
     docs: dict[str, int] = {}
     spmap = {"train": 0, "val": 1, "test": 2}
@@ -56,11 +57,13 @@ def main() -> None:
             SRC.append(0 if r.get("source") == "roundtrip" else 1)
             t = r["text"][: a.chars]
             TXT.append([c if (c := ord(ch)) < 65536 else 1 for ch in t] + [0] * (a.chars - len(t)))
+            if len(X) >= 50000:
+                XB.append(np.array(X, dtype=np.float64)); X = []
             if i % 100000 == 0:
                 print(i, flush=True)
     np.savez_compressed(
         a.out,
-        x=np.array(X, dtype=np.float64), y=np.array(Y, dtype=np.int16), h=np.array(H, dtype=np.int16),
+        x=np.concatenate(XB + [np.array(X, dtype=np.float64).reshape(-1, len(names))]), y=np.array(Y, dtype=np.int16), h=np.array(H, dtype=np.int16),
         split=np.array(SP, dtype=np.int8), doc=np.array(DOC, dtype=np.int32), page=np.array(PG, dtype=np.int32),
         line=np.array(LN, dtype=np.int32), matched=np.array(M, dtype=np.int8), src=np.array(SRC, dtype=np.int8),
         txt=np.array(TXT, dtype=np.uint16), names=np.array(names), docnames=np.array(list(docs)),
