@@ -1,0 +1,1877 @@
+{
+ "date": "2026-12-18",
+ "summaryBefore": {
+  "oofRows": 752888,
+  "oofDocs": 577,
+  "oofAccuracy": 0.6597,
+  "confidentDisagreements": 14505,
+  "minConf": 0.8,
+  "clustersTotal": 712,
+  "top50Coverage": 0.753
+ },
+ "summaryAfter": {
+  "oofRows": 752888,
+  "oofDocs": 577,
+  "oofAccuracy": 0.7037,
+  "confidentDisagreements": 15468,
+  "minConf": 0.8,
+  "clustersTotal": 691,
+  "top50Coverage": 0.752
+ },
+ "note": "confident (p>0.8) out-of-fold disagreements over real TRAIN+VAL docs (5-fold grouped by document, real-only recipe); 'linesAfterAudit' counts the same (corpus, label->pred, doc type, pattern) cluster against the audited labels (matcher dropped from the key)",
+ "docTypes": {
+  "thesis/book": {
+   "docs": 28,
+   "meanPages": 120.5,
+   "fallbackTitleDocs": 12,
+   "chapterDocs": 22,
+   "missingInputDocs": 6,
+   "chapterEqualsSectionLevelOld": 21,
+   "chapterEqualsSectionLevelNew": 0,
+   "lowestHeadingLevel": {
+    "h1": 0,
+    "h2": 28,
+    "other": 0
+   },
+   "gtHeadingLevelsChangedDocs": 21,
+   "gtTextChangedDocs": 2,
+   "lines": 165171,
+   "unmatchedRateOld": 0.2597,
+   "unmatchedRateNew": 0.185,
+   "newReasons": {
+    "contained": 0.3606,
+    "artifact-repeated": 0.1185,
+    "unmatched": 0.185,
+    "tokens": 0.2068,
+    "artifact-template": 0.0155,
+    "generated-heading": 0.0015,
+    "toc": 0.0075,
+    "exact": 0.0561,
+    "empty": 0.0382,
+    "bibliography": 0.0096,
+    "bullet": 0.0007
+   }
+  },
+  "paper(<25p)": {
+   "docs": 346,
+   "meanPages": 13.6,
+   "fallbackTitleDocs": 10,
+   "chapterDocs": 0,
+   "missingInputDocs": 29,
+   "chapterEqualsSectionLevelOld": 0,
+   "chapterEqualsSectionLevelNew": 0,
+   "lowestHeadingLevel": {
+    "h1": 2,
+    "h2": 338,
+    "other": 6
+   },
+   "gtHeadingLevelsChangedDocs": 1,
+   "gtTextChangedDocs": 140,
+   "lines": 370383,
+   "unmatchedRateOld": 0.2432,
+   "unmatchedRateNew": 0.1722,
+   "newReasons": {
+    "contained": 0.4805,
+    "tokens": 0.2037,
+    "exact": 0.0276,
+    "artifact-template": 0.011,
+    "unmatched": 0.1722,
+    "generated-heading": 0.0011,
+    "artifact-repeated": 0.0568,
+    "empty": 0.0271,
+    "bibliography": 0.0195,
+    "bullet": 0.0005,
+    "toc": 0.0001
+   }
+  },
+  "long-paper(25-79p)": {
+   "docs": 177,
+   "meanPages": 38.8,
+   "fallbackTitleDocs": 13,
+   "chapterDocs": 0,
+   "missingInputDocs": 28,
+   "chapterEqualsSectionLevelOld": 0,
+   "chapterEqualsSectionLevelNew": 0,
+   "lowestHeadingLevel": {
+    "h1": 1,
+    "h2": 172,
+    "other": 4
+   },
+   "gtHeadingLevelsChangedDocs": 9,
+   "gtTextChangedDocs": 53,
+   "lines": 366037,
+   "unmatchedRateOld": 0.2531,
+   "unmatchedRateNew": 0.1803,
+   "newReasons": {
+    "contained": 0.3816,
+    "tokens": 0.2422,
+    "unmatched": 0.1803,
+    "artifact-template": 0.0174,
+    "exact": 0.0366,
+    "artifact-repeated": 0.0795,
+    "generated-heading": 0.0007,
+    "bibliography": 0.0181,
+    "empty": 0.0422,
+    "bullet": 0.0007,
+    "toc": 0.0006
+   }
+  }
+ },
+ "labelChanges": {
+  "other_rows": 116442,
+  "latex_rows": 901591,
+  "latex_rows_changed": 85122
+ },
+ "clusters": [
+  {
+   "rank": 1,
+   "corpus": "latex",
+   "labelToPred": "other->body",
+   "matcher": "unmatched",
+   "docType": "paper(<25p)",
+   "pattern": "running-text",
+   "lines": 3245,
+   "docs": 207,
+   "topDocShare": 0.038,
+   "examples": [
+    {
+     "doc": "latex/2612.14974",
+     "page": 5,
+     "text": "encoder (+2.3±1.1points over five seeds), whose",
+     "p": 0.86
+    },
+    {
+     "doc": "latex/2612.21634",
+     "page": 4,
+     "text": "receives noise; an untouched component with S k > 0 lies",
+     "p": 0.9
+    },
+    {
+     "doc": "latex/2612.28613",
+     "page": 9,
+     "text": "the four-dimensional system, the reference forT X1→Y1is0.4921, the pos",
+     "p": 0.9
+    }
+   ],
+   "linesAfterAudit": 2764,
+   "diagnosis": "TeX text lacks inline math / \\cite / missing \\input files, so plain body lines miss the containment test and fall back to `other`",
+   "fix": "F1 fuzzy shingle match (citations / inline math / hyphenation dropped from the TeX text)",
+   "status": "partially-fixed"
+  },
+  {
+   "rank": 2,
+   "corpus": "latex",
+   "labelToPred": "other->body",
+   "matcher": "unmatched",
+   "docType": "long-paper(25-79p)",
+   "pattern": "running-text",
+   "lines": 1417,
+   "docs": 89,
+   "topDocShare": 0.109,
+   "examples": [
+    {
+     "doc": "latex/2611.23530",
+     "page": 6,
+     "text": "the model failed to retrieve); all five metrics exhibit",
+     "p": 0.86
+    },
+    {
+     "doc": "latex/2612.28932",
+     "page": 23,
+     "text": "this holds generally, with unmodelled overdispersion in",
+     "p": 0.85
+    },
+    {
+     "doc": "latex/2612.22237",
+     "page": 30,
+     "text": "tasks carry explicit dtype-specific tolerance overrides beyond the str",
+     "p": 0.83
+    }
+   ],
+   "linesAfterAudit": 1505,
+   "diagnosis": "same as 1 (long papers)",
+   "fix": "F1 fuzzy shingle match (citations / inline math / hyphenation dropped from the TeX text)",
+   "status": "fix applied, no measurable reduction (remaining lines are mostly text absent from the GT)"
+  },
+  {
+   "rank": 3,
+   "corpus": "latex",
+   "labelToPred": "other->body",
+   "matcher": "unmatched",
+   "docType": "paper(<25p)",
+   "pattern": "hyphen-end",
+   "lines": 1009,
+   "docs": 136,
+   "topDocShare": 0.048,
+   "examples": [
+    {
+     "doc": "latex/2612.27567",
+     "page": 2,
+     "text": "[14, 49, 53, 55]. Research on legibility, spatial language, and draw-",
+     "p": 0.84
+    },
+    {
+     "doc": "latex/2612.29279",
+     "page": 2,
+     "text": "fective field theory containing local multi-quark interac-",
+     "p": 0.83
+    },
+    {
+     "doc": "latex/2612.21127",
+     "page": 17,
+     "text": "16×16-pixel window (r = 8 pixels, or 0.39% of the full cross-",
+     "p": 0.84
+    }
+   ],
+   "linesAfterAudit": 668,
+   "diagnosis": "same as 1; line-end hyphenation plus dropped citations",
+   "fix": "F1 fuzzy shingle match (citations / inline math / hyphenation dropped from the TeX text)",
+   "status": "partially-fixed"
+  },
+  {
+   "rank": 4,
+   "corpus": "latex",
+   "labelToPred": "table_cell->artifact",
+   "matcher": "matched",
+   "docType": "long-paper(25-79p)",
+   "pattern": "single-char",
+   "lines": 438,
+   "docs": 51,
+   "topDocShare": 0.148,
+   "examples": [
+    {
+     "doc": "latex/2612.08646",
+     "page": 15,
+     "text": "1.",
+     "p": 0.87
+    },
+    {
+     "doc": "latex/2612.29309",
+     "page": 7,
+     "text": "2",
+     "p": 0.85
+    },
+    {
+     "doc": "latex/2612.28300",
+     "page": 44,
+     "text": "6",
+     "p": 0.92
+    }
+   ],
+   "linesAfterAudit": 430,
+   "diagnosis": "short exact hits: a stray '1.'/'2'/'n' line equals some table cell anywhere in the doc -> table_cell",
+   "fix": "F2 short-exact guard (1-2 char / bare-number lines only match table-cell or formula blocks on the block's own page)",
+   "status": "fix applied, cluster persists (remaining lines mostly plausible / ambiguous labels)"
+  },
+  {
+   "rank": 5,
+   "corpus": "latex",
+   "labelToPred": "table_cell->artifact",
+   "matcher": "matched",
+   "docType": "thesis/book",
+   "pattern": "single-char",
+   "lines": 261,
+   "docs": 7,
+   "topDocShare": 0.341,
+   "examples": [
+    {
+     "doc": "latex/2612.28449",
+     "page": 53,
+     "text": "4",
+     "p": 0.87
+    },
+    {
+     "doc": "latex/2612.04418",
+     "page": 17,
+     "text": "4",
+     "p": 0.94
+    },
+    {
+     "doc": "latex/2612.28449",
+     "page": 134,
+     "text": "8",
+     "p": 0.88
+    }
+   ],
+   "linesAfterAudit": 365,
+   "diagnosis": "same as 4 (theses)",
+   "fix": "F2 short-exact guard (1-2 char / bare-number lines only match table-cell or formula blocks on the block's own page)",
+   "status": "fix applied, cluster persists (remaining lines mostly plausible / ambiguous labels)"
+  },
+  {
+   "rank": 6,
+   "corpus": "latex",
+   "labelToPred": "other->body",
+   "matcher": "unmatched",
+   "docType": "thesis/book+fallback-title",
+   "pattern": "running-text",
+   "lines": 246,
+   "docs": 6,
+   "topDocShare": 0.589,
+   "examples": [
+    {
+     "doc": "latex/2611.26797",
+     "page": 84,
+     "text": "t, the variance preserving forward process is applied onto the targete",
+     "p": 0.83
+    },
+    {
+     "doc": "latex/2611.26797",
+     "page": 115,
+     "text": "cases the sequence conditional entropy, which is the sum of all of the",
+     "p": 0.83
+    },
+    {
+     "doc": "latex/2611.26797",
+     "page": 114,
+     "text": "we have trained. All models are trained up to 1 million training itera",
+     "p": 0.83
+    }
+   ],
+   "linesAfterAudit": 401,
+   "diagnosis": "thesis chapters whose \\input files are missing: text absent from GT",
+   "fix": "F1 fuzzy shingle match (citations / inline math / hyphenation dropped from the TeX text)",
+   "status": "fix applied, no measurable reduction (remaining lines are mostly text absent from the GT)"
+  },
+  {
+   "rank": 7,
+   "corpus": "latex",
+   "labelToPred": "other->body",
+   "matcher": "unmatched",
+   "docType": "long-paper(25-79p)",
+   "pattern": "hyphen-end",
+   "lines": 243,
+   "docs": 23,
+   "topDocShare": 0.296,
+   "examples": [
+    {
+     "doc": "latex/2612.28932",
+     "page": 16,
+     "text": "expected in any case, since treatment removes the egg out-",
+     "p": 0.85
+    },
+    {
+     "doc": "latex/2611.09505",
+     "page": 6,
+     "text": "plementary metrics: coverage, Kendall’s τ c, sharp-",
+     "p": 0.86
+    },
+    {
+     "doc": "latex/2612.23671",
+     "page": 8,
+     "text": "encoders h1 and h2 in (13), which are held fixed when train-",
+     "p": 0.84
+    }
+   ],
+   "linesAfterAudit": 185,
+   "diagnosis": "same as 3 (long papers)",
+   "fix": "F1 fuzzy shingle match (citations / inline math / hyphenation dropped from the TeX text)",
+   "status": "partially-fixed"
+  },
+  {
+   "rank": 8,
+   "corpus": "latex",
+   "labelToPred": "other->list_item",
+   "matcher": "unmatched",
+   "docType": "long-paper(25-79p)",
+   "pattern": "running-text",
+   "lines": 236,
+   "docs": 54,
+   "topDocShare": 0.174,
+   "examples": [
+    {
+     "doc": "latex/2612.20659",
+     "page": 31,
+     "text": "every v¯. The paragraph gives D = 0 and Γ = ∆π at every v¯ and every b",
+     "p": 0.8
+    },
+    {
+     "doc": "latex/2612.26623",
+     "page": 20,
+     "text": "• Type-2 and type-3 vertices are infertile.",
+     "p": 0.84
+    },
+    {
+     "doc": "latex/2612.15163",
+     "page": 21,
+     "text": "substructures in the fingerprints (Corollary B.6).",
+     "p": 0.84
+    }
+   ],
+   "linesAfterAudit": 327,
+   "diagnosis": "math-heavy unmatched appendix text; label `other` is 'unknown', model says list_item",
+   "fix": null,
+   "status": "open"
+  },
+  {
+   "rank": 9,
+   "corpus": "latex",
+   "labelToPred": "table_cell->artifact",
+   "matcher": "matched",
+   "docType": "thesis/book+fallback-title",
+   "pattern": "single-char",
+   "lines": 233,
+   "docs": 3,
+   "topDocShare": 0.858,
+   "examples": [
+    {
+     "doc": "latex/2612.02698",
+     "page": 140,
+     "text": "f",
+     "p": 0.92
+    },
+    {
+     "doc": "latex/2612.02698",
+     "page": 351,
+     "text": "k",
+     "p": 0.87
+    },
+    {
+     "doc": "latex/2612.02698",
+     "page": 384,
+     "text": "A",
+     "p": 0.89
+    }
+   ],
+   "linesAfterAudit": 279,
+   "diagnosis": "same as 4 (3 docs, one dominates)",
+   "fix": "F2 short-exact guard (1-2 char / bare-number lines only match table-cell or formula blocks on the block's own page)",
+   "status": "fix applied, cluster persists (remaining lines mostly plausible / ambiguous labels)"
+  },
+  {
+   "rank": 10,
+   "corpus": "latex",
+   "labelToPred": "table_cell->artifact",
+   "matcher": "matched",
+   "docType": "paper(<25p)",
+   "pattern": "single-char",
+   "lines": 213,
+   "docs": 29,
+   "topDocShare": 0.207,
+   "examples": [
+    {
+     "doc": "latex/2612.26498",
+     "page": 22,
+     "text": "n",
+     "p": 0.95
+    },
+    {
+     "doc": "latex/2612.28626",
+     "page": 16,
+     "text": "2",
+     "p": 0.81
+    },
+    {
+     "doc": "latex/2612.28257",
+     "page": 6,
+     "text": "2",
+     "p": 0.84
+    }
+   ],
+   "linesAfterAudit": 208,
+   "diagnosis": "same as 4 (papers)",
+   "fix": "F2 short-exact guard (1-2 char / bare-number lines only match table-cell or formula blocks on the block's own page)",
+   "status": "fix applied, cluster persists (remaining lines mostly plausible / ambiguous labels)"
+  },
+  {
+   "rank": 11,
+   "corpus": "latex",
+   "labelToPred": "formula->artifact",
+   "matcher": "matched",
+   "docType": "thesis/book",
+   "pattern": "single-char",
+   "lines": 212,
+   "docs": 5,
+   "topDocShare": 0.406,
+   "examples": [
+    {
+     "doc": "latex/2612.04696",
+     "page": 80,
+     "text": "M",
+     "p": 0.83
+    },
+    {
+     "doc": "latex/2612.04696",
+     "page": 113,
+     "text": "n",
+     "p": 0.91
+    },
+    {
+     "doc": "latex/2612.18025",
+     "page": 19,
+     "text": "i",
+     "p": 0.85
+    }
+   ],
+   "linesAfterAudit": 13,
+   "diagnosis": "single-character math symbol matches a `formula` block anywhere",
+   "fix": "F2 short-exact guard (1-2 char / bare-number lines only match table-cell or formula blocks on the block's own page)",
+   "status": "fixed"
+  },
+  {
+   "rank": 12,
+   "corpus": "latex",
+   "labelToPred": "caption->body",
+   "matcher": "matched",
+   "docType": "paper(<25p)",
+   "pattern": "running-text",
+   "lines": 166,
+   "docs": 34,
+   "topDocShare": 0.265,
+   "examples": [
+    {
+     "doc": "latex/2612.21330",
+     "page": 3,
+     "text": "The time window is shown in both panels as dashed vertical",
+     "p": 0.85
+    },
+    {
+     "doc": "latex/2612.21330",
+     "page": 7,
+     "text": "assessments up to 1h (orange), 3h (blue) and 6h (green) of",
+     "p": 0.87
+    },
+    {
+     "doc": "latex/2612.28455",
+     "page": 1,
+     "text": "experimentally on a miniature autonomous racing platform.",
+     "p": 0.87
+    }
+   ],
+   "linesAfterAudit": 353,
+   "diagnosis": "caption continuation lines are correctly labelled caption; the model reads them as body",
+   "fix": null,
+   "status": "label-correct (model error)"
+  },
+  {
+   "rank": 13,
+   "corpus": "latex",
+   "labelToPred": "other->artifact",
+   "matcher": "unmatched",
+   "docType": "long-paper(25-79p)",
+   "pattern": "single-char",
+   "lines": 149,
+   "docs": 52,
+   "topDocShare": 0.067,
+   "examples": [
+    {
+     "doc": "latex/2612.18466",
+     "page": 20,
+     "text": "c",
+     "p": 0.82
+    },
+    {
+     "doc": "latex/2612.27676",
+     "page": 18,
+     "text": "v",
+     "p": 0.86
+    },
+    {
+     "doc": "latex/2612.22804",
+     "page": 2,
+     "text": "is",
+     "p": 0.83
+    }
+   ],
+   "linesAfterAudit": 147,
+   "diagnosis": "single-character unmatched fragments ('c', '{z'): `other` vs artifact is arbitrary",
+   "fix": null,
+   "status": "ambiguous"
+  },
+  {
+   "rank": 14,
+   "corpus": "roundtrip",
+   "labelToPred": "other->body",
+   "matcher": "unmatched",
+   "docType": "roundtrip/short(<25p)",
+   "pattern": "running-text",
+   "lines": 146,
+   "docs": 4,
+   "topDocShare": 0.952,
+   "examples": [
+    {
+     "doc": "roundtrip/zenodo-10437156-biography-of-sheikh-muhammad-asad",
+     "page": 5,
+     "text": "اتساع مساحة إمبراطورية النمسا، وموقعها المميز عىل جزء من نهر الدانوب، ",
+     "p": 0.9
+    },
+    {
+     "doc": "roundtrip/zenodo-10437156-biography-of-sheikh-muhammad-asad",
+     "page": 14,
+     "text": "\" \"تدعى يونايتد تلغراف . وبعد مضي قرابة ش هر من اس تالمه ه ذه الوظيف ة",
+     "p": 0.88
+    },
+    {
+     "doc": "roundtrip/zenodo-10437156-biography-of-sheikh-muhammad-asad",
+     "page": 17,
+     "text": "أسد، وسافر إىل الجزي رة العربي ة ألداء فريض ة الحج، وق د أحب الجزي رة ",
+     "p": 0.85
+    }
+   ],
+   "linesAfterAudit": 152,
+   "diagnosis": "round-trip Arabic/RTL document: GT text never matches the extracted (visual-order) lines; round-trip PDFs cannot be re-dumped on pika (no soffice)",
+   "fix": null,
+   "status": "open"
+  },
+  {
+   "rank": 15,
+   "corpus": "latex",
+   "labelToPred": "other->code",
+   "matcher": "unmatched",
+   "docType": "paper(<25p)",
+   "pattern": "running-text",
+   "lines": 141,
+   "docs": 2,
+   "topDocShare": 0.901,
+   "examples": [
+    {
+     "doc": "latex/2611.15904",
+     "page": 17,
+     "text": "a spatial question, not an aggregation: set aggregation",
+     "p": 0.91
+    },
+    {
+     "doc": "latex/2611.15904",
+     "page": 18,
+     "text": "retrieved data, and include the key numbers.",
+     "p": 0.91
+    },
+    {
+     "doc": "latex/2611.15904",
+     "page": 17,
+     "text": "resultTime filter downstream, so do NOT also add",
+     "p": 0.91
+    }
+   ],
+   "linesAfterAudit": 26,
+   "diagnosis": "code listings (prompts) inside 2 docs not parsed as code blocks",
+   "fix": "F1 fuzzy shingle match (citations / inline math / hyphenation dropped from the TeX text)",
+   "status": "partially-fixed"
+  },
+  {
+   "rank": 16,
+   "corpus": "latex",
+   "labelToPred": "other->artifact",
+   "matcher": "unmatched",
+   "docType": "paper(<25p)",
+   "pattern": "single-char",
+   "lines": 138,
+   "docs": 61,
+   "topDocShare": 0.08,
+   "examples": [
+    {
+     "doc": "latex/2612.05591",
+     "page": 3,
+     "text": "{z",
+     "p": 0.91
+    },
+    {
+     "doc": "latex/2612.29220",
+     "page": 5,
+     "text": "dλ",
+     "p": 0.82
+    },
+    {
+     "doc": "latex/2612.28457",
+     "page": 39,
+     "text": "ˇ",
+     "p": 0.9
+    }
+   ],
+   "linesAfterAudit": 116,
+   "diagnosis": "same as 13",
+   "fix": null,
+   "status": "ambiguous"
+  },
+  {
+   "rank": 17,
+   "corpus": "latex",
+   "labelToPred": "other->footnote",
+   "matcher": "unmatched",
+   "docType": "long-paper(25-79p)",
+   "pattern": "running-text",
+   "lines": 132,
+   "docs": 29,
+   "topDocShare": 0.136,
+   "examples": [
+    {
+     "doc": "latex/2612.29291",
+     "page": 3,
+     "text": "places it on the market or puts the system into service under its own ",
+     "p": 0.96
+    },
+    {
+     "doc": "latex/2612.24848",
+     "page": 7,
+     "text": "representation (x, θ) with x = log(r/r0), X acts as multiplication by ",
+     "p": 0.96
+    },
+    {
+     "doc": "latex/2612.29291",
+     "page": 4,
+     "text": "and cryptographic authentication cannot verify whether an agent’s auto",
+     "p": 0.96
+    }
+   ],
+   "linesAfterAudit": 128,
+   "diagnosis": "footnote text split over lines with math / citations",
+   "fix": "F1 fuzzy shingle match (citations / inline math / hyphenation dropped from the TeX text)",
+   "status": "partially-fixed"
+  },
+  {
+   "rank": 18,
+   "corpus": "latex",
+   "labelToPred": "artifact->h2",
+   "matcher": "matched",
+   "docType": "thesis/book",
+   "pattern": "chapter/appendix/part-keyword",
+   "lines": 132,
+   "docs": 2,
+   "topDocShare": 0.955,
+   "examples": [
+    {
+     "doc": "latex/2611.26412",
+     "page": 107,
+     "text": "Chapter 6. Real-world experimental validation 87",
+     "p": 0.98
+    },
+    {
+     "doc": "latex/2612.28449",
+     "page": 150,
+     "text": "Chapter 6",
+     "p": 0.82
+    },
+    {
+     "doc": "latex/2611.26412",
+     "page": 84,
+     "text": "Chapter 5. Simulation cases 64",
+     "p": 0.98
+    }
+   ],
+   "linesAfterAudit": 5,
+   "diagnosis": "running chapter header ('Chapter 6. ... 87') is correctly `artifact`; model sees a heading",
+   "fix": null,
+   "status": "label-correct (model error)"
+  },
+  {
+   "rank": 19,
+   "corpus": "latex",
+   "labelToPred": "other->list_item",
+   "matcher": "unmatched",
+   "docType": "paper(<25p)",
+   "pattern": "running-text",
+   "lines": 130,
+   "docs": 39,
+   "topDocShare": 0.169,
+   "examples": [
+    {
+     "doc": "latex/2612.09742",
+     "page": 13,
+     "text": "• Theorem 2 and Corollaries 3–4 are proved in Appendix A.2.",
+     "p": 0.81
+    },
+    {
+     "doc": "latex/2612.00996",
+     "page": 15,
+     "text": "z∗is index-1 saddle if∇V(z∗) = 0and∇2V(z∗)has exactly one negative eig",
+     "p": 0.88
+    },
+    {
+     "doc": "latex/2612.29080",
+     "page": 12,
+     "text": "• the cell[𝑢,𝑗]of𝐻𝑘, with𝑢in the block of𝑣𝑘−1(𝑢=1if𝑘=0);",
+     "p": 0.91
+    }
+   ],
+   "linesAfterAudit": 163,
+   "diagnosis": "bullet glyph lines ('• Theorem 2 ...') of non-itemize lists never reach GT",
+   "fix": "F5 bullet-glyph lines -> list_item",
+   "status": "fix applied, cluster persists (remaining lines mostly plausible / ambiguous labels)"
+  },
+  {
+   "rank": 20,
+   "corpus": "latex",
+   "labelToPred": "other->body",
+   "matcher": "unmatched",
+   "docType": "thesis/book",
+   "pattern": "running-text",
+   "lines": 126,
+   "docs": 7,
+   "topDocShare": 0.476,
+   "examples": [
+    {
+     "doc": "latex/2612.28009",
+     "page": 68,
+     "text": "and all exact weights are nonnegative. Thus the normwise error on the ",
+     "p": 0.8
+    },
+    {
+     "doc": "latex/2611.08997",
+     "page": 13,
+     "text": "fact as long as we can find ax∈ Xsuch that 𝑓(𝜽)(x)≠ 𝑓(𝜽′)(x)then𝜽",
+     "p": 0.81
+    },
+    {
+     "doc": "latex/2610.32669",
+     "page": 21,
+     "text": "the intrinsic probability of that interaction, and for this reason, it",
+     "p": 0.81
+    }
+   ],
+   "linesAfterAudit": 436,
+   "diagnosis": "thesis body lines with math (see 6)",
+   "fix": "F1 fuzzy shingle match (citations / inline math / hyphenation dropped from the TeX text)",
+   "status": "fix applied, no measurable reduction (remaining lines are mostly text absent from the GT)"
+  },
+  {
+   "rank": 21,
+   "corpus": "latex",
+   "labelToPred": "other->body",
+   "matcher": "unmatched",
+   "docType": "paper(<25p)+fallback-title",
+   "pattern": "running-text",
+   "lines": 116,
+   "docs": 6,
+   "topDocShare": 0.405,
+   "examples": [
+    {
+     "doc": "latex/2612.26678",
+     "page": 20,
+     "text": "labels, and failed science checks together make up 41.6%.",
+     "p": 0.82
+    },
+    {
+     "doc": "latex/2612.26678",
+     "page": 1,
+     "text": "et al., 2021; Austin et al., 2021) and repository-level issue",
+     "p": 0.89
+    },
+    {
+     "doc": "latex/2612.28081",
+     "page": 5,
+     "text": "contributes −cM, so for q > 1 these contributions partly",
+     "p": 0.81
+    }
+   ],
+   "linesAfterAudit": 96,
+   "diagnosis": "fallback-title papers: same as 1",
+   "fix": "F1 fuzzy shingle match (citations / inline math / hyphenation dropped from the TeX text)",
+   "status": "partially-fixed"
+  },
+  {
+   "rank": 22,
+   "corpus": "roundtrip",
+   "labelToPred": "list_item->body",
+   "matcher": "matched",
+   "docType": "roundtrip/short(<25p)",
+   "pattern": "running-text",
+   "lines": 109,
+   "docs": 10,
+   "topDocShare": 0.422,
+   "examples": [
+    {
+     "doc": "roundtrip/zenodo-18845008-cavity-altered-superconductivity-vs-anisotropy-engineering-main-title",
+     "page": 7,
+     "text": "3.κ-ET Molecular Structure - BEDT-TTF molecule with C=C stretching vib",
+     "p": 0.95
+    },
+    {
+     "doc": "roundtrip/zenodo-5204470-scholastic-theology-io-islamic-1258-anthol",
+     "page": 1,
+     "text": "which were contrary to the “Catholic” faith and to the doctrines of th",
+     "p": 0.94
+    },
+    {
+     "doc": "roundtrip/zenodo-17038586-a-lightweight-hybrid-deep-learning-model-for-intrusion-detection-in-io",
+     "page": 3,
+     "text": "1.Network Topology: Shows IoT sensor distribution across a simulated f",
+     "p": 0.88
+    }
+   ],
+   "linesAfterAudit": 104,
+   "diagnosis": "round-trip: list item numbers glued to text ('3.κ-ET Molecular ...')",
+   "fix": null,
+   "status": "open"
+  },
+  {
+   "rank": 23,
+   "corpus": "latex",
+   "labelToPred": "body->caption",
+   "matcher": "matched",
+   "docType": "paper(<25p)",
+   "pattern": "running-text",
+   "lines": 104,
+   "docs": 42,
+   "topDocShare": 0.115,
+   "examples": [
+    {
+     "doc": "latex/2612.29080",
+     "page": 17,
+     "text": "exploring conjectures, writing and running verification code, drafting",
+     "p": 0.81
+    },
+    {
+     "doc": "latex/2611.04949",
+     "page": 6,
+     "text": "retrieval, while K and D represent the number of few-shot examples and",
+     "p": 0.87
+    },
+    {
+     "doc": "latex/2612.29192",
+     "page": 9,
+     "text": "first 25 events, where the periodic boundary conditions on T have been",
+     "p": 0.8
+    }
+   ],
+   "linesAfterAudit": 59,
+   "diagnosis": "caption text lines labelled body by the fallback tokens matcher (caption role lost)",
+   "fix": "F1 fuzzy shingle match (citations / inline math / hyphenation dropped from the TeX text)",
+   "status": "fix applied, cluster persists (remaining lines mostly plausible / ambiguous labels)"
+  },
+  {
+   "rank": 24,
+   "corpus": "latex",
+   "labelToPred": "artifact->h2",
+   "matcher": "matched",
+   "docType": "thesis/book",
+   "pattern": "numbered-heading-like",
+   "lines": 92,
+   "docs": 5,
+   "topDocShare": 0.783,
+   "examples": [
+    {
+     "doc": "latex/2612.18025",
+     "page": 51,
+     "text": "1.9. ENTANGLEMENT 43",
+     "p": 0.87
+    },
+    {
+     "doc": "latex/2612.18025",
+     "page": 47,
+     "text": "1.8. THE CASE FOR QUANTUM COMPUTING AND COMPOSITE QUANTUM SYSTEMS39",
+     "p": 0.82
+    },
+    {
+     "doc": "latex/2612.18025",
+     "page": 115,
+     "text": "3.4. SUPERCONDUCTING QUANTUM CIRCUITS 107",
+     "p": 0.89
+    }
+   ],
+   "linesAfterAudit": 0,
+   "diagnosis": "running section header with page number is correctly `artifact`",
+   "fix": null,
+   "status": "label-correct (model error)"
+  },
+  {
+   "rank": 25,
+   "corpus": "latex",
+   "labelToPred": "other->body",
+   "matcher": "unmatched",
+   "docType": "paper(<25p)",
+   "pattern": "math-heavy",
+   "lines": 83,
+   "docs": 38,
+   "topDocShare": 0.096,
+   "examples": [
+    {
+     "doc": "latex/2611.07812",
+     "page": 11,
+     "text": "ferences are −5.61, −11.14, −20.70, and +1.28.",
+     "p": 0.83
+    },
+    {
+     "doc": "latex/2612.14974",
+     "page": 5,
+     "text": "by 0.87 points on test ([−1.34, −0.40]) and 0.95",
+     "p": 0.86
+    },
+    {
+     "doc": "latex/2612.23208",
+     "page": 3,
+     "text": "𝑘 ∈ {10, 25, 50, 100, 200, 400}, and the stochastic components",
+     "p": 0.86
+    }
+   ],
+   "linesAfterAudit": 126,
+   "diagnosis": "math-heavy body lines the shingle matcher refuses on purpose",
+   "fix": null,
+   "status": "open"
+  },
+  {
+   "rank": 26,
+   "corpus": "roundtrip",
+   "labelToPred": "body->footnote",
+   "matcher": "matched",
+   "docType": "roundtrip/long(>=25p)",
+   "pattern": "running-text",
+   "lines": 76,
+   "docs": 2,
+   "topDocShare": 0.5,
+   "examples": [
+    {
+     "doc": "roundtrip/hart-natural-law-thesis-odt",
+     "page": 13,
+     "text": "so-called anthropological period of Greek philosophy. I am referring p",
+     "p": 0.9
+    },
+    {
+     "doc": "roundtrip/hart-natural-law-thesis",
+     "page": 7,
+     "text": "development of his arguments. Because in many ways, such a task would ",
+     "p": 0.98
+    },
+    {
+     "doc": "roundtrip/hart-natural-law-thesis",
+     "page": 5,
+     "text": "9An idea of justice that, from the shores of the transcendental, is no",
+     "p": 0.97
+    }
+   ],
+   "linesAfterAudit": 75,
+   "diagnosis": "round-trip: footnote vs body split in 2 docs",
+   "fix": null,
+   "status": "open"
+  },
+  {
+   "rank": 27,
+   "corpus": "latex",
+   "labelToPred": "list_item->body",
+   "matcher": "matched",
+   "docType": "paper(<25p)",
+   "pattern": "running-text",
+   "lines": 73,
+   "docs": 23,
+   "topDocShare": 0.274,
+   "examples": [
+    {
+     "doc": "latex/2612.28735",
+     "page": 17,
+     "text": "photon-level angular information not captured by moment closures",
+     "p": 0.8
+    },
+    {
+     "doc": "latex/2610.23510",
+     "page": 2,
+     "text": "sparse recommender, fails to transfer to the news domain, and",
+     "p": 0.84
+    },
+    {
+     "doc": "latex/2612.28735",
+     "page": 16,
+     "text": "pumping and radiation pressure are generally not preserved (Lorinc",
+     "p": 0.81
+    }
+   ],
+   "linesAfterAudit": 139,
+   "diagnosis": "list item vs body: \\item paragraphs wrapped over lines",
+   "fix": null,
+   "status": "ambiguous"
+  },
+  {
+   "rank": 28,
+   "corpus": "latex",
+   "labelToPred": "body->h6",
+   "matcher": "matched",
+   "docType": "long-paper(25-79p)",
+   "pattern": "short-text",
+   "lines": 71,
+   "docs": 2,
+   "topDocShare": 0.986,
+   "examples": [
+    {
+     "doc": "latex/2611.09505",
+     "page": 29,
+     "text": "Human Rating=0.000",
+     "p": 1.0
+    },
+    {
+     "doc": "latex/2611.09505",
+     "page": 35,
+     "text": "Score",
+     "p": 1.0
+    },
+    {
+     "doc": "latex/2611.09505",
+     "page": 33,
+     "text": "Score",
+     "p": 1.0
+    }
+   ],
+   "linesAfterAudit": 0,
+   "diagnosis": "table / figure text lines of 2 docs predicted h6",
+   "fix": null,
+   "status": "label-correct (model error)"
+  },
+  {
+   "rank": 29,
+   "corpus": "latex",
+   "labelToPred": "other->footnote",
+   "matcher": "unmatched",
+   "docType": "paper(<25p)",
+   "pattern": "running-text",
+   "lines": 70,
+   "docs": 29,
+   "topDocShare": 0.286,
+   "examples": [
+    {
+     "doc": "latex/2612.24412",
+     "page": 5,
+     "text": "(e.g. for independent verification), the user may then specify an equa",
+     "p": 0.96
+    },
+    {
+     "doc": "latex/2612.28646",
+     "page": 5,
+     "text": "disc surface density Σ(R) = M gas/(2πR2gas) exp(−R/R gas) up to R1/2 g",
+     "p": 0.96
+    },
+    {
+     "doc": "latex/2612.28735",
+     "page": 4,
+     "text": "scattering by scattering until it leaves that cell. The kernel is used",
+     "p": 0.95
+    }
+   ],
+   "linesAfterAudit": 66,
+   "diagnosis": "footnote text (see 17)",
+   "fix": "F1 fuzzy shingle match (citations / inline math / hyphenation dropped from the TeX text)",
+   "status": "partially-fixed"
+  },
+  {
+   "rank": 30,
+   "corpus": "latex",
+   "labelToPred": "other->code",
+   "matcher": "unmatched",
+   "docType": "long-paper(25-79p)+fallback-title",
+   "pattern": "running-text",
+   "lines": 67,
+   "docs": 1,
+   "topDocShare": 1.0,
+   "examples": [
+    {
+     "doc": "latex/2612.18686",
+     "page": 65,
+     "text": "best visual judgement; do not replace it with a more plausible charact",
+     "p": 0.94
+    },
+    {
+     "doc": "latex/2612.18686",
+     "page": 59,
+     "text": "\"question\":  \"Is there a red hat on the edited image?\",",
+     "p": 0.94
+    },
+    {
+     "doc": "latex/2612.18686",
+     "page": 64,
+     "text": "specific mismatches (including text discrepancies when relevant).",
+     "p": 0.93
+    }
+   ],
+   "linesAfterAudit": 89,
+   "diagnosis": "1 doc with code-like prompt text",
+   "fix": "F1 fuzzy shingle match (citations / inline math / hyphenation dropped from the TeX text)",
+   "status": "fix applied, no measurable reduction (remaining lines are mostly text absent from the GT)"
+  },
+  {
+   "rank": 31,
+   "corpus": "latex",
+   "labelToPred": "body->list_item",
+   "matcher": "matched",
+   "docType": "paper(<25p)",
+   "pattern": "running-text",
+   "lines": 62,
+   "docs": 19,
+   "topDocShare": 0.29,
+   "examples": [
+    {
+     "doc": "latex/2612.10497",
+     "page": 3,
+     "text": "synthetic points to real frames, which directly targets the Fréchet po",
+     "p": 0.88
+    },
+    {
+     "doc": "latex/2612.11854",
+     "page": 4,
+     "text": "cannot differentiate fully on-policy, only perturb downward.",
+     "p": 0.87
+    },
+    {
+     "doc": "latex/2608.22039",
+     "page": 14,
+     "text": "structure and motion from casual dynamic videos. In CVPR,",
+     "p": 0.82
+    }
+   ],
+   "linesAfterAudit": 75,
+   "diagnosis": "body vs list_item boundary inside enumerate-like paragraphs",
+   "fix": null,
+   "status": "ambiguous"
+  },
+  {
+   "rank": 32,
+   "corpus": "latex",
+   "labelToPred": "body->other",
+   "matcher": "matched",
+   "docType": "long-paper(25-79p)",
+   "pattern": "running-text",
+   "lines": 62,
+   "docs": 26,
+   "topDocShare": 0.194,
+   "examples": [
+    {
+     "doc": "latex/2612.12690",
+     "page": 15,
+     "text": "q k= 1.For the EDR defined in the main text,q kis the assignment frequ",
+     "p": 0.8
+    },
+    {
+     "doc": "latex/2611.14749",
+     "page": 25,
+     "text": "Now consider term (II). By Assumption A.1, the oracle statistic MMD\\ i",
+     "p": 0.85
+    },
+    {
+     "doc": "latex/2612.28036",
+     "page": 42,
+     "text": "LetQ X:H2(X,C)→Cbe the Beauville–Bogomolov quadratic form. It is nonde",
+     "p": 0.81
+    }
+   ],
+   "linesAfterAudit": 2,
+   "diagnosis": "math-garbled lines labelled body through the fallback",
+   "fix": null,
+   "status": "open"
+  },
+  {
+   "rank": 33,
+   "corpus": "latex",
+   "labelToPred": "body->list_item",
+   "matcher": "matched",
+   "docType": "long-paper(25-79p)",
+   "pattern": "running-text",
+   "lines": 59,
+   "docs": 19,
+   "topDocShare": 0.288,
+   "examples": [
+    {
+     "doc": "latex/2612.25885",
+     "page": 31,
+     "text": "To see why publication matters for coverage, consider",
+     "p": 0.84
+    },
+    {
+     "doc": "latex/2611.14749",
+     "page": 31,
+     "text": "• Naïve MMD: empirical MMD between the candidate model sample and the ",
+     "p": 0.81
+    },
+    {
+     "doc": "latex/2611.35044",
+     "page": 15,
+     "text": "We make the usual assumption, suggested by perturbation theory, that t",
+     "p": 0.85
+    }
+   ],
+   "linesAfterAudit": 158,
+   "diagnosis": "body vs list_item (see 31)",
+   "fix": null,
+   "status": "ambiguous"
+  },
+  {
+   "rank": 34,
+   "corpus": "latex",
+   "labelToPred": "other->body",
+   "matcher": "unmatched",
+   "docType": "long-paper(25-79p)+fallback-title",
+   "pattern": "running-text",
+   "lines": 59,
+   "docs": 8,
+   "topDocShare": 0.39,
+   "examples": [
+    {
+     "doc": "latex/2612.03084",
+     "page": 8,
+     "text": "tion, consistent with our theory: the temperature-induced",
+     "p": 0.82
+    },
+    {
+     "doc": "latex/2612.28343",
+     "page": 1,
+     "text": "self-supervised learning and our approach requires comparatively littl",
+     "p": 0.84
+    },
+    {
+     "doc": "latex/2612.28343",
+     "page": 1,
+     "text": "of work by providing a recipe for integrating both structured and unst",
+     "p": 0.84
+    }
+   ],
+   "linesAfterAudit": 70,
+   "diagnosis": "see 1",
+   "fix": "F1 fuzzy shingle match (citations / inline math / hyphenation dropped from the TeX text)",
+   "status": "fix applied, no measurable reduction (remaining lines are mostly text absent from the GT)"
+  },
+  {
+   "rank": 35,
+   "corpus": "latex",
+   "labelToPred": "body->h2",
+   "matcher": "matched",
+   "docType": "thesis/book",
+   "pattern": "chapter/appendix/part-keyword",
+   "lines": 59,
+   "docs": 5,
+   "topDocShare": 0.763,
+   "examples": [
+    {
+     "doc": "latex/2612.16062",
+     "page": 44,
+     "text": "PART 1 - PBH CAPTURE BY STARS",
+     "p": 0.86
+    },
+    {
+     "doc": "latex/2612.16062",
+     "page": 78,
+     "text": "PART 2 - ACCRETION OF STARS BY BHS",
+     "p": 0.88
+    },
+    {
+     "doc": "latex/2611.26412",
+     "page": 25,
+     "text": "Chapter 1. Introduction 5",
+     "p": 0.97
+    }
+   ],
+   "linesAfterAudit": 59,
+   "diagnosis": "\\part headings never parsed; 'PART 1 - X' printed with a prefix",
+   "fix": "F4 chapter/part level nesting + heading-number prefixes (PART 1, B.5, Appendix C.)",
+   "status": "fix applied, cluster persists (remaining lines mostly plausible / ambiguous labels)"
+  },
+  {
+   "rank": 36,
+   "corpus": "latex",
+   "labelToPred": "body->code",
+   "matcher": "matched",
+   "docType": "paper(<25p)",
+   "pattern": "running-text",
+   "lines": 57,
+   "docs": 2,
+   "topDocShare": 0.965,
+   "examples": [
+    {
+     "doc": "latex/2611.15904",
+     "page": 18,
+     "text": "threshold. A question's verdict is Yes if any",
+     "p": 0.91
+    },
+    {
+     "doc": "latex/2611.15904",
+     "page": 18,
+     "text": "check\", that verdict (EXCEEDS/within a threshold) was",
+     "p": 0.91
+    },
+    {
+     "doc": "latex/2611.15904",
+     "page": 19,
+     "text": "<question> (If the question asks whether an anomaly occurred",
+     "p": 0.9
+    }
+   ],
+   "linesAfterAudit": 3,
+   "diagnosis": "prompt / listing text labelled body, really code (2 docs)",
+   "fix": "F1 fuzzy shingle match (citations / inline math / hyphenation dropped from the TeX text)",
+   "status": "partially-fixed"
+  },
+  {
+   "rank": 37,
+   "corpus": "roundtrip",
+   "labelToPred": "body->list_item",
+   "matcher": "matched",
+   "docType": "roundtrip/short(<25p)",
+   "pattern": "running-text",
+   "lines": 55,
+   "docs": 4,
+   "topDocShare": 0.509,
+   "examples": [
+    {
+     "doc": "roundtrip/zenodo-18190048-universal-scale-change-as-a-unifying-scien",
+     "page": 3,
+     "text": "proportions. The paradox is proof of persistence.",
+     "p": 0.81
+    },
+    {
+     "doc": "roundtrip/zenodo-7975810-academic-dishonesty-in-online-courses",
+     "page": 2,
+     "text": "together with students collaboratively to establish policies on academ",
+     "p": 0.87
+    },
+    {
+     "doc": "roundtrip/zenodo-18190048-universal-scale-change-as-a-unifying-scien",
+     "page": 3,
+     "text": "The cosmos appears uniform in temperature and structure across regions",
+     "p": 0.81
+    }
+   ],
+   "linesAfterAudit": 34,
+   "diagnosis": "round-trip body vs list_item",
+   "fix": null,
+   "status": "open"
+  },
+  {
+   "rank": 38,
+   "corpus": "latex",
+   "labelToPred": "other->table_cell",
+   "matcher": "unmatched",
+   "docType": "paper(<25p)",
+   "pattern": "digits/punct",
+   "lines": 55,
+   "docs": 5,
+   "topDocShare": 0.418,
+   "examples": [
+    {
+     "doc": "latex/2611.23518",
+     "page": 6,
+     "text": ".6469±.03",
+     "p": 0.85
+    },
+    {
+     "doc": "latex/2612.02832",
+     "page": 17,
+     "text": "+0.52 +0.16 +0.52 +1.36",
+     "p": 0.81
+    },
+    {
+     "doc": "latex/2612.26269",
+     "page": 6,
+     "text": "– 90.33±0.73 93.70±0.32 –",
+     "p": 0.84
+    }
+   ],
+   "linesAfterAudit": 42,
+   "diagnosis": "numeric table cells '.6469±.03' unmatched",
+   "fix": null,
+   "status": "open"
+  },
+  {
+   "rank": 39,
+   "corpus": "latex",
+   "labelToPred": "body->caption",
+   "matcher": "matched",
+   "docType": "long-paper(25-79p)",
+   "pattern": "running-text",
+   "lines": 55,
+   "docs": 16,
+   "topDocShare": 0.218,
+   "examples": [
+    {
+     "doc": "latex/2612.27097",
+     "page": 24,
+     "text": "(Tab. S19). (b) 95% bootstrap intervals of the reduction by LEGate rel",
+     "p": 0.81
+    },
+    {
+     "doc": "latex/2611.09505",
+     "page": 15,
+     "text": "point at k = 1 corresponds to calibrating on the whole",
+     "p": 0.89
+    },
+    {
+     "doc": "latex/2612.23259",
+     "page": 4,
+     "text": "to learned prototypes by cosine similarity, then averaging the activat",
+     "p": 0.86
+    }
+   ],
+   "linesAfterAudit": 32,
+   "diagnosis": "caption lines labelled body (see 23)",
+   "fix": "F1 fuzzy shingle match (citations / inline math / hyphenation dropped from the TeX text)",
+   "status": "fix applied, cluster persists (remaining lines mostly plausible / ambiguous labels)"
+  },
+  {
+   "rank": 40,
+   "corpus": "latex",
+   "labelToPred": "other->caption",
+   "matcher": "unmatched",
+   "docType": "paper(<25p)",
+   "pattern": "running-text",
+   "lines": 53,
+   "docs": 25,
+   "topDocShare": 0.151,
+   "examples": [
+    {
+     "doc": "latex/2610.41856",
+     "page": 8,
+     "text": "in Table 11. Cronbach’s α > 0.8 indicates high internal",
+     "p": 0.82
+    },
+    {
+     "doc": "latex/2612.24220",
+     "page": 10,
+     "text": "−(1−𝑠)ln𝑠.(b)Illustration of 𝑓(𝑥)=2arsinh(𝑥/2)≥𝑥for𝑥≤0.",
+     "p": 0.81
+    },
+    {
+     "doc": "latex/2612.27752",
+     "page": 6,
+     "text": "Gaussian prior truncated to the indicated interval.",
+     "p": 0.84
+    }
+   ],
+   "linesAfterAudit": 86,
+   "diagnosis": "caption continuation lines with 'Table 11.' references stripped by the TeX flattener",
+   "fix": "F1 fuzzy shingle match (citations / inline math / hyphenation dropped from the TeX text)",
+   "status": "fix applied, cluster persists (remaining lines mostly plausible / ambiguous labels)"
+  },
+  {
+   "rank": 41,
+   "corpus": "latex",
+   "labelToPred": "body->h1",
+   "matcher": "matched",
+   "docType": "paper(<25p)",
+   "pattern": "running-text",
+   "lines": 50,
+   "docs": 9,
+   "topDocShare": 0.38,
+   "examples": [
+    {
+     "doc": "latex/2612.21127",
+     "page": 4,
+     "text": "SANDHAUS et al.: VKDISPATCH: CROSS-PLATFORM GPU CODE GENERATION AND FU",
+     "p": 0.84
+    },
+    {
+     "doc": "latex/2612.21127",
+     "page": 1,
+     "text": "SANDHAUS et al.: VKDISPATCH: CROSS-PLATFORM GPU CODE GENERATION AND FU",
+     "p": 0.84
+    },
+    {
+     "doc": "latex/2612.05594",
+     "page": 15,
+     "text": "Shoplifting Detection in Retail Environments",
+     "p": 0.89
+    }
+   ],
+   "linesAfterAudit": 20,
+   "diagnosis": "running page header 'AUTHORS: TITLE' on every page labelled body (matches the title block); should be artifact",
+   "fix": null,
+   "status": "open (identified, not fixed: needs a margin-band + repetition rule before block matching, i.e. another full re-dump)"
+  },
+  {
+   "rank": 42,
+   "corpus": "latex",
+   "labelToPred": "body->other",
+   "matcher": "matched",
+   "docType": "thesis/book+fallback-title",
+   "pattern": "running-text",
+   "lines": 50,
+   "docs": 2,
+   "topDocShare": 0.98,
+   "examples": [
+    {
+     "doc": "latex/2607.02626",
+     "page": 92,
+     "text": "dimension, the quotient budgetm L−n k is large and there is room for h",
+     "p": 0.87
+    },
+    {
+     "doc": "latex/2607.02626",
+     "page": 37,
+     "text": "When we need to distinguish the Lie algebra of K(k) from that of Ke(k)",
+     "p": 0.81
+    },
+    {
+     "doc": "latex/2607.02626",
+     "page": 60,
+     "text": "ement Φ Ψ (x). Assume that the entries of A(x) are real-analytic on U.",
+     "p": 0.85
+    }
+   ],
+   "linesAfterAudit": 4,
+   "diagnosis": "math-garbled lines labelled body",
+   "fix": null,
+   "status": "open"
+  },
+  {
+   "rank": 43,
+   "corpus": "roundtrip",
+   "labelToPred": "h1->body",
+   "matcher": "matched",
+   "docType": "roundtrip/long(>=25p)",
+   "pattern": "running-text",
+   "lines": 49,
+   "docs": 3,
+   "topDocShare": 0.878,
+   "examples": [
+    {
+     "doc": "roundtrip/zenodo-17694843-producto-integrador-construcci-n-de-una-fu",
+     "page": 25,
+     "text": "Ruiz González, J. L. (2025). Perfil de resistencia antibiótica de las ",
+     "p": 0.8
+    },
+    {
+     "doc": "roundtrip/zenodo-17694843-producto-integrador-construcci-n-de-una-fu",
+     "page": 18,
+     "text": "hospitalaria en los pacientes pediátricos previos sanos que ingresan a",
+     "p": 0.85
+    },
+    {
+     "doc": "roundtrip/zenodo-17694843-producto-integrador-construcci-n-de-una-fu",
+     "page": 24,
+     "text": "diagnóstico de Esclerodermia Localizada y Esclerosis Sistémica Juvenil",
+     "p": 0.8
+    }
+   ],
+   "linesAfterAudit": 18,
+   "diagnosis": "round-trip h1 vs body (title page of Spanish thesis)",
+   "fix": null,
+   "status": "open"
+  },
+  {
+   "rank": 44,
+   "corpus": "roundtrip",
+   "labelToPred": "list_item->body",
+   "matcher": "matched",
+   "docType": "roundtrip/long(>=25p)",
+   "pattern": "running-text",
+   "lines": 49,
+   "docs": 5,
+   "topDocShare": 0.571,
+   "examples": [
+    {
+     "doc": "roundtrip/zenodo-17694843-producto-integrador-construcci-n-de-una-fu",
+     "page": 34,
+     "text": "tomografía axial computada en un hospital de tercer nivel.",
+     "p": 0.9
+    },
+    {
+     "doc": "roundtrip/zenodo-14900592-implementation-of-e-procurement-on-organiz",
+     "page": 14,
+     "text": "research can offer practical insights for businesses and policy maker’",
+     "p": 0.94
+    },
+    {
+     "doc": "roundtrip/zenodo-14900592-implementation-of-e-procurement-on-organiz",
+     "page": 14,
+     "text": "development and fostering a more efficient and transparent business en",
+     "p": 0.91
+    }
+   ],
+   "linesAfterAudit": 32,
+   "diagnosis": "round-trip list_item vs body (bibliography)",
+   "fix": null,
+   "status": "open"
+  },
+  {
+   "rank": 45,
+   "corpus": "latex",
+   "labelToPred": "caption->body",
+   "matcher": "matched",
+   "docType": "long-paper(25-79p)",
+   "pattern": "running-text",
+   "lines": 49,
+   "docs": 8,
+   "topDocShare": 0.265,
+   "examples": [
+    {
+     "doc": "latex/2612.27078",
+     "page": 7,
+     "text": "two endings, and, in between, a compatible finite segment of the repea",
+     "p": 0.81
+    },
+    {
+     "doc": "latex/2612.26736",
+     "page": 8,
+     "text": "across lobe switches which remain bounded after one time unit against ",
+     "p": 0.81
+    },
+    {
+     "doc": "latex/2612.27078",
+     "page": 26,
+     "text": "its memory. Therefore, at each step, the current tokens are appended t",
+     "p": 0.82
+    }
+   ],
+   "linesAfterAudit": 179,
+   "diagnosis": "caption vs body (see 12)",
+   "fix": null,
+   "status": "label-correct (model error)"
+  },
+  {
+   "rank": 46,
+   "corpus": "latex",
+   "labelToPred": "other->list_item",
+   "matcher": "unmatched",
+   "docType": "long-paper(25-79p)",
+   "pattern": "short-text",
+   "lines": 47,
+   "docs": 27,
+   "topDocShare": 0.149,
+   "examples": [
+    {
+     "doc": "latex/2612.28108",
+     "page": 13,
+     "text": "elemLock(e2,IX), and featLock(e1,r,X).",
+     "p": 0.85
+    },
+    {
+     "doc": "latex/2612.15163",
+     "page": 21,
+     "text": "Explanation: see Claim C.3.",
+     "p": 0.81
+    },
+    {
+     "doc": "latex/2612.08646",
+     "page": 38,
+     "text": "the corrupted observationo˜t.",
+     "p": 0.88
+    }
+   ],
+   "linesAfterAudit": 22,
+   "diagnosis": "short unmatched code-like lines",
+   "fix": null,
+   "status": "ambiguous"
+  },
+  {
+   "rank": 47,
+   "corpus": "latex",
+   "labelToPred": "other->list_item",
+   "matcher": "unmatched",
+   "docType": "thesis/book",
+   "pattern": "running-text",
+   "lines": 47,
+   "docs": 4,
+   "topDocShare": 0.66,
+   "examples": [
+    {
+     "doc": "latex/2612.04696",
+     "page": 8,
+     "text": "also the case of the GL(1|1) Wess-Zumino-Witten model [5], which is co",
+     "p": 0.88
+    },
+    {
+     "doc": "latex/2612.04696",
+     "page": 10,
+     "text": "• Modules of the Virasoro algebra Vir are denoted with the letter V",
+     "p": 0.83
+    },
+    {
+     "doc": "latex/2612.01519",
+     "page": 102,
+     "text": "combined. As in ee → ππ(γ), the NLO mixed corrections (the so-called t",
+     "p": 0.8
+    }
+   ],
+   "linesAfterAudit": 19,
+   "diagnosis": "unmatched thesis text",
+   "fix": "F1 fuzzy shingle match (citations / inline math / hyphenation dropped from the TeX text)",
+   "status": "partially-fixed"
+  },
+  {
+   "rank": 48,
+   "corpus": "latex",
+   "labelToPred": "other->footnote",
+   "matcher": "unmatched",
+   "docType": "thesis/book+fallback-title",
+   "pattern": "running-text",
+   "lines": 46,
+   "docs": 4,
+   "topDocShare": 0.543,
+   "examples": [
+    {
+     "doc": "latex/2611.40872",
+     "page": 79,
+     "text": "24Here, GL(N,C) ={M∈CN×N|detM̸= 0}is the general linear group.",
+     "p": 0.92
+    },
+    {
+     "doc": "latex/2611.39283",
+     "page": 42,
+     "text": "9Explicitly,O(z)|Ω⟩= eiP·zO(0)|Ω⟩with|eiP·z|= e−P·Imz, and Imz = sinθx",
+     "p": 0.95
+    },
+    {
+     "doc": "latex/2611.40872",
+     "page": 201,
+     "text": "definition of distributionχe kused there into account.",
+     "p": 0.96
+    }
+   ],
+   "linesAfterAudit": 45,
+   "diagnosis": "footnote text in math-heavy thesis",
+   "fix": "F1 fuzzy shingle match (citations / inline math / hyphenation dropped from the TeX text)",
+   "status": "partially-fixed"
+  },
+  {
+   "rank": 49,
+   "corpus": "latex",
+   "labelToPred": "other->body",
+   "matcher": "unmatched",
+   "docType": "paper(<25p)",
+   "pattern": "numbered-heading-like",
+   "lines": 45,
+   "docs": 36,
+   "topDocShare": 0.067,
+   "examples": [
+    {
+     "doc": "latex/2612.27199",
+     "page": 1,
+     "text": "4 with pairwise distinct terms then |A| ≤ 3e−n/2004n, overcoming the e",
+     "p": 0.85
+    },
+    {
+     "doc": "latex/2612.26853",
+     "page": 4,
+     "text": "L m(d) is the directional power difference in decibels relative",
+     "p": 0.84
+    },
+    {
+     "doc": "latex/2612.28605",
+     "page": 11,
+     "text": "6 stations in the morning, all 9 at midday, and 13 of 14 in",
+     "p": 0.86
+    }
+   ],
+   "linesAfterAudit": 30,
+   "diagnosis": "numbered-looking math lines ('4 with pairwise ...')",
+   "fix": null,
+   "status": "open"
+  },
+  {
+   "rank": 50,
+   "corpus": "latex",
+   "labelToPred": "body->h2",
+   "matcher": "matched",
+   "docType": "paper(<25p)",
+   "pattern": "numbered-heading-like",
+   "lines": 44,
+   "docs": 13,
+   "topDocShare": 0.205,
+   "examples": [
+    {
+     "doc": "latex/2612.19731",
+     "page": 7,
+     "text": "A Checkpoints",
+     "p": 0.81
+    },
+    {
+     "doc": "latex/2612.24412",
+     "page": 5,
+     "text": "5 Reflective Architecture",
+     "p": 0.82
+    },
+    {
+     "doc": "latex/2612.12932",
+     "page": 1,
+     "text": "1 Introduction",
+     "p": 0.96
+    }
+   ],
+   "linesAfterAudit": 53,
+   "diagnosis": "appendix headings 'A Checkpoints' / 'C Proof of Lemma 2' matched to body",
+   "fix": "F4 chapter/part level nesting + heading-number prefixes (PART 1, B.5, Appendix C.)",
+   "status": "fix applied, cluster persists (remaining lines mostly plausible / ambiguous labels)"
+  }
+ ]
+}

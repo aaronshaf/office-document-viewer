@@ -65,3 +65,93 @@ describe('externalGtCorpus', () => {
     expect(labeler.label('def fit(x, y)').label).toBe('code');
   });
 });
+
+describe('externalGtCorpus label audit fixes (ML-N)', () => {
+  const para = 'we study how the proposed estimator behaves when the demand distribution is heavy tailed and noisy';
+  const raw: ExternalGtJson = {
+    bodyBlocks: [{ kind: 'paragraph', text: para }],
+    headings: [],
+    blocks: [
+      { role: 'h1', text: 'A Title', page: 1, source: 'title' },
+      { role: 'h3', text: 'Newsvendor Demand Models', page: 1, source: 'section' },
+      { role: 'h2', text: 'Setup', page: 1, source: 'chapter' },
+      { role: 'body', text: para, page: 1, source: 'paragraph' },
+      { role: 'table_cell', text: '2', page: 3 },
+      { role: 'table_cell', text: 'n', page: undefined },
+      { role: 'formula', text: 'm', page: 1 },
+      { role: 'list_item', text: 'Doe, J. A reference entry that is long enough to match', page: 5 },
+    ],
+  };
+  const labeler = (): ReturnType<typeof createExternalLineLabeler> =>
+    createExternalLineLabeler(raw, a11yGroundTruthFromExternalJson(raw));
+
+  it('trusts a one-character exact hit on a table cell only on the cell\'s page', () => {
+    expect(labeler().label('2', { pageIndex: 2 }).label).toBe('table_cell');
+    // axis tick '2' on page 7: not the table's page -> page furniture (bare number), never a table cell
+    expect(labeler().label('2', { pageIndex: 6 }).label).toBe('artifact');
+    // block never aligned to a page / formula block on another page
+    expect(labeler().label('n', { pageIndex: 0 }).label).not.toBe('table_cell');
+    expect(labeler().label('M', { pageIndex: 4 }).label).not.toBe('formula');
+  });
+
+  it('matches headings through chapter / part / appendix numbering the source does not carry', () => {
+    const l = labeler();
+    expect(l.label('B.5 Newsvendor Demand Models').label).toBe('h3');
+    expect(l.label('Appendix C. Newsvendor Demand Models').label).toBe('h3');
+    expect(l.label('PART 1 - Setup').label).toBe('h2');
+  });
+
+  it('labels class-generated headings at the top sectioning level and reference entries as list items', () => {
+    const l = labeler();
+    expect(l.label('References')).toMatchObject({ label: 'h2', reason: 'generated-heading' });
+    expect(l.label('[13] Luca de Alfaro and Rupak Majumdar. 2001. Quantitative solution of omega-regular games')).toMatchObject({
+      label: 'list_item',
+      reason: 'bibliography',
+    });
+    // the next real heading ends the bibliography
+    expect(l.label('B.5 Newsvendor Demand Models').label).toBe('h3');
+    expect(l.label('Nothing in the ground truth contains this text at all, honest').label).toBe('other');
+  });
+
+  it('matches body lines whose citations / inline math the TeX text dropped', () => {
+    const l = labeler();
+    const r = l.label('we study how the proposed estimator (Lau and Lau, 1996) behaves when the demand distribution is heavy tailed');
+    expect(r.label).toBe('body');
+    expect(r.matched).toBe(true);
+    // pure math gibberish is left alone
+    expect(l.label('∂πi(x∗i)/∂xi −ν = 0 = ∂πi(xUi)/∂xi').matched).toBe(false);
+  });
+
+  it('marks the arXiv margin stamp as artifact and bullet glyph lines as list items', () => {
+    const l = labeler();
+    expect(l.label('arXiv:2612.28446v1 [math.OC] 17 Dec 2026').label).toBe('artifact');
+    expect(l.label('\u2022 Theorem 2 and Corollaries 3\u20134 are proved in the appendix of this note').label).toBe('list_item');
+  });
+
+  it('keeps TOC entries body, page furniture inside the reference list artifact, and prefers list items for [n] entries', () => {
+    const l = labeler();
+    expect(l.label('4.8 Newsvendor Demand Models................ 20').label).toBe('body');
+    l.label('References');
+    expect(l.label('37', { pageIndex: 8 }).label).toBe('artifact');
+    const raw2: ExternalGtJson = {
+      bodyBlocks: [{ kind: 'paragraph', text: 'x' }],
+      headings: [],
+      blocks: [
+        { role: 'body', text: 'a stump and j r green position-space sampling for local multiquark operators in lattice qcd', page: 1 },
+        { role: 'list_item', text: 'a stump and j r green position-space sampling for local multiquark operators in lattice qcd', page: 9 },
+      ],
+    };
+    const l2 = createExternalLineLabeler(raw2, a11yGroundTruthFromExternalJson(raw2));
+    expect(l2.label('[47] A. Stump and J.R. Green, Position-space sampling for local multiquark operators, in lattice qcd 2024').label).toBe(
+      'list_item',
+    );
+  });
+
+  it('ends the reference list when running text resumes (appendix after the bibliography)', () => {
+    const l = labeler();
+    l.label('References');
+    expect(l.label('[1] Doe, J. 2020. Something else entirely, Journal of Things 3(2)').label).toBe('list_item');
+    expect(l.label('we study how the proposed estimator behaves when the demand distribution is heavy tailed and noisy').label).toBe('body');
+    expect(l.label('Lemma 3 follows from an argument that none of the blocks contain verbatim, so it stays unexplained').label).toBe('other');
+  });
+});

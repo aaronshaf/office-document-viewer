@@ -29,6 +29,10 @@ export type LineMatchReason =
   | 'exact'
   | 'contained'
   | 'tokens'
+  /** ML-N audit inferences (external arXiv labeler only): class-generated heading, reference-list entry, bullet glyph. */
+  | 'generated-heading'
+  | 'bibliography'
+  | 'bullet'
   | 'unmatched';
 
 export interface LineLabelResult {
@@ -50,7 +54,7 @@ export interface LineLabelContext {
 }
 
 /** Dot-leader / ellipsis runs that end a TOC entry (optionally followed by a page number). */
-const TOC_LEADER_RE = /(?:\.\s*){4,}\s*[\divxlcdm]*\s*$|[\u2026\u22EF\u00B7]{3,}\s*[\divxlcdm]*\s*$/i;
+export const TOC_LEADER_RE = /(?:\.\s*){4,}\s*[\divxlcdm]*\s*$|[\u2026\u22EF\u00B7]{3,}\s*[\divxlcdm]*\s*$/i;
 const CAPTION_RE = /^(?:figure|fig\.?|table|chart|diagram|scheme|plate|listing|図|表|圖)\s*[\dIVXivx]+/i;
 const CAPTION_MAX_COMPACT = 160;
 /** Lines whose compact text is at least this long are matched by plain containment anywhere. */

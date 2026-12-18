@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import Any
 
 HEADING_COMMANDS = {
+    "part": 1,
     "chapter": 1,
     "section": 1,
     "subsection": 2,
@@ -194,6 +195,9 @@ DROP_ONE_RE = re.compile(
 )
 DROP_TWO = {"setlength", "addtolength", "setcounter", "addtocounter"}
 SKIP_FIRST = {"textcolor", "href", "colorbox"}
+# Colour switches print nothing, but the generic "unknown command: keep its braces" rule used to leak the colour
+# name into the text (`{\\color{black} Demand}` -> `blackDemand`): the audit found colour-name leaks in the GT text of 195 of 551 batch-1/2 papers.
+DROP_COLOR_ARGS = {"color": 1, "pagecolor": 1, "definecolor": 3, "colorlet": 2}
 
 
 def latex_to_text(s: str, skip_math: bool = True) -> str:
@@ -258,6 +262,15 @@ def latex_to_text(s: str, skip_math: bool = True) -> str:
                 if a1:
                     i = a1[1]
                     continue
+            if name in DROP_COLOR_ARGS:
+                k = _skip_optional(s, j)
+                for _ in range(DROP_COLOR_ARGS[name]):
+                    a = _read_cmd_arg(s, k)
+                    if not a:
+                        break
+                    k = a[1]
+                i = k
+                continue
             if name in {"texorpdfstring"}:
                 a = _read_cmd_arg(s, j)
                 if a:
@@ -505,6 +518,27 @@ def _parse_tabular(body: str) -> list[dict[str, Any]]:
             cells.append({"row": r, "col": c, "text": normalize_a11y_text(text), "isHeader": r == 0})
         r += 1
     return cells
+
+
+def normalize_heading_levels(blocks: list["SourceBlock"]) -> None:
+    """Sectioning commands nest: `\\part` > `\\chapter` > `\\section` > ... A document that uses `\\chapter` (or
+    `\\part`) must not put its sections on the chapters' level (audit: 21 of 372 batch-2 papers, 9 of the 12 theses
+    with a fallback title had chapter == section == Heading 1). Levels are shifted by the number of *higher*
+    command families present (parts, chapters); documents without them are untouched."""
+    cmds = {b.source_cmd for b in blocks if b.kind == "heading"}
+    has_part = "part" in cmds
+    has_chapter = "chapter" in cmds
+    for b in blocks:
+        if b.kind != "heading" or b.source_cmd not in HEADING_COMMANDS:
+            continue
+        if b.source_cmd == "part":
+            level = 1
+        elif b.source_cmd == "chapter":
+            level = 1 + (1 if has_part else 0)
+        else:
+            level = HEADING_COMMANDS[b.source_cmd] + (1 if has_part else 0) + (1 if has_chapter else 0)
+        b.heading_level = min(6, level)
+        b.role = f"h{min(6, b.heading_level + 1)}"  # a Title is assumed; the no-title branch resets this
 
 
 def apply_fallback_title(parsed: "ParsedPaper", title: str) -> bool:
@@ -926,6 +960,8 @@ def parse_tex_source(unpacked_dir: Path) -> ParsedPaper:
                         )
                     )
                 pos = k + (nxt.start() if nxt else len(chunk))
+
+    normalize_heading_levels(blocks)
 
     if title_text:
         title_norm = normalize_a11y_text(title_text)

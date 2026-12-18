@@ -67,19 +67,20 @@ def main() -> None:
         out = []
         for cm in cm_list:
             s = cm.sum(0) if idx is None else cm[idx].sum(0)
-            out.append(np.concatenate([[macro_f1(s), head_f1(s)], class_f1(s)]))
+            cf = class_f1(s)
+            out.append(np.concatenate([[macro_f1(s), head_f1(s), np.nanmean(cf[1:4])], cf]))
         return np.array(out)  # runs x (2 + classes)
 
     point = {k: metrics(v, None) for k, v in sides.items()}
     boots = {k: np.array([metrics(v, idx).mean(0) for idx in draws]) for k, v in sides.items()}
-    names = ["macro-F1", "heading F1 (any level)"] + CLASSES
+    names = ["macro-F1", "heading F1 (any level)", "heading-level F1 (mean h1-h3)"] + CLASSES
     print(f"TEST docs={len(docs)} lines={len(rows)} bootstrap={a.boot}; before={len(a.before)} run(s), after={len(a.after)} run(s)")
     print("| metric | n | heuristic | before (mean ± sd over seeds) | after (mean ± sd over seeds) | Δ after-before [95% CI] |")
     print("|---|---|---|---|---|---|")
     for j, name in enumerate(names):
-        if j >= 2 and sup[j - 2] == 0:
+        if j >= 3 and sup[j - 3] == 0:
             continue
-        n = "" if j < 2 else int(sup[j - 2])
+        n = "" if j < 3 else int(sup[j - 3])
         d = boots["after"][:, j] - boots["before"][:, j]
         lo, hi = np.nanpercentile(d, [2.5, 97.5])
         sig = "**sig**" if lo > 0 or hi < 0 else "ns"
