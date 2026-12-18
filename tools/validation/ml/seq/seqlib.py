@@ -41,9 +41,10 @@ class Data:
     teacher: torch.Tensor | None = None  # [N, K] LightGBM probabilities (OOF on train) for distillation
 
 
-def load_data(path: Path, stack: Path | None = None, page_flag: bool = True, as_input: bool = True, teacher: bool = False) -> Data:
+def load_data(path: Path, stack: Path | None = None, page_flag: bool = True, as_input: bool = True, teacher: bool = False, y_key: str = "y", doctype: bool = False) -> Data:
     d = np.load(path)
     x = d["x"].astype(np.float64)
+    pc_raw = x[:, [str(n) for n in d["names"]].index("doc_pageCount")].copy()
     split, doc, page = d["split"], d["doc"], d["page"]
     # documents must be contiguous
     chg = np.flatnonzero(np.diff(doc) != 0) + 1
@@ -69,6 +70,8 @@ def load_data(path: Path, stack: Path | None = None, page_flag: bool = True, as_
         nextnew = np.r_[newpage[1:], 1].astype(np.float32)
         parts.append(np.stack([newpage, nextnew], 1))
     tproba = np.load(stack)["proba"].astype(np.float32) if (stack is not None and teacher) else None
+    if doctype:  # document-type flags from the page count: paper (<25 pages) / report (25-100) / thesis-book (>100)
+        parts.append(np.stack([pc_raw < 25, (pc_raw >= 25) & (pc_raw <= 100), pc_raw > 100], 1).astype(np.float32))
     if stack is not None and as_input:
         p = np.load(stack)["proba"].astype(np.float32)
         parts.append(np.log(np.clip(p, 1e-4, 1)) / 4 + 1)  # ~[-1, 1]
@@ -86,11 +89,11 @@ def load_data(path: Path, stack: Path | None = None, page_flag: bool = True, as_
     dstart = np.repeat(starts, ends - starts)
     dend = np.repeat(ends, ends - starts)
     out = Data(
-        x=torch.from_numpy(xf).to(DEV), txt=torch.from_numpy(txt).to(DEV), y=torch.from_numpy(d["y"].astype(np.int64)).to(DEV),
+        x=torch.from_numpy(xf).to(DEV), txt=torch.from_numpy(txt).to(DEV), y=torch.from_numpy(d[y_key].astype(np.int64)).to(DEV),
         split=split, doc=doc, dstart=torch.from_numpy(dstart).to(DEV), dend=torch.from_numpy(dend).to(DEV),
         n_feat=xf.shape[1], vocab=len(top) + 2,
-        norm={"logCols": np.flatnonzero(logc).tolist(), "mean": mu.tolist(), "std": sd.tolist(), "missCols": miss_cols.tolist(),
-              "chars": top.tolist(), "pageFlag": bool(page_flag), "stack": bool(stack is not None and as_input)},
+        norm={"featureNames": [str(n) for n in d["names"]], "logCols": np.flatnonzero(logc).tolist(), "mean": mu.tolist(), "std": sd.tolist(), "missCols": miss_cols.tolist(),
+              "chars": top.tolist(), "pageFlag": bool(page_flag), "doctype": bool(doctype), "stack": bool(stack is not None and as_input)},
     )
     if tproba is not None:
         out.teacher = torch.from_numpy(tproba).to(DEV)
@@ -118,6 +121,7 @@ class Cfg:
     wpow: float = 0.5
     seed: int = 1
     stack: bool = False
+    sched: str = "onecycle"  # onecycle | plateau (halve lr when VAL stalls; trains until VAL plateaus)
     distill: float = 0.0     # weight of the soft-target term (LightGBM OOF probabilities as teacher)
 
 
@@ -251,7 +255,10 @@ def train_one(D: Data, c: Cfg, log=print, max_minutes: float = 30.0):
     L = c.window
     n_win = len(make_windows(D, tr_rows, L, rng)[0])
     total = c.epochs * math.ceil(n_win / c.bs)
-    sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=c.lr, total_steps=total + 10, pct_start=0.1)
+    if c.sched == "plateau":
+        sched = torch.optim.lr_scheduler.ReduceLROnPlateau(opt, mode="max", factor=0.5, patience=4, min_lr=1e-5)
+    else:
+        sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=c.lr, total_steps=total + 10, pct_start=0.1)
     best, best_state, bad, t0 = -1.0, None, 0, time.time()
     val_rows = np.flatnonzero(D.split == 1)
     yv = D.y[torch.from_numpy(val_rows).to(DEV)].cpu().numpy()
@@ -277,12 +284,14 @@ def train_one(D: Data, c: Cfg, log=print, max_minutes: float = 30.0):
             loss.backward()
             nn.utils.clip_grad_norm_(net.parameters(), 1.0)
             opt.step()
-            if sched.last_epoch < total + 9:
+            if c.sched != "plateau" and sched.last_epoch < total + 9:
                 sched.step()
             tl += float(loss.detach())
         _, lp = predict_logits(net, D, 1, L)
         f = macro_f1(yv, lp.argmax(1))
         hist.append((ep, tl, f))
+        if c.sched == "plateau":
+            sched.step(f)
         if f > best:
             best, bad = f, 0
             best_state = {k: v.detach().clone() for k, v in net.state_dict().items()}

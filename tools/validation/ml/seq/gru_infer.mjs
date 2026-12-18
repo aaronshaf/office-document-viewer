@@ -18,12 +18,28 @@ const erf = (x) => { // Abramowitz-Stegun 7.1.26, |err| < 1.5e-7
 };
 const sigmoid = (x) => 1 / (1 + Math.exp(-x));
 
+// Tensor dtypes in manifest.tensors[k].dtype: 'f16' (default, also when absent), 'f32', 'i8' (int8 rows + fp16 per-row
+// scale at scaleOffset; w = q * scale[row]). Weights are decoded to Float32Array once at load time.
 export function loadWeights(manifest, bin) {
   const dv = new DataView(bin.buffer, bin.byteOffset, bin.byteLength);
   const w = {};
   for (const [k, v] of Object.entries(manifest.tensors)) {
-    const n = v.bytes / 2, a = new Float32Array(n);
-    for (let i = 0; i < n; i++) a[i] = f16(dv.getUint16(v.offset + 2 * i, true));
+    const dt = v.dtype || 'f16';
+    let a;
+    if (dt === 'f32') {
+      a = new Float32Array(v.bytes / 4);
+      for (let i = 0; i < a.length; i++) a[i] = dv.getFloat32(v.offset + 4 * i, true);
+    } else if (dt === 'i8') {
+      a = new Float32Array(v.bytes);
+      const rows = v.shape[0], per = v.bytes / rows;
+      for (let r = 0; r < rows; r++) {
+        const sc = f16(dv.getUint16(v.scaleOffset + 2 * r, true)) || 1;
+        for (let i = 0; i < per; i++) a[r * per + i] = dv.getInt8(v.offset + r * per + i) * sc;
+      }
+    } else {
+      a = new Float32Array(v.bytes / 2);
+      for (let i = 0; i < a.length; i++) a[i] = f16(dv.getUint16(v.offset + 2 * i, true));
+    }
     w[k] = { a, shape: v.shape };
   }
   return w;
@@ -42,23 +58,45 @@ const layerNorm = (x, w, b) => {
   return o;
 };
 
-function charCnn(w, ids) { // ids [C] -> Float32Array(2*filters)
-  const E = w['chars.emb.weight'], D = E.shape[1], C = ids.length, out = [];
-  const any = ids.some((v) => v !== 0);
+// Embedding followed by a conv is a function of discrete ids only, so tab[nm][tap][id*F + f] = sum_d E[id,d] * W[f,d,tap]
+// is precomputed once per model (vocab * F * (3+5) floats = ~100 KB): the per-line char-CNN then costs lookups + adds
+// (~18k) instead of ~440k multiply-adds, with identical results up to float rounding.
+const tabCache = new WeakMap();
+function charTables(w) {
+  let t = tabCache.get(w);
+  if (t) return t;
+  const E = w['chars.emb.weight'], V = E.shape[0], D = E.shape[1];
+  t = {};
   for (const [nm, k] of [['c3', 3], ['c5', 5]]) {
-    const W = w[`chars.${nm}.weight`].a, B = w[`chars.${nm}.bias`].a, F = w[`chars.${nm}.weight`].shape[0], pad = k >> 1;
-    const best = new Float32Array(F).fill(-1e4);
+    const W = w[`chars.${nm}.weight`].a, F = w[`chars.${nm}.weight`].shape[0];
+    t[nm] = { k, F, taps: Array.from({ length: k }, (_, i) => {
+      const tab = new Float32Array(V * F);
+      for (let id = 0; id < V; id++) for (let f = 0; f < F; f++) {
+        let s = 0; for (let d = 0; d < D; d++) s += W[(f * D + d) * k + i] * E.a[id * D + d];
+        tab[id * F + f] = s;
+      }
+      return tab;
+    }) };
+  }
+  tabCache.set(w, t);
+  return t;
+}
+
+function charCnn(w, ids) { // ids [C] -> Float32Array(2*filters)
+  const tabs = charTables(w), C = ids.length, out = [];
+  const any = ids.some((v) => v !== 0);
+  for (const nm of ['c3', 'c5']) {
+    const { k, F, taps } = tabs[nm], B = w[`chars.${nm}.bias`].a, pad = k >> 1;
+    const best = new Float32Array(F).fill(-1e4), acc = new Float32Array(F);
     for (let p = 0; p < C; p++) {
       if (ids[p] === 0) continue;
-      for (let f = 0; f < F; f++) {
-        let s = B[f];
-        for (let d = 0; d < D; d++) for (let i = 0; i < k; i++) {
-          const q = p + i - pad; if (q < 0 || q >= C) continue;
-          s += W[(f * D + d) * k + i] * E.a[ids[q] * D + d];
-        }
-        if (s < 0) s = 0;
-        if (s > best[f]) best[f] = s;
+      acc.set(B);
+      for (let i = 0; i < k; i++) {
+        const q = p + i - pad; if (q < 0 || q >= C) continue;
+        const tab = taps[i], o = ids[q] * F;
+        for (let f = 0; f < F; f++) acc[f] += tab[o + f];
       }
+      for (let f = 0; f < F; f++) { const v = acc[f] < 0 ? 0 : acc[f]; if (v > best[f]) best[f] = v; }
     }
     for (let f = 0; f < F; f++) out.push(any ? best[f] : 0);
   }
@@ -103,6 +141,17 @@ export function forward(w, cfg, xs, ts) { // xs [T][nFeat], ts [T][48] -> [T][15
     const mx = Math.max(...lg); let s = 0; for (const v of lg) s += Math.exp(v - mx);
     return Array.from(lg, (v) => v - mx - Math.log(s));
   });
+}
+
+if (process.argv[2] === '--check-window') { // node gru_infer.mjs --check-window <export dir> <window.json>  (quantised-torch parity)
+  const [dir, win] = [process.argv[3], process.argv[4]];
+  const man = JSON.parse(readFileSync(`${dir}/manifest.json`, 'utf8'));
+  const bin = readFileSync(`${dir}/weights.${man.format}.bin`);
+  const fx = JSON.parse(readFileSync(win, 'utf8'));
+  const got = forward(loadWeights(man, bin), man.cfg, fx.x, fx.t);
+  let mx = 0, agree = 0; got.forEach((r, i) => { r.forEach((v, j) => { mx = Math.max(mx, Math.abs(v - fx.expected[i][j])); }); if (r.indexOf(Math.max(...r)) === fx.expected[i].indexOf(Math.max(...fx.expected[i]))) agree++; });
+  console.log(`${man.format}: max |logp - quantised torch| = ${mx.toExponential(2)}, argmax agree ${agree}/${got.length}, weights ${bin.length} bytes`);
+  process.exit(mx < 5e-3 ? 0 : 1);
 }
 
 if (process.argv[2] === '--check') {

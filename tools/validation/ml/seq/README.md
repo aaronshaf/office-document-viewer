@@ -6,7 +6,7 @@ trees. Does a small model that reads the **whole document as a sequence of lines
 Answer (splitVersion 3, same TEST as recipe B): **yes, clearly, and mostly because of context + a char-CNN over the line
 text; the per-line numeric features alone with context are already significantly better than B.** A 0.3-0.5M parameter
 BiGRU (0.6-1.1 MB fp16) takes macro-F1 from 0.527 to 0.63 (169 docs) and level-agnostic heading F1 from 0.666 to 0.74.
-Not wired into the viewer; nothing is published.
+Not wired into the viewer; nothing is published. **Round 2 (plateau training, int8, lexical-GBDT comparison, `other`-free views, audited labels, input contract) is at the end of this file.**
 
 Everything here is outside the LightGBM pipeline: scripts only, data/weights live in `~/odv-ml-work/seq/` (never committed).
 
@@ -197,3 +197,182 @@ level-aware h1-h3 F1, with 0.3-1.1 MB of weights and a feasible hand-written JS 
 and add the page flag to `lineFeatures.ts`/inference, (c) re-check the label-noise/`other` mechanism above on a freshly
 labelled TEST, (d) pick between d=96 1-layer (0.3 MB) and d=128 2-layer (1.1 MB) with more seeds. Hybrid heuristic thresholds
 were not re-tuned for the sequence model.
+
+
+---
+
+# Round 2 (ML-O2): plateau training, int8, lexical GBDT, `other`-free views, audited labels, deployment spec
+
+All numbers: 5 seeds per sequence variant, TRAIN until VAL plateaus (`--sched plateau`: lr halves when VAL macro-F1 stalls for 4
+epochs, stop after 12 epochs without improvement, <= 150 epochs, <= 25 min; typical 30-50 epochs, none hit a cap), selection on
+VAL only, TEST scored once per variant, paired document bootstrap (1,000 resamples, same resample for every system, seed-mean
+per resample). Tables: `results/*.md`. Appended to `~/odv-ml-work/leaderboard.jsonl` (66 per-seed lines: datasets `corpus-v3`
+and `v4-audit-2026-12-18`).
+
+## 1. Plateau training, 5 seeds, size/quality trade-off (VAL picks)
+
+| variant | params | VAL macro (5 seeds) | TEST-169 macro / heading / h1-h3 | TEST-91 macro / heading | v4-audit VAL |
+|---|---|---|---|---|---|
+| features-only GRU d=96 | 291k | 0.564 +- 0.007 | 0.596 / 0.724 / 0.693 | 0.620 / 0.674 | 0.547 |
+| +text, 1 layer, d=96 | 148k | 0.617 +- 0.003 | 0.630 / 0.744 / 0.695 | 0.637 / 0.690 | 0.603 |
+| +text, 2 layers, d=96 | 315k | 0.627 +- 0.003 | 0.636 / 0.752 / 0.700 | 0.645 / 0.701 | 0.604 |
+| **+text, 2 layers, d=128 (VAL pick)** | 538k | **0.633 +- 0.004** | **0.638 / 0.762 / 0.715** | **0.649 / 0.708** | **0.606** |
+| LightGBM B (3 seeds) | 0.48 MB | 0.496 | 0.527 / 0.666 / 0.622 | 0.537 / 0.627 | - |
+
+Vs the old 40-epoch cap (round 1): d=96 text 0.624 -> 0.636, d=128 0.633 -> 0.638 macro on 169 docs (the "pessimism" was
+about +0.005..0.012). VAL ranks d=128 > d=96 > 1-layer on the v3 labels (gaps 0.006 / 0.010 vs a seed sd of 0.003-0.004) and on the audited
+labels (0.606 / 0.604 / 0.603: indistinguishable). On TEST the audited-label gap d=128 vs 1-layer is +0.007 [-0.003, +0.013] ns
+(`results/v4_pairs.txt`); on v3 labels it is +0.008 macro and +0.018 heading. **Trade-off: take d=128 (int8 0.55 MB) because
+VAL says so and it meets the 0.6 MB budget; the 1-layer d=96 (int8 0.15 MB, 0.25 ms/line) is the "free" fallback losing
+~0.01 macro on v3 labels and ~0 on audited labels.**
+
+## 2. Quantisation (weight-only, TEST scored with the quantised weights)
+
+`quant.py` (int8: symmetric, per-output-row fp16 scale for every >= 2-D tensor, biases/LayerNorm fp16; fp16: all tensors),
+`run_quant.py` (scores the dequantised model with the same sliding-window inference). 5 seeds, mean:
+
+| variant | fp32 TEST macro | fp16 | int8 | file (fp16 / int8) | argmax agreement with fp32 (fp16 / int8) |
+|---|---|---|---|---|---|
+| +text d=128 2-layer | 0.6383 | 0.6382 | 0.6383 | 1.08 MB / **0.55 MB** | 99.99% / 99.71% |
+| +text d=96 2-layer | 0.6356 | 0.6356 | 0.6357 | 0.63 MB / 0.32 MB | 99.99% / 99.69% |
+| +text d=96 1-layer | 0.6296 | 0.6296 | 0.6296 | 0.30 MB / 0.15 MB | 99.99% / 99.66% |
+| features-only d=96 | 0.5961 | 0.5961 | 0.5960 | 0.58 MB / 0.30 MB | - |
+
+Degradation is |delta macro-F1| <= 0.0002, heading/h1-h3/per-class identical to 3 decimals in the paired tables
+(`seq_text_d128_int8` vs `_fp16` rows in `results/r2_tables.md`): target (<= 0.6 MB, <= 0.01 loss) met with room to spare; the
+0.3% of lines that flip are near-ties. `gru_infer.mjs` decodes `f16` / `f32` / `i8` tensors (`manifest.tensors[k].dtype`, scales
+at `scaleOffset`); parity vs the quantised torch model: **1.2e-5 max abs log-prob, 128/128 argmax on a real TEST window of the
+d=128 int8 model** (`window_parity.py` + `node gru_infer.mjs --check-window <dir> <window.json>`; the window file holds corpus
+text so it stays in `~/odv-ml-work/seq/`), and committed random-weight fixtures for both formats (`fixtures/seq-parity.json`,
+`seq-parity-int8.json`, 9e-7). The char-CNN is evaluated as a precomputed embedding x conv lookup table (exact), which cut
+the JS cost from 1.15 to 0.54 ms/line (d=128).
+
+## 3. The fair text comparison: lexical-feature LightGBM
+
+ML-Q's `ml/textfeat` runs were not finished when this was run (only the lex-free `base_s*` retrains exist), so I trained a
+**minimal lexical LightGBM myself**: recipe B (same params, class weights, early stop on VAL macro-F1) on the 68 B features +
+the 31 `lex_*` columns of ML-Q's `combined3-lex-v4.jsonl` (`lgb_lex.py`, seeds 42/1/2, best iteration 68-72; VAL 0.55, TEST
+0.585-0.592). Rows/splits are identical (`y`, `doc`, `split` arrays equal to `data.npz`). Paired vs this lexical GBDT
+(`results/lexref_tables.md`; * = 95% interval excludes 0):
+
+| TEST | system | macro-F1 | heading F1 | h1-h3 | list_item | caption | footnote |
+|---|---|---|---|---|---|---|---|
+| 169 docs | lexical LightGBM | 0.587 | 0.683 | 0.671 | 0.623 | 0.393 | 0.661 |
+| 169 docs | **features-only GRU (d=96)** | 0.596 (+0.009) | 0.724 (+0.041) | 0.693 (+0.022) | 0.628 (+0.005) | 0.527 (+0.134*) | 0.684 (+0.024) |
+| 169 docs | +text GRU d=128 | 0.638 (+0.051*) | 0.762 (+0.078*) | 0.715 (+0.044*) | 0.650 (+0.027) | 0.613 (+0.220*) | 0.678 (+0.017) |
+| 91 orig | lexical LightGBM | 0.585 | 0.658 | 0.599 | 0.782 | 0.387 | 0.815 |
+| 91 orig | features-only GRU | 0.620 (+0.036*) | 0.674 (+0.017) | 0.616 (+0.016) | 0.767 (-0.015) | 0.583 (+0.196*) | 0.858 (+0.043) |
+| 91 orig | +text GRU d=128 | 0.649 (+0.064*) | 0.708 (+0.051*) | 0.633 (+0.033) | 0.766 (-0.016) | 0.654 (+0.267*) | 0.764 (-0.051) |
+
+Reading: **lexical text features explain about half of the round-1 gain** (B 0.527 -> lexical GBDT 0.587 macro, +0.060 sig;
+heading +0.017 ns; h1-h3 +0.049 sig; list_item +0.039 sig). With the same *non-text* features the sequence context then adds
+only +0.009 macro on the 169-doc TEST (ns) / +0.036 (sig) on the 91 originals, +0.041 heading (ns); in the `clean`/`core` views (section 4)
++0.022 / +0.015 macro, both sig. So **context alone, beyond a lexical GBDT, is a modest/borderline effect on macro-F1 and heading F1
+(the point estimates are positive everywhere but mostly inside the interval), but a large, significant one on `caption`
+(+0.13..+0.20)**. The full model (context + char-CNN text) is significantly better than the lexical GBDT: +0.05 macro, +0.078
+heading F1 (169 docs; +0.064 / +0.051 on the 91, all sig). The char-CNN sees much more of the line (first 48 chars) than 31 hand
+features, and the GRU lets neighbouring lines vote on it; those two cannot be separated with the data here (no lexical-GBDT +
+neighbour-lexical features run). A neighbour-feature + lexical GBDT would be the logical last row.
+
+## 4. Results without `other` / unmatched lines (`--view clean`, `--view core`)
+
+`clean` drops lines whose ground-truth label is `other` and lines the dump labeler could not match (matched = 0); `core`
+additionally drops true `table_cell` and `formula` lines (the macro-F1 is then over body, h1-h6, list_item, caption, footnote,
+artifact, code only). Predictions of `other`/`table_cell`/`formula` on kept lines still count as errors.
+TEST-169 (full tables in `results/r2_tables.md`, also 91 docs):
+
+| view (lines) | system | macro-F1 | heading F1 | h1-h3 | list_item | caption | footnote |
+|---|---|---|---|---|---|---|---|
+| all (226,511) | LightGBM B | 0.527 | 0.666 | 0.622 | 0.584 | 0.385 | 0.637 |
+| all | lexical LightGBM | 0.587 (+0.060*) | 0.683 (+0.017) | 0.671 (+0.049*) | 0.623 (+0.039*) | 0.393 (+0.008) | 0.661 (+0.023*) |
+| all | GRU+text d=128 | 0.638 (+0.111*) | 0.762 (+0.096*) | 0.715 (+0.092*) | 0.650 (+0.066*) | 0.613 (+0.229*) | 0.678 (+0.040*) |
+| clean (175,899) | LightGBM B | 0.587 | 0.716 | 0.661 | 0.670 | 0.429 | 0.747 |
+| clean | lexical LightGBM | 0.630 (+0.043) | 0.719 (+0.003) | 0.701 (+0.040*) | 0.715 (+0.045*) | 0.433 (+0.004) | 0.758 (+0.011) |
+| clean | GRU+text d=128 | 0.672 (+0.085*) | 0.782 (+0.066*) | 0.733 (+0.071*) | 0.729 (+0.059*) | 0.656 (+0.227*) | 0.753 (+0.006) |
+| core (161,568) | LightGBM B | 0.637 | 0.732 | 0.675 | 0.672 | 0.435 | 0.750 |
+| core | lexical LightGBM | 0.681 (+0.045) | 0.746 (+0.014) | 0.720 (+0.046*) | 0.717 (+0.045*) | 0.450 (+0.014) | 0.762 (+0.012) |
+| core | GRU+text d=128 | 0.705 (+0.069*) | 0.789 (+0.057*) | 0.744 (+0.069*) | 0.735 (+0.063*) | 0.670 (+0.234*) | 0.754 (+0.004) |
+
+Reading: removing the unmatched-`other` effect shrinks the macro gain vs B from +0.111 to +0.069 (core) but it stays significant,
+and the heading gain barely moves (+0.096 -> +0.057 level-agnostic, +0.092 -> +0.069 h1-h3, still sig): **the heading and
+list_item/caption improvements are not an `other`-run artefact**. `footnote` gains vanish in the clean views (0.006/0.004, ns);
+the all-view footnote gain was partly label structure. On the 91 originals the same picture (see `results/r2_tables.md`).
+
+## 5. Audited labels (v4-audit-2026-12-18) and a document-type variant
+
+`prep_v4.py` builds the npz from `lines.parquet` (identical rows/order/features/splits as `data.npz`: `y_v3 == y`, features equal
+to 4e-6); `y` = `label_audit`. Training and early stopping on audited labels (VAL), 5 seeds; TEST scored against audited and
+against **frozen v3** labels (lead with the frozen ones for fairness; ML-N: audited labels only differ on arXiv, 9.4% of lines).
+The LightGBM reference is recipe B retrained on the audited labels (`runs/v4_lgb_B`, 3 seeds; B3 v3-trained models are in the table
+for the frozen-label view). Paired vs `v4_lgb_B` (`results/v4_tables.md`):
+
+| TEST labels | system | macro-F1 | heading F1 | h1-h3 | list_item | caption | footnote |
+|---|---|---|---|---|---|---|---|
+| frozen v3 | B (trained on v3) | 0.526 | 0.666 | 0.622 | 0.584 | 0.385 | 0.637 |
+| frozen v3 | B (trained on audit) | 0.521 | 0.684 | 0.616 | 0.611 | 0.320 | 0.643 |
+| frozen v3 | GRU features-only d=96 | 0.572 (+0.051*) | 0.706 (+0.022*) | 0.645 (+0.029*) | 0.684 (+0.073*) | 0.477 (+0.158*) | 0.690 (+0.047*) |
+| frozen v3 | GRU+text d=128 (VAL pick) | 0.608 (+0.087*) | 0.722 (+0.038*) | 0.657 (+0.041*) | 0.677 (+0.066) | 0.500 (+0.181*) | 0.678 (+0.035*) |
+| frozen v3, clean view | B (audit) | 0.585 | 0.732 | 0.655 | 0.744 | 0.375 | 0.747 |
+| frozen v3, clean view | GRU+text d=128 | 0.663 (+0.079*) | 0.768 (+0.035*) | 0.692 (+0.037) | 0.813 (+0.069) | 0.570 (+0.195*) | 0.762 (+0.015) |
+| audited | B (trained on audit) | 0.512 | 0.750 | 0.645 | 0.683 | 0.497 | 0.634 |
+| audited | GRU features-only d=96 | 0.560 (+0.048*) | 0.775 (+0.025*) | 0.676 (+0.031*) | 0.767 (+0.084*) | 0.716 (+0.219*) | 0.681 (+0.046*) |
+| audited | GRU+text d=128 (VAL pick) | 0.600 (+0.088*) | 0.798 (+0.048*) | 0.705 (+0.061*) | 0.765 (+0.082*) | 0.747 (+0.250*) | 0.669 (+0.034*) |
+
+* The sequence advantage over LightGBM **replicates on audited training labels** (macro +0.087 on frozen v3, +0.088 on audited; heading
+  +0.038 / +0.048, all sig). It is a bit smaller on headings than with v3 training (+0.096) because the audited model is trained
+  for another label convention.
+* Training on audited labels does **not** improve the frozen-v3 score of the sequence model: d=128 gets 0.608 macro / 0.722 heading
+  on frozen labels vs 0.638 / 0.762 when trained on v3 labels (the change is the label convention in arXiv headings; the audited TEST
+  numbers are not comparable to the v3 ones, partly circular as ML-N warned).
+* **Document-type variant** (`--doctype`: paper < 25 pages / report 25-100 / thesis-book > 100 flags from `doc_pageCount`, which is
+  already a standardised feature): no benefit. d=96 text: 0.599 vs 0.590 macro (+0.008 [-0.003, +0.014] ns), heading +0.001, VAL
+  0.6045 vs 0.6035; features-only d=96: **-0.008** [-0.015, -0.001] sig, VAL 0.541 vs 0.547. A flag the model can already infer from
+  `doc_pageCount`/`doc_columnCount` carries no new information; not adopted.
+
+## 6. Input contract (what a runtime must produce per line)
+
+Inference unit = one document, lines in the order of `analysis.pageLines` flattened page-major, i.e. the dump order
+(`doc, page, line`). Per line `i`:
+
+1. **Numeric features, 68 columns** = the `features` of the dump (`lineFeatures.ts` schema v3 columns, `outline_*` excluded),
+   ordered by name (`manifest.norm.featureNames`). `null` -> NaN. Preprocessing, all parameters in `manifest.norm`
+   (fitted on TRAIN lines only):
+   * columns in `logCols` (non-negative with TRAIN max > 30, e.g. `charCount`, `wordCount`, `doc_pageCount`): `x = log1p(x)`;
+   * `z = clip((x - mean[c]) / std[c], -6, 6)`; NaN -> 0 (the standardised mean);
+   * `miss`: one 0/1 flag per column in `missCols` (columns with any NaN in TRAIN), 1 when the raw value was null.
+2. **Page flags** (2): `newPage[i]` = 1 if line `i` is the first line of the document or its page differs from line `i-1`;
+   `nextNewPage[i]` = `newPage[i+1]` (1 for the last line).
+3. (Only for `--doctype` models) 3 flags from the raw `doc_pageCount`: `< 25`, `25..100`, `> 100`. Not used by the final model.
+4. Network input vector = `[z (68), miss (len(missCols)), newPage, nextNewPage]`; for d=128 this is 87 numbers.
+5. **Text ids** (48): the dump's `text` field, first 48 Unicode **code points** (not UTF-16 units; code points >= 65536 map to
+   unk), no case folding, no normalisation beyond what the dump wrote; `id = manifest.norm.chars.indexOf(ch) + 2`, unknown = 1,
+   padding (lines shorter than 48) = 0. The vocabulary is the 254 most frequent TRAIN characters with count >= 5.
+6. **Windows**: length 128, stride 64, the first window starts 64 lines before the document so every line is covered twice
+   (`predict_logits`); windows never cross documents (hang-over is masked); per-line log-probs are blended with weight
+   `max(0.05, 1 - |j - 63.5| / 65)` for position `j` in the window and renormalised by the weight sum.
+7. Output: 15 log-probs in `classes.py` order; role = argmax. No hybrid thresholds, no Viterbi (does not help).
+
+Anything else that changes the lines (hyphen joins, header/footer removal, table lines consumed by the table detector) changes
+the sequence the model sees; the training sequences are the dump's lines after the pipeline's table detector (`consumedSpanIds`),
+so the runtime must feed the same post-detector lines (that is what `hybridLineRoles` already does for the GBDT).
+
+## 7. Deployment design note
+
+`packages/pdf-a11y/SEQUENCE_MODEL.md` (design only, nothing wired): the model is a second role provider next to
+`hybridLineRoles` (same `roles[page][line]` shape, so `applyLineRoleModel`'s demote / re-level / guarded-promote step is reused),
+loaded like `remoteModel.ts` from a manifest + `weights.int8.bin` asset with sha256/size checks, run in a Worker with an abort
+budget, falling back to the heuristic on any error. Measured (Node, single thread, `Float32Array`, int8 weights decoded to fp32 at
+load, chars via lookup table): **0.54 ms/line (d=128), 0.48 (d=96), 0.25 (1-layer d=96)** -> 0.54 s per 1,000 lines without window
+overlap, ~1.1 s with the shipped stride-64 blend; WASM-SIMD would plausibly give 3-4x (estimate, not measured).
+
+## Reproduction (round 2)
+
+```bash
+$PY prep.py --data $W/textfeat/combined3-lex-v4.jsonl --out $W/seq/data_lex.npz              # lexical dump -> npz
+$PY lgb_lex.py --data $W/seq/data_lex.npz --out $W/seq/runs/lgb_lex                          # lexical LightGBM, 3 seeds
+$PY prep_v4.py --out $W/seq/data_v4.npz                                                      # audited dataset
+./sweep_r2.sh && ./sweep_v4.sh                                                               # plateau runs; v3 then v4 (+ run_quant.py)
+$PY evaluate.py --data $W/seq/data.npz --view {all,clean,core} --label-key {y,y_v3} ...      # paired bootstraps
+$PY leaderboard.py --data ... --dataset ... --run runs/NAME                                  # append to leaderboard.jsonl
+$PY window_parity.py --ckpt runs/NAME/seed1.pt --mode int8 --data $W/seq/data.npz --out DIR && node gru_infer.mjs --check-window DIR DIR/window.json
+```

@@ -643,5 +643,5 @@ heading F1 0.666 -> 0.739 (169, sig) and 0.627 -> 0.676 (91, ns [-0.011, +0.104]
 Most of it is sequence context (+0.06 macro, same features) and the rest line text (+0.04; B has no text features, so
 that part is not like-for-like). 0.3-1.1 MB fp16 weights, ONNX-exportable, a dependency-free JS port reproduces it.
 Stacking LightGBM scores (+0.014) and distilling it do not pay; Viterbi transition decoding does not help. Not wired into
-the viewer, weights not published. Details, ablations (GRU vs Transformer, window length, +text), export notes:
+the viewer, weights not published. Round 2: trained to plateau (5 seeds), int8 = 0.55 MB with no measurable loss, still +0.05 macro / +0.078 heading F1 over a lexical-feature LightGBM, replicates on audited labels. Details, ablations (GRU vs Transformer, window length, +text), export notes:
 [`seq/README.md`](seq/README.md).

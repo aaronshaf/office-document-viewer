@@ -13,6 +13,7 @@ import seqlib as S  # noqa: E402
 from decode import pmi_matrix, viterbi_docs  # noqa: E402
 from evaluate import metrics  # noqa: E402
 from export import NpModel  # noqa: E402
+from quant import quantise  # noqa: E402
 
 
 def fake_data(lens=(10, 7, 30)) -> S.Data:
@@ -88,6 +89,19 @@ def test_numpy_reference_matches_torch_gru():
     m.w = {k: v.astype(np.float32) for k, v in sd.items()}  # skip fp16 rounding: pure op-order check
     got = m.forward(x[0].numpy(), t[0].numpy())
     assert np.abs(ref - got).max() < 1e-4
+
+
+def test_int8_quantisation_error_bound_and_size():
+    rng = np.random.default_rng(0)
+    sd = {"w": rng.normal(size=(8, 20)).astype(np.float32), "b": rng.normal(size=(8,)).astype(np.float32), "z": np.zeros((3, 4), np.float32)}
+    deq, blob, man = quantise(sd, "int8")
+    sc = np.abs(sd["w"]).max(1) / 127
+    assert (np.abs(deq["w"] - sd["w"]).max(1) <= sc * 0.51 + 1e-3 * sc).all()  # rounding + fp16 scale error
+    assert (deq["z"] == 0).all()
+    assert len(blob) == 8 * 20 + 8 * 2 + 3 * 4 + 3 * 2 + 8 * 2  # int8 payloads + fp16 scales + fp16 1-D bias
+    assert man["w"]["dtype"] == "i8" and man["b"]["dtype"] == "f16"
+    d16, blob16, _ = quantise(sd, "fp16")
+    assert len(blob16) == 2 * sum(v.size for v in sd.values()) and np.abs(d16["w"] - sd["w"]).max() < 2e-3
 
 
 if __name__ == "__main__":
