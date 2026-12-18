@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 
-import { combineRoles, hybridThresholdsFromMeta, type HybridThresholds } from '../src/model/hybrid.js';
+import { combineRoles, harmonizeHeadingRoles, hybridThresholdsFromMeta, type HybridThresholds } from '../src/model/hybrid.js';
 import { LINE_ROLE_LABELS, type LineRoleLabel } from '../src/model/lineRoleLabels.js';
 
 function probs(top: LineRoleLabel, p: number): number[] {
@@ -72,6 +72,51 @@ describe.skipIf(!existsSync(FIXTURE))('parity with the python hybrid policy', ()
     expect(fx.cases.length).toBeGreaterThan(0);
     for (const c of fx.cases) {
       expect(combineRoles(c.heuristic, c.probs, fx.thresholds)).toBe(c.expected);
+    }
+  });
+});
+
+describe('harmonizeHeadingRoles', () => {
+  const mk = (roles: LineRoleLabel[], keys: string[]) => roles.map((role, i) => ({ role, clusterKey: keys[i] as string }));
+
+  it('maps each style cluster to its most frequent level, ties to the higher outline level', () => {
+    const out = harmonizeHeadingRoles(
+      mk(['h1', 'body', 'h2', 'h2', 'h3', 'h2', 'body', 'h3'], ['a', 'x', 'b', 'b', 'b', 'b', 'x', 'c']),
+      { clusters: true },
+    );
+    expect(out).toEqual(['h1', 'body', 'h2', 'h2', 'h2', 'h2', 'body', 'h3']);
+    expect(harmonizeHeadingRoles(mk(['h3', 'h2'], ['k', 'k']), { clusters: true })).toEqual(['h2', 'h2']);
+  });
+
+  it('removes skipped levels, keeping the top level', () => {
+    expect(harmonizeHeadingRoles(mk(['h2', 'body', 'h4', 'h4'], ['a', 'z', 'b', 'b']), { compress: true })).toEqual([
+      'h2',
+      'body',
+      'h3',
+      'h3',
+    ]);
+  });
+
+  it('never creates or removes a heading', () => {
+    const roles: LineRoleLabel[] = ['body', 'h1', 'list_item', 'h5', 'code'];
+    const out = harmonizeHeadingRoles(mk(roles, ['a', 'a', 'b', 'c', 'd']));
+    expect(out.map((r) => /^h[1-6]$/.test(r))).toEqual(roles.map((r) => /^h[1-6]$/.test(r)));
+  });
+});
+
+const CONSISTENCY_FIXTURE = fileURLToPath(
+  new URL('../../../tools/validation/ml/fixtures/consistency-fixture.json', import.meta.url),
+);
+
+describe.skipIf(!existsSync(CONSISTENCY_FIXTURE))('parity with the python heading-consistency step', () => {
+  it('reproduces every fixture case', () => {
+    const fx = JSON.parse(readFileSync(CONSISTENCY_FIXTURE, 'utf8')) as {
+      cases: { roles: LineRoleLabel[]; keys: string[]; clusters: boolean; compress: boolean; expected: LineRoleLabel[] }[];
+    };
+    expect(fx.cases.length).toBeGreaterThan(0);
+    for (const c of fx.cases) {
+      const lines = c.roles.map((role, i) => ({ role, clusterKey: c.keys[i] as string }));
+      expect(harmonizeHeadingRoles(lines, { clusters: c.clusters, compress: c.compress })).toEqual(c.expected);
     }
   });
 });

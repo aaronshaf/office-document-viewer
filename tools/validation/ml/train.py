@@ -47,6 +47,7 @@ ACTIVE_WEIGHT_POWER = DEFAULT_WEIGHT_POWER
 SEED = 42
 DEFAULT_EXCLUDE_FEATURES = r"^outline_"
 SCHEMA_VERSION = 2  # label-set v2 (adds `code`), doc-level features, meta.hybrid thresholds
+CTX_SCHEMA_VERSION = 3  # + ctx_* neighbour and dh_* document size-histogram features (lineFeatures.ts)
 
 DEFAULT_PARAMS: dict[str, Any] = {
     "objective": "multiclass",
@@ -762,7 +763,9 @@ def main() -> None:
         f"test macro-F1 {hyb_test['macroF1']:.3f} (model {model_m['macroF1']:.3f}, heuristic {heur_m['macroF1']:.3f}); "
         f"test heading F1 hybrid {hyb_test['headingAnyLevel']['f1']:.3f} model {head_model['f1']:.3f} heuristic {head_heur['f1']:.3f}"
     )
-    exported["meta"]["schemaVersion"] = SCHEMA_VERSION
+    exported["meta"]["schemaVersion"] = (
+        CTX_SCHEMA_VERSION if any(n.startswith(("ctx_", "dh_")) for n in feature_names) else SCHEMA_VERSION
+    )
     exported["meta"]["hybrid"] = {"version": 1, **hyb_thr}
     exported["meta"]["metrics"]["hybridMacroF1"] = round(hyb_test["macroF1"], 6)
 

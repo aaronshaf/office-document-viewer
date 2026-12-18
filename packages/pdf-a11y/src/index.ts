@@ -24,14 +24,21 @@ export {
 } from './model/lineRoleInference.js';
 export {
   combineRoles,
+  harmonizeHeadingRoles,
   hybridThresholdsFromMeta,
   isHeadingRole,
+  type HeadingConsistencyLine,
+  type HeadingConsistencyOptions,
   type HybridThresholds,
 } from './model/hybrid.js';
 export {
   buildTextKeyPageCounts,
   computeDocLineStats,
   computeLineFeatures,
+  CTX_FEATURE_NAMES,
+  DOCHIST_FEATURE_NAMES,
+  headingClusterKey,
+  LINE_FEATURE_SCHEMA_VERSION,
   staticLineFeatureNames,
   type LineFeatureVector,
 } from './model/lineFeatures.js';
