@@ -113,6 +113,7 @@ def main() -> None:
     print(f"splitVersion {SPLIT_VERSION}; rows by (source, split):")
     for k in sorted(counts):
         print(f"  {k[0]:9s} {k[1]:5s} lines={counts[k]:7d} docs={sum(1 for d, v in manifest.items() if d.startswith(k[0] + '/') and v['split'] == k[1])}")
+    old: dict[str, str] = {}
     if a.check_against:
         old = json.loads(a.check_against.read_text(encoding="utf-8"))["docs"]
         moved = [d for d, sp in old.items() if d in manifest and manifest[d]["split"] != sp]
@@ -128,7 +129,9 @@ def main() -> None:
         payload = {
             "splitVersion": SPLIT_VERSION,
             "rule": "sha256(groupKey)[:8]/2^64: real <0.6 train, <0.8 val, else test; synth* always train; tagged always test",
-            "docs": {d: v["split"] for d, v in sorted(manifest.items())},
+            # with --check-against the manifest is `old docs + new docs` (docs of the old manifest that this run
+            # did not read, e.g. a synthetic batch passed in an earlier run, are carried over unchanged)
+            "docs": {d: sp for d, sp in sorted({**(old if a.check_against else {}), **{d: v["split"] for d, v in manifest.items()}}.items())},
         }
         a.manifest.write_text(json.dumps(payload, indent=1) + "\n", encoding="utf-8")
         print(f"manifest -> {a.manifest}")
