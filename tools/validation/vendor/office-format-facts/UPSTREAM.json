@@ -1,7 +1,7 @@
 {
   "repository": "https://github.com/aaronshaf/office-format-facts",
   "license": "Apache-2.0",
-  "commit": "88c08f8d217b2be94bc8097d9da6d49bae810ebb",
+  "commit": "a80ade6c0f9bc279bae0e642dc5c58c8fb76c989",
   "excludedSuites": [
     "formula-semantics.json",
     "spreadsheet-cells.json",
@@ -321,6 +321,8 @@
     "pml-media-smartart-effects.json",
     "pml-modern-comments-tasks-reactions.json",
     "pml-odp-animations-timing.json",
+    "pml-pptx-command-change-bits.json",
+    "pml-pptx-command-changes-monikers.json",
     "pml-pptx-media-structure-example.json",
     "pml-pptx-part-extensions-registry.json",
     "pml-pptx-sections-structure-example.json",
@@ -729,6 +731,8 @@
     "facts/pml-media-smartart-effects.json": "e4f146e9e7c4246990990c7dd6d019e766ad696f20962fc132a0541d0dc03c54",
     "facts/pml-modern-comments-tasks-reactions.json": "6b62374d24b9aa15135836a6f27f6add5facdef8711e0efe3320b89dfdb31e6a",
     "facts/pml-odp-animations-timing.json": "8e68690f9f34912130f1b169fff9ec53bfb170cbb9790e03e2cb6d92fd875454",
+    "facts/pml-pptx-command-change-bits.json": "934d83cb4a005bd72408800fe722255f6d448313d7c45d37683019e15d756942",
+    "facts/pml-pptx-command-changes-monikers.json": "98b55c8e916338426735d41d540d1a4a513f3b3c14becc1bc2fe54a51e6efcd3",
     "facts/pml-pptx-media-structure-example.json": "27b970445106bfc069a481a5bcf44320f7121756650087e34813a19ed66e709d",
     "facts/pml-pptx-part-extensions-registry.json": "9a56fc94a82fed9fe8dd22e92596f45707b4bf0063e037f81c24af0501bb6490",
     "facts/pml-pptx-sections-structure-example.json": "8ea7f6418f1d94ed60cf01eaa31efdd9f618245713553bc49d81587a65b73b65",

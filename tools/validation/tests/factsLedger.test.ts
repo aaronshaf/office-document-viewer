@@ -368,7 +368,7 @@ describe('facts compliance ledger', () => {
      * on (pack: IRIs, ActiveX/InfoPath parts, out-of-scope macros/command monikers) and 153 are real gaps.
      * A sync that adds in-scope facts scaffolds them `unimplemented`, so triage them (or consciously bump with a reason).
      */
-    const CURRENT_UNIMPLEMENTED_CEILING = 272;
+    const CURRENT_UNIMPLEMENTED_CEILING = 291; // 272 + 19 safe-ignore facts of the two Wave-74 pml-pptx-command-* sets (change-tracking metadata a viewer ignores); real gaps unchanged
     const CURRENT_UNIMPLEMENTED_REAL_GAP_CEILING = 150;
     const CURRENT_PARTIAL_CEILING = 828;
 

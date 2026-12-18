@@ -1,0 +1,183 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "pml-pptx-command-change-bits",
+  "facts": [
+    {
+      "id": "pml.pptxCmdBits.listModel",
+      "kind": "value-space",
+      "subject": ["ST_CommentAuthorChangeBit", "ST_CommentChangeBit", "ST_DocumentChangeBit", "ST_MainMasterChangeBit", "ST_SlideChangeBit", "ST_SlideLayoutChangeBit", "ST_CommentAuthorChangeBits", "ST_CommentChangeBits", "ST_DocumentChangeBits", "ST_MainMasterChangeBits", "ST_SlideChangeBits", "ST_SlideLayoutChangeBits"],
+      "value": {
+        "single_bit_types": "each ST_*ChangeBit is a restriction of xsd:token with a closed enumeration of lowercase camel tokens",
+        "bits_types": "each ST_*ChangeBits is an xsd:list whose itemType is the matching single-bit type",
+        "attribute_form": "the chg attribute on the owning element holds a whitespace-separated list of tokens, so one node can report several edit kinds at once",
+        "token_count": {
+          "ST_CommentAuthorChangeBit": 4,
+          "ST_CommentChangeBit": 4,
+          "ST_DocumentChangeBit": 32,
+          "ST_MainMasterChangeBit": 28,
+          "ST_SlideChangeBit": 32,
+          "ST_SlideLayoutChangeBit": 24
+        }
+      },
+      "viewer_relevance": "Split chg on whitespace and look tokens up in the matching enumeration; a token that is absent from that family's list is invalid for that node even if it exists in a sibling family.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.12.4.1 ST_CommentAuthorChangeBit" },
+        { "spec": "MS-PPTX", "ref": "§2.12.4.2 ST_CommentAuthorChangeBits" },
+        { "spec": "MS-PPTX", "ref": "§2.12.4.3 ST_CommentChangeBit" },
+        { "spec": "MS-PPTX", "ref": "§2.12.4.4 ST_CommentChangeBits" },
+        { "spec": "MS-PPTX", "ref": "§2.12.4.6 ST_DocumentChangeBit" },
+        { "spec": "MS-PPTX", "ref": "§2.12.4.7 ST_DocumentChangeBits" },
+        { "spec": "MS-PPTX", "ref": "§2.12.4.8 ST_MainMasterChangeBit" },
+        { "spec": "MS-PPTX", "ref": "§2.12.4.9 ST_MainMasterChangeBits" },
+        { "spec": "MS-PPTX", "ref": "§2.12.4.10 ST_SlideChangeBit" },
+        { "spec": "MS-PPTX", "ref": "§2.12.4.11 ST_SlideChangeBits" },
+        { "spec": "MS-PPTX", "ref": "§2.12.4.12 ST_SlideLayoutChangeBit" },
+        { "spec": "MS-PPTX", "ref": "§2.12.4.13 ST_SlideLayoutChangeBits" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxCmdBits.commentAuthorAndCommentTokens",
+      "kind": "value-space",
+      "subject": ["ST_CommentAuthorChangeBit", "ST_CommentChangeBit"],
+      "value": {
+        "ST_CommentAuthorChangeBit": ["add", "del", "mod", "replId"],
+        "ST_CommentChangeBit": ["add", "del", "mod", "replId"],
+        "note": "Both families share the same four spellings but apply to different targets: author-level tokens go on CT_CommentAuthorChanges.chg, comment-level tokens go on CT_CommentChanges.chg, and replId means the author id changes for author nodes and the comment id changes for comment nodes."
+      },
+      "viewer_relevance": "Interpret the same token by the node it sits on; an add on an author node is not the same event as an add on a comment node.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.12.4.1 ST_CommentAuthorChangeBit" },
+        { "spec": "MS-PPTX", "ref": "§2.12.4.3 ST_CommentChangeBit" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxCmdBits.documentTokens",
+      "kind": "value-space",
+      "subject": ["ST_DocumentChangeBit", "ST_DocumentChangeBits", "CT_DocumentChanges/@chg"],
+      "value": {
+        "session_and_selection": ["undo", "redo", "ext", "custSel"],
+        "document_generic": ["mod"],
+        "slides": ["addSld", "delSld", "modSld", "sldOrd"],
+        "main_masters": ["addMainMaster", "delMainMaster", "modMainMaster", "mainMasterOrd"],
+        "sections": ["addSection", "delSection", "modSection"],
+        "comment_authors": ["addCmAuthor", "delCmAuthor", "modCmAuthor"],
+        "string_tags": ["replTag", "delTag"],
+        "custom_shows": ["addCustShow", "delCustShow", "modCustShow"],
+        "notes_and_handouts": ["modNotesMaster", "modHandout"],
+        "show_and_size": ["modShowInfo", "setSldSz"],
+        "task_pane_apps": ["addOsfTaskPaneApp", "delOsfTaskPaneApp"],
+        "direction_and_changes_info": ["modRtl", "modChgInfo"]
+      },
+      "viewer_relevance": "Group the 32 document tokens by family when rendering a summary; the families are for display only, the enumeration itself is flat.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.12.4.6 ST_DocumentChangeBit" },
+        { "spec": "MS-PPTX", "ref": "§2.12.4.7 ST_DocumentChangeBits" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxCmdBits.slideTokens",
+      "kind": "value-space",
+      "subject": ["ST_SlideChangeBit", "ST_SlideChangeBits", "CT_SlideChanges/@chg"],
+      "value": {
+        "shape_family": ["addSp", "delSp", "modSp", "spOrd"],
+        "generic_element": ["new", "add", "del", "mod", "ord", "replId"],
+        "transition_media_background": ["modTransition", "modMedia", "setBg"],
+        "follow_master": ["setFolMasterAnim", "setFolMasterObjs"],
+        "color_and_override": ["modClrScheme", "setClrOvrMap", "delDesignElem"],
+        "animation": ["addAnim", "delAnim", "modAnim"],
+        "string_tags": ["replTag", "delTag"],
+        "visibility": ["modShow"],
+        "comments": ["addCm", "delCm", "modCm"],
+        "layout_and_notes": ["chgLayout", "modNotes", "modNotesTx"],
+        "sync_and_sections": ["setSldSyncInfo", "newSectionLinks"]
+      },
+      "viewer_relevance": "Slide tokens cover the 32 slide edits; comment tokens here correspond to child cmChg nodes, so cross-check them when a slide carries both.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.12.4.10 ST_SlideChangeBit" },
+        { "spec": "MS-PPTX", "ref": "§2.12.4.11 ST_SlideChangeBits" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxCmdBits.mainMasterTokens",
+      "kind": "value-space",
+      "subject": ["ST_MainMasterChangeBit", "ST_MainMasterChangeBits", "CT_MainMasterChanges/@chg"],
+      "value": {
+        "shape_family": ["addSp", "delSp", "modSp", "spOrd"],
+        "generic_element": ["new", "add", "del", "mod", "ord", "replId"],
+        "transition_media_background": ["modTransition", "modMedia", "setBg"],
+        "follow_master": ["setFolMasterAnim", "setFolMasterObjs"],
+        "color_and_override": ["modClrScheme", "setClrOvrMap", "delDesignElem"],
+        "animation": ["addAnim", "delAnim", "modAnim"],
+        "string_tags": ["replTag", "delTag"],
+        "visibility": ["modShow"],
+        "layouts": ["addSldLayout", "delSldLayout", "modSldLayout", "sldLayoutOrd"]
+      },
+      "viewer_relevance": "Master tokens are the slide set minus the comment and notes tokens, plus four layout-membership tokens; a master node never reports comment or notes edits.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.12.4.8 ST_MainMasterChangeBit" },
+        { "spec": "MS-PPTX", "ref": "§2.12.4.9 ST_MainMasterChangeBits" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxCmdBits.slideLayoutTokens",
+      "kind": "value-space",
+      "subject": ["ST_SlideLayoutChangeBit", "ST_SlideLayoutChangeBits", "CT_SlideLayoutChanges/@chg"],
+      "value": {
+        "shape_family": ["addSp", "delSp", "modSp", "spOrd"],
+        "generic_element": ["new", "add", "del", "mod", "ord", "replId"],
+        "transition_media_background": ["modTransition", "modMedia", "setBg"],
+        "follow_master": ["setFolMasterAnim", "setFolMasterObjs"],
+        "color_and_override": ["modClrScheme", "setClrOvrMap", "delDesignElem"],
+        "animation": ["addAnim", "delAnim", "modAnim"],
+        "string_tags": ["replTag", "delTag"],
+        "visibility": ["modShow"]
+      },
+      "viewer_relevance": "The layout family is the master family without the layout-membership tokens; a layout node cannot record that another layout was added to its master.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.12.4.12 ST_SlideLayoutChangeBit" },
+        { "spec": "MS-PPTX", "ref": "§2.12.4.13 ST_SlideLayoutChangeBits" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxCmdBits.creationIdType",
+      "kind": "value-space",
+      "subject": ["ST_CreationId", "CT_SlideMoniker/@cId", "CT_MainMasterMoniker/@cId", "CT_SlideLayoutMoniker/@cId"],
+      "value": {
+        "base": "xsd:unsignedInt",
+        "used_by": ["CT_SlideMoniker", "CT_MainMasterMoniker", "CT_SlideLayoutMoniker"],
+        "optionality": "the cId attribute is optional on every moniker that uses it",
+        "meaning": "a creation stamp for the slide, master, or layout, defined by the creation identifier section of MS-PPTX rather than in this namespace"
+      },
+      "viewer_relevance": "Prefer matching on sldId, then confirm with cId when present; absence of cId is normal and must not fail the match.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.12.4.5 ST_CreationId" },
+        { "spec": "MS-PPTX", "ref": "§2.3.1.4 creation identifier" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxCmdBits.viewerChecklist",
+      "kind": "behavior",
+      "subject": ["chg token parsing", "moniker resolution", "CT_*Changes", "ST_*ChangeBits"],
+      "value": [
+        "1. Locate the owning change node and note which family it belongs to: document, slide, master, layout, comment author, or comment.",
+        "2. Split its chg attribute on whitespace and check each token against that family's enumeration; flag unknown tokens and do not act on them.",
+        "3. Resolve the moniker list first, checking its ABNF depth, before mapping the tokens onto a target object.",
+        "4. Within a moniker, match sldId or the master/layout id first, and use cId only as a tie-breaker when it is present.",
+        "5. Treat the edit tokens as coarse labels; read the child shape or comment nodes for the actual geometry or text change."
+      ],
+      "viewer_relevance": "Use this checklist as the order of operations for any change-history view built on these bit sets.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.12.4 Simple Types" },
+        { "spec": "MS-PPTX", "ref": "§2.12.3 Complex Types" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

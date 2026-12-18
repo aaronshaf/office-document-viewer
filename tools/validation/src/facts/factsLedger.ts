@@ -1169,6 +1169,22 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     notes:
       'Set default only: every fact of this set has an explicit per-fact row in factsLedgerRollupFacts.ts (enforced by factsLedger.test.ts), so this row is never consulted for status.',
   },
+  'pml-pptx-command-change-bits.json': {
+    ownerFiles: [`${PPTX}/index.ts`],
+    verificationKind: 'safe-ignore',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'unimplemented',
+    notes:
+      'PowerPoint 2013 co-authoring change-tracking metadata (chgInfo, monikers, ChangeBit tokens): editing/undo bookkeeping with no rendering effect, ignored safely (same class as dml-command-monikers-changes.json).',
+  },
+  'pml-pptx-command-changes-monikers.json': {
+    ownerFiles: [`${PPTX}/index.ts`],
+    verificationKind: 'safe-ignore',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'unimplemented',
+    notes:
+      'PowerPoint 2013 co-authoring change-tracking metadata (chgInfo, monikers, ChangeBit tokens): editing/undo bookkeeping with no rendering effect, ignored safely (same class as dml-command-monikers-changes.json).',
+  },
   // @scaffold-ledger — `bun tools/validation/src/facts/syncFacts.ts --scaffold-ledger --write` inserts stub rows for new fact sets above this line. Keep it last.
 };
 

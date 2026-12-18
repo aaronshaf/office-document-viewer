@@ -1,0 +1,234 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "pml-pptx-command-changes-monikers",
+  "facts": [
+    {
+      "id": "pml.pptxCmd.namespaceOverview",
+      "kind": "content-model",
+      "subject": ["office/powerpoint/2013/main/command", "chgInfo", "CT_ChangesInfo"],
+      "value": {
+        "ns": "office/powerpoint/2013/main/command",
+        "conventional_prefix": "pc",
+        "root_element": "chgInfo (CT_ChangesInfo)",
+        "purpose": "Records who edited a presentation and what kinds of edits they made, using moniker lists to name each touched object by a stable key rather than by position."
+      },
+      "viewer_relevance": "Treat the chgInfo tree as an edit journal: group entries by user, then by document-level change, then by the slide, master, layout, or comment it touched.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.12 office/powerpoint/2013/main/command" },
+        { "spec": "MS-PPTX", "ref": "§2.12.1.1 chgInfo" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxCmd.elementToTypeMap",
+      "kind": "mapping",
+      "subject": ["chgInfo", "cmAuthorMkLst", "cmMkLst", "docMkLst", "sldBaseMkLst", "sldLayoutMkLst", "sldMasterMkLst", "sldMkLst"],
+      "value": {
+        "chgInfo": "CT_ChangesInfo",
+        "cmAuthorMkLst": "CT_CommentAuthorMonikerList",
+        "cmMkLst": "CT_CommentMonikerList",
+        "docMkLst": "CT_DocumentMonikerList",
+        "sldBaseMkLst": "CT_SlideBaseMonikerList",
+        "sldLayoutMkLst": "CT_SlideLayoutMonikerList",
+        "sldMasterMkLst": "CT_MainMasterMonikerList",
+        "sldMkLst": "CT_SlideMonikerList (referenced by CT_Comment as well as CT_SlideChanges)"
+      },
+      "viewer_relevance": "The moniker-list elements are the only way these records name their targets; resolve them before reading any sibling change node.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.12.1.1 through §2.12.1.8 element declarations" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxCmd.changesInfoAndUserList",
+      "kind": "content-model",
+      "subject": ["CT_ChangesInfo", "CT_DocumentChangesList", "docChgLst", "docChg", "chgData", "extLst"],
+      "value": {
+        "CT_ChangesInfo": "sequence of zero or more docChgLst (CT_DocumentChangesList), unbounded",
+        "CT_DocumentChangesList": {
+          "chgData": "optional ac:CT_ChangesData describing the editing user",
+          "docChg": "zero or more CT_DocumentChanges, unbounded",
+          "extLst": "optional p:CT_ExtensionList for future data"
+        }
+      },
+      "viewer_relevance": "Each docChgLst block is a single user's session; open a block's chgData first to attribute the edits beneath it.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.12.3.1 CT_ChangesInfo" },
+        { "spec": "MS-PPTX", "ref": "§2.12.3.9 CT_DocumentChangesList" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxCmd.documentChangeNode",
+      "kind": "content-model",
+      "subject": ["CT_DocumentChanges", "docChg", "docMkLst", "sldChg", "sldMasterChg", "cmAuthorChg", "@chg"],
+      "value": {
+        "chgData": "optional ac:CT_ChangesData (MS-ODRAWXML) common change metadata",
+        "docMkLst": "required CT_DocumentMonikerList identifying the presentation",
+        "sldChg": "zero or more CT_SlideChanges",
+        "sldMasterChg": "zero or more CT_MainMasterChanges",
+        "cmAuthorChg": "zero or more CT_CommentAuthorChanges",
+        "extLst": "optional p:CT_ExtensionList",
+        "chg": "required ST_DocumentChangeBits list"
+      },
+      "viewer_relevance": "Dispatch child nodes by element name: sldChg for slides, sldMasterChg for masters, cmAuthorChg for comment authors; the chg list summarizes which of those were touched.",
+      "provenance": [{ "spec": "MS-PPTX", "ref": "§2.12.3.8 CT_DocumentChanges" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxCmd.slideChangeNode",
+      "kind": "content-model",
+      "subject": ["CT_SlideChanges", "sldChg", "sldMkLst", "cmChg", "@chg"],
+      "value": {
+        "chgData": "optional ac:CT_ChangesData",
+        "sldMkLst": "required CT_SlideMonikerList naming the slide",
+        "shape_changes": "zero or more each of spChg (ac:CT_ShapeChanges), grpChg (ac:CT_GroupShapeChanges), graphicFrameChg (ac:CT_GraphicFrameChanges), picChg (ac:CT_PictureChanges), inkChg (ac:CT_InkChanges), cxnChg (ac:CT_ConnectorChanges), in that schema order",
+        "cmChg": "zero or more CT_CommentChanges, unbounded",
+        "extLst": "optional p:CT_ExtensionList",
+        "chg": "required ST_SlideChangeBits list"
+      },
+      "viewer_relevance": "Within one slide change node, the drawing-object children sit before cmChg; the ac child types follow the MS-ODRAWXML change model, so reuse that viewer code for shapes.",
+      "provenance": [{ "spec": "MS-PPTX", "ref": "§2.12.3.16 CT_SlideChanges" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxCmd.masterAndLayoutChangeNodes",
+      "kind": "content-model",
+      "subject": ["CT_MainMasterChanges", "CT_SlideLayoutChanges", "sldMasterChg", "sldLayoutChg", "sldMasterMkLst", "sldLayoutMkLst"],
+      "value": {
+        "CT_MainMasterChanges": {
+          "required": ["sldMasterMkLst (exactly one)", "@chg (ST_MainMasterChangeBits)"],
+          "optional_children": ["chgData", "spChg, grpChg, graphicFrameChg, picChg, inkChg, cxnChg (each zero or more)", "sldLayoutChg (zero or more CT_SlideLayoutChanges)", "extLst"]
+        },
+        "CT_SlideLayoutChanges": {
+          "required": ["sldLayoutMkLst (exactly one)", "@chg (ST_SlideLayoutChangeBits)"],
+          "optional_children": ["chgData", "spChg, grpChg, graphicFrameChg, picChg, inkChg, cxnChg (each zero or more)", "extLst"],
+          "note": "The layout node has no comment or nested layout children; it stops after connector changes."
+        }
+      },
+      "viewer_relevance": "Master and layout changes nest: a master node may carry layout nodes beneath it, and a layout node never carries further layouts.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.12.3.12 CT_MainMasterChanges" },
+        { "spec": "MS-PPTX", "ref": "§2.12.3.17 CT_SlideLayoutChanges" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxCmd.commentAuthorAndCommentNodes",
+      "kind": "content-model",
+      "subject": ["CT_CommentAuthorChanges", "CT_CommentChanges", "cmAuthorChg", "cmChg", "cmAuthorMkLst", "cmMkLst"],
+      "value": {
+        "CT_CommentAuthorChanges": {
+          "required": ["cmAuthorMkLst", "@chg (ST_CommentAuthorChangeBits)"],
+          "optional": ["chgData", "extLst"]
+        },
+        "CT_CommentChanges": {
+          "required": ["cmMkLst", "@chg (ST_CommentChangeBits)"],
+          "optional": ["chgData", "extLst"]
+        }
+      },
+      "viewer_relevance": "Author nodes sit at document scope, comment nodes sit under a slide; resolve comment monikers with the slide moniker first.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.12.3.2 CT_CommentAuthorChanges" },
+        { "spec": "MS-PPTX", "ref": "§2.12.3.5 CT_CommentChanges" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxCmd.monikerAtoms",
+      "kind": "attributes",
+      "subject": ["CT_CommentAuthorMoniker", "CT_CommentMoniker", "CT_DocumentMoniker", "CT_MainMasterMoniker", "CT_SlideLayoutMoniker", "CT_SlideMoniker"],
+      "value": {
+        "CT_CommentAuthorMoniker": { "id": "required xsd:unsignedInt, the comment author id" },
+        "CT_CommentMoniker": {
+          "authorId": "required xsd:unsignedInt, the id of the comment's author",
+          "idx": "required p:ST_Index, the comment index"
+        },
+        "CT_DocumentMoniker": "no attributes or children; a bare marker that the target is the presentation itself",
+        "CT_MainMasterMoniker": { "cId": "optional ST_CreationId", "sldId": "required p:ST_SlideMasterId" },
+        "CT_SlideLayoutMoniker": { "cId": "optional ST_CreationId", "sldId": "required p:ST_SlideLayoutId" },
+        "CT_SlideMoniker": { "cId": "optional ST_CreationId", "sldId": "required p:ST_SlideId" }
+      },
+      "viewer_relevance": "Only the leaf moniker carries object-specific keys; the preceding document moniker is an identity anchor with no payload.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.12.3.3 CT_CommentAuthorMoniker" },
+        { "spec": "MS-PPTX", "ref": "§2.12.3.6 CT_CommentMoniker" },
+        { "spec": "MS-PPTX", "ref": "§2.12.3.10 CT_DocumentMoniker" },
+        { "spec": "MS-PPTX", "ref": "§2.12.3.13 CT_MainMasterMoniker" },
+        { "spec": "MS-PPTX", "ref": "§2.12.3.18 CT_SlideLayoutMoniker" },
+        { "spec": "MS-PPTX", "ref": "§2.12.3.20 CT_SlideMoniker" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxCmd.monikerListGrammar",
+      "kind": "invariant",
+      "subject": ["CT_DocumentMonikerList", "CT_CommentAuthorMonikerList", "CT_CommentMonikerList", "CT_MainMasterMonikerList", "CT_SlideLayoutMonikerList", "CT_SlideMonikerList", "CT_SlideBaseMonikerList"],
+      "value": {
+        "document_list": "one DocumentMoniker, always first in every list that starts from the document",
+        "comment_author_list": "DocumentMonikerList followed by exactly one CommentAuthorMoniker",
+        "comment_list": "SlideMonikerList followed by exactly one CommentMoniker (so a comment list is always three levels deep: document, slide, comment)",
+        "main_master_list": "DocumentMonikerList followed by exactly one MainMasterMoniker",
+        "slide_layout_list": "MainMasterMonikerList followed by exactly one SlideLayoutMoniker (so a layout is nested inside its master)",
+        "slide_list": "DocumentMonikerList followed by exactly one SlideMoniker",
+        "slide_base_list": "a choice: a main-master list, a slide-layout list, or a slide list; a notes slide uses the slide-base form and the choice is decided by the object kind",
+        "xsd_form": "every list is an unbounded xsd:any sequence; the ABNF is the sole authority on which child may appear at which depth"
+      },
+      "viewer_relevance": "Validate depth before lookup: a moniker list with the wrong number of levels, or with a document moniker not in front, is malformed and should be skipped rather than guessed at.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.12.3.4 CT_CommentAuthorMonikerList" },
+        { "spec": "MS-PPTX", "ref": "§2.12.3.7 CT_CommentMonikerList" },
+        { "spec": "MS-PPTX", "ref": "§2.12.3.11 CT_DocumentMonikerList" },
+        { "spec": "MS-PPTX", "ref": "§2.12.3.14 CT_MainMasterMonikerList" },
+        { "spec": "MS-PPTX", "ref": "§2.12.3.15 CT_SlideBaseMonikerList" },
+        { "spec": "MS-PPTX", "ref": "§2.12.3.19 CT_SlideLayoutMonikerList" },
+        { "spec": "MS-PPTX", "ref": "§2.12.3.21 CT_SlideMonikerList" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxCmd.changeNodeReferences",
+      "kind": "mapping",
+      "subject": ["chgData", "spChg", "grpChg", "graphicFrameChg", "picChg", "inkChg", "cxnChg", "ac:CT_ChangesData"],
+      "value": {
+        "chgData": "ac:CT_ChangesData, the shared metadata header of every change node",
+        "spChg": "ac:CT_ShapeChanges",
+        "grpChg": "ac:CT_GroupShapeChanges",
+        "graphicFrameChg": "ac:CT_GraphicFrameChanges",
+        "picChg": "ac:CT_PictureChanges",
+        "inkChg": "ac:CT_InkChanges",
+        "cxnChg": "ac:CT_ConnectorChanges",
+        "ac_namespace_owner": "MS-ODRAWXML, which defines the drawing-object change descriptors that these PowerPoint nodes embed"
+      },
+      "viewer_relevance": "The PowerPoint command namespace only names and nests these change nodes; the per-shape semantics live in the drawing change model, so pull those definitions from MS-ODRAWXML.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.29.3.1 CT_ChangesData" },
+        { "spec": "MS-ODRAWXML", "ref": "§2.29.3.16 CT_ShapeChanges" },
+        { "spec": "MS-ODRAWXML", "ref": "§2.29.3.7 CT_GroupShapeChanges" },
+        { "spec": "MS-ODRAWXML", "ref": "§2.29.3.19 CT_GraphicFrameChanges" },
+        { "spec": "MS-ODRAWXML", "ref": "§2.29.3.13 CT_PictureChanges" },
+        { "spec": "MS-ODRAWXML", "ref": "§2.29.3.10 CT_InkChanges" },
+        { "spec": "MS-ODRAWXML", "ref": "§2.29.3.2 CT_ConnectorChanges" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.pptxCmd.extensibilityAndOrdering",
+      "kind": "invariant",
+      "subject": ["extLst", "p:CT_ExtensionList", "chgData", "sequence order"],
+      "value": {
+        "extLst": "every change node may end with an optional p:CT_ExtensionList; it is the forward-compatibility slot for new data",
+        "chgData_position": "always the first child when present, in every change node that defines it",
+        "child_order": "children are a strict xsd:sequence; out-of-order children are not valid even if each element name is known",
+        "attribute_requirements": "the nodes that describe an edit (document, slide, master, layout, comment author, comment) each carry a required chg list; the list wrappers (ChangesInfo, DocumentChangesList) carry no chg, and the moniker nodes carry only identity attributes"
+      },
+      "viewer_relevance": "Read extLst last and ignore unknown extensions; reject nodes whose children arrive out of sequence instead of reordering them silently.",
+      "provenance": [
+        { "spec": "MS-PPTX", "ref": "§2.12.3.2 CT_CommentAuthorChanges" },
+        { "spec": "MS-PPTX", "ref": "§2.12.3.8 CT_DocumentChanges" },
+        { "spec": "MS-PPTX", "ref": "§2.12.3.16 CT_SlideChanges" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}
