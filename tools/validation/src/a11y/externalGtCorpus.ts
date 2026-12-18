@@ -137,11 +137,18 @@ export class ExternalBlockLabeler implements LineLabeler {
     this.fallback = new DocLineLabeler(gt);
     const blocks: RoleBlock[] = [];
     const src = raw.blocks ?? [];
+    // The synthetic generator tags code blocks `role: 'other'` in `blocks` but lists them in `codeBlocks` /
+    // `bodyBlocks[kind=code]`; align them with the `code` class (label-set v2).
+    const codeCompact = new Set<string>();
+    for (const t of raw.codeBlocks ?? []) codeCompact.add(compactText(t));
+    for (const b of raw.bodyBlocks ?? []) if (b.kind === 'code') codeCompact.add(compactText(b.text));
+    codeCompact.delete('');
     for (const b of src) {
       if (!isLineRoleLabel(b.role)) continue;
       const compact = compactText(b.text);
       if (compact === '') continue;
-      const rb: RoleBlock = { text: b.text, compact, label: b.role, idx: blocks.length };
+      const label: LineRoleLabel = b.role === 'other' && codeCompact.has(compact) ? 'code' : b.role;
+      const rb: RoleBlock = { text: b.text, compact, label, idx: blocks.length };
       blocks.push(rb);
       const list = this.byCompact.get(compact) ?? [];
       list.push(rb);

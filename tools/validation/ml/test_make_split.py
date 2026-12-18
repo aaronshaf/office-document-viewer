@@ -1,0 +1,26 @@
+from __future__ import annotations
+
+import unittest
+
+from make_split import assign, group_key, unit
+
+
+class MakeSplitTests(unittest.TestCase):
+    def test_deterministic_and_append_only(self) -> None:
+        ids = [f"doc-{i}" for i in range(400)]
+        first = {d: assign("latex", d) for d in ids}
+        again = {d: assign("latex", d) for d in reversed(ids + ["new-doc"])}
+        self.assertTrue(all(first[d] == again[d] for d in ids))  # adding a doc never moves another
+        frac = sum(v == "train" for v in first.values()) / len(ids)
+        self.assertTrue(0.5 < frac < 0.7)
+
+    def test_groups_and_fixed_sources(self) -> None:
+        self.assertEqual(assign("roundtrip", "hart-thesis"), assign("roundtrip", "hart-thesis-odt"))
+        self.assertEqual(group_key("roundtrip", "zenodo-7850012-a"), group_key("roundtrip", "zenodo-7850012-bb"))
+        self.assertEqual(assign("synth", "synth-1"), "train")
+        self.assertEqual(assign("tagged", "x"), "test")
+        self.assertTrue(0.0 <= unit("k") < 1.0)
+
+
+if __name__ == "__main__":
+    unittest.main()

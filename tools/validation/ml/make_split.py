@@ -1,0 +1,107 @@
+"""Combine feature dumps into one JSONL with the fixed per-document (group) hash split `splitVersion` 2.
+
+Inputs (each a `--dump-features` JSONL; its own `split` field is ignored and overwritten):
+  --roundtrip  round-trip set (DOCX/ODT -> LibreOffice PDF, GT from the source)
+  --synth      synthetic generator corpus (always TRAIN; never evaluated on)
+  --latex      arXiv LaTeX corpus
+  --tagged     optional extra real PDFs with tagged-PDF GT (always TEST; skipped when absent)
+
+Split rule (append-only, deterministic): the group key of a document is hashed with sha256 and mapped to
+u in [0,1). Real documents: u < 0.6 -> train, u < 0.8 -> val, else test. Adding a document never moves another
+one, and no group is in two splits. Groups merge near-duplicate variants of one source: `<id>-odt` with `<id>`,
+and every `zenodo-<record>-*` file of one Zenodo record.
+
+Each output row gets `source` in {synth, roundtrip, latex, tagged} and its `doc` is prefixed with the source
+so ids from different corpora cannot collide. `--manifest` writes the doc -> split table (small, committed).
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import json
+import re
+from collections import Counter
+from pathlib import Path
+
+SPLIT_VERSION = 2
+TRAIN_FRAC = 0.6
+VAL_FRAC = 0.2  # test gets the remaining 0.2
+
+
+def group_key(source: str, doc: str) -> str:
+    base = re.sub(r"-odt$", "", doc)
+    m = re.match(r"(zenodo-\d+)-", base)
+    if m:
+        base = m.group(1)
+    return f"{source}:{base}"
+
+
+def unit(key: str) -> float:
+    return int.from_bytes(hashlib.sha256(key.encode("utf-8")).digest()[:8], "big") / 2**64
+
+
+def assign(source: str, doc: str) -> str:
+    if source == "synth":
+        return "train"
+    if source == "tagged":
+        return "test"
+    u = unit(group_key(source, doc))
+    if u < TRAIN_FRAC:
+        return "train"
+    if u < TRAIN_FRAC + VAL_FRAC:
+        return "val"
+    return "test"
+
+
+def main() -> None:
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("--roundtrip", type=Path, required=True)
+    p.add_argument("--synth", type=Path, required=True)
+    p.add_argument("--latex", type=Path, required=True)
+    p.add_argument("--tagged", type=Path)
+    p.add_argument("--out", type=Path, required=True)
+    p.add_argument("--manifest", type=Path)
+    a = p.parse_args()
+
+    sources = [("roundtrip", a.roundtrip), ("synth", a.synth), ("latex", a.latex)]
+    if a.tagged is not None and a.tagged.exists():
+        sources.append(("tagged", a.tagged))
+    manifest: dict[str, dict[str, str]] = {}
+    counts: Counter[tuple[str, str]] = Counter()
+    docs_seen: dict[str, str] = {}
+    groups: dict[str, str] = {}
+    with a.out.open("w", encoding="utf-8") as out:
+        for source, path in sources:
+            with path.open(encoding="utf-8") as fh:
+                for line in fh:
+                    if not line.strip():
+                        continue
+                    row = json.loads(line)
+                    doc = f"{source}/{row['doc']}"
+                    split = assign(source, row["doc"])
+                    g = group_key(source, row["doc"])
+                    if groups.setdefault(g, split) != split:
+                        raise SystemExit(f"group {g} split inconsistently")
+                    if docs_seen.setdefault(doc, split) != split:
+                        raise SystemExit(f"doc {doc} in two splits")
+                    row["doc"], row["split"], row["source"] = doc, split, source
+                    counts[(source, split)] += 1
+                    out.write(json.dumps(row, separators=(",", ":")) + "\n")
+                    manifest[doc] = {"split": split, "group": g}
+    print(f"splitVersion {SPLIT_VERSION}; rows by (source, split):")
+    for k in sorted(counts):
+        print(f"  {k[0]:9s} {k[1]:5s} lines={counts[k]:7d} docs={sum(1 for d, v in manifest.items() if d.startswith(k[0] + '/') and v['split'] == k[1])}")
+    if a.manifest:
+        a.manifest.parent.mkdir(parents=True, exist_ok=True)
+        payload = {
+            "splitVersion": SPLIT_VERSION,
+            "rule": "sha256(groupKey)[:8]/2^64: real <0.6 train, <0.8 val, else test; synth always train; tagged always test",
+            "docs": {d: v["split"] for d, v in sorted(manifest.items())},
+        }
+        a.manifest.write_text(json.dumps(payload, indent=1) + "\n", encoding="utf-8")
+        print(f"manifest -> {a.manifest}")
+
+
+if __name__ == "__main__":
+    main()

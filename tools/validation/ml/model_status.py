@@ -68,6 +68,9 @@ def history_entry_from_status(status: dict[str, Any]) -> dict[str, Any]:
     return {
         "modelVersion": status["modelVersion"],
         "trainedAt": status["trainedAt"],
+        # splitVersion 1 = original single-corpus 70/15/15 split; 2 = fixed group-hash split over
+        # round-trip + arXiv + synthetic (see make_split.py). Scores across versions are NOT comparable.
+        "splitVersion": status.get("splitVersion", 1),
         "macroF1Model": macro.get("model"),
         "macroF1Heuristic": macro.get("heuristic"),
         "headingF1Model": heading.get("model"),
@@ -89,7 +92,7 @@ def merge_history(
             raw = json.loads(existing_path.read_text(encoding="utf-8"))
             hist = raw.get("history")
             if isinstance(hist, list):
-                prior = [h for h in hist if isinstance(h, dict)]
+                prior = [{**h, "splitVersion": h.get("splitVersion", 1)} for h in hist if isinstance(h, dict)]
         except (json.JSONDecodeError, OSError):
             prior = []
     entry = history_entry_from_status(current)
@@ -179,6 +182,11 @@ def build_model_status(
         "modelVersion": model_version_from(trained_at, export_path, export_bytes),
         "trainedAt": trained_at,
         "sourceCommit": source_commit,
+        "splitVersion": int(metrics.get("splitVersion") or 1),
+        "training": {
+            "sources": str(metrics.get("trainSources") or "all"),
+            "realWeight": float(metrics.get("realWeight") or 1.0),
+        },
         "data": data_splits,
         "metrics": {
             "macroF1": {

@@ -61,6 +61,7 @@ describe('externalGtCorpus', () => {
     expect(labeler.label('1 Introduction').label).toBe('h2');
     expect(labeler.label('F1 = 2 P R / (P + R)').label).toBe('formula');
     expect(labeler.label('Figure 1. Layout of a sample page.').label).toBe('caption');
-    expect(labeler.label('def fit(x, y)').label).toBe('other');
+    // synthetic generator tags code blocks role 'other'; the labeler aligns them with the `code` class
+    expect(labeler.label('def fit(x, y)').label).toBe('code');
   });
 });

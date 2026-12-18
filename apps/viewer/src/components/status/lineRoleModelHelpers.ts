@@ -15,6 +15,8 @@ export interface LineRoleModelPerClass {
 export interface LineRoleModelHistoryEntry {
   readonly modelVersion: string;
   readonly trainedAt: string;
+  /** Scores are only comparable within one splitVersion; absent = 1. */
+  readonly splitVersion?: number;
   readonly macroF1Model: number | null;
   readonly macroF1Heuristic: number | null;
   readonly headingF1Model: number | null;
@@ -27,6 +29,8 @@ export interface LineRoleModelStatus {
   readonly modelVersion: string;
   readonly trainedAt: string;
   readonly sourceCommit?: string | null;
+  readonly splitVersion?: number;
+  readonly training?: { readonly sources: string; readonly realWeight: number };
   readonly metrics: {
     readonly macroF1: { readonly model: number; readonly heuristic: number; readonly hybrid?: number };
     readonly perClass: readonly LineRoleModelPerClass[];
