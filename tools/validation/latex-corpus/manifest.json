@@ -1,0 +1,2768 @@
+{
+  "version": 1,
+  "workDir": "/home/shaf/odv-ml-work/latex",
+  "headingMap": {
+    "title": {
+      "source": "\\title",
+      "gt": "paragraph isTitle=true (not in headings[])",
+      "line_role": "h1",
+      "docx_equivalent": "Title style"
+    },
+    "section": {
+      "source": "\\section / \\chapter",
+      "gt": "heading level 1",
+      "line_role": "h2",
+      "docx_equivalent": "Heading 1"
+    },
+    "subsection": {
+      "source": "\\subsection",
+      "gt": "heading level 2",
+      "line_role": "h3",
+      "docx_equivalent": "Heading 2"
+    },
+    "subsubsection": {
+      "source": "\\subsubsection",
+      "gt": "heading level 3",
+      "line_role": "h4",
+      "docx_equivalent": "Heading 3"
+    },
+    "paragraph": {
+      "source": "\\paragraph",
+      "gt": "heading level 4",
+      "line_role": "h5",
+      "docx_equivalent": "Heading 4"
+    },
+    "subparagraph": {
+      "source": "\\subparagraph",
+      "gt": "heading level 5",
+      "line_role": "h6",
+      "docx_equivalent": "Heading 5"
+    }
+  },
+  "bibitemRole": "list_item",
+  "minAlignmentCoverage": 0.7,
+  "summary": {
+    "fetched": 300,
+    "accepted": 179,
+    "skipped": 121,
+    "skipReasons": {
+      "low_coverage": 117,
+      "parse:no_tex_file": 3,
+      "pdf_extract": 1
+    },
+    "licenses": {
+      "CC-BY-4.0": 172,
+      "CC-BY-SA-4.0": 7
+    },
+    "families": {
+      "cs": 149,
+      "stat": 16,
+      "physics": 9,
+      "math": 5
+    },
+    "twocolumn": 104,
+    "singleColumn": 75,
+    "mathHeavy": 33,
+    "coverageAccepted": {
+      "n": 179,
+      "min": 0.7013,
+      "p25": 0.7573,
+      "p50": 0.8147,
+      "p75": 0.863,
+      "max": 0.9769,
+      "mean": 0.8119,
+      "ge70": 179,
+      "ge80": 102,
+      "ge90": 16
+    },
+    "coverageAllParsed": {
+      "n": 296,
+      "min": 0.2942,
+      "p25": 0.6093,
+      "p50": 0.7323,
+      "p75": 0.8264,
+      "max": 0.9769,
+      "mean": 0.7149,
+      "ge70": 179,
+      "ge80": 102,
+      "ge90": 16
+    },
+    "minCoverage": 0.7
+  },
+  "papers": [
+    {
+      "id": "2612.26990",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Gauge Freedom as a Numerical Design Variable",
+      "pdfUrl": "https://arxiv.org/pdf/2612.26990.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.26990",
+      "absUrl": "https://arxiv.org/abs/2612.26990",
+      "pdfSha256": "f62855b75ea541426a579f8765a7cd580752dfc1328bb1b0f86188bc0886a9cf",
+      "primaryCategory": "cs.LG",
+      "categories": [
+        "cs.LG"
+      ]
+    },
+    {
+      "id": "2612.25948",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Few-Shot Cross-Day Neural Decoding of Attempted Handwriting",
+      "pdfUrl": "https://arxiv.org/pdf/2612.25948.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.25948",
+      "absUrl": "https://arxiv.org/abs/2612.25948",
+      "pdfSha256": "7192478b1fbc2e5767b909894424f577677d8e95a009bed9a95e4b8de2fa1b32",
+      "primaryCategory": "q-bio.NC",
+      "categories": [
+        "q-bio.NC",
+        "cs.LG"
+      ]
+    },
+    {
+      "id": "2612.25620",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "In search of a definition of importance: Do attributions capture it?",
+      "pdfUrl": "https://arxiv.org/pdf/2612.25620.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.25620",
+      "absUrl": "https://arxiv.org/abs/2612.25620",
+      "pdfSha256": "23b3633b706374d26fbd6e87aba42d7dc3e31c8b6e3eb707b62b752f282a3548",
+      "primaryCategory": "cs.LG",
+      "categories": [
+        "cs.LG",
+        "cs.AI",
+        "cs.CV"
+      ]
+    },
+    {
+      "id": "2612.23883",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Control First, Robustness Next: Decoupled Representation Learning for Visual RL Generalization",
+      "pdfUrl": "https://arxiv.org/pdf/2612.23883.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.23883",
+      "absUrl": "https://arxiv.org/abs/2612.23883",
+      "pdfSha256": "1b857914cbce28bc213b602e3a1ba9b325054f9d14694428dd0af0eb02ec72d6",
+      "primaryCategory": "cs.LG",
+      "categories": [
+        "cs.LG",
+        "cs.CV",
+        "cs.RO"
+      ]
+    },
+    {
+      "id": "2612.23671",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "StrWAEs to Invariant Representations",
+      "pdfUrl": "https://arxiv.org/pdf/2612.23671.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.23671",
+      "absUrl": "https://arxiv.org/abs/2612.23671",
+      "pdfSha256": "b93ad022e9d0f7810c1feac26c7bbc6f7997c4d683f69379a59007f69e8a43de",
+      "primaryCategory": "stat.ML",
+      "categories": [
+        "stat.ML",
+        "cs.LG"
+      ]
+    },
+    {
+      "id": "2612.23406",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "PhysAgentGym: Physical-Law Verifiers for Training Small Code-Reasoning Agents",
+      "pdfUrl": "https://arxiv.org/pdf/2612.23406.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.23406",
+      "absUrl": "https://arxiv.org/abs/2612.23406",
+      "pdfSha256": "ac4603d08b96acc11704ef53f713cf920cd8c4407479dacdd42507fe4b96585f",
+      "primaryCategory": "cs.LG",
+      "categories": [
+        "cs.LG",
+        "cs.AI",
+        "cs.CL"
+      ]
+    },
+    {
+      "id": "2612.22896",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Where Zero Coverage Stops Binding: Single-Shot Routing from 0.27B to 4.3B",
+      "pdfUrl": "https://arxiv.org/pdf/2612.22896.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.22896",
+      "absUrl": "https://arxiv.org/abs/2612.22896",
+      "pdfSha256": "2e9a2fd9cb64b5cb7f2aa6a784a3d5281dcf033d3aecad3dc178f169a75b6c2d",
+      "primaryCategory": "cs.LG",
+      "categories": [
+        "cs.LG"
+      ]
+    },
+    {
+      "id": "2612.21625",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "How Complete Should a Reference Be? A Benchmark Audit for Fluorescence Spot Detection",
+      "pdfUrl": "https://arxiv.org/pdf/2612.21625.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.21625",
+      "absUrl": "https://arxiv.org/abs/2612.21625",
+      "pdfSha256": "3dda391302aa55537cf81cf105a80e805d504bdf9b0b53dea924a01f451d49b2",
+      "primaryCategory": "cs.CV",
+      "categories": [
+        "cs.CV",
+        "cs.LG"
+      ]
+    },
+    {
+      "id": "2612.21422",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "What Transfers to an Unseen Benchmark? Lessons in Predicting AI Correctness at PAIEC 2026",
+      "pdfUrl": "https://arxiv.org/pdf/2612.21422.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.21422",
+      "absUrl": "https://arxiv.org/abs/2612.21422",
+      "pdfSha256": "96b967fc3d93073b8e2a88db66b5ec8597b5109df94ba3ccb458345d5e7325c2",
+      "primaryCategory": "cs.AI",
+      "categories": [
+        "cs.AI",
+        "cs.LG"
+      ]
+    },
+    {
+      "id": "2612.21282",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Matryoshka Transcoders and Hierarchy Misalignment: When SAE Absorption Protection Does Not Transfer",
+      "pdfUrl": "https://arxiv.org/pdf/2612.21282.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.21282",
+      "absUrl": "https://arxiv.org/abs/2612.21282",
+      "pdfSha256": "f5ef84589a7aebecca73f1eb3a7d6a3419022ed503135f2a425ec8714e79f482",
+      "primaryCategory": "cs.AI",
+      "categories": [
+        "cs.AI",
+        "cs.CL",
+        "cs.LG"
+      ]
+    },
+    {
+      "id": "2612.23088",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Large Language Models as Graph Computational Solvers via Topology-aware Residual Attention",
+      "pdfUrl": "https://arxiv.org/pdf/2612.23088.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.23088",
+      "absUrl": "https://arxiv.org/abs/2612.23088",
+      "pdfSha256": "2d4c3df293eae2108a9311fb23d6a1bcd56ed5cda866828cf4b8a455d1d5a45f",
+      "primaryCategory": "cs.LG",
+      "categories": [
+        "cs.LG",
+        "cs.AI"
+      ]
+    },
+    {
+      "id": "2612.19956",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Trajectory-Consistent Dropout for Uncertainty Decomposition in Hamiltonian Neural Networks",
+      "pdfUrl": "https://arxiv.org/pdf/2612.19956.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.19956",
+      "absUrl": "https://arxiv.org/abs/2612.19956",
+      "pdfSha256": "f250659f0384d238e3d764e27fd53f0ae56f417cd4027d547ad9759d90057009",
+      "primaryCategory": "cs.LG",
+      "categories": [
+        "cs.LG"
+      ]
+    },
+    {
+      "id": "2612.19731",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "A Calibrated Canary: Per-Input Verification for Sub-8-Bit KV Compression in On-Device Agents",
+      "pdfUrl": "https://arxiv.org/pdf/2612.19731.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.19731",
+      "absUrl": "https://arxiv.org/abs/2612.19731",
+      "pdfSha256": "c0f13890612953c0c8be7176030f9cf15c76cbde2d3ac9b6fbe78b1fe5bfb5d5",
+      "primaryCategory": "cs.LG",
+      "categories": [
+        "cs.LG"
+      ]
+    },
+    {
+      "id": "2612.19650",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "PACO: Partial-order-Augmented Continuous Optimization for Differentiable Causal Discovery",
+      "pdfUrl": "https://arxiv.org/pdf/2612.19650.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.19650",
+      "absUrl": "https://arxiv.org/abs/2612.19650",
+      "pdfSha256": "b0c1ffa2ab47e44a85473ae8030256542c6e50401340d93c18047a8d5d4dfd45",
+      "primaryCategory": "cs.LG",
+      "categories": [
+        "cs.LG"
+      ]
+    },
+    {
+      "id": "2612.17960",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Distinguishing Public and Private Routes in Latent Planning",
+      "pdfUrl": "https://arxiv.org/pdf/2612.17960.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.17960",
+      "absUrl": "https://arxiv.org/abs/2612.17960",
+      "pdfSha256": "c6518f8706e9fbab16a5374dd564572aa92012fb3401bd5d2cad50083463818c",
+      "primaryCategory": "cs.LG",
+      "categories": [
+        "cs.LG",
+        "cs.AI",
+        "cs.CL"
+      ]
+    },
+    {
+      "id": "2612.19200",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Position: A Blueprint for the Reflect-Abstract-Integrate Architecture for Agent Self-Evolution from Production Failures",
+      "pdfUrl": "https://arxiv.org/pdf/2612.19200.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.19200",
+      "absUrl": "https://arxiv.org/abs/2612.19200",
+      "pdfSha256": "47345d795961a00e64acc386b71c55312117a273131d3308e1bd008f55de2af0",
+      "primaryCategory": "cs.AI",
+      "categories": [
+        "cs.AI",
+        "cs.LG"
+      ]
+    },
+    {
+      "id": "2612.17731",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Disentanglement from Nonlinear Task Sparsity",
+      "pdfUrl": "https://arxiv.org/pdf/2612.17731.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.17731",
+      "absUrl": "https://arxiv.org/abs/2612.17731",
+      "pdfSha256": "2187aee88cb39ea2331469809a019b731c75ee62d97c4108a86eea0f36f7db1a",
+      "primaryCategory": "cs.LG",
+      "categories": [
+        "cs.LG",
+        "cs.AI"
+      ]
+    },
+    {
+      "id": "2612.17675",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "From Performance to Decision: Evaluation, Not Architecture, Drives Virtual-Screening Conclusions",
+      "pdfUrl": "https://arxiv.org/pdf/2612.17675.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.17675",
+      "absUrl": "https://arxiv.org/abs/2612.17675",
+      "pdfSha256": "342829fee6e47593ca7d0680e20138d5ca0aed4f0024826810bc016d338efea5",
+      "primaryCategory": "cs.LG",
+      "categories": [
+        "cs.LG",
+        "cs.AI"
+      ]
+    },
+    {
+      "id": "2612.17177",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Cauchy-Riemann Regularization for Extrapolation and Structured Representations",
+      "pdfUrl": "https://arxiv.org/pdf/2612.17177.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.17177",
+      "absUrl": "https://arxiv.org/abs/2612.17177",
+      "pdfSha256": "b15f9127d645e14323d3aa6453e95b9ad2bde80eb414191f68ba3fbafe7eb7e7",
+      "primaryCategory": "cs.LG",
+      "categories": [
+        "cs.LG",
+        "math.OC"
+      ]
+    },
+    {
+      "id": "2612.16213",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Early Hallucination Detection in Small Language Models via Confidence Trajectories",
+      "pdfUrl": "https://arxiv.org/pdf/2612.16213.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.16213",
+      "absUrl": "https://arxiv.org/abs/2612.16213",
+      "pdfSha256": "43b120997633e02dfa13137d449fac7ed925de1c0ecd8d9fc3f9c190f4102d7d",
+      "primaryCategory": "cs.LG",
+      "categories": [
+        "cs.LG",
+        "cs.CL"
+      ]
+    },
+    {
+      "id": "2612.15967",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Your Research Loop Is Measuring Noise: Accept Rules for Autonomous Experimentation",
+      "pdfUrl": "https://arxiv.org/pdf/2612.15967.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.15967",
+      "absUrl": "https://arxiv.org/abs/2612.15967",
+      "pdfSha256": "63ac3b3d820c812fb842a59acc55a293b2449675546e505a11ce2109f4fcb7e3",
+      "primaryCategory": "cs.LG",
+      "categories": [
+        "cs.LG",
+        "stat.ME",
+        "stat.ML"
+      ]
+    },
+    {
+      "id": "2612.14017",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Conditional Walk-Jump Sampling: Predictor-Free Guidance for Antibody Design",
+      "pdfUrl": "https://arxiv.org/pdf/2612.14017.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.14017",
+      "absUrl": "https://arxiv.org/abs/2612.14017",
+      "pdfSha256": "d9906d26c0173833627709f9db758016e68f5512871ac222150624e8fad5a2f5",
+      "primaryCategory": "cs.LG",
+      "categories": [
+        "cs.LG",
+        "q-bio.BM"
+      ]
+    },
+    {
+      "id": "2612.19163",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "JEPAGeneralist: Generalizing Action-Conditioned Latent World Models with Video Model Rewards",
+      "pdfUrl": "https://arxiv.org/pdf/2612.19163.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.19163",
+      "absUrl": "https://arxiv.org/abs/2612.19163",
+      "pdfSha256": "0f4901165f5a709404be82d62ab7b4ac9e5748e3fdaa30cb147cbdf61a8fe498",
+      "primaryCategory": "cs.CV",
+      "categories": [
+        "cs.CV",
+        "cs.LG",
+        "cs.RO"
+      ]
+    },
+    {
+      "id": "2612.13673",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Measuring How AI Agents Persuade and Negotiate: Outcome-Grounded Process Evaluation of Strategic Dialogue",
+      "pdfUrl": "https://arxiv.org/pdf/2612.13673.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.13673",
+      "absUrl": "https://arxiv.org/abs/2612.13673",
+      "pdfSha256": "e6b239647908e44c2d1a212f8907495389ed895829ee14326d840122c27f5c6c",
+      "primaryCategory": "cs.LG",
+      "categories": [
+        "cs.LG",
+        "cs.AI",
+        "cs.CL"
+      ]
+    },
+    {
+      "id": "2612.13513",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Adaptive Behavioral Foundation Models: Continual Training from Reward-Free Experience",
+      "pdfUrl": "https://arxiv.org/pdf/2612.13513.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.13513",
+      "absUrl": "https://arxiv.org/abs/2612.13513",
+      "pdfSha256": "c8908b0d069fdfdb8fce9660ef0985860cba44c498008b8ebf7e3a3ac8291557",
+      "primaryCategory": "cs.LG",
+      "categories": [
+        "cs.LG",
+        "cs.RO"
+      ]
+    },
+    {
+      "id": "2612.13125",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Scaling Genomic Language Modeling with Unified Corpus and Evaluation in Bacteria",
+      "pdfUrl": "https://arxiv.org/pdf/2612.13125.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.13125",
+      "absUrl": "https://arxiv.org/abs/2612.13125",
+      "pdfSha256": "9668d0792aed4053f41d2827b3cc8fe8dd3b8d04cd0b41807cca727ee8a28d97",
+      "primaryCategory": "q-bio.GN",
+      "categories": [
+        "q-bio.GN",
+        "cs.LG"
+      ]
+    },
+    {
+      "id": "2612.12932",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "VALLEY: Saddle-Free Quasi-Newton Search for Gravitational-Wave Detector Design",
+      "pdfUrl": "https://arxiv.org/pdf/2612.12932.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.12932",
+      "absUrl": "https://arxiv.org/abs/2612.12932",
+      "pdfSha256": "77363130ec5c569f5abe026f2f3983f6b9007d647fd5570a7ebb43e1dee9ffc2",
+      "primaryCategory": "math.OC",
+      "categories": [
+        "math.OC",
+        "astro-ph.IM",
+        "cs.LG"
+      ]
+    },
+    {
+      "id": "2612.12690",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "The PFAD Not Taken: Characterizing Polysemanticity via Feature Affine Decomposition",
+      "pdfUrl": "https://arxiv.org/pdf/2612.12690.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.12690",
+      "absUrl": "https://arxiv.org/abs/2612.12690",
+      "pdfSha256": "526a3a844f7692397dd8949bf7a7cc8b32ad2fd8fd913aa56a6f7908c3af7299",
+      "primaryCategory": "cs.LG",
+      "categories": [
+        "cs.LG",
+        "cs.AI"
+      ]
+    },
+    {
+      "id": "2612.12325",
+      "license": "CC-BY-SA-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by-sa/4.0/",
+      "title": "Inferential Theory of Learning as a Framework for Test-Time Computation in Foundation Models",
+      "pdfUrl": "https://arxiv.org/pdf/2612.12325.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.12325",
+      "absUrl": "https://arxiv.org/abs/2612.12325",
+      "pdfSha256": "5c725a4e7302033f57a812de99e47a18b15abb220a7114c0dbf7482d98f91e6d",
+      "primaryCategory": "cs.LG",
+      "categories": [
+        "cs.LG",
+        "cs.AI",
+        "cs.IT"
+      ]
+    },
+    {
+      "id": "2612.11710",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "How Should We Scale Visual Generation at Test Time? Depth, Breadth, and Hybrid Strategies",
+      "pdfUrl": "https://arxiv.org/pdf/2612.11710.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.11710",
+      "absUrl": "https://arxiv.org/abs/2612.11710",
+      "pdfSha256": "b406d1339132fe2751a8f5eeda6d23440bca2350b5fe7e8721f81db31212ff0c",
+      "primaryCategory": "cs.CV",
+      "categories": [
+        "cs.CV",
+        "cs.AI",
+        "cs.LG",
+        "cs.RO"
+      ]
+    },
+    {
+      "id": "2612.11854",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "When the Loop Closes: Diagnosing and Repairing RLVR for Small Tool-Use Agents",
+      "pdfUrl": "https://arxiv.org/pdf/2612.11854.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.11854",
+      "absUrl": "https://arxiv.org/abs/2612.11854",
+      "pdfSha256": "afed397950d417d51dc1d89082ddb216dcf020be83c7a8bfd7cee38bf67d10c7",
+      "primaryCategory": "cs.LG",
+      "categories": [
+        "cs.LG",
+        "cs.AI",
+        "cs.CL"
+      ]
+    },
+    {
+      "id": "2612.10718",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "HyProt: A Long-Context Hybrid Attention-SSM Protein Language Model and a Matched Comparison with Transformers",
+      "pdfUrl": "https://arxiv.org/pdf/2612.10718.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.10718",
+      "absUrl": "https://arxiv.org/abs/2612.10718",
+      "pdfSha256": "cb3393002fe6200cd2d3d2d186329fdd334ec7e59243c6ec91b949c8ad1bbd15",
+      "primaryCategory": "cs.LG",
+      "categories": [
+        "cs.LG",
+        "q-bio.BM"
+      ]
+    },
+    {
+      "id": "2612.10394",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "PhyTS: A Benchmark for Weak-Signal Recovery in Physics Time Series",
+      "pdfUrl": "https://arxiv.org/pdf/2612.10394.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.10394",
+      "absUrl": "https://arxiv.org/abs/2612.10394",
+      "pdfSha256": "87a6d46a8bea05555c4095dfe129614189cabcd23ed85b46220aedf8fd25f424",
+      "primaryCategory": "cs.LG",
+      "categories": [
+        "cs.LG",
+        "astro-ph.IM",
+        "gr-qc",
+        "hep-ex",
+        "nucl-ex"
+      ]
+    },
+    {
+      "id": "2612.10087",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Reversing the Roles of Signal and Noise: Modeling Noise in Astronomical Images without Paired Data",
+      "pdfUrl": "https://arxiv.org/pdf/2612.10087.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.10087",
+      "absUrl": "https://arxiv.org/abs/2612.10087",
+      "pdfSha256": "7446b964c3c93d721e4b2c8657d0a084b831a941d7c612e1f909cd9e70a09c8e",
+      "primaryCategory": "cs.LG",
+      "categories": [
+        "cs.LG",
+        "astro-ph.EP",
+        "astro-ph.IM"
+      ]
+    },
+    {
+      "id": "2612.09537",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Self-Cleaning Diffusion Models",
+      "pdfUrl": "https://arxiv.org/pdf/2612.09537.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.09537",
+      "absUrl": "https://arxiv.org/abs/2612.09537",
+      "pdfSha256": "42b4631a3c3dac559964733f391861888e313ed58c47075f3bc9dfcd650d4938",
+      "primaryCategory": "cs.LG",
+      "categories": [
+        "cs.LG",
+        "cs.AI",
+        "cs.CV"
+      ]
+    },
+    {
+      "id": "2612.09436",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "NanoFold: Designing Reproducible Protein Structure Benchmarks through Principled Sampling",
+      "pdfUrl": "https://arxiv.org/pdf/2612.09436.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.09436",
+      "absUrl": "https://arxiv.org/abs/2612.09436",
+      "pdfSha256": "74dd93b2797a362f7694bad95c26a4d60f96c7f5b4014de500f1610b1a58294e",
+      "primaryCategory": "cs.LG",
+      "categories": [
+        "cs.LG"
+      ]
+    },
+    {
+      "id": "2612.09163",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Auditing Privacy Leakage in Tabular Foundation Model Embeddings",
+      "pdfUrl": "https://arxiv.org/pdf/2612.09163.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.09163",
+      "absUrl": "https://arxiv.org/abs/2612.09163",
+      "pdfSha256": "409b2373148ce230688193e6413433dcfc89fa944e37dec9db556f65fe52021c",
+      "primaryCategory": "cs.CR",
+      "categories": [
+        "cs.CR",
+        "cs.LG"
+      ]
+    },
+    {
+      "id": "2612.09130",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "From four electrodes to minutes-ahead forecasts: streaming, transferable and personal EEG models",
+      "pdfUrl": "https://arxiv.org/pdf/2612.09130.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.09130",
+      "absUrl": "https://arxiv.org/abs/2612.09130",
+      "pdfSha256": "ad3f94bd4317ac65250edd1ff45ebf9f043efeebb38c4d66cc40dbb874c5eabb",
+      "primaryCategory": "cs.LG",
+      "categories": [
+        "cs.LG",
+        "eess.SP",
+        "q-bio.NC"
+      ]
+    },
+    {
+      "id": "2612.08646",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Ad-Hoc Teamwork from Human Demonstrations",
+      "pdfUrl": "https://arxiv.org/pdf/2612.08646.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.08646",
+      "absUrl": "https://arxiv.org/abs/2612.08646",
+      "pdfSha256": "bc640261734e2e6121d6c8159ebada2a56b13cca129a8f8a15163d93ba2c7747",
+      "primaryCategory": "cs.LG",
+      "categories": [
+        "cs.LG"
+      ]
+    },
+    {
+      "id": "2612.08568",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Escaping Policy Contraction: Contraction-Aware PPO (CaPPO) for Stable Language Model Fine-Tuning",
+      "pdfUrl": "https://arxiv.org/pdf/2612.08568.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.08568",
+      "absUrl": "https://arxiv.org/abs/2612.08568",
+      "pdfSha256": "a0279efd8b3bce6c3fbd21c8db3164cc840025abdf2bea6a8a63789311ac0061",
+      "primaryCategory": "cs.LG",
+      "categories": [
+        "cs.LG"
+      ]
+    },
+    {
+      "id": "2612.08322",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Benchmarking Exploration Hacking Propensity in Frontier LLMs",
+      "pdfUrl": "https://arxiv.org/pdf/2612.08322.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.08322",
+      "absUrl": "https://arxiv.org/abs/2612.08322",
+      "pdfSha256": "03b2fbd3e072fb7dc2847ec03d410a36eb50b992cf4e39be601db25a625460c4",
+      "primaryCategory": "cs.AI",
+      "categories": [
+        "cs.AI",
+        "cs.LG"
+      ]
+    },
+    {
+      "id": "2612.08317",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Stress-Testing RL-based Capability Elicitation with Randomized Underperformance",
+      "pdfUrl": "https://arxiv.org/pdf/2612.08317.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.08317",
+      "absUrl": "https://arxiv.org/abs/2612.08317",
+      "pdfSha256": "9b326bcb215f67b164ee677889e2d67ef9f6a005f731e0f40277862d06c47e69",
+      "primaryCategory": "cs.AI",
+      "categories": [
+        "cs.AI",
+        "cs.LG"
+      ]
+    },
+    {
+      "id": "2612.07632",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "StaDy: Factorizing the World into Static and Dynamic via Likelihood Matching",
+      "pdfUrl": "https://arxiv.org/pdf/2612.07632.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.07632",
+      "absUrl": "https://arxiv.org/abs/2612.07632",
+      "pdfSha256": "c2afc9a25515aff9d4c7c62d94095038f4b1a98b89fa81ad6f3e7cfc9cf6e020",
+      "primaryCategory": "cs.LG",
+      "categories": [
+        "cs.LG"
+      ]
+    },
+    {
+      "id": "2612.07580",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Detection Is Free, Diagnosis Is Not:Externally Validated Failure Characterization for Latent World Models",
+      "pdfUrl": "https://arxiv.org/pdf/2612.07580.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.07580",
+      "absUrl": "https://arxiv.org/abs/2612.07580",
+      "pdfSha256": "83e98aa6f8434e2fe1dc8f927f31d5e4f4b4d0ce640518c5503490338a5c1086",
+      "primaryCategory": "cs.LG",
+      "categories": [
+        "cs.LG",
+        "cs.CV"
+      ]
+    },
+    {
+      "id": "2612.05591",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Tuning the Tuner: The Hyper-Hyperparameter Sensitivity of AutoRL",
+      "pdfUrl": "https://arxiv.org/pdf/2612.05591.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.05591",
+      "absUrl": "https://arxiv.org/abs/2612.05591",
+      "pdfSha256": "cfc3cda8149a5815ff3dfc9294b541ad805877d2bbdd594123969b68555f164a",
+      "primaryCategory": "cs.LG",
+      "categories": [
+        "cs.LG"
+      ]
+    },
+    {
+      "id": "2612.05231",
+      "license": "CC-BY-SA-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by-sa/4.0/",
+      "title": "When Does Fine-Tuning Overtake Prompting? An Accuracy and Cost Analysis of Small Language Models on Narrow Tasks",
+      "pdfUrl": "https://arxiv.org/pdf/2612.05231.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.05231",
+      "absUrl": "https://arxiv.org/abs/2612.05231",
+      "pdfSha256": "9c85d710612ebcb11dd84470a05cb109556ab322d85338158433e3b7a58d739a",
+      "primaryCategory": "cs.LG",
+      "categories": [
+        "cs.LG"
+      ]
+    },
+    {
+      "id": "2612.04304",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Permuted Evolutionary Tuning Improves Protein Language Modeling for Variant Effect Prediction",
+      "pdfUrl": "https://arxiv.org/pdf/2612.04304.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.04304",
+      "absUrl": "https://arxiv.org/abs/2612.04304",
+      "pdfSha256": "25f164ca8fdbfd931eb71a9adc7c8ee872d3fda5e94d5d9da8831c3c7643b3c8",
+      "primaryCategory": "cs.AI",
+      "categories": [
+        "cs.AI",
+        "cs.LG",
+        "q-bio.BM",
+        "q-bio.PE"
+      ]
+    },
+    {
+      "id": "2612.04178",
+      "license": "CC-BY-SA-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by-sa/4.0/",
+      "title": "Stepwise Benchmarking on Real-World, Data-Scarce Groundwater Problems",
+      "pdfUrl": "https://arxiv.org/pdf/2612.04178.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.04178",
+      "absUrl": "https://arxiv.org/abs/2612.04178",
+      "pdfSha256": "db5e8fd4fa4e0449b9759d1a4409466bfe2b6285872224679bd2be56ed4c992e",
+      "primaryCategory": "cs.LG",
+      "categories": [
+        "cs.LG"
+      ]
+    },
+    {
+      "id": "2612.03658",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Adaptive Quantization in Generative Flow Networks for Probabilistic Sequential Prediction",
+      "pdfUrl": "https://arxiv.org/pdf/2612.03658.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.03658",
+      "absUrl": "https://arxiv.org/abs/2612.03658",
+      "pdfSha256": "4c0b5b025da3099a774b379bca931b441805f9d03990e1920f9e9980afe1db19",
+      "primaryCategory": "cs.LG",
+      "categories": [
+        "cs.LG"
+      ]
+    },
+    {
+      "id": "2612.03299",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Merging RLVR-Trained Experts via Policy-Shift-Guided Spectral Alignment",
+      "pdfUrl": "https://arxiv.org/pdf/2612.03299.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.03299",
+      "absUrl": "https://arxiv.org/abs/2612.03299",
+      "pdfSha256": "71033b7a4a3341b08bc200df69f9fa55922d07299af7b53cbb584fdcdf187136",
+      "primaryCategory": "cs.LG",
+      "categories": [
+        "cs.LG",
+        "stat.ML"
+      ]
+    },
+    {
+      "id": "2612.19853",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "APEX: Adaptively Balancing Off-Policy Guidance and On-Policy Exploration for LLM Reasoning",
+      "pdfUrl": "https://arxiv.org/pdf/2612.19853.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.19853",
+      "absUrl": "https://arxiv.org/abs/2612.19853",
+      "pdfSha256": "15b6b612efd4097434bce2b8c8a1981fddaefcb879fe2336cd387b32320fc1c0",
+      "primaryCategory": "cs.CL",
+      "categories": [
+        "cs.CL",
+        "cs.LG"
+      ]
+    },
+    {
+      "id": "2612.19806",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Near-Miss Context Contamination and Language-Asymmetric Evidence Arbitration in LLMs",
+      "pdfUrl": "https://arxiv.org/pdf/2612.19806.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.19806",
+      "absUrl": "https://arxiv.org/abs/2612.19806",
+      "pdfSha256": "429d5ba725dd888571ad2882de2ebfe93257d854ccf84477d1eb12498a5f303d",
+      "primaryCategory": "cs.CL",
+      "categories": [
+        "cs.CL",
+        "cs.IR"
+      ]
+    },
+    {
+      "id": "2612.19621",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "MCP-Web: Effortlessly Exposing Frontend State, Actions, and UIs as Tools to AI Agents at Scale",
+      "pdfUrl": "https://arxiv.org/pdf/2612.19621.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.19621",
+      "absUrl": "https://arxiv.org/abs/2612.19621",
+      "pdfSha256": "7c87d5fcc1c9a12a79f82c75175775ba6cb4b8dcf01eb0d6592b8b5d340969ad",
+      "primaryCategory": "cs.SE",
+      "categories": [
+        "cs.SE",
+        "cs.AI",
+        "cs.CL",
+        "cs.HC"
+      ]
+    },
+    {
+      "id": "2612.15124",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "A Survey on Representing Linguistic Style: Challenges and Opportunities",
+      "pdfUrl": "https://arxiv.org/pdf/2612.15124.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.15124",
+      "absUrl": "https://arxiv.org/abs/2612.15124",
+      "pdfSha256": "a06448f620da68dc767ea8cfad4d235983f248a6062c00d40631620340a09a5a",
+      "primaryCategory": "cs.CL",
+      "categories": [
+        "cs.CL"
+      ]
+    },
+    {
+      "id": "2612.14974",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "When Does Joint Training Help Arabic Sarcasm, Sentiment, and Stance Detection?",
+      "pdfUrl": "https://arxiv.org/pdf/2612.14974.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.14974",
+      "absUrl": "https://arxiv.org/abs/2612.14974",
+      "pdfSha256": "4ad5f913b6de1e6c27801c390e4fb9cb0130886acde26ff7f30c13106cc9dd54",
+      "primaryCategory": "cs.CL",
+      "categories": [
+        "cs.CL"
+      ]
+    },
+    {
+      "id": "2612.10569",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Capturing the Informativeness of Spoken Code-Switched Conversations: A Case Study of Mandarin-English Discourse Styles",
+      "pdfUrl": "https://arxiv.org/pdf/2612.10569.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.10569",
+      "absUrl": "https://arxiv.org/abs/2612.10569",
+      "pdfSha256": "d4fbc96412cdec9a2269bb8055b2039c0c889f6e5aa9c1141313a470faeb0bf7",
+      "primaryCategory": "cs.CL",
+      "categories": [
+        "cs.CL"
+      ]
+    },
+    {
+      "id": "2612.08272",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Corpora Generation for Urdu Grammatical Error Correction",
+      "pdfUrl": "https://arxiv.org/pdf/2612.08272.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.08272",
+      "absUrl": "https://arxiv.org/abs/2612.08272",
+      "pdfSha256": "2f5be72eb92ef724d28a07ae6f0940bfe5f1c5a87e165bc0c025c5bf983fbb29",
+      "primaryCategory": "cs.CL",
+      "categories": [
+        "cs.CL"
+      ]
+    },
+    {
+      "id": "2612.06666",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Break the Loop with Good Attention: Visual-Attention-Based Probes in GRPO Rewards to Mitigate Repetition Collapse",
+      "pdfUrl": "https://arxiv.org/pdf/2612.06666.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.06666",
+      "absUrl": "https://arxiv.org/abs/2612.06666",
+      "pdfSha256": "e5d713c9f937927b36aaf6805b797297309ad21ee0c89c8586da9c68daa4cef2",
+      "primaryCategory": "cs.CL",
+      "categories": [
+        "cs.CL",
+        "cs.CV",
+        "cs.LG"
+      ]
+    },
+    {
+      "id": "2612.06254",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Rethinking Text Simplification Evaluation as Preference Learning",
+      "pdfUrl": "https://arxiv.org/pdf/2612.06254.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.06254",
+      "absUrl": "https://arxiv.org/abs/2612.06254",
+      "pdfSha256": "6aab03a6d178fc8738fb6ae536e08694dba210f8350d41c9001a3d96a6679d94",
+      "primaryCategory": "cs.CL",
+      "categories": [
+        "cs.CL"
+      ]
+    },
+    {
+      "id": "2612.04123",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Variable-size Discovery and Representation of Atomic Propositions",
+      "pdfUrl": "https://arxiv.org/pdf/2612.04123.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.04123",
+      "absUrl": "https://arxiv.org/abs/2612.04123",
+      "pdfSha256": "237f8d2ff0133d549821418d5c6e3a593d38c24a2c05c7f8b8aa7f6a4c1af010",
+      "primaryCategory": "cs.CL",
+      "categories": [
+        "cs.CL"
+      ]
+    },
+    {
+      "id": "2612.02832",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "LIM-Fuse: Automatic Lexical Hate Speech Detection through Anchor Identification and Multi-Source Fusion",
+      "pdfUrl": "https://arxiv.org/pdf/2612.02832.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.02832",
+      "absUrl": "https://arxiv.org/abs/2612.02832",
+      "pdfSha256": "04d5b8db7a29a209fa47d64edbc2f70123c8acc5183ee3c8107abb1e7d99d250",
+      "primaryCategory": "cs.CL",
+      "categories": [
+        "cs.CL"
+      ]
+    },
+    {
+      "id": "2611.41222",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Curbing Error Propagation in Reasoning Agents via Scoped Arithmetic Feedback",
+      "pdfUrl": "https://arxiv.org/pdf/2611.41222.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2611.41222",
+      "absUrl": "https://arxiv.org/abs/2611.41222",
+      "pdfSha256": "81345d6d4efb9d9bbd08882e70ef86ba2cead8d4a79b5f5040235327718457e1",
+      "primaryCategory": "cs.CL",
+      "categories": [
+        "cs.CL",
+        "cs.AI"
+      ]
+    },
+    {
+      "id": "2611.40576",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Finbot: From Payment Ambiguity to Evidence-Grounded Answers",
+      "pdfUrl": "https://arxiv.org/pdf/2611.40576.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2611.40576",
+      "absUrl": "https://arxiv.org/abs/2611.40576",
+      "pdfSha256": "a6ec3a9ebb661aa7a69e1d316cce6463298722fc5ec05761bea42ce5282d7ae7",
+      "primaryCategory": "cs.CR",
+      "categories": [
+        "cs.CR",
+        "cs.AI",
+        "cs.CL"
+      ]
+    },
+    {
+      "id": "2611.38303",
+      "license": "CC-BY-SA-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by-sa/4.0/",
+      "title": "The BamNLP Emotion Hub: Towards Generalizing Models for Multiple Tasks in Emotion Analysis",
+      "pdfUrl": "https://arxiv.org/pdf/2611.38303.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2611.38303",
+      "absUrl": "https://arxiv.org/abs/2611.38303",
+      "pdfSha256": "e4f68c028f844c93801c35a3e739a316ab74bd2b38ada58814c655703b35a1da",
+      "primaryCategory": "cs.CL",
+      "categories": [
+        "cs.CL"
+      ]
+    },
+    {
+      "id": "2611.36897",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Implicit Relation Linking for Question Answering over Knowledge Graph",
+      "pdfUrl": "https://arxiv.org/pdf/2611.36897.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2611.36897",
+      "absUrl": "https://arxiv.org/abs/2611.36897",
+      "pdfSha256": "08534296e257209bca379529e81822dc01c7925f027f4513203de4cdbc41c985",
+      "primaryCategory": "cs.AI",
+      "categories": [
+        "cs.AI",
+        "cs.CL"
+      ]
+    },
+    {
+      "id": "2611.33266",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "FrIdéo: French News Outlet Ideology Scoring via Multi-Source Evidence Fusion and Distancing-Aware Lexical Scoring",
+      "pdfUrl": "https://arxiv.org/pdf/2611.33266.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2611.33266",
+      "absUrl": "https://arxiv.org/abs/2611.33266",
+      "pdfSha256": "5c35017f04fc8084a5734f05e333996f5b0fa4f13a589ecf0e7cf6c07daafe13",
+      "primaryCategory": "cs.CL",
+      "categories": [
+        "cs.CL"
+      ]
+    },
+    {
+      "id": "2611.32006",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "TableRouter: Query-Aware Evidence Construction for Long-Table Question Answering",
+      "pdfUrl": "https://arxiv.org/pdf/2611.32006.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2611.32006",
+      "absUrl": "https://arxiv.org/abs/2611.32006",
+      "pdfSha256": "25167904cf7100bc5c7d561cb496ed392922336099d9e5b9c1c2828fe26e0a5b",
+      "primaryCategory": "cs.AI",
+      "categories": [
+        "cs.AI",
+        "cs.CL"
+      ]
+    },
+    {
+      "id": "2611.31975",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Localizing Cross-Lingual Generalization in Parameter Space",
+      "pdfUrl": "https://arxiv.org/pdf/2611.31975.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2611.31975",
+      "absUrl": "https://arxiv.org/abs/2611.31975",
+      "pdfSha256": "b54ae800d7d1e390321b362b85dedd4b064a5830dffb740e9c904530cc7992cf",
+      "primaryCategory": "cs.CL",
+      "categories": [
+        "cs.CL"
+      ]
+    },
+    {
+      "id": "2611.31848",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Faithful Persona Steering under Incongruity via Dual-Stream Refinement",
+      "pdfUrl": "https://arxiv.org/pdf/2611.31848.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2611.31848",
+      "absUrl": "https://arxiv.org/abs/2611.31848",
+      "pdfSha256": "91e4ae4e0d10c4af1431abd069a236547fe1a0ea0454aba23fbce886555b2ce9",
+      "primaryCategory": "cs.CL",
+      "categories": [
+        "cs.CL",
+        "cs.AI"
+      ]
+    },
+    {
+      "id": "2611.30052",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "ESGPT: A Data-Centric ESG Language Model with Unified Instruction and Benchmark Resources",
+      "pdfUrl": "https://arxiv.org/pdf/2611.30052.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2611.30052",
+      "absUrl": "https://arxiv.org/abs/2611.30052",
+      "pdfSha256": "8ebb8610444d8dd8a5d7afce2480dc42b7898e3cb3c33652cb0c363500a034f3",
+      "primaryCategory": "cs.CL",
+      "categories": [
+        "cs.CL",
+        "cs.AI"
+      ]
+    },
+    {
+      "id": "2611.23969",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "ReflectRec: Cycle-Consistency Preference Verification for LLM-based Recommendation",
+      "pdfUrl": "https://arxiv.org/pdf/2611.23969.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2611.23969",
+      "absUrl": "https://arxiv.org/abs/2611.23969",
+      "pdfSha256": "911093e0630a0a38e232d2fe1863233b94663ed3c587fd20d68e011011f046a9",
+      "primaryCategory": "cs.CL",
+      "categories": [
+        "cs.CL",
+        "cs.IR"
+      ]
+    },
+    {
+      "id": "2611.23530",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Dreaming Up Authors: Factual Prevalence and LLM Hallucinations in Academic Authorship Attribution",
+      "pdfUrl": "https://arxiv.org/pdf/2611.23530.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2611.23530",
+      "absUrl": "https://arxiv.org/abs/2611.23530",
+      "pdfSha256": "d7e7bd48fa015bb7488b33901288c073859de8d06ae30ee1ab2f40abd1a7eeb7",
+      "primaryCategory": "cs.CL",
+      "categories": [
+        "cs.CL"
+      ]
+    },
+    {
+      "id": "2611.23518",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "From Arraignment to Resolution: Transformer Models of Court Cases",
+      "pdfUrl": "https://arxiv.org/pdf/2611.23518.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2611.23518",
+      "absUrl": "https://arxiv.org/abs/2611.23518",
+      "pdfSha256": "b6d9e17ffacfc8bd3fbfdda55dc4b0bbb9ead8fc2573da02e494e6b9af721ef6",
+      "primaryCategory": "cs.CL",
+      "categories": [
+        "cs.CL",
+        "cs.CY",
+        "cs.LG"
+      ]
+    },
+    {
+      "id": "2611.19030",
+      "license": "CC-BY-SA-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by-sa/4.0/",
+      "title": "Beyond Controllability: Speaker Diversity in Instruction-Guided Text-to-Speech",
+      "pdfUrl": "https://arxiv.org/pdf/2611.19030.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2611.19030",
+      "absUrl": "https://arxiv.org/abs/2611.19030",
+      "pdfSha256": "8710447345f9f753a9c019e222386359afdd364fdc750187225c4437a50688e1",
+      "primaryCategory": "cs.CL",
+      "categories": [
+        "cs.CL",
+        "eess.AS"
+      ]
+    },
+    {
+      "id": "2611.17107",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Disentangling Spurious Correlations: How IRM Handles Diverse Shortcuts in Text Classification",
+      "pdfUrl": "https://arxiv.org/pdf/2611.17107.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2611.17107",
+      "absUrl": "https://arxiv.org/abs/2611.17107",
+      "pdfSha256": "03e91af5858551567913436d462850c9facccf581a419ebb8030bc987a44ba4a",
+      "primaryCategory": "cs.CL",
+      "categories": [
+        "cs.CL",
+        "stat.ML"
+      ]
+    },
+    {
+      "id": "2611.16500",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "EvenVLM: A Text and Multimodal Dataset for the Even Language with Vision-Language Fine-Tuning",
+      "pdfUrl": "https://arxiv.org/pdf/2611.16500.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2611.16500",
+      "absUrl": "https://arxiv.org/abs/2611.16500",
+      "pdfSha256": "1ffe048913cbfaf25d599d0b3fb40fe741daa8f727caa776d0a57c29cb90e56f",
+      "primaryCategory": "cs.CL",
+      "categories": [
+        "cs.CL"
+      ]
+    },
+    {
+      "id": "2611.15904",
+      "license": "CC-BY-SA-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by-sa/4.0/",
+      "title": "HeriKGQA: Grounded Knowledge-Graph Question Answering over Cultural Heritage Sensor Data",
+      "pdfUrl": "https://arxiv.org/pdf/2611.15904.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2611.15904",
+      "absUrl": "https://arxiv.org/abs/2611.15904",
+      "pdfSha256": "d54280ca23a71907d9cc7b1bbe50c85f861ddeab68c389c6b5b5db393ad0415d",
+      "primaryCategory": "cs.CL",
+      "categories": [
+        "cs.CL",
+        "cs.AI",
+        "cs.DB",
+        "cs.IR"
+      ]
+    },
+    {
+      "id": "2611.15639",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "ChJGBench: A Comprehensive Benchmark for Chinese Legal Judgment Generation with Diagnostic Evaluation",
+      "pdfUrl": "https://arxiv.org/pdf/2611.15639.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2611.15639",
+      "absUrl": "https://arxiv.org/abs/2611.15639",
+      "pdfSha256": "1f4db00c25b7810e2f98e1130ff34b5a2ca5b3ad7897f1f6405dc07290f0b7b8",
+      "primaryCategory": "cs.CL",
+      "categories": [
+        "cs.CL"
+      ]
+    },
+    {
+      "id": "2611.15346",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Towards Better Legal Reasoning LLMs: Signal Balancing and Reward Scheduling",
+      "pdfUrl": "https://arxiv.org/pdf/2611.15346.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2611.15346",
+      "absUrl": "https://arxiv.org/abs/2611.15346",
+      "pdfSha256": "dca2aaaaf23aeeedfc767331cc39c9318b89fe01a638f8ae4ed04bbabcb7eb22",
+      "primaryCategory": "cs.CL",
+      "categories": [
+        "cs.CL"
+      ]
+    },
+    {
+      "id": "2611.09505",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "BEiTScore++: Reference-free Image Captioning Evaluation with BEiT-3 and Conformalized Quantile Regression",
+      "pdfUrl": "https://arxiv.org/pdf/2611.09505.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2611.09505",
+      "absUrl": "https://arxiv.org/abs/2611.09505",
+      "pdfSha256": "f71c2bee9d024511e78932d8d0cadfc238bb1a54b66063b839c8b918d413ccf9",
+      "primaryCategory": "cs.CV",
+      "categories": [
+        "cs.CV",
+        "cs.AI",
+        "cs.CL",
+        "cs.LG"
+      ]
+    },
+    {
+      "id": "2611.08639",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Forcing a Letter Suppresses Refusal: Mechanistic Evidence from WMDP",
+      "pdfUrl": "https://arxiv.org/pdf/2611.08639.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2611.08639",
+      "absUrl": "https://arxiv.org/abs/2611.08639",
+      "pdfSha256": "31ef84ff078368e1fef556a9bf62e88e8f103016db28ecaff524d9729170afb3",
+      "primaryCategory": "cs.CL",
+      "categories": [
+        "cs.CL",
+        "cs.LG"
+      ]
+    },
+    {
+      "id": "2611.07820",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Axis-LoRA: Probing and Adapting Embedding Models for Personal-Memory Retrieval",
+      "pdfUrl": "https://arxiv.org/pdf/2611.07820.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2611.07820",
+      "absUrl": "https://arxiv.org/abs/2611.07820",
+      "pdfSha256": "bf34209eded04fb84424671cddcd25df24692692058d6ae056a40670568c5e7b",
+      "primaryCategory": "cs.CL",
+      "categories": [
+        "cs.CL",
+        "cs.AI"
+      ]
+    },
+    {
+      "id": "2611.07812",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Different Corpora, Different Skills? A Paired Study of Small Language Models",
+      "pdfUrl": "https://arxiv.org/pdf/2611.07812.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2611.07812",
+      "absUrl": "https://arxiv.org/abs/2611.07812",
+      "pdfSha256": "49519b3a8d507e6fcf3b4dba3227ddc0405120518bb4160b06073dce6a929c6f",
+      "primaryCategory": "cs.CL",
+      "categories": [
+        "cs.CL"
+      ]
+    },
+    {
+      "id": "2611.07735",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Evaluating Token Probabilities as Confidence Estimators in Human Behavior Simulations: A Case Study in Luxembourgish Next Like Prediction",
+      "pdfUrl": "https://arxiv.org/pdf/2611.07735.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2611.07735",
+      "absUrl": "https://arxiv.org/abs/2611.07735",
+      "pdfSha256": "680de5ace02e3ddbb4eca4756924fd5df73ab80fec435d7240325989e06e8128",
+      "primaryCategory": "cs.CL",
+      "categories": [
+        "cs.CL",
+        "cs.AI"
+      ]
+    },
+    {
+      "id": "2611.07510",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Enhancing Repository-Level Code Completion with Reinforcement Learning in Real-World Scenarios",
+      "pdfUrl": "https://arxiv.org/pdf/2611.07510.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2611.07510",
+      "absUrl": "https://arxiv.org/abs/2611.07510",
+      "pdfSha256": "70c7010cb04b3e6d26abf27518b8eb51bc51ceac2ce1db9fe2a7e07fb0a91d3f",
+      "primaryCategory": "cs.CL",
+      "categories": [
+        "cs.CL"
+      ]
+    },
+    {
+      "id": "2612.21588",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "JVC: Joint Vision Cross-Attention for Fine-Grained Badminton Stroke Recognition",
+      "pdfUrl": "https://arxiv.org/pdf/2612.21588.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.21588",
+      "absUrl": "https://arxiv.org/abs/2612.21588",
+      "pdfSha256": "4d31dd65fdbc9cf8d92fb4f054e66fa6e7749ada130f4aa4fc9b7e89afd51348",
+      "primaryCategory": "cs.CV",
+      "categories": [
+        "cs.CV"
+      ]
+    },
+    {
+      "id": "2612.14262",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Data-Efficient Attribute Classification for Wildlife Re-Identification with Vision Foundation Models",
+      "pdfUrl": "https://arxiv.org/pdf/2612.14262.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.14262",
+      "absUrl": "https://arxiv.org/abs/2612.14262",
+      "pdfSha256": "379b9a27d6c93c464ac441a5f290c4c90f7d94a2d795c8eb1b88338c983406b2",
+      "primaryCategory": "cs.CV",
+      "categories": [
+        "cs.CV",
+        "cs.AI"
+      ]
+    },
+    {
+      "id": "2612.13611",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "VAGA: Towards Scalable Subtask Supervision for Robot Foundation Models",
+      "pdfUrl": "https://arxiv.org/pdf/2612.13611.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.13611",
+      "absUrl": "https://arxiv.org/abs/2612.13611",
+      "pdfSha256": "fc04808923e618e410840f19513f04a95595070db2d5e957e7e668107293e57e",
+      "primaryCategory": "cs.RO",
+      "categories": [
+        "cs.RO",
+        "cs.CV"
+      ]
+    },
+    {
+      "id": "2612.05594",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Video Representation and Temporal Modeling for Shoplifting Detection in Retail Environments",
+      "pdfUrl": "https://arxiv.org/pdf/2612.05594.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.05594",
+      "absUrl": "https://arxiv.org/abs/2612.05594",
+      "pdfSha256": "69c89eb8c4bbcfed8c34661084d6a2f463cf689716109d1e18ca78bbe608acf6",
+      "primaryCategory": "cs.CV",
+      "categories": [
+        "cs.CV"
+      ]
+    },
+    {
+      "id": "2612.00656",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Seeing Only What Exists: Visibility-Aware Contrastive Learning for Concept-Level Hallucination in Vision-Language Models",
+      "pdfUrl": "https://arxiv.org/pdf/2612.00656.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.00656",
+      "absUrl": "https://arxiv.org/abs/2612.00656",
+      "pdfSha256": "c530ed3a9740105fad22dfee5e4a748c1faa1c0a270ece5708089524587400d1",
+      "primaryCategory": "cs.CV",
+      "categories": [
+        "cs.CV",
+        "cs.CL"
+      ]
+    },
+    {
+      "id": "2612.10497",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Ensemble Detectors with Domain-Adaptive Post-Processing for Sim2Real Roadside LiDAR Object Detection",
+      "pdfUrl": "https://arxiv.org/pdf/2612.10497.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.10497",
+      "absUrl": "https://arxiv.org/abs/2612.10497",
+      "pdfSha256": "48b7eaf707b4ab036ad5033d0f08caa4637d75c528bc9c72a72ad17ee5e87372",
+      "primaryCategory": "cs.CV",
+      "categories": [
+        "cs.CV",
+        "eess.IV"
+      ]
+    },
+    {
+      "id": "2611.35287",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Geometrically Accurate Feed-Forward Gaussian Splatting for Unbounded Scenes",
+      "pdfUrl": "https://arxiv.org/pdf/2611.35287.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2611.35287",
+      "absUrl": "https://arxiv.org/abs/2611.35287",
+      "pdfSha256": "1df40752b6ffb2fcb5ad6d3a9fc7afeccfd8dada547df9af59b0457d45750e57",
+      "primaryCategory": "cs.CV",
+      "categories": [
+        "cs.CV"
+      ]
+    },
+    {
+      "id": "2611.29753",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "DREAM: Dual-Memory Reasoning for Anticipatory 3D Perception in Autonomous Driving",
+      "pdfUrl": "https://arxiv.org/pdf/2611.29753.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2611.29753",
+      "absUrl": "https://arxiv.org/abs/2611.29753",
+      "pdfSha256": "55c5f45b2589c864a093e49915c07e7bdac1d7ea3c7a7c5ca5469509e38e74fe",
+      "primaryCategory": "cs.CV",
+      "categories": [
+        "cs.CV"
+      ]
+    },
+    {
+      "id": "2611.27142",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "How Does SAM-3 Adapt? Capacity, Update Geometry, and Domain Transfer",
+      "pdfUrl": "https://arxiv.org/pdf/2611.27142.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2611.27142",
+      "absUrl": "https://arxiv.org/abs/2611.27142",
+      "pdfSha256": "15cd4879908bb279691604ca1f3cc48db2f5ed176f3a021e94ef671612d23df6",
+      "primaryCategory": "cs.CV",
+      "categories": [
+        "cs.CV",
+        "cs.AI"
+      ]
+    },
+    {
+      "id": "2611.20625",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "ASCG: Adaptive Spatial Classifier Guidance for Surgical Concept Suppression in Diffusion Models",
+      "pdfUrl": "https://arxiv.org/pdf/2611.20625.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2611.20625",
+      "absUrl": "https://arxiv.org/abs/2611.20625",
+      "pdfSha256": "6438b7b5ed744857ba8351d8e3ef06b108c75da5e86137e870deabecf7e791fb",
+      "primaryCategory": "cs.CV",
+      "categories": [
+        "cs.CV"
+      ]
+    },
+    {
+      "id": "2611.17298",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Consistent Video-to-Video Translation via Explicit Correspondences",
+      "pdfUrl": "https://arxiv.org/pdf/2611.17298.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2611.17298",
+      "absUrl": "https://arxiv.org/abs/2611.17298",
+      "pdfSha256": "f660ddf7f8cbab09d76b40a0a0c6e0f28ab4952e4ff4de19354f235b4af77f52",
+      "primaryCategory": "cs.CV",
+      "categories": [
+        "cs.CV",
+        "cs.AI",
+        "cs.GR",
+        "cs.LG"
+      ]
+    },
+    {
+      "id": "2611.15756",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "How Far Can Frozen Vision-Language Models Go on Event Data? A Training-Free Study on EventBench",
+      "pdfUrl": "https://arxiv.org/pdf/2611.15756.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2611.15756",
+      "absUrl": "https://arxiv.org/abs/2611.15756",
+      "pdfSha256": "31e02d1156cfa7f27b8b1a58e0d8ada1a8887a25f264b4fd910c93b129fdffb9",
+      "primaryCategory": "cs.CV",
+      "categories": [
+        "cs.CV"
+      ]
+    },
+    {
+      "id": "2611.03940",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Coordinate Frame Recovery, Per Class NMS and Null Return Modelling for Sim2Real V2X LiDAR Detection",
+      "pdfUrl": "https://arxiv.org/pdf/2611.03940.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2611.03940",
+      "absUrl": "https://arxiv.org/abs/2611.03940",
+      "pdfSha256": "83a3df413f26ec2e9135a6c4b948cabc005f84b04da8d3bdca16339b5eb05707",
+      "primaryCategory": "cs.CV",
+      "categories": [
+        "cs.CV",
+        "cs.RO"
+      ]
+    },
+    {
+      "id": "2611.03936",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Geometric Refinement and Distributional Alignment for Sim2Real Roadside LiDAR Detection",
+      "pdfUrl": "https://arxiv.org/pdf/2611.03936.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2611.03936",
+      "absUrl": "https://arxiv.org/abs/2611.03936",
+      "pdfSha256": "8f0d0ddb73bc9aa9c4029f5e66688b13f5a041da2d78605a8be693a8f4ffc480",
+      "primaryCategory": "cs.CV",
+      "categories": [
+        "cs.CV",
+        "cs.RO"
+      ]
+    },
+    {
+      "id": "2610.39344",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "PicturePerfect: Diffusion-based Same-identity Facial Replacement",
+      "pdfUrl": "https://arxiv.org/pdf/2610.39344.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2610.39344",
+      "absUrl": "https://arxiv.org/abs/2610.39344",
+      "pdfSha256": "4ac2e6761c98883710cd47c4d4eb5c7b80cae269dddc761444d8207346627b22",
+      "primaryCategory": "cs.CV",
+      "categories": [
+        "cs.CV"
+      ]
+    },
+    {
+      "id": "2610.27719",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Push-Pull Attentional Anchoring for Diffusion Concept Erasure",
+      "pdfUrl": "https://arxiv.org/pdf/2610.27719.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2610.27719",
+      "absUrl": "https://arxiv.org/abs/2610.27719",
+      "pdfSha256": "f732aebeb1f8c1b184f72256b3d1644e681ac5c54ab7dfd469f917b6be487346",
+      "primaryCategory": "cs.CV",
+      "categories": [
+        "cs.CV"
+      ]
+    },
+    {
+      "id": "2610.19857",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "OmniPoser: Flexible Human Motion Recovery in the Wild with Masked Flow Matching",
+      "pdfUrl": "https://arxiv.org/pdf/2610.19857.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2610.19857",
+      "absUrl": "https://arxiv.org/abs/2610.19857",
+      "pdfSha256": "783731abc020b4f7a870b2344325ef2b8761051260e458ae3d94437ce998f5f7",
+      "primaryCategory": "cs.CV",
+      "categories": [
+        "cs.CV"
+      ]
+    },
+    {
+      "id": "2610.17829",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "QK-Edit: Revisiting Attention-based Injection in MM-DiT for Image and Video Editing",
+      "pdfUrl": "https://arxiv.org/pdf/2610.17829.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2610.17829",
+      "absUrl": "https://arxiv.org/abs/2610.17829",
+      "pdfSha256": "dbd1e99cafc27eaf4efd3777f98dba3b9f6407396b5c8e00be090d77f5413c63",
+      "primaryCategory": "cs.CV",
+      "categories": [
+        "cs.CV",
+        "cs.AI"
+      ]
+    },
+    {
+      "id": "2612.26905",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "ACES: Specializing Query Engines with AI Agents under Assumption Contracts",
+      "pdfUrl": "https://arxiv.org/pdf/2612.26905.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.26905",
+      "absUrl": "https://arxiv.org/abs/2612.26905",
+      "pdfSha256": "bbb093cb171344e21fb4146a3e843367b948d00e7e50f3f185a5e024cb33ee65",
+      "primaryCategory": "cs.DB",
+      "categories": [
+        "cs.DB",
+        "cs.AI",
+        "cs.MA",
+        "cs.SE"
+      ]
+    },
+    {
+      "id": "2612.26833",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "When Skill Libraries Help Coding Agents: Lessons for Practice",
+      "pdfUrl": "https://arxiv.org/pdf/2612.26833.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.26833",
+      "absUrl": "https://arxiv.org/abs/2612.26833",
+      "pdfSha256": "7d9ce89630a84f64ca9f5fa15bed6ec7ff95e65ad9f6fc703465e0e01d55425f",
+      "primaryCategory": "cs.SE",
+      "categories": [
+        "cs.SE"
+      ]
+    },
+    {
+      "id": "2612.26814",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Ask2Solve: Teaching Coding Agents to Ask in Multi-Turn Conversations",
+      "pdfUrl": "https://arxiv.org/pdf/2612.26814.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.26814",
+      "absUrl": "https://arxiv.org/abs/2612.26814",
+      "pdfSha256": "020767fad77ac8e27fcef00d3503868ad2c2440658eed96d48a639708b86e817",
+      "primaryCategory": "cs.SE",
+      "categories": [
+        "cs.SE"
+      ]
+    },
+    {
+      "id": "2612.26652",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "The Calibration Forward Is Part of the Artifact: Build Nondeterminism and Calibration-Execution Sensitivity in Weight-Only LLM Quantization",
+      "pdfUrl": "https://arxiv.org/pdf/2612.26652.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.26652",
+      "absUrl": "https://arxiv.org/abs/2612.26652",
+      "pdfSha256": "c435141756eb5286d27920b47282b6d549fe8abb3f4d26111a01a8afedb22455",
+      "primaryCategory": "cs.LG",
+      "categories": [
+        "cs.LG",
+        "cs.SE"
+      ]
+    },
+    {
+      "id": "2612.26424",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Formally Verifying Signal's Security at the Machine-Code Level",
+      "pdfUrl": "https://arxiv.org/pdf/2612.26424.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.26424",
+      "absUrl": "https://arxiv.org/abs/2612.26424",
+      "pdfSha256": "25f3382956919dd5839ed163f739d531f72ff2a8f359b321c9e8a3afe0c1c5a7",
+      "primaryCategory": "cs.AI",
+      "categories": [
+        "cs.AI",
+        "cs.SE"
+      ]
+    },
+    {
+      "id": "2612.26414",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Graph-Based Representation and Similarity Matching of C Programs with ACSL Specifications",
+      "pdfUrl": "https://arxiv.org/pdf/2612.26414.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.26414",
+      "absUrl": "https://arxiv.org/abs/2612.26414",
+      "pdfSha256": "f94a1823795d6bd5004e6498e86d9e62aea816d0e22e5156315aef0324b3cd5b",
+      "primaryCategory": "cs.SE",
+      "categories": [
+        "cs.SE",
+        "cs.AI"
+      ]
+    },
+    {
+      "id": "2612.26284",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Testing the Isabelle Ecosystem: An Empirical Study",
+      "pdfUrl": "https://arxiv.org/pdf/2612.26284.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.26284",
+      "absUrl": "https://arxiv.org/abs/2612.26284",
+      "pdfSha256": "b984188779b9770daca0ac030e8bb93f2e969fdf8b390ec8c10082c9edb39395",
+      "primaryCategory": "cs.SE",
+      "categories": [
+        "cs.SE"
+      ]
+    },
+    {
+      "id": "2612.26015",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Ask Me Anything: Towards Designing an Effective Code Chat Agent with Heterogeneous Information Sources",
+      "pdfUrl": "https://arxiv.org/pdf/2612.26015.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.26015",
+      "absUrl": "https://arxiv.org/abs/2612.26015",
+      "pdfSha256": "bd1208e52e51a83fab799459883d1665c8fe065154d5253fbc8f3fe32718f8f9",
+      "primaryCategory": "cs.SE",
+      "categories": [
+        "cs.SE",
+        "cs.AI"
+      ]
+    },
+    {
+      "id": "2612.25987",
+      "license": "CC-BY-SA-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by-sa/4.0/",
+      "title": "How Do Issue Reports Generate Demand for Developer Effort in Open Source?: A Case Study",
+      "pdfUrl": "https://arxiv.org/pdf/2612.25987.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.25987",
+      "absUrl": "https://arxiv.org/abs/2612.25987",
+      "pdfSha256": "90c79a77bbe6da81998cecc86064beb926746d7cd2074f7eecfbe6530b0b95c0",
+      "primaryCategory": "cs.SE",
+      "categories": [
+        "cs.SE",
+        "cs.CY"
+      ]
+    },
+    {
+      "id": "2612.25697",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Claimed Fixed, Merged, but Verified? The Verification Gap in Security Review of Agent-Authored Pull Requests",
+      "pdfUrl": "https://arxiv.org/pdf/2612.25697.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.25697",
+      "absUrl": "https://arxiv.org/abs/2612.25697",
+      "pdfSha256": "15addaa9b27881836ca747562d7160e5a3c01d322afb577778bd483bec7d3f67",
+      "primaryCategory": "cs.SE",
+      "categories": [
+        "cs.SE",
+        "cs.AI",
+        "cs.CR"
+      ]
+    },
+    {
+      "id": "2612.25690",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "What does it cost an AI reviewer to find a bug?",
+      "pdfUrl": "https://arxiv.org/pdf/2612.25690.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.25690",
+      "absUrl": "https://arxiv.org/abs/2612.25690",
+      "pdfSha256": "a1d0eba78e4618a6934635fc0b04b43cadb3bdaba225697ce505bf6d3a2bba36",
+      "primaryCategory": "cs.SE",
+      "categories": [
+        "cs.SE",
+        "cs.AI",
+        "cs.LG"
+      ]
+    },
+    {
+      "id": "2612.01868",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Adaptive Hierarchical Robust Model Selection: The Cost of Certification under Grouped Evaluation",
+      "pdfUrl": "https://arxiv.org/pdf/2612.01868.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.01868",
+      "absUrl": "https://arxiv.org/abs/2612.01868",
+      "pdfSha256": "c0f9c4d63e0b75cea8df4a9701e55db2723b366f8f16b49559aa4295ac4957fc",
+      "primaryCategory": "cs.LG",
+      "categories": [
+        "cs.LG",
+        "stat.ML"
+      ]
+    },
+    {
+      "id": "2611.38528",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Residual Penalties Versus Algebraic Completion In Conditional Diffusion",
+      "pdfUrl": "https://arxiv.org/pdf/2611.38528.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2611.38528",
+      "absUrl": "https://arxiv.org/abs/2611.38528",
+      "pdfSha256": "49a568c7c08fbfb29a54a733faf94d5d51b2011c0ceb9c84b89133790f7cf760",
+      "primaryCategory": "cs.LG",
+      "categories": [
+        "cs.LG",
+        "stat.ML"
+      ]
+    },
+    {
+      "id": "2611.37272",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "MD-BED: Coordinating Multiple Designers in Bayesian Experimental Design",
+      "pdfUrl": "https://arxiv.org/pdf/2611.37272.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2611.37272",
+      "absUrl": "https://arxiv.org/abs/2611.37272",
+      "pdfSha256": "93b978601fa2adb7e46bb582a93cdc5e45cc187780fc6d33437dc49da0a400c3",
+      "primaryCategory": "stat.ML",
+      "categories": [
+        "stat.ML",
+        "cs.LG"
+      ]
+    },
+    {
+      "id": "2611.34166",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Cell-Type-Specific Expression Is Hard to Predict from Bulk, but It Is Still Useful",
+      "pdfUrl": "https://arxiv.org/pdf/2611.34166.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2611.34166",
+      "absUrl": "https://arxiv.org/abs/2611.34166",
+      "pdfSha256": "3942a2c608761bd45a1507496f5c11fa379f1dbb3709005ffab4ca097d4dc41b",
+      "primaryCategory": "cs.LG",
+      "categories": [
+        "cs.LG",
+        "q-bio.QM",
+        "stat.ML"
+      ]
+    },
+    {
+      "id": "2611.33759",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Understanding Double Descent through Universal Compression",
+      "pdfUrl": "https://arxiv.org/pdf/2611.33759.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2611.33759",
+      "absUrl": "https://arxiv.org/abs/2611.33759",
+      "pdfSha256": "79e4596d994d560c562e2063d4f0d3b6e92f108d3a7a85126be524c406eb1dc4",
+      "primaryCategory": "stat.ML",
+      "categories": [
+        "stat.ML",
+        "cs.LG"
+      ]
+    },
+    {
+      "id": "2611.25376",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Causal Discovery with False Positive Error Control",
+      "pdfUrl": "https://arxiv.org/pdf/2611.25376.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2611.25376",
+      "absUrl": "https://arxiv.org/abs/2611.25376",
+      "pdfSha256": "93b080149e49c21b0cf7e72554b0a0ccfa30fbae9e9a9a8f8c20e9e8570c46a7",
+      "primaryCategory": "stat.ML",
+      "categories": [
+        "stat.ML",
+        "cs.LG"
+      ]
+    },
+    {
+      "id": "2611.23428",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "When Does Subspace Direction Matter for LoRA? Regime Analysis of the Magnitude Principle in Few-Shot Adaptation",
+      "pdfUrl": "https://arxiv.org/pdf/2611.23428.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2611.23428",
+      "absUrl": "https://arxiv.org/abs/2611.23428",
+      "pdfSha256": "6dd5d0944d31936274692781c23acf25931d36e4b1ecb78abb746e83c02d1ed1",
+      "primaryCategory": "cs.LG",
+      "categories": [
+        "cs.LG",
+        "stat.ML"
+      ]
+    },
+    {
+      "id": "2611.20325",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Measuring Coherence in Predictive Models",
+      "pdfUrl": "https://arxiv.org/pdf/2611.20325.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2611.20325",
+      "absUrl": "https://arxiv.org/abs/2611.20325",
+      "pdfSha256": "c3d6e76300ee198612e7c418a705dac868c88279ab797f2c256e3f4b5cef1e6c",
+      "primaryCategory": "stat.ML",
+      "categories": [
+        "stat.ML",
+        "cs.LG"
+      ]
+    },
+    {
+      "id": "2611.14749",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Don't Match the Noise: Distribution Matching under Unknown Measurement Error with an Audit Sample",
+      "pdfUrl": "https://arxiv.org/pdf/2611.14749.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2611.14749",
+      "absUrl": "https://arxiv.org/abs/2611.14749",
+      "pdfSha256": "82ed6e1f06b99e17d08b7668a63a73ae44d3358b0ae2a5f23b8ee817f5323389",
+      "primaryCategory": "stat.ML",
+      "categories": [
+        "stat.ML",
+        "cs.LG",
+        "stat.ME"
+      ]
+    },
+    {
+      "id": "2612.26917",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Sample size calculation for Bayesian clinical trials borrowing historical controls",
+      "pdfUrl": "https://arxiv.org/pdf/2612.26917.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.26917",
+      "absUrl": "https://arxiv.org/abs/2612.26917",
+      "pdfSha256": "017e17d57f1fc9d7bc35b1849a676921992d808f60de0ddc63f5c59106ca5958",
+      "primaryCategory": "stat.ME",
+      "categories": [
+        "stat.ME"
+      ]
+    },
+    {
+      "id": "2612.26819",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Bootstrap Pathologies in Clone-Censor-Weighting with Rare Events",
+      "pdfUrl": "https://arxiv.org/pdf/2612.26819.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.26819",
+      "absUrl": "https://arxiv.org/abs/2612.26819",
+      "pdfSha256": "c5e550ca94eedc907b136cb2817b0e014fc50dfb42f99a7da14f543c0538dfb7",
+      "primaryCategory": "stat.ME",
+      "categories": [
+        "stat.ME"
+      ]
+    },
+    {
+      "id": "2612.26717",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Identifiability of Archimedean copulas under dependent censoring: bounded radial laws and finite atomic estimation",
+      "pdfUrl": "https://arxiv.org/pdf/2612.26717.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.26717",
+      "absUrl": "https://arxiv.org/abs/2612.26717",
+      "pdfSha256": "a97e8aeb40a0f90506ae1b1500a98c9c3ed48a48c388cfa8ee1f720c7f32df27",
+      "primaryCategory": "math.ST",
+      "categories": [
+        "math.ST",
+        "stat.ME"
+      ]
+    },
+    {
+      "id": "2612.26271",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Banded likelihood enables fast fitting of state-switching animal movement models subject to measurement error or irregular sampling",
+      "pdfUrl": "https://arxiv.org/pdf/2612.26271.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.26271",
+      "absUrl": "https://arxiv.org/abs/2612.26271",
+      "pdfSha256": "49f0346d5352d7f62473e74a106c218d613e9f0dc4444130a4897321c77981b3",
+      "primaryCategory": "stat.ME",
+      "categories": [
+        "stat.ME",
+        "stat.AP",
+        "stat.CO"
+      ]
+    },
+    {
+      "id": "2612.25940",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Neyman-Orthogonal Kernel Tests for Equality of Regression Functions with Implications for Causal Inference",
+      "pdfUrl": "https://arxiv.org/pdf/2612.25940.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.25940",
+      "absUrl": "https://arxiv.org/abs/2612.25940",
+      "pdfSha256": "1daa247f514d412ee7b1f06db90dc19732665edc2f4f9e1f800a538dcff40a66",
+      "primaryCategory": "stat.ME",
+      "categories": [
+        "stat.ME",
+        "stat.ML"
+      ]
+    },
+    {
+      "id": "2612.25463",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "When Do Attribution Graphs Recover Model Interactions? A Held-Out Audit for Feature Modules",
+      "pdfUrl": "https://arxiv.org/pdf/2612.25463.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.25463",
+      "absUrl": "https://arxiv.org/abs/2612.25463",
+      "pdfSha256": "47926822576de4b0ed94703ba5cf6356ae6f6aa7aced282e10c8471483ac84bd",
+      "primaryCategory": "cs.AI",
+      "categories": [
+        "cs.AI",
+        "stat.ME"
+      ]
+    },
+    {
+      "id": "2612.25406",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Using Hasse diagrams to visualise the statistical model",
+      "pdfUrl": "https://arxiv.org/pdf/2612.25406.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.25406",
+      "absUrl": "https://arxiv.org/abs/2612.25406",
+      "pdfSha256": "9f5fa0bff478674f081f8fa28bf72280152236e7bd21bb37b8db3411267f04e2",
+      "primaryCategory": "stat.ME",
+      "categories": [
+        "stat.ME"
+      ]
+    },
+    {
+      "id": "2612.27148",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Soft-photon resummation with leading-logarithmic collinear accuracy to all orders",
+      "pdfUrl": "https://arxiv.org/pdf/2612.27148.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.27148",
+      "absUrl": "https://arxiv.org/abs/2612.27148",
+      "pdfSha256": "bea37a82799098a604811f6bc868e53f6e6cea614353dd6d42edcf1fe48ffd5d",
+      "primaryCategory": "hep-ph",
+      "categories": [
+        "hep-ph",
+        "hep-ex"
+      ]
+    },
+    {
+      "id": "2612.26764",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Exact finite affine dynamics of reversible binary brickwork cellular automata",
+      "pdfUrl": "https://arxiv.org/pdf/2612.26764.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.26764",
+      "absUrl": "https://arxiv.org/abs/2612.26764",
+      "pdfSha256": "6df8e7d759e54795d46ebc84ef43319d8ea96cbeef4ad8f1c2d89e4b50c01ced",
+      "primaryCategory": "nlin.CG",
+      "categories": [
+        "nlin.CG",
+        "cond-mat.stat-mech"
+      ]
+    },
+    {
+      "id": "2612.26561",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Stationary Invariants of Perturbed Markov Networks",
+      "pdfUrl": "https://arxiv.org/pdf/2612.26561.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.26561",
+      "absUrl": "https://arxiv.org/abs/2612.26561",
+      "pdfSha256": "6db8ff64bd14710f457371dd279d8a7c0e62b58b8aabc0c5fbc5c3385af03bae",
+      "primaryCategory": "cond-mat.stat-mech",
+      "categories": [
+        "cond-mat.stat-mech",
+        "physics.bio-ph"
+      ]
+    },
+    {
+      "id": "2612.21145",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Threshold sampling of the auroral electric field: coherent radar echo detection as a Cox process",
+      "pdfUrl": "https://arxiv.org/pdf/2612.21145.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.21145",
+      "absUrl": "https://arxiv.org/abs/2612.21145",
+      "pdfSha256": "10ce68525c628d5dda54f15ce9a0b38aabef7041dc031b3ef3d3c577fe3be4cb",
+      "primaryCategory": "physics.space-ph",
+      "categories": [
+        "physics.space-ph",
+        "astro-ph.EP",
+        "cond-mat.stat-mech",
+        "physics.data-an"
+      ]
+    },
+    {
+      "id": "2612.21029",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Halo Mass Prediction Across Multi-Scale Cosmological Simulations with Domain-Adaptive GNNs",
+      "pdfUrl": "https://arxiv.org/pdf/2612.21029.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.21029",
+      "absUrl": "https://arxiv.org/abs/2612.21029",
+      "pdfSha256": "654168086aab487dd3b65915faccacfbf0618fe7a804316eebd4193863fc84e2",
+      "primaryCategory": "astro-ph.IM",
+      "categories": [
+        "astro-ph.IM",
+        "physics.data-an"
+      ]
+    },
+    {
+      "id": "2612.20865",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Dynamics of spatially-embedded neuronal networks with distant-dependent synaptic delays",
+      "pdfUrl": "https://arxiv.org/pdf/2612.20865.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.20865",
+      "absUrl": "https://arxiv.org/abs/2612.20865",
+      "pdfSha256": "60cd8df150c0ccf5be3f59bc28a006378625ebf5281c0bf2ee1cfbbb8ba0215d",
+      "primaryCategory": "q-bio.NC",
+      "categories": [
+        "q-bio.NC",
+        "physics.data-an"
+      ]
+    },
+    {
+      "id": "2612.19233",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Agentic AI for Automated Foundation Model Analysis in HEP",
+      "pdfUrl": "https://arxiv.org/pdf/2612.19233.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.19233",
+      "absUrl": "https://arxiv.org/abs/2612.19233",
+      "pdfSha256": "cfa68d9b1c311155fc2fcd5cb324895b48e00e86d15a70776d55fc33771f9703",
+      "primaryCategory": "physics.data-an",
+      "categories": [
+        "physics.data-an",
+        "cs.AI",
+        "hep-ex"
+      ]
+    },
+    {
+      "id": "2612.17524",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Detecting memorization in jet generative models with neural scaling laws",
+      "pdfUrl": "https://arxiv.org/pdf/2612.17524.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.17524",
+      "absUrl": "https://arxiv.org/abs/2612.17524",
+      "pdfSha256": "83ad39e18ae0d96bddbed139315adec2c9960c899f83711c76d197434e026023",
+      "primaryCategory": "hep-ph",
+      "categories": [
+        "hep-ph",
+        "cs.LG",
+        "hep-ex",
+        "physics.data-an"
+      ]
+    },
+    {
+      "id": "2612.17304",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Data-driven Ionization-only Background Modeling and Mitigation in XENONnT",
+      "pdfUrl": "https://arxiv.org/pdf/2612.17304.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.17304",
+      "absUrl": "https://arxiv.org/abs/2612.17304",
+      "pdfSha256": "d5b138fb79e7a23a3bef79c0217472c4387315c1de690cc6dccb9f570b3d2cec",
+      "primaryCategory": "hep-ex",
+      "categories": [
+        "hep-ex",
+        "astro-ph.IM",
+        "physics.data-an",
+        "physics.ins-det"
+      ]
+    },
+    {
+      "id": "2612.26975",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "The generating function for $1324$-avoiding permutations is not rational",
+      "pdfUrl": "https://arxiv.org/pdf/2612.26975.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.26975",
+      "absUrl": "https://arxiv.org/abs/2612.26975",
+      "pdfSha256": "0041f6a618c2f946a2bc6f53d4030c1f39e1f9577c7a80a709febcf232259104",
+      "primaryCategory": "math.CO",
+      "categories": [
+        "math.CO"
+      ]
+    },
+    {
+      "id": "2612.26600",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Improved Bounds on the Track Number of Planar and Beyond-Planar Graphs",
+      "pdfUrl": "https://arxiv.org/pdf/2612.26600.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.26600",
+      "absUrl": "https://arxiv.org/abs/2612.26600",
+      "pdfSha256": "3b777d2965af9dfe1e04f2bee751a5e60cdc0606a240c26ea8b4c15c0f60a6b1",
+      "primaryCategory": "math.CO",
+      "categories": [
+        "math.CO",
+        "cs.CG"
+      ]
+    },
+    {
+      "id": "2612.26901",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "The Price of Asking Again: Optimal Clarification by AI Assistants When Unneeded Questions Accumulate Annoyance",
+      "pdfUrl": "https://arxiv.org/pdf/2612.26901.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.26901",
+      "absUrl": "https://arxiv.org/abs/2612.26901",
+      "pdfSha256": "ece80af1d4d9670d68644554a80fdc3ec9a0c418b5be4107776892d3ce4c6d5e",
+      "primaryCategory": "cs.AI",
+      "categories": [
+        "cs.AI",
+        "cs.LG",
+        "math.OC"
+      ]
+    },
+    {
+      "id": "2612.26822",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "An Automatic Deterministic Work Measure for Optimization Solvers",
+      "pdfUrl": "https://arxiv.org/pdf/2612.26822.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.26822",
+      "absUrl": "https://arxiv.org/abs/2612.26822",
+      "pdfSha256": "ebbda237fd8878a0ab5876f99d5344d198d56f5b0737c9d656fc9734705c608e",
+      "primaryCategory": "math.OC",
+      "categories": [
+        "math.OC"
+      ]
+    },
+    {
+      "id": "2612.26756",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Projection View of Probing in MIP: A Computational Study",
+      "pdfUrl": "https://arxiv.org/pdf/2612.26756.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.26756",
+      "absUrl": "https://arxiv.org/abs/2612.26756",
+      "pdfSha256": "ba193427b46a6278e8aa69a830568ad6eaaf61937a1ecaa45172f06a2a454eec",
+      "primaryCategory": "math.OC",
+      "categories": [
+        "math.OC"
+      ]
+    },
+    {
+      "id": "2612.22527",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Evaluating and Improving Search Relevance in Two-sided Marketplaces with Human-Aligned Multimodal LLMs",
+      "pdfUrl": "https://arxiv.org/pdf/2612.22527.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.22527",
+      "absUrl": "https://arxiv.org/abs/2612.22527",
+      "pdfSha256": "15d383677a22273413f18e5c334a4b80f742103d2cd60c753aad61e98f6cbce8",
+      "primaryCategory": "cs.IR",
+      "categories": [
+        "cs.IR",
+        "cs.AI",
+        "cs.LG"
+      ]
+    },
+    {
+      "id": "2611.39930",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Unified Slate and Top-k User Modeling Under the Mixed Multinomial Logit Model",
+      "pdfUrl": "https://arxiv.org/pdf/2611.39930.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2611.39930",
+      "absUrl": "https://arxiv.org/abs/2611.39930",
+      "pdfSha256": "a4dfd6003aaba1a5622dc7220731b44f58071a9add53375da971e1612e47db92",
+      "primaryCategory": "cs.IR",
+      "categories": [
+        "cs.IR"
+      ]
+    },
+    {
+      "id": "2612.11779",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Permission-Aware Answer Caching for the Agentic Web",
+      "pdfUrl": "https://arxiv.org/pdf/2612.11779.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2612.11779",
+      "absUrl": "https://arxiv.org/abs/2612.11779",
+      "pdfSha256": "473cf0889ea44fa6bae39842f5119046831a47cd6896eac52f1ff29fc3318272",
+      "primaryCategory": "cs.DB",
+      "categories": [
+        "cs.DB",
+        "cs.CR",
+        "cs.IR"
+      ]
+    },
+    {
+      "id": "2611.14236",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "StaRSE: Compact Russian Sentence Embeddings with a Sign-Coded Static Encoder",
+      "pdfUrl": "https://arxiv.org/pdf/2611.14236.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2611.14236",
+      "absUrl": "https://arxiv.org/abs/2611.14236",
+      "pdfSha256": "dadfaf8fcc1403e32e349dd2e2225cda3aa739b84ba323227f58e0307b2d7472",
+      "primaryCategory": "cs.CL",
+      "categories": [
+        "cs.CL",
+        "cs.IR"
+      ]
+    },
+    {
+      "id": "2611.13914",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "From Counterfactual Edits to Human Narratives: LLM-Driven Interpretations for Recommender System Explanations",
+      "pdfUrl": "https://arxiv.org/pdf/2611.13914.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2611.13914",
+      "absUrl": "https://arxiv.org/abs/2611.13914",
+      "pdfSha256": "109a8cddc840335e55fedcf309755aa6d6c03c43cf1817ede647a65c8c2d2396",
+      "primaryCategory": "cs.AI",
+      "categories": [
+        "cs.AI",
+        "cs.IR"
+      ]
+    },
+    {
+      "id": "2611.07393",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "CacheGraft: Enhancing Retrieval-Augmented Generation via Latent-Space Document Enrichment",
+      "pdfUrl": "https://arxiv.org/pdf/2611.07393.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2611.07393",
+      "absUrl": "https://arxiv.org/abs/2611.07393",
+      "pdfSha256": "d332a02388de9374326a4be664be17a64a2c9bd613096808134e1bd84f7c20c1",
+      "primaryCategory": "cs.IR",
+      "categories": [
+        "cs.IR",
+        "cs.LG"
+      ]
+    },
+    {
+      "id": "2611.07298",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Reducing Representational Interference in Retrieval Embeddings with Trainable Prefix Tokens",
+      "pdfUrl": "https://arxiv.org/pdf/2611.07298.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2611.07298",
+      "absUrl": "https://arxiv.org/abs/2611.07298",
+      "pdfSha256": "bbc322eee1ff5046a586aa9a6bf69a6ebdbaf5638a1ea21f84a1f5c223216e24",
+      "primaryCategory": "cs.IR",
+      "categories": [
+        "cs.IR"
+      ]
+    },
+    {
+      "id": "2611.04619",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Collaborative Search Meets Large Language Models: An Empirical Study",
+      "pdfUrl": "https://arxiv.org/pdf/2611.04619.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2611.04619",
+      "absUrl": "https://arxiv.org/abs/2611.04619",
+      "pdfSha256": "822bd4e100735c732a6fb52968972f74b878b6f614a9f9f21a64f4ab0aabfa0e",
+      "primaryCategory": "cs.IR",
+      "categories": [
+        "cs.IR"
+      ]
+    },
+    {
+      "id": "2611.04140",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "IDs That Mean Something: A Hands-On Tutorial on Semantic IDs for Recommender Systems",
+      "pdfUrl": "https://arxiv.org/pdf/2611.04140.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2611.04140",
+      "absUrl": "https://arxiv.org/abs/2611.04140",
+      "pdfSha256": "d0c4652c03cc3b2a73274b16f35a6e6177b672e45aff68dbdbe843e99bff66dc",
+      "primaryCategory": "cs.IR",
+      "categories": [
+        "cs.IR"
+      ]
+    },
+    {
+      "id": "2610.37231",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "TaskBridge: Technical Report for SIGIR 2026 eCommerce Challenge",
+      "pdfUrl": "https://arxiv.org/pdf/2610.37231.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2610.37231",
+      "absUrl": "https://arxiv.org/abs/2610.37231",
+      "pdfSha256": "532f56047cc951076995c91a6bce600d9de9d219b23658427b9ed403321ecc8b",
+      "primaryCategory": "cs.IR",
+      "categories": [
+        "cs.IR"
+      ]
+    },
+    {
+      "id": "2610.37176",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Lossless Compression of Proximity Graph Indexes for Efficient Approximate Nearest Neighbors Search",
+      "pdfUrl": "https://arxiv.org/pdf/2610.37176.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2610.37176",
+      "absUrl": "https://arxiv.org/abs/2610.37176",
+      "pdfSha256": "7647d6e04d8592b6b1c36d04ed15c40c6fddbe31d48b498587d64fa36874f79b",
+      "primaryCategory": "cs.IR",
+      "categories": [
+        "cs.IR"
+      ]
+    },
+    {
+      "id": "2610.37162",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Coverage Under Contradiction: A Benchmark for Negation-Aware Retrieval",
+      "pdfUrl": "https://arxiv.org/pdf/2610.37162.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2610.37162",
+      "absUrl": "https://arxiv.org/abs/2610.37162",
+      "pdfSha256": "519ce0bedbadecd525f1b0d726725b8763629a11619db8d998d26dac8842f828",
+      "primaryCategory": "cs.IR",
+      "categories": [
+        "cs.IR",
+        "cs.CL"
+      ]
+    },
+    {
+      "id": "2610.36890",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Latent Residual Reasoning for Ranking in Generative Recommendation",
+      "pdfUrl": "https://arxiv.org/pdf/2610.36890.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2610.36890",
+      "absUrl": "https://arxiv.org/abs/2610.36890",
+      "pdfSha256": "7b4665b25f6c6342af4bb5d0664535a5f67cb1ceaf92c8b4650403a7bc45976d",
+      "primaryCategory": "cs.IR",
+      "categories": [
+        "cs.IR"
+      ]
+    },
+    {
+      "id": "2610.28054",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "AutoSim: A Self-Improving User Simulator for Conversational Search Evaluation",
+      "pdfUrl": "https://arxiv.org/pdf/2610.28054.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2610.28054",
+      "absUrl": "https://arxiv.org/abs/2610.28054",
+      "pdfSha256": "c0b4bf384c8f199bfa8a6917aa02a83012c30685c3680caac00c45873f37e7a0",
+      "primaryCategory": "cs.IR",
+      "categories": [
+        "cs.IR"
+      ]
+    },
+    {
+      "id": "2610.23510",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "LSNR: Learned Sparse News Recommendations with Attentive User Modeling",
+      "pdfUrl": "https://arxiv.org/pdf/2610.23510.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2610.23510",
+      "absUrl": "https://arxiv.org/abs/2610.23510",
+      "pdfSha256": "c9ac1d43101a333ef3b0c89f00a448d273f799b170c4c0221a00506bf4c24a4d",
+      "primaryCategory": "cs.IR",
+      "categories": [
+        "cs.IR"
+      ]
+    },
+    {
+      "id": "2610.21220",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "RecSoup: Efficient Model Merging Approach for Controllable Multi-Objective Recommendation",
+      "pdfUrl": "https://arxiv.org/pdf/2610.21220.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2610.21220",
+      "absUrl": "https://arxiv.org/abs/2610.21220",
+      "pdfSha256": "9085755d8ec3bad29299a67f5b7771c34e4e27acbc70a99432b9f218bf4027d8",
+      "primaryCategory": "cs.IR",
+      "categories": [
+        "cs.IR",
+        "cs.AI"
+      ]
+    },
+    {
+      "id": "2610.19065",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Revisiting Generative vs. Dense Retrieval: A Static Value Prior Reverses the Gap",
+      "pdfUrl": "https://arxiv.org/pdf/2610.19065.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2610.19065",
+      "absUrl": "https://arxiv.org/abs/2610.19065",
+      "pdfSha256": "e5ee73f8f198abb12f07030e1571c4c708ad5632d6cb84a92232b9430a08e786",
+      "primaryCategory": "cs.IR",
+      "categories": [
+        "cs.IR",
+        "cs.AI",
+        "cs.LG"
+      ]
+    },
+    {
+      "id": "2610.14550",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "LLM-based User-Product Relevance Evaluation for Dynamic Product Advertising",
+      "pdfUrl": "https://arxiv.org/pdf/2610.14550.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2610.14550",
+      "absUrl": "https://arxiv.org/abs/2610.14550",
+      "pdfSha256": "ed78fb801bf319c639445599063629faed18b428df0b918f289a5667b93ec3b6",
+      "primaryCategory": "cs.IR",
+      "categories": [
+        "cs.IR",
+        "cs.AI",
+        "cs.LG"
+      ]
+    },
+    {
+      "id": "2610.06590",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "SPRIG: Semantic-ID-enhanced Paths for Knowledge Graph-based Generative Recommendation",
+      "pdfUrl": "https://arxiv.org/pdf/2610.06590.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2610.06590",
+      "absUrl": "https://arxiv.org/abs/2610.06590",
+      "pdfSha256": "c703d636ce12fa6a7bbc234d518c6040a4c764ef02dd799f0ee96dfe622aa7b7",
+      "primaryCategory": "cs.IR",
+      "categories": [
+        "cs.IR"
+      ]
+    },
+    {
+      "id": "2610.06060",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Beyond States: Investigating the Effects of Context on User Modeling with Feature-Conditioned Markov Models",
+      "pdfUrl": "https://arxiv.org/pdf/2610.06060.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2610.06060",
+      "absUrl": "https://arxiv.org/abs/2610.06060",
+      "pdfSha256": "c23820e2417e0163337a717a23b3d1d9c767b37f1e70d7b472c9f011562faaa9",
+      "primaryCategory": "cs.IR",
+      "categories": [
+        "cs.IR"
+      ]
+    },
+    {
+      "id": "2610.03147",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "TSGuard: A Real-Time Framework for Detecting and Imputing Missing Data in Streaming Time Series",
+      "pdfUrl": "https://arxiv.org/pdf/2610.03147.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2610.03147",
+      "absUrl": "https://arxiv.org/abs/2610.03147",
+      "pdfSha256": "c084d419d538f0419b3ee4c457f0b69c1bcdb4542f114789d4790a821ea726d4",
+      "primaryCategory": "cs.DB",
+      "categories": [
+        "cs.DB",
+        "cs.HC",
+        "cs.IR",
+        "cs.LG"
+      ]
+    },
+    {
+      "id": "2609.39007",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "RouteRec: Behavior-Guided Sparse Routing for Sequential Recommendation",
+      "pdfUrl": "https://arxiv.org/pdf/2609.39007.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2609.39007",
+      "absUrl": "https://arxiv.org/abs/2609.39007",
+      "pdfSha256": "3a3215fbe445c624608db2098f42955b13f1006f2cb95d71014b1c390a78468c",
+      "primaryCategory": "cs.IR",
+      "categories": [
+        "cs.IR",
+        "cs.LG"
+      ]
+    },
+    {
+      "id": "2609.31253",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Enriching Sequential Recommendation with Graph Laplacian Positional Embeddings",
+      "pdfUrl": "https://arxiv.org/pdf/2609.31253.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2609.31253",
+      "absUrl": "https://arxiv.org/abs/2609.31253",
+      "pdfSha256": "73c29aee6d1965aaaa0713e46540c93c474f6cac2300219545c551354f33be08",
+      "primaryCategory": "cs.IR",
+      "categories": [
+        "cs.IR"
+      ]
+    },
+    {
+      "id": "2609.31062",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "CG-Probes: Recovering Guardrail Directions from Patient Query Embeddings",
+      "pdfUrl": "https://arxiv.org/pdf/2609.31062.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2609.31062",
+      "absUrl": "https://arxiv.org/abs/2609.31062",
+      "pdfSha256": "4fea42e6319ce4c64c6d6bb25566ca21bbe731262c9bad65585e73881cd0d83c",
+      "primaryCategory": "cs.CL",
+      "categories": [
+        "cs.CL",
+        "cs.IR"
+      ]
+    },
+    {
+      "id": "2609.29474",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "CodeGraph: Open-Taxonomy Knowledge Graph for Source Code with Wikidata Grounding",
+      "pdfUrl": "https://arxiv.org/pdf/2609.29474.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2609.29474",
+      "absUrl": "https://arxiv.org/abs/2609.29474",
+      "pdfSha256": "a12ab844a4fa825ccc093c1b47bc459f09856e5f897400fff36fc6408155e8bc",
+      "primaryCategory": "cs.SE",
+      "categories": [
+        "cs.SE",
+        "cs.CL",
+        "cs.IR"
+      ]
+    },
+    {
+      "id": "2609.22562",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "AdaMerge: Tuning-Free Patch Compression for Multi-Vector Visual Document Retrieval",
+      "pdfUrl": "https://arxiv.org/pdf/2609.22562.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2609.22562",
+      "absUrl": "https://arxiv.org/abs/2609.22562",
+      "pdfSha256": "a5b3c0523d907532ae57fd78d611b902852c75825b5b3b899d867fd7fc3bbd9a",
+      "primaryCategory": "cs.CV",
+      "categories": [
+        "cs.CV",
+        "cs.IR"
+      ]
+    },
+    {
+      "id": "2609.16453",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Predicting Partial Answer Quality and Utility in Agentic Retrieval-Augmented Generation",
+      "pdfUrl": "https://arxiv.org/pdf/2609.16453.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2609.16453",
+      "absUrl": "https://arxiv.org/abs/2609.16453",
+      "pdfSha256": "a0f15b48fe456e47acc172eb8776da7f4e97f3c2ba08712e41b78673affd8ef5",
+      "primaryCategory": "cs.IR",
+      "categories": [
+        "cs.IR"
+      ]
+    },
+    {
+      "id": "2609.14579",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Beyond Benchmark Scores: How Synthetic and Authentic Query Distributions Diverge in RAG Evaluation",
+      "pdfUrl": "https://arxiv.org/pdf/2609.14579.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2609.14579",
+      "absUrl": "https://arxiv.org/abs/2609.14579",
+      "pdfSha256": "9f837077cc23afb73cbd860b02087656cfda11aef5a95a200939c43cfb0e37d6",
+      "primaryCategory": "cs.IR",
+      "categories": [
+        "cs.IR"
+      ]
+    },
+    {
+      "id": "2609.13489",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Pre-retrieval Query Clustering for Adaptive Top-k Document Retrieval in RAG Systems",
+      "pdfUrl": "https://arxiv.org/pdf/2609.13489.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2609.13489",
+      "absUrl": "https://arxiv.org/abs/2609.13489",
+      "pdfSha256": "ee23091b98a9a56836bf3ee55c6d02ca8ec56c557ac5b29eba448f199cc5bad6",
+      "primaryCategory": "cs.IR",
+      "categories": [
+        "cs.IR"
+      ]
+    },
+    {
+      "id": "2609.08943",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Evaluating and Improving Evidence-Grounded Fact-Checking in LLMs via Multi-Round Evidence Ablation",
+      "pdfUrl": "https://arxiv.org/pdf/2609.08943.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2609.08943",
+      "absUrl": "https://arxiv.org/abs/2609.08943",
+      "pdfSha256": "ddaa1ba3aed6fa701cb49bd41197cc464de066577f0ffc9d7461833c70ab3d04",
+      "primaryCategory": "cs.CL",
+      "categories": [
+        "cs.CL",
+        "cs.AI",
+        "cs.IR"
+      ]
+    },
+    {
+      "id": "2609.07273",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Task-Blind No MORE: Multi-Task Information Flow in Unified Ranking Backbones",
+      "pdfUrl": "https://arxiv.org/pdf/2609.07273.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2609.07273",
+      "absUrl": "https://arxiv.org/abs/2609.07273",
+      "pdfSha256": "c65ffeb2688dbd73dfeedab101273819dc6487c27156187d343611ca169f68fc",
+      "primaryCategory": "cs.IR",
+      "categories": [
+        "cs.IR"
+      ]
+    },
+    {
+      "id": "2609.07050",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Beyond One-Shot Expansion: Contrastive Evidence Exploration for Multi-Hop Retrieval",
+      "pdfUrl": "https://arxiv.org/pdf/2609.07050.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2609.07050",
+      "absUrl": "https://arxiv.org/abs/2609.07050",
+      "pdfSha256": "f23780f38dca8cb7d2a145b258a032c87ab975fa976c531a37e1ccafa252f307",
+      "primaryCategory": "cs.AI",
+      "categories": [
+        "cs.AI",
+        "cs.IR"
+      ]
+    },
+    {
+      "id": "2609.06219",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Closing the Long-Short View Gap in Sequential Recommendation without Cached History",
+      "pdfUrl": "https://arxiv.org/pdf/2609.06219.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2609.06219",
+      "absUrl": "https://arxiv.org/abs/2609.06219",
+      "pdfSha256": "4663a73176d1b9a1cafa6e8aead936ad3f96cdde68ab29c5318cc4ab9b74438f",
+      "primaryCategory": "cs.IR",
+      "categories": [
+        "cs.IR"
+      ]
+    },
+    {
+      "id": "2609.05110",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "Embedding Surgery: Localized Updates for Adaptive Ranking Correction in Dense Retrieval",
+      "pdfUrl": "https://arxiv.org/pdf/2609.05110.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2609.05110",
+      "absUrl": "https://arxiv.org/abs/2609.05110",
+      "pdfSha256": "115cf8ed9380d5ba1dd6bb9415983634afb13f42e75913dcfd993bc47d89c3f2",
+      "primaryCategory": "cs.IR",
+      "categories": [
+        "cs.IR"
+      ]
+    },
+    {
+      "id": "2609.03313",
+      "license": "CC-BY-4.0",
+      "licenseUrl": "http://creativecommons.org/licenses/by/4.0/",
+      "title": "SelfDR: Self-Distillation from Reasoning for LLM-Based Recommendation",
+      "pdfUrl": "https://arxiv.org/pdf/2609.03313.pdf",
+      "srcUrl": "https://arxiv.org/e-print/2609.03313",
+      "absUrl": "https://arxiv.org/abs/2609.03313",
+      "pdfSha256": "1c9f86139b53eb3962fb227f32c8a2dc99dc91c2b94de661577259eb6117bc93",
+      "primaryCategory": "cs.IR",
+      "categories": [
+        "cs.IR"
+      ]
+    }
+  ]
+}
