@@ -472,7 +472,9 @@
       "noSlides": "0 diapositivas",
       "fontSubstitutions": "Sustituciones de fuentes: {{list}}",
       "fontsSubstituted_one": "{{count}} fuente sustituida",
-      "fontsSubstituted_other": "{{count}} fuentes sustituidas"
+      "fontsSubstituted_other": "{{count}} fuentes sustituidas",
+      "lineRoleModel": "Estructura: modelo aprendido + heurísticas",
+      "lineRoleModelTitle": "Niveles de encabezado refinados por el modelo aprendido de roles de línea {{version}} (versión {{tag}}, sha256 {{sha}}…) sobre las heurísticas. Añade ?lineRoleModel=0 a la URL para desactivarlo."
     },
     "selection": {
       "actions": "Acciones de selección"
@@ -882,7 +884,12 @@
       "parityFail": "FAIL",
       "trainerLink": "Trainer (tools/validation/ml)",
       "release": "Release asset: {{version}} · tag {{tag}} · sha256 {{sha}}…",
-      "releaseLink": "View release"
+      "releaseLink": "View release",
+      "liveChecking": "Comprobando el modelo desplegado…",
+      "liveActive": "Comprobación correcta: este sitio sirve la versión {{tag}} (sha256 {{sha}}…) y se verificó.",
+      "liveUnavailable": "La comprobación falló ({{reason}}): los documentos usan solo heurísticas.",
+      "liveDisabled": "Modelo desactivado para esta página (?lineRoleModel=0).",
+      "headingCaveat": "El F1 de encabezados (sin distinguir nivel) no es significativamente mejor que el de las heurísticas. En los documentos, el modelo solo degrada y reajusta el nivel de los encabezados que hallaron las heurísticas; nunca añade encabezados."
     }
   },
   "compare": {
@@ -976,6 +983,7 @@
       "nowReading": "Leyendo: {{text}}",
       "tableSummary": "{{rows}} filas, {{cols}} columnas",
       "figureNoAlt": "Figura sin descripción"
-    }
+    },
+    "lineRoleModelBadge": "Modelo aprendido {{version}} + heurísticas"
   }
 }

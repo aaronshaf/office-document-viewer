@@ -64,9 +64,13 @@ Instead:
    and exits 0: heuristics stay active and `runtimeActive` stays `false`. Local cache: `tools/validation/.cache/models/`
    (gitignored, like `apps/viewer/public/models/`). `ODV_MODEL_FILE=<path>` verifies a local file instead of downloading.
 4. **Runtime** — `loadGbdtModelFromUrl` / `loadGbdtModelFromManifest` (`@office-document-viewer/pdf-a11y`) re-verify
-   size + sha256 + schema in the browser. The viewer only calls it behind an opt-in flag, **default OFF**
-   (`?lineRoleModel=1` or `VITE_LINE_ROLE_MODEL=1`, `apps/viewer/src/lib/lineRoleModelLoader.ts`); enabling it loads and
-   validates the model but does **not** change inference. Flipping `runtimeActive` is a separate, deliberate change.
+   size + sha256 + schema in the browser. **Since model-line-role-v1 (Bfinal) the viewer uses it by default**:
+   the parse worker loads + verifies it before opening a PDF and `applyPdfA11yInference` runs the hybrid policy
+   (`packages/pdf-a11y/src/model/applyLineRoleModel.ts`). Only heading structure is touched — headings the heuristics
+   found are demoted or re-levelled (outline clamped so levels never skip); the model never adds headings (every
+   model-introduced heading was a false positive on the round-trip bench). Any failure (404/offline/timeout/sha/schema/
+   feature mismatch) falls back to pure heuristics. Kill switch: `?lineRoleModel=0` or `VITE_LINE_ROLE_MODEL=0`.
+   A model trained on an older feature schema keeps working while every feature it names still exists (matched by name).
 5. **/status** — the model card shows release version, tag and sha256 prefix (with a link) once the pointer exists.
 
 ## Feature groups (iteration 2)

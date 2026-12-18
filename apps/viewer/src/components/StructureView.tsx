@@ -600,6 +600,19 @@ export function StructureView({
         </div>
         <div className={styles.provenanceBar}>
           <span className={styles.sourceBadge}>{sourceLabel(summary, t)}</span>
+          {doc.kind === 'pdf' && doc.a11yInference?.lineRoleModel !== undefined ? (
+            <span
+              className={styles.sourceBadge}
+              data-testid="structure-line-role-model"
+              title={t('viewer.status.lineRoleModelTitle', {
+                version: doc.a11yInference.lineRoleModel.modelVersion,
+                tag: doc.a11yInference.lineRoleModel.releaseTag ?? '—',
+                sha: (doc.a11yInference.lineRoleModel.sha256 ?? '').slice(0, 12),
+              })}
+            >
+              {t('structure.lineRoleModelBadge', { version: doc.a11yInference.lineRoleModel.modelVersion })}
+            </span>
+          ) : null}
           <StructureStats summary={summary} figureAltLabel={figureAltLabel} t={t} />
           {hasIssues ? (
             <span className={styles.issueFlag} role="status">

@@ -43,6 +43,15 @@ export {
   type LineFeatureVector,
 } from './model/lineFeatures.js';
 export {
+  applyLineRoleModel,
+  assertUsableLineRoleModel,
+  hybridLineRoles,
+  type ApplyLineRoleModelOptions,
+  type ApplyLineRoleModelResult,
+  type LineRoleModelStats,
+  type UsableLineRoleModel,
+} from './model/applyLineRoleModel.js';
+export {
   REMOTE_MODEL_MAX_BYTES,
   loadGbdtModelFromManifest,
   loadGbdtModelFromUrl,

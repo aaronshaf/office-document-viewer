@@ -472,7 +472,9 @@
       "noSlides": "0 diapositive",
       "fontSubstitutions": "Polices de remplacement : {{list}}",
       "fontsSubstituted_one": "{{count}} police remplacée",
-      "fontsSubstituted_other": "{{count}} polices remplacées"
+      "fontsSubstituted_other": "{{count}} polices remplacées",
+      "lineRoleModel": "Structure : modèle appris + heuristiques",
+      "lineRoleModelTitle": "Niveaux de titres affinés par le modèle appris de rôles de lignes {{version}} (version {{tag}}, sha256 {{sha}}…) en complément des heuristiques. Ajoutez ?lineRoleModel=0 à l’URL pour le désactiver."
     },
     "selection": {
       "actions": "Actions sur la sélection"
@@ -882,7 +884,12 @@
       "parityFail": "FAIL",
       "trainerLink": "Trainer (tools/validation/ml)",
       "release": "Release asset: {{version}} · tag {{tag}} · sha256 {{sha}}…",
-      "releaseLink": "View release"
+      "releaseLink": "View release",
+      "liveChecking": "Vérification du modèle déployé…",
+      "liveActive": "Vérification réussie : ce site sert la version {{tag}} (sha256 {{sha}}…) et elle a été validée.",
+      "liveUnavailable": "Échec de la vérification ({{reason}}) : les documents utilisent uniquement les heuristiques.",
+      "liveDisabled": "Modèle désactivé pour cette page (?lineRoleModel=0).",
+      "headingCaveat": "Le F1 des titres (tous niveaux confondus) n’est pas significativement meilleur que celui des heuristiques. Dans les documents, le modèle ne fait que rétrograder et réajuster le niveau des titres trouvés par les heuristiques ; il n’en ajoute jamais."
     }
   },
   "compare": {
@@ -976,6 +983,7 @@
       "nowReading": "Lecture : {{text}}",
       "tableSummary": "{{rows}} lignes, {{cols}} colonnes",
       "figureNoAlt": "Figure sans description"
-    }
+    },
+    "lineRoleModelBadge": "Modèle appris {{version}} + heuristiques"
   }
 }

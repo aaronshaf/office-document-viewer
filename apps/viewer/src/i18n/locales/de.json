@@ -472,7 +472,9 @@
       "noSlides": "0 Folien",
       "fontSubstitutions": "Ersatzschriften: {{list}}",
       "fontsSubstituted_one": "{{count}} Schrift ersetzt",
-      "fontsSubstituted_other": "{{count}} Schriften ersetzt"
+      "fontsSubstituted_other": "{{count}} Schriften ersetzt",
+      "lineRoleModel": "Struktur: gelerntes Modell + Heuristiken",
+      "lineRoleModelTitle": "Überschriftenebenen durch das gelernte Zeilenrollen-Modell {{version}} (Release {{tag}}, sha256 {{sha}}…) zusätzlich zu den Heuristiken verfeinert. Mit ?lineRoleModel=0 in der URL abschaltbar."
     },
     "selection": {
       "actions": "Aktionen für Auswahl"
@@ -882,7 +884,12 @@
       "parityFail": "FAIL",
       "trainerLink": "Trainer (tools/validation/ml)",
       "release": "Release asset: {{version}} · tag {{tag}} · sha256 {{sha}}…",
-      "releaseLink": "View release"
+      "releaseLink": "View release",
+      "liveChecking": "Bereitgestelltes Modell wird geprüft …",
+      "liveActive": "Live-Prüfung bestanden: Diese Seite liefert Release {{tag}} (sha256 {{sha}}…) und es wurde verifiziert.",
+      "liveUnavailable": "Live-Prüfung fehlgeschlagen ({{reason}}) – Dokumente nutzen nur Heuristiken.",
+      "liveDisabled": "Modell für diese Seite deaktiviert (?lineRoleModel=0).",
+      "headingCaveat": "Das ebenenunabhängige Überschriften-F1 ist nicht signifikant besser als das der Heuristik. In Dokumenten stuft das Modell nur von den Heuristiken gefundene Überschriften herab oder ändert deren Ebene; es fügt nie Überschriften hinzu."
     }
   },
   "compare": {
@@ -976,6 +983,7 @@
       "nowReading": "Wird gelesen: {{text}}",
       "tableSummary": "{{rows}} Zeilen, {{cols}} Spalten",
       "figureNoAlt": "Abbildung ohne Beschreibung"
-    }
+    },
+    "lineRoleModelBadge": "Gelerntes Modell {{version}} + Heuristiken"
   }
 }

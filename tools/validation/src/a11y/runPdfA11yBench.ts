@@ -229,11 +229,23 @@ export function pdfA11ySourceEntryUrl(): string {
 
 export async function loadInferFn(): Promise<PdfA11yInferFn> {
   try {
-    const mod = (await import(pdfA11ySourceEntryUrl())) as { inferPdfAccessibility?: PdfA11yInferFn };
+    const mod = (await import(pdfA11ySourceEntryUrl())) as {
+      inferPdfAccessibility?: PdfA11yInferFn;
+      loadGbdtModel?: (json: unknown) => unknown;
+      assertUsableLineRoleModel?: (model: unknown) => unknown;
+      applyLineRoleModel?: (input: unknown, result: PdfA11yDocument, usable: unknown, options?: unknown) => { document: PdfA11yDocument };
+    };
     if (typeof mod.inferPdfAccessibility !== 'function') {
       throw new Error('inferPdfAccessibility is not exported');
     }
-    return mod.inferPdfAccessibility;
+    const infer = mod.inferPdfAccessibility;
+    // ODV_LINE_ROLE_MODEL=<odv-gbdt-v1.json>: score the viewer's hybrid (heuristic + model) structure instead.
+    const modelPath = process.env['ODV_LINE_ROLE_MODEL'];
+    if (modelPath !== undefined && modelPath !== '') {
+      const usable = mod.assertUsableLineRoleModel!(mod.loadGbdtModel!(JSON.parse(readFileSync(modelPath, 'utf8'))));
+      return (input: PdfA11yDocumentInput) => mod.applyLineRoleModel!(input, infer(input), usable, { promote: process.env['ODV_PROMOTE'] ?? 'guarded' }).document;
+    }
+    return infer;
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error);
     throw new Error(

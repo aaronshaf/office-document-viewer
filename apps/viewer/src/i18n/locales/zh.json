@@ -472,7 +472,9 @@
       "noSlides": "0 张幻灯片",
       "fontSubstitutions": "字体替换：{{list}}",
       "fontsSubstituted_one": "已替换 {{count}} 种字体",
-      "fontsSubstituted_other": "已替换 {{count}} 种字体"
+      "fontsSubstituted_other": "已替换 {{count}} 种字体",
+      "lineRoleModel": "结构：学习模型 + 启发式规则",
+      "lineRoleModelTitle": "在启发式规则之上，由学习得到的行角色模型 {{version}}（发布 {{tag}}，sha256 {{sha}}…）校正标题层级。在 URL 中添加 ?lineRoleModel=0 可关闭。"
     },
     "selection": {
       "actions": "选择操作"
@@ -882,7 +884,12 @@
       "parityFail": "FAIL",
       "trainerLink": "Trainer (tools/validation/ml)",
       "release": "Release asset: {{version}} · tag {{tag}} · sha256 {{sha}}…",
-      "releaseLink": "View release"
+      "releaseLink": "View release",
+      "liveChecking": "正在检查已部署的模型…",
+      "liveActive": "在线检查通过：本站提供发布 {{tag}}（sha256 {{sha}}…），并已通过校验。",
+      "liveUnavailable": "在线检查失败（{{reason}}）——文档仅使用启发式规则。",
+      "liveDisabled": "此页面已禁用模型（?lineRoleModel=0）。",
+      "headingCaveat": "不区分层级的标题 F1 并不显著优于启发式规则。在文档中，模型只会降级或调整启发式规则已识别标题的层级，不会新增标题。"
     }
   },
   "compare": {
@@ -976,6 +983,7 @@
       "nowReading": "正在朗读：{{text}}",
       "tableSummary": "{{rows}} 行，{{cols}} 列",
       "figureNoAlt": "无描述的图片"
-    }
+    },
+    "lineRoleModelBadge": "学习模型 {{version}} + 启发式规则"
   }
 }

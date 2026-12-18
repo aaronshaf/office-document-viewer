@@ -472,7 +472,9 @@
       "noSlides": "لا توجد شرائح",
       "fontSubstitutions": "بدائل الخطوط: {{list}}",
       "fontsSubstituted_one": "تم استبدال خط ({{count}})",
-      "fontsSubstituted_other": "تم استبدال {{count}} خطًا"
+      "fontsSubstituted_other": "تم استبدال {{count}} خطًا",
+      "lineRoleModel": "البنية: نموذج متعلَّم + قواعد استدلالية",
+      "lineRoleModelTitle": "تم تحسين مستويات العناوين بواسطة نموذج أدوار الأسطر المتعلَّم {{version}} (الإصدار {{tag}}، sha256 {{sha}}…) فوق القواعد الاستدلالية. أضف ?lineRoleModel=0 إلى الرابط لإيقافه."
     },
     "selection": {
       "actions": "إجراءات التحديد"
@@ -882,7 +884,12 @@
       "parityFail": "FAIL",
       "trainerLink": "Trainer (tools/validation/ml)",
       "release": "Release asset: {{version}} · tag {{tag}} · sha256 {{sha}}…",
-      "releaseLink": "View release"
+      "releaseLink": "View release",
+      "liveChecking": "جارٍ التحقق من النموذج المنشور…",
+      "liveActive": "نجح الفحص المباشر: يقدّم هذا الموقع الإصدار {{tag}} (sha256 {{sha}}…) وقد تم التحقق منه.",
+      "liveUnavailable": "فشل الفحص المباشر ({{reason}}) — تستخدم المستندات القواعد الاستدلالية فقط.",
+      "liveDisabled": "النموذج معطَّل لهذه الصفحة (?lineRoleModel=0).",
+      "headingCaveat": "مقياس F1 للعناوين (بغض النظر عن المستوى) ليس أفضل بدرجة معنوية من القواعد الاستدلالية. في المستندات، يكتفي النموذج بخفض العناوين التي وجدتها القواعد وتعديل مستوياتها، ولا يضيف عناوين أبدًا."
     }
   },
   "compare": {
@@ -976,6 +983,7 @@
       "nowReading": "جارٍ القراءة: {{text}}",
       "tableSummary": "{{rows}} صفوف، {{cols}} أعمدة",
       "figureNoAlt": "شكل بلا وصف"
-    }
+    },
+    "lineRoleModelBadge": "النموذج المتعلَّم {{version}} + القواعد الاستدلالية"
   }
 }

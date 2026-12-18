@@ -1081,6 +1081,21 @@ export interface PdfA11yInferenceSummary {
   readonly codeBlocksInferred: number;
   readonly formLabelsInferred: number;
   readonly figuresInferred: number;
+  /**
+   * Present only when the learned line-role model was applied on top of the heuristics for this document
+   * (hybrid policy). Absent => pure heuristic structure (model not loaded, killed, failed, or document tagged).
+   */
+  readonly lineRoleModel?: {
+    readonly modelVersion: string;
+    readonly releaseTag?: string;
+    readonly sha256?: string;
+    readonly linesChanged: number;
+    readonly headingsPromoted: number;
+    readonly headingsDemoted: number;
+    readonly headingsReleveled: number;
+    /** Wall-clock milliseconds spent scoring + applying the model for this document. */
+    readonly scoringMs: number;
+  };
 }
 
 export interface PdfOutlineItem {

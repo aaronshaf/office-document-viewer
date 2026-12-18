@@ -22,6 +22,8 @@ def parse_args() -> argparse.Namespace:
         type=Path,
         help="existing status file whose history entries are preserved",
     )
+    p.add_argument("--runtime-active", action="store_true", help="mark the model as used by the viewer at runtime")
+    p.add_argument("--used-for", type=str, default="", help="comma-separated runtime uses, e.g. 'pdf-headings'")
     return p.parse_args()
 
 
@@ -33,6 +35,8 @@ def main() -> None:
         data_path=args.data,
         source_commit=args.source_commit,
         repo_root=args.repo_root,
+        runtime_active=args.runtime_active,
+        used_for=[u for u in args.used_for.split(",") if u],
     )
     size = write_model_status_file(
         args.write_status,

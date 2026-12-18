@@ -1,6 +1,11 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import styles from '../StatusPage.module.css';
+import {
+  isLineRoleModelEnabled,
+  probeLineRoleModel,
+  type LineRoleModelLoadState,
+} from '../../lib/lineRoleModelLoader';
 import { fmtScore } from './statusHelpers';
 import {
   LINE_ROLE_MODEL_REPO_URL,
@@ -26,6 +31,21 @@ export function LineRoleModelCard({ model }: { readonly model: LineRoleModelStat
         : [],
     [model],
   );
+  const [live, setLive] = useState<LineRoleModelLoadState | 'checking'>('checking');
+  useEffect(() => {
+    let cancelled = false;
+    const env = (import.meta as { env?: Record<string, string | undefined> }).env;
+    if (!isLineRoleModelEnabled(window.location.search, env?.['VITE_LINE_ROLE_MODEL'])) {
+      setLive({ state: 'disabled' });
+      return;
+    }
+    void probeLineRoleModel(env?.['BASE_URL'] ?? '/').then((s) => {
+      if (!cancelled) setLive(s);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const history = model?.history ?? [];
   const chartPoints = useMemo(() => historyChartPoints(history), [history]);
   if (!model) return null;
@@ -48,7 +68,9 @@ export function LineRoleModelCard({ model }: { readonly model: LineRoleModelStat
     }
   })();
 
-  const active = model.flags.runtimeActive;
+  // The build-time flag says the viewer is wired to use the model; the live probe says it actually loads right now.
+  const active =
+    model.flags.runtimeActive && live !== 'checking' ? live.state === 'active' : model.flags.runtimeActive && live === 'checking';
   const usedFor = model.flags.usedFor ?? [];
 
   return (
@@ -77,6 +99,21 @@ export function LineRoleModelCard({ model }: { readonly model: LineRoleModelStat
         {t('status.lineRoleModel.macroSummary', {
           headline: formatMacroHeadline(macro.model, macro.heuristic),
         })}
+      </p>
+      <p className={styles.lede} style={{ fontSize: '12px' }} role="status" data-testid="line-role-model-live">
+        {live === 'checking'
+          ? t('status.lineRoleModel.liveChecking')
+          : live.state === 'active'
+            ? t('status.lineRoleModel.liveActive', {
+                tag: live.manifest.releaseTag ?? '—',
+                sha: shortSha(live.manifest.sha256),
+              })
+            : live.state === 'disabled'
+              ? t('status.lineRoleModel.liveDisabled')
+              : t('status.lineRoleModel.liveUnavailable', { reason: live.reason })}
+      </p>
+      <p className={styles.lede} style={{ fontSize: '12px' }} data-testid="line-role-model-caveat">
+        {t('status.lineRoleModel.headingCaveat')}
       </p>
       {hybrid && (
         <p className={styles.lede} data-testid="line-role-model-hybrid">

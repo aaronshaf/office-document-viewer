@@ -2,6 +2,7 @@
  * Thin adapter: ODV `PdfPage` geometry → `@office-document-viewer/pdf-a11y` → ODV IR blocks & summaries.
  */
 import {
+  applyLineRoleModel,
   inferPdfAccessibility,
   svgPathToPrimitives,
   type PdfA11yBlockNode,
@@ -32,6 +33,7 @@ import type {
   TableRow,
 } from '../../ir/types.js';
 import type { InternalSpan } from './contentStream.js';
+import { getPdfLineRoleModel } from './lineRoleModelRegistry.js';
 
 const MONO_FONT =
   /courier|consolas|mono|typewriter|cmtt|cmsltt|sftt|liberation mono|nimbusmon|menlo|lucida console/i;
@@ -416,8 +418,12 @@ function figureFromBlock(block: Extract<PdfA11yBlockNode, { readonly kind: 'figu
   };
 }
 
-function mapSummary(summary: PdfA11yDocument['summary']): PdfA11yInferenceSummary {
+function mapSummary(
+  summary: PdfA11yDocument['summary'],
+  lineRoleModel?: PdfA11yInferenceSummary['lineRoleModel'],
+): PdfA11yInferenceSummary {
   return {
+    ...(lineRoleModel !== undefined ? { lineRoleModel } : {}),
     source: summary.source === 'struct-tree' ? 'struct-tree' : summary.source,
     multiColumnPages: summary.multiColumnPages,
     artifactsFiltered: summary.artifactsFiltered,
@@ -745,7 +751,29 @@ export function applyPdfA11yInference(
   options: { readonly outline?: readonly PdfOutlineItem[] } = {},
 ): { readonly pages: PdfPage[]; readonly a11yInference: PdfA11yInferenceSummary } {
   const input = buildA11yInput(tagged, built, options.outline);
-  const result = inferPdfAccessibility(input);
+  let result = inferPdfAccessibility(input);
+
+  // Hybrid heading refinement by the released line-role model (heuristics stay the fallback on ANY failure).
+  let lineRoleModel: PdfA11yInferenceSummary['lineRoleModel'];
+  const active = getPdfLineRoleModel();
+  if (active !== null) {
+    const t0 = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    try {
+      const applied = applyLineRoleModel(input, result, active.usable);
+      const t1 = typeof performance !== 'undefined' ? performance.now() : Date.now();
+      result = applied.document;
+      lineRoleModel = {
+        ...active.info,
+        linesChanged: applied.stats.linesChanged,
+        headingsPromoted: applied.stats.headingsPromoted,
+        headingsDemoted: applied.stats.headingsDemoted,
+        headingsReleveled: applied.stats.headingsReleveled,
+        scoringMs: Math.round(t1 - t0),
+      };
+    } catch {
+      lineRoleModel = undefined;
+    }
+  }
 
   const pages: PdfPage[] = built.map((b, pageIndex) => {
     const pr = result.pages[pageIndex];
@@ -844,5 +872,5 @@ export function applyPdfA11yInference(
     };
   });
 
-  return { pages, a11yInference: mapSummary(result.summary) };
+  return { pages, a11yInference: mapSummary(result.summary, lineRoleModel) };
 }

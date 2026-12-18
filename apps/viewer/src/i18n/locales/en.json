@@ -472,7 +472,9 @@
       "noSlides": "0 slides",
       "fontSubstitutions": "Font substitutions: {{list}}",
       "fontsSubstituted_one": "{{count}} font substituted",
-      "fontsSubstituted_other": "{{count}} fonts substituted"
+      "fontsSubstituted_other": "{{count}} fonts substituted",
+      "lineRoleModel": "Structure: learned model + heuristics",
+      "lineRoleModelTitle": "Heading levels refined by the learned line-role model {{version}} (release {{tag}}, sha256 {{sha}}…) on top of the heuristics. Add ?lineRoleModel=0 to the URL to turn it off."
     },
     "selection": {
       "actions": "Selection actions"
@@ -879,7 +881,12 @@
       "parityFail": "FAIL",
       "trainerLink": "Trainer (tools/validation/ml)",
       "release": "Release asset: {{version}} · tag {{tag}} · sha256 {{sha}}…",
-      "releaseLink": "View release"
+      "releaseLink": "View release",
+      "liveChecking": "Checking the deployed model…",
+      "liveActive": "Live check passed: this site serves release {{tag}} (sha256 {{sha}}…) and it verified.",
+      "liveUnavailable": "Live check failed ({{reason}}) — documents fall back to heuristics only.",
+      "liveDisabled": "Model disabled for this page (?lineRoleModel=0).",
+      "headingCaveat": "Level-agnostic heading F1 is not significantly better than the heuristic's. In documents the model only demotes and re-levels headings the heuristics found; it never adds headings."
     },
     "readingOrderSub": "Kendall τ · paragraph & column order",
     "structureF1": "Structure F1",
@@ -976,6 +983,7 @@
       "nowReading": "Reading: {{text}}",
       "tableSummary": "{{rows}} rows, {{cols}} columns",
       "figureNoAlt": "Figure without description"
-    }
+    },
+    "lineRoleModelBadge": "Learned model {{version}} + heuristics"
   }
 }

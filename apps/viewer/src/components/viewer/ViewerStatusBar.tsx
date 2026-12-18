@@ -327,6 +327,20 @@ export function ViewerStatusBar({
         )}
       </div>
       <div className={styles.statusBarRight}>
+        {doc.kind === 'pdf' && doc.a11yInference?.lineRoleModel !== undefined && (
+          <span
+            className={`${styles.statusBarItem} ${styles.statusBarMetaSecondary}`}
+            data-testid="line-role-model-indicator"
+            tabIndex={0}
+            title={t('viewer.status.lineRoleModelTitle', {
+              version: doc.a11yInference.lineRoleModel.modelVersion,
+              tag: doc.a11yInference.lineRoleModel.releaseTag ?? '—',
+              sha: (doc.a11yInference.lineRoleModel.sha256 ?? '').slice(0, 12),
+            })}
+          >
+            {t('viewer.status.lineRoleModel')}
+          </span>
+        )}
         {fontSubstitutions.length > 0 && (
           <>
             <button

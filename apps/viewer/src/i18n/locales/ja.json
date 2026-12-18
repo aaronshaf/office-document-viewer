@@ -472,7 +472,9 @@
       "noSlides": "スライド 0 枚",
       "fontSubstitutions": "代替フォント: {{list}}",
       "fontsSubstituted_one": "{{count}} 件のフォントを代替",
-      "fontsSubstituted_other": "{{count}} 件のフォントを代替"
+      "fontsSubstituted_other": "{{count}} 件のフォントを代替",
+      "lineRoleModel": "構造：学習モデル＋ヒューリスティック",
+      "lineRoleModelTitle": "ヒューリスティックに加え、学習済みの行ロールモデル {{version}}（リリース {{tag}}、sha256 {{sha}}…）で見出しレベルを補正しています。URL に ?lineRoleModel=0 を付けると無効にできます。"
     },
     "selection": {
       "actions": "選択範囲の操作"
@@ -882,7 +884,12 @@
       "parityFail": "FAIL",
       "trainerLink": "Trainer (tools/validation/ml)",
       "release": "Release asset: {{version}} · tag {{tag}} · sha256 {{sha}}…",
-      "releaseLink": "View release"
+      "releaseLink": "View release",
+      "liveChecking": "配信中のモデルを確認しています…",
+      "liveActive": "ライブ確認に成功：このサイトはリリース {{tag}}（sha256 {{sha}}…）を配信し、検証に合格しました。",
+      "liveUnavailable": "ライブ確認に失敗しました（{{reason}}）。文書はヒューリスティックのみで処理されます。",
+      "liveDisabled": "このページではモデルが無効です（?lineRoleModel=0）。",
+      "headingCaveat": "レベルを区別しない見出し F1 は、ヒューリスティックと比べて有意に高いとは言えません。文書内では、ヒューリスティックが見つけた見出しの降格とレベル補正のみを行い、見出しを新たに追加することはありません。"
     }
   },
   "compare": {
@@ -976,6 +983,7 @@
       "nowReading": "読み上げ中：{{text}}",
       "tableSummary": "{{rows}} 行、{{cols}} 列",
       "figureNoAlt": "説明のない図"
-    }
+    },
+    "lineRoleModelBadge": "学習モデル {{version}}＋ヒューリスティック"
   }
 }

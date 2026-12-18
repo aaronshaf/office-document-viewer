@@ -13,6 +13,7 @@ import {
   type ParseWorkerRequest,
   type ParseWorkerResponse,
 } from './parseWorker';
+import { ensureLineRoleModel, isLineRoleModelEnabled } from './lineRoleModelLoader';
 
 export { needsEagerWasmMediaWarm, sniffDocumentFamily } from './parseWorker';
 
@@ -241,10 +242,24 @@ function createAbortError(): DOMException {
   return new DOMException('The operation was aborted.', 'AbortError');
 }
 
+/** Line-role model settings for this page load (query kill switch beats build env). */
+export function currentLineRoleModelSettings(): { readonly enabled: boolean; readonly baseUrl: string } {
+  const env = (import.meta as { env?: Record<string, string | undefined> }).env;
+  const search = typeof location !== 'undefined' ? location.search : '';
+  return {
+    enabled: isLineRoleModelEnabled(search, env?.['VITE_LINE_ROLE_MODEL']),
+    baseUrl: env?.['BASE_URL'] ?? '/',
+  };
+}
+
 async function parseOnMainThread(
   bytes: Uint8Array,
   onProgress?: (event: ParseProgressEvent) => void,
 ): Promise<OfficeDocumentIR> {
+  if (sniffDocumentFamily(bytes) === 'pdf') {
+    const m = currentLineRoleModelSettings();
+    await ensureLineRoleModel(m.enabled, m.baseUrl);
+  }
   const { parseDocument, parseDocumentWithProgress } = await loadCoreParseModule();
   return onProgress === undefined
     ? parseDocument(bytes)
@@ -386,7 +401,7 @@ export function parseDocumentInWorker(
     worker.addEventListener('message', onMessage);
     worker.addEventListener('error', onError);
 
-    const request: ParseWorkerRequest = { id, bytes: buffer };
+    const request: ParseWorkerRequest = { id, bytes: buffer, lineRoleModel: currentLineRoleModelSettings() };
     try {
       worker.postMessage(request, [buffer]);
     } catch {

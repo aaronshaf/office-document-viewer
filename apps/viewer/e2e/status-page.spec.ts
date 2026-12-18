@@ -152,7 +152,10 @@ test.describe('Status dashboard — summary chart, telemetry and URL state', () 
 
   test('PDF Accessibility tab shows a 5-metric distribution chart (no per-document table) with tab=a11y in URL', async ({
     page,
+    context,
   }) => {
+    // No model is deployed in the preview build: the live probe fails and the badge must say so.
+    await context.route('**/models/line-role*.json', (route) => route.fulfill({ status: 404, body: 'none' }));
     await page.goto('/status');
     await waitForStatusReady(page);
 

@@ -249,6 +249,8 @@ def build_status_from_metrics_file(
     data_path: Path | None = None,
     source_commit: str | None = None,
     repo_root: Path | None = None,
+    runtime_active: bool = False,
+    used_for: list[str] | None = None,
 ) -> dict[str, Any]:
     metrics = json.loads(metrics_path.read_text(encoding="utf-8"))
     if export_path is None:
@@ -261,4 +263,6 @@ def build_status_from_metrics_file(
         export_path=export_path,
         source_commit=source_commit,
         split_docs=split_docs,
+        runtime_active=runtime_active,
+        used_for=used_for,
     )
