@@ -1,7 +1,7 @@
 {
   "repository": "https://github.com/aaronshaf/office-format-facts",
   "license": "Apache-2.0",
-  "commit": "59c1fe7e6cca72b81e13ebd772f1e367d453cb49",
+  "commit": "e6b965e6dd6b0ab0e75bab5d068503d844f2f037",
   "excludedSuites": [
     "formula-semantics.json",
     "spreadsheet-cells.json",
@@ -131,7 +131,9 @@
     "sml-xlsx-rich-value-linked-entity-variants.json",
     "sml-xlsx-rich-value-service-custom-function-types.json",
     "sml-xlsx-rich-value-source-attribution.json",
+    "sml-xlsx-rich-value-special-keys-flags.json",
     "sml-xlsx-rich-value-stock-history-cache.json",
+    "sml-xlsx-rich-value-supporting-property-bags.json",
     "sml-xlsx-rich-value-web-image.json",
     "sml-xlsx-slicer-cache-pivot-view.json",
     "sml-xlsx-slicer-cache-pivotcache.json",
