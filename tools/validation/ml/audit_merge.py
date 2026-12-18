@@ -18,18 +18,18 @@ import json
 from pathlib import Path
 
 
-def load_new(paths: list[Path]) -> dict[tuple[str, int, int], tuple[str, int, str]]:
+def load_new(paths: list[Path], doc_prefix: str = "") -> dict[tuple[str, int, int], tuple[str, int, str]]:
     new: dict[tuple[str, int, int], tuple[str, int, str]] = {}
     for p in paths:
         with p.open() as fh:
             for line in fh:
                 r = json.loads(line)
-                new[(r["doc"], r["page"], r["line"])] = (r["label"], r["matched"], r["text"])
+                new[(doc_prefix + r["doc"], r["page"], r["line"])] = (r["label"], r["matched"], r["text"])
     return new
 
 
-def merge(base: Path, new_dumps: list[Path], out: Path, test_audited_out: Path | None = None) -> dict:
-    new = load_new(new_dumps)
+def merge(base: Path, new_dumps: list[Path], out: Path, test_audited_out: Path | None = None, doc_prefix: str = "") -> dict:
+    new = load_new(new_dumps, doc_prefix)
     stats: collections.Counter = collections.Counter()
     transitions: collections.Counter = collections.Counter()
     seen = set()
@@ -56,9 +56,9 @@ def merge(base: Path, new_dumps: list[Path], out: Path, test_audited_out: Path |
                     transitions[(r["split"], r["label_v3"], hit[0])] += 1
             else:
                 stats["other_rows"] += 1
-            fo.write(json.dumps(r, ensure_ascii=False) + "\n")
+            fo.write(json.dumps(r) + "\n")
             if fta is not None and r["split"] == "test":
-                fta.write(json.dumps(ta if ta is not None else r, ensure_ascii=False) + "\n")
+                fta.write(json.dumps(ta if ta is not None else r) + "\n")
     if fta is not None:
         fta.close()
     extra = set(new) - seen
@@ -73,9 +73,10 @@ if __name__ == "__main__":
     ap.add_argument("--new-dumps", type=Path, nargs="+", required=True)
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--test-audited-out", type=Path)
+    ap.add_argument("--doc-prefix", default="", help="prepended to the re-dump doc ids (arXiv dumps use bare ids; the base has `latex/`)")
     ap.add_argument("--report", type=Path)
     a = ap.parse_args()
-    rep = merge(a.base, a.new_dumps, a.out, a.test_audited_out)
+    rep = merge(a.base, a.new_dumps, a.out, a.test_audited_out, a.doc_prefix)
     if a.report:
         a.report.write_text(json.dumps(rep, indent=1) + "\n")
     print(json.dumps(rep["stats"]))

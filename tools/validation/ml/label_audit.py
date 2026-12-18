@@ -85,6 +85,7 @@ def main() -> None:
     ap.add_argument("--cache", type=Path, required=True)
     ap.add_argument("--oof", type=Path, required=True)
     ap.add_argument("--gt-dir", type=Path, required=True)
+    ap.add_argument("--labels", choices=("v3", "audit"), default="v3", help="which label set the OOF run was trained / is audited against")
     ap.add_argument("--min-conf", type=float, default=0.8)
     ap.add_argument("--top", type=int, default=50)
     ap.add_argument("--examples", type=int, default=4)
@@ -100,7 +101,8 @@ def main() -> None:
     names = list(d["names"])
     sr = d["x"][idx, names.index("fontSizeRatioToBody")]
     bold = d["x"][idx, names.index("isBold")]
-    y, text, doc, src, m, page = (d[k][idx] for k in ("y", "text", "doc", "source", "matched", "page"))
+    ycol, mcol = ("y", "matched") if a.labels == "v3" else ("y_audit", "matched_audit")
+    y, text, doc, src, m, page = (d[k][idx] for k in (ycol, "text", "doc", "source", mcol, "page"))
     pred = proba.argmax(1)
     conf = proba.max(1)
     meta = load_doc_meta(a.gt_dir)

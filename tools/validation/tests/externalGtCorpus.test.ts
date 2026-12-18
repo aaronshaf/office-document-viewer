@@ -127,4 +127,31 @@ describe('externalGtCorpus label audit fixes (ML-N)', () => {
     expect(l.label('arXiv:2612.28446v1 [math.OC] 17 Dec 2026').label).toBe('artifact');
     expect(l.label('\u2022 Theorem 2 and Corollaries 3\u20134 are proved in the appendix of this note').label).toBe('list_item');
   });
+
+  it('keeps TOC entries body, page furniture inside the reference list artifact, and prefers list items for [n] entries', () => {
+    const l = labeler();
+    expect(l.label('4.8 Newsvendor Demand Models................ 20').label).toBe('body');
+    l.label('References');
+    expect(l.label('37', { pageIndex: 8 }).label).toBe('artifact');
+    const raw2: ExternalGtJson = {
+      bodyBlocks: [{ kind: 'paragraph', text: 'x' }],
+      headings: [],
+      blocks: [
+        { role: 'body', text: 'a stump and j r green position-space sampling for local multiquark operators in lattice qcd', page: 1 },
+        { role: 'list_item', text: 'a stump and j r green position-space sampling for local multiquark operators in lattice qcd', page: 9 },
+      ],
+    };
+    const l2 = createExternalLineLabeler(raw2, a11yGroundTruthFromExternalJson(raw2));
+    expect(l2.label('[47] A. Stump and J.R. Green, Position-space sampling for local multiquark operators, in lattice qcd 2024').label).toBe(
+      'list_item',
+    );
+  });
+
+  it('ends the reference list when running text resumes (appendix after the bibliography)', () => {
+    const l = labeler();
+    l.label('References');
+    expect(l.label('[1] Doe, J. 2020. Something else entirely, Journal of Things 3(2)').label).toBe('list_item');
+    expect(l.label('we study how the proposed estimator behaves when the demand distribution is heavy tailed and noisy').label).toBe('body');
+    expect(l.label('Lemma 3 follows from an argument that none of the blocks contain verbatim, so it stays unexplained').label).toBe('other');
+  });
 });

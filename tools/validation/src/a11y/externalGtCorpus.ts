@@ -13,6 +13,7 @@ import { basename, join } from 'node:path';
 import { LINE_ROLE_LABELS, isLineRoleLabel, type LineRoleLabel } from '../../../../packages/pdf-a11y/src/model/lineRoleLabels.js';
 import {
   normalizeA11yText,
+  stripListMarker,
   unionBodyGrams,
   type A11yBodyBlock,
   type A11yGroundTruth,
@@ -23,6 +24,7 @@ import {
 import {
   compactText,
   DocLineLabeler,
+  TOC_LEADER_RE,
   type LineLabelContext,
   type LineLabelResult,
 } from './matchLineGroundTruth.js';
@@ -77,6 +79,8 @@ const ARXIV_STAMP_RE = /^arxiv:\d{4}\.\d{4,5}(?:v\d+)?\s*\[/i;
 const BIB_HEADING_RE = /^(?:references?|bibliography|literature cited|works cited|references and notes)$/;
 const GENERATED_HEADING_RE =
   /^(?:references?|bibliography|literature cited|works cited|references and notes|acknowledge?ments?|acknowledge?ments? and disclosure of funding|appendix|appendices|contents|table of contents|list of figures|list of tables)$/;
+/** `[13] Author ...` / `13. Author ...` reference-list markers. */
+const REF_MARKER_RE = /^\s*(?:\[\d{1,3}\]|\d{1,3}\.)\s+\S/;
 const BULLET_RE = /^[\u2022\u25AA\u25CF\u25E6\u2023\u2219\u25A0]\s*\S/u;
 /** Chapter / part / appendix prefixes the TeX source does not carry (`B.5 Proof`, `PART 1 - X`, `Appendix C. X`). */
 const HEADING_NUMBER_RE =
@@ -267,7 +271,12 @@ export class ExternalBlockLabeler implements LineLabeler {
     let best = 0;
     for (const v of hits.values()) if (v > best) best = v;
     if (best < SHINGLE_MIN_HITS || best / n < SHINGLE_COVERAGE) return undefined;
-    return this.nearest([...hits.entries()].filter(([, v]) => v >= 0.9 * best).map(([idx]) => idx));
+    let cands = [...hits.entries()].filter(([, v]) => v >= 0.9 * best).map(([idx]) => idx);
+    if (REF_MARKER_RE.test(lineText)) {
+      const items = cands.filter((idx) => this.blocks[idx]!.label === 'list_item');
+      if (items.length > 0) cands = items;
+    }
+    return this.nearest(cands);
   }
 
   /** Short exact hits on table cells / formulas are page furniture or figure text unless the block lives on this page. */
@@ -297,8 +306,37 @@ export class ExternalBlockLabeler implements LineLabeler {
     return { label: b.label, matched: true, reason };
   }
 
+  /** Compact-text containment anywhere (long lines) or near the cursor (short lines): the original external matcher. */
+  private containedMatch(v: string): RoleBlock | undefined {
+    if (v.length < 3) return undefined;
+    const occ: number[] = [];
+    let from = 0;
+    while (occ.length < 40) {
+      const at = this.haystack.indexOf(v, from);
+      if (at < 0) break;
+      let lo = 0;
+      let hi = this.starts.length - 1;
+      while (lo < hi) {
+        const mid = (lo + hi + 1) >> 1;
+        if (this.starts[mid]! <= at) lo = mid;
+        else hi = mid - 1;
+      }
+      occ.push(lo);
+      from = at + 1;
+    }
+    if (occ.length === 0) return undefined;
+    const near =
+      v.length >= LONG_LINE ? occ : occ.filter((idx) => idx >= this.cursor - 3 && idx <= this.cursor + 10);
+    return this.nearest(near.length > 0 ? near : occ);
+  }
+
   private track(res: LineLabelResult, lineText: string): LineLabelResult {
     if (isHeadingLabel(res.label)) this.inBibliography = BIB_HEADING_RE.test(stripHeadingNumber(lineText));
+    // A long line that a body / caption / code block explains is running text again (an appendix after the
+    // references): the reference list is over.
+    else if (this.inBibliography && res.matched && compactText(lineText).length >= 30 && /^(?:body|caption|code|footnote)$/.test(res.label)) {
+      this.inBibliography = false;
+    }
     return res;
   }
 
@@ -312,6 +350,9 @@ export class ExternalBlockLabeler implements LineLabeler {
     const v = compactText(lineText);
     if (v === '') return { label: 'artifact', matched: true, reason: 'empty' };
     if (ARXIV_STAMP_RE.test(lineText.trim())) return { label: 'artifact', matched: true, reason: 'artifact-template' };
+    // TOC entries (`4.8 Tracking the change ....... 20`) are body paragraphs, never the headings they list; the
+    // number / page-number stripping below would otherwise turn them into exact heading hits.
+    if (TOC_LEADER_RE.test(lineText.trim())) return this.fallback.label(lineText, ctx);
 
     let exactBlock: RoleBlock | undefined;
     const exact = this.byCompact.get(v);
@@ -335,38 +376,21 @@ export class ExternalBlockLabeler implements LineLabeler {
       if (b !== undefined) return this.track(this.hit(b, 'exact'), lineText);
     }
 
-    if (v.length >= 3) {
-      const occ: number[] = [];
-      let from = 0;
-      while (occ.length < 40) {
-        const at = this.haystack.indexOf(v, from);
-        if (at < 0) break;
-        let lo = 0;
-        let hi = this.starts.length - 1;
-        while (lo < hi) {
-          const mid = (lo + hi + 1) >> 1;
-          if (this.starts[mid]! <= at) lo = mid;
-          else hi = mid - 1;
-        }
-        occ.push(lo);
-        from = at + 1;
-      }
-      if (occ.length > 0) {
-        const near =
-          v.length >= LONG_LINE
-            ? occ
-            : occ.filter((idx) => idx >= this.cursor - 3 && idx <= this.cursor + 10);
-        const pick = this.nearest(near.length > 0 ? near : occ);
-        if (pick !== undefined) return this.track(this.hit(pick, 'contained'), lineText);
-      }
+    const contained = this.containedMatch(v);
+    if (contained !== undefined) return this.track(this.hit(contained, 'contained'), lineText);
+    const unmarked = compactText(stripListMarker(lineText));
+    if (unmarked !== v && unmarked.length >= 8) {
+      const c2 = this.containedMatch(unmarked);
+      if (c2 !== undefined) return this.track(this.hit(c2, 'contained'), lineText);
     }
 
     const fuzzy = this.shingleMatch(lineText);
     if (fuzzy !== undefined) return this.track(this.hit(fuzzy, 'tokens'), lineText);
 
-    if (this.inBibliography) return { label: 'list_item', matched: true, reason: 'bibliography' };
-
+    // Page furniture inside the reference list (page numbers, running headers) keeps its artifact label: only lines
+    // no ground-truth block explains become reference entries.
     const fb = this.fallback.label(lineText, ctx);
+    if (!fb.matched && this.inBibliography) return { label: 'list_item', matched: true, reason: 'bibliography' };
     if (!fb.matched && BULLET_RE.test(lineText.trim())) return { label: 'list_item', matched: true, reason: 'bullet' };
     return this.track(fb, lineText);
   }

@@ -13,10 +13,10 @@ from classes import NUM_CLASS
 from dataset import balanced_sample_weights
 
 
-def oof(cache: Path, out: Path, folds: int, threads: int, seed: int = 42) -> None:
+def oof(cache: Path, out: Path, folds: int, threads: int, labels: str = "v3", seed: int = 42) -> None:
     d = np.load(cache, allow_pickle=True)
     keep = np.where(d["split"] != "test")[0]  # TEST rows are dropped here, before anything is fit
-    x, y, docs = d["x"][keep], d["y"][keep].astype(np.int32), d["doc"][keep]
+    x, y, docs = d["x"][keep], d["y" if labels == "v3" else "y_audit"][keep].astype(np.int32), d["doc"][keep]
     params = dict(T.DEFAULT_PARAMS)
     params.update(seed=seed, num_class=NUM_CLASS, objective="multiclass", zero_as_missing=False, num_threads=threads,
                   verbose=-1)
@@ -37,5 +37,6 @@ if __name__ == "__main__":
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--folds", type=int, default=5)
     ap.add_argument("--threads", type=int, default=6)
+    ap.add_argument("--labels", choices=("v3", "audit"), default="v3")
     a = ap.parse_args()
-    oof(a.cache, a.out, a.folds, a.threads)
+    oof(a.cache, a.out, a.folds, a.threads, a.labels)
