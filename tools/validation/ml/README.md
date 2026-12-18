@@ -526,3 +526,14 @@ softmax.
 
 The TypeScript scorer should consume `fixtures/parity-model.json` against
 `fixtures/parity-fixture.json` (`expected` is the probability vector).
+
+## Document-as-sequence models (ML-O, `seq/`)
+
+A BiGRU (+ char-CNN over the line text) over the sequence of lines of a document beats the per-line LightGBM B on the
+splitVersion 3 TEST: macro-F1 0.527 -> 0.633 (169 docs, sig) and 0.537 -> 0.656 (original 91 docs, sig); level-agnostic
+heading F1 0.666 -> 0.739 (169, sig) and 0.627 -> 0.676 (91, ns [-0.011, +0.104]); 3 seeds, paired document bootstrap.
+Most of it is sequence context (+0.06 macro, same features) and the rest line text (+0.04; B has no text features, so
+that part is not like-for-like). 0.3-1.1 MB fp16 weights, ONNX-exportable, a dependency-free JS port reproduces it.
+Stacking LightGBM scores (+0.014) and distilling it do not pay; Viterbi transition decoding does not help. Not wired into
+the viewer, weights not published. Details, ablations (GRU vs Transformer, window length, +text), export notes:
+[`seq/README.md`](seq/README.md).
