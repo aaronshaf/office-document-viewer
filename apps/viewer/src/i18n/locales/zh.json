@@ -904,7 +904,8 @@
       "liveActive": "在线检查通过：本站提供发布 {{tag}}（sha256 {{sha}}…），并已通过校验。",
       "liveUnavailable": "在线检查失败（{{reason}}）——文档仅使用启发式规则。",
       "liveDisabled": "此页面已禁用模型（?lineRoleModel=0）。",
-      "headingCaveat": "不区分层级的标题 F1 并不显著优于启发式规则。在文档中，模型只会降级或调整启发式规则已识别标题的层级，不会新增标题。"
+      "headingCaveat": "Headings are not significantly better than the heuristic's; the model only re-levels or demotes headings the heuristics found.",
+      "detailsSummary": "Details: per-class scores, hybrid, release"
     },
     "lineRoleSeqModel": {
       "title": "序列行角色模型（可选，非默认）",
@@ -916,7 +917,9 @@
       "liveChecking": "正在检查已部署的序列模型…",
       "liveActive": "在线检查通过：本站提供发布 {{tag}}（sha256 {{sha}}…），并已通过校验。",
       "liveUnavailable": "在线检查失败（{{reason}}）—— ?lineRoleModel=seq 会回退到默认学习模型，再回退到启发式规则。",
-      "caveat": "说明：部分提升来自读取行文本（带文本特征的 GBDT 可弥补约一半的宏平均 F1 差距）；分数使用冻结的 v3 标签（标注器给出的基准，TEST 中 22.5% 的行是未匹配的“other”），并非人工标注；h4–h6 的分级 F1 较弱。在文档中它仍只会降级或调整启发式规则已识别标题的层级。不是默认模型。"
+      "caveat": "Part of the gain comes from reading line text; scores use automatically labelled test data, not human annotation; h4–h6 are weak. Still only demotes and re-levels headings. Not the default.",
+      "metricsShort": "Macro-F1 {{macro}} vs {{baseMacro}} · heading F1 {{head}} vs {{baseHead}} for the default model ({{docs}} test docs).",
+      "moreSummary": "Caveats and release"
     }
   },
   "compare": {

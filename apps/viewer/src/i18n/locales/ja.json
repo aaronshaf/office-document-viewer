@@ -904,7 +904,8 @@
       "liveActive": "ライブ確認に成功：このサイトはリリース {{tag}}（sha256 {{sha}}…）を配信し、検証に合格しました。",
       "liveUnavailable": "ライブ確認に失敗しました（{{reason}}）。文書はヒューリスティックのみで処理されます。",
       "liveDisabled": "このページではモデルが無効です（?lineRoleModel=0）。",
-      "headingCaveat": "レベルを区別しない見出し F1 は、ヒューリスティックと比べて有意に高いとは言えません。文書内では、ヒューリスティックが見つけた見出しの降格とレベル補正のみを行い、見出しを新たに追加することはありません。"
+      "headingCaveat": "Headings are not significantly better than the heuristic's; the model only re-levels or demotes headings the heuristics found.",
+      "detailsSummary": "Details: per-class scores, hybrid, release"
     },
     "lineRoleSeqModel": {
       "title": "系列型行ロールモデル（オプトイン・既定ではありません）",
@@ -916,7 +917,9 @@
       "liveChecking": "デプロイ済みの系列モデルを確認中…",
       "liveActive": "ライブ確認に成功：このサイトはリリース {{tag}}（sha256 {{sha}}…）を配信し、検証に合格しました。",
       "liveUnavailable": "ライブ確認に失敗（{{reason}}）— ?lineRoleModel=seq は既定の学習モデル、次にヒューリスティックへフォールバックします。",
-      "caveat": "注意：向上の一部は行テキストを読むことによるものです（テキストを使う GBDT でもマクロ F1 の差の約半分は埋まります）。スコアは固定 v3 ラベル（ラベラーの正解。TEST 行の 22.5% は未対応の “other”）で、人手アノテーションではありません。h4〜h6 のレベル別 F1 は低いです。文書内では、ヒューリスティックが見つけた見出しの降格とレベル補正のみを行います。既定ではありません。"
+      "caveat": "Part of the gain comes from reading line text; scores use automatically labelled test data, not human annotation; h4–h6 are weak. Still only demotes and re-levels headings. Not the default.",
+      "metricsShort": "Macro-F1 {{macro}} vs {{baseMacro}} · heading F1 {{head}} vs {{baseHead}} for the default model ({{docs}} test docs).",
+      "moreSummary": "Caveats and release"
     }
   },
   "compare": {

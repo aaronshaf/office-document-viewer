@@ -904,7 +904,8 @@
       "liveActive": "Live-Prüfung bestanden: Diese Seite liefert Release {{tag}} (sha256 {{sha}}…) und es wurde verifiziert.",
       "liveUnavailable": "Live-Prüfung fehlgeschlagen ({{reason}}) – Dokumente nutzen nur Heuristiken.",
       "liveDisabled": "Modell für diese Seite deaktiviert (?lineRoleModel=0).",
-      "headingCaveat": "Das ebenenunabhängige Überschriften-F1 ist nicht signifikant besser als das der Heuristik. In Dokumenten stuft das Modell nur von den Heuristiken gefundene Überschriften herab oder ändert deren Ebene; es fügt nie Überschriften hinzu."
+      "headingCaveat": "Headings are not significantly better than the heuristic's; the model only re-levels or demotes headings the heuristics found.",
+      "detailsSummary": "Details: per-class scores, hybrid, release"
     },
     "lineRoleSeqModel": {
       "title": "Sequenz-Zeilenrollenmodell (optional, nicht Standard)",
@@ -916,7 +917,9 @@
       "liveChecking": "Das bereitgestellte Sequenzmodell wird geprüft…",
       "liveActive": "Live-Prüfung bestanden: Diese Seite liefert Release {{tag}} (sha256 {{sha}}…) und es wurde verifiziert.",
       "liveUnavailable": "Live-Prüfung fehlgeschlagen ({{reason}}) — ?lineRoleModel=seq fällt auf das gelernte Standardmodell und dann auf die Heuristiken zurück.",
-      "caveat": "Einschränkungen: Ein Teil des Gewinns stammt aus dem Lesen des Zeilentexts (ein textbewusstes GBDT schließt etwa die Hälfte der Makro-F1-Lücke); die Werte nutzen eingefrorene v3-Labels (Ground Truth des Labelers, 22,5 % der TEST-Zeilen sind nicht zugeordnetes „other“), keine menschliche Annotation; das F1 je Ebene für h4–h6 ist schwach. In Dokumenten stuft es weiterhin nur von den Heuristiken gefundene Überschriften herab oder ändert deren Ebene. Nicht der Standard."
+      "caveat": "Part of the gain comes from reading line text; scores use automatically labelled test data, not human annotation; h4–h6 are weak. Still only demotes and re-levels headings. Not the default.",
+      "metricsShort": "Macro-F1 {{macro}} vs {{baseMacro}} · heading F1 {{head}} vs {{baseHead}} for the default model ({{docs}} test docs).",
+      "moreSummary": "Caveats and release"
     }
   },
   "compare": {

@@ -173,9 +173,10 @@ test.describe('sequence line-role model (offline fixture)', () => {
     const row = page.getByTestId('line-role-seq-row');
     await expect(row).toBeVisible();
     await expect(page.getByTestId('line-role-seq-badge')).toContainText('Opt-in');
-    await expect(page.getByTestId('line-role-seq-metrics')).toContainText('macro-F1');
+    await expect(page.getByTestId('line-role-seq-metrics')).toContainText('Macro-F1');
+    await row.locator('summary').click();
     await expect(page.getByTestId('line-role-seq-release')).toContainText('model-line-role-seq-v1');
-    await expect(page.getByTestId('line-role-seq-caveat')).toContainText('reading the line text');
+    await expect(page.getByTestId('line-role-seq-caveat')).toContainText('reading line text');
     await expect(page.getByTestId('line-role-seq-live')).toContainText('Not loaded on this page');
     await page.goto('/status?tab=a11y&lineRoleModel=seq');
     await expect(page.getByTestId('line-role-seq-live')).toContainText(/Live check passed|Live check failed/);

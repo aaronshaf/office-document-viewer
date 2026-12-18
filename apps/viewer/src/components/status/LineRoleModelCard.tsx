@@ -41,48 +41,60 @@ function LineRoleSeqRow({ seq }: { readonly seq: LineRoleSeqModelStatus }) {
     };
   }, [optedIn]);
   const f = (v: number) => fmtScore(v);
+  const liveText =
+    live === 'not-checked'
+      ? t('status.lineRoleSeqModel.liveNotChecked')
+      : live === 'checking'
+        ? t('status.lineRoleSeqModel.liveChecking')
+        : live.state === 'active'
+          ? t('status.lineRoleSeqModel.liveActive', { tag: live.manifest.releaseTag ?? '—', sha: shortSha(live.manifest.sha256) })
+          : live.state === 'disabled'
+            ? t('status.lineRoleSeqModel.liveNotChecked')
+            : t('status.lineRoleSeqModel.liveUnavailable', { reason: live.reason });
   return (
     <div style={{ marginTop: '1rem', paddingTop: '0.75rem', borderTop: '1px solid var(--border-subtle)' }} data-testid="line-role-seq-row">
       <h3 className={styles.factsCardTitle} style={{ fontSize: '14px' }}>
         {t('status.lineRoleSeqModel.title')}{' '}
         <span className={styles.toneWarn} data-testid="line-role-seq-badge">{t('status.lineRoleSeqModel.badgeOptIn')}</span>
       </h3>
-      <p className={styles.lede} style={{ fontSize: '12px' }}>{t('status.lineRoleSeqModel.intro')}</p>
-      <p className={styles.lede} style={{ fontSize: '12px' }} data-testid="line-role-seq-metrics">
-        {t('status.lineRoleSeqModel.metrics', {
+      <p className={styles.lede} style={{ fontSize: '13px' }} data-testid="line-role-seq-metrics">
+        {t('status.lineRoleSeqModel.metricsShort', {
           docs: seq.metrics.testDocs,
           macro: f(seq.metrics.macroF1),
           baseMacro: f(seq.metrics.baseline.macroF1),
           head: f(seq.metrics.headingF1),
           baseHead: f(seq.metrics.baseline.headingF1),
-          h1: f(seq.metrics.h1),
-          h2: f(seq.metrics.h2),
-          h3: f(seq.metrics.h3),
         })}
       </p>
-      <p className={styles.lede} style={{ fontSize: '12px' }} data-testid="line-role-seq-release">
-        {t('status.lineRoleSeqModel.release', {
-          version: seq.modelVersion,
-          tag: seq.releaseTag,
-          sha: shortSha(seq.sha256),
-          bytes: seq.sizeBytes.toLocaleString(i18n.language),
-        })}{' '}
-        <a className={styles.footerLink} href={`https://github.com/${seq.repository}/releases/tag/${seq.releaseTag}`} target="_blank" rel="noopener noreferrer">
-          {t('status.lineRoleModel.releaseLink')}
-        </a>
-      </p>
-      <p className={styles.lede} style={{ fontSize: '12px' }} role="status" data-testid="line-role-seq-live">
-        {live === 'not-checked'
-          ? t('status.lineRoleSeqModel.liveNotChecked')
-          : live === 'checking'
-            ? t('status.lineRoleSeqModel.liveChecking')
-            : live.state === 'active'
-              ? t('status.lineRoleSeqModel.liveActive', { tag: live.manifest.releaseTag ?? '—', sha: shortSha(live.manifest.sha256) })
-              : live.state === 'disabled'
-                ? t('status.lineRoleSeqModel.liveNotChecked')
-                : t('status.lineRoleSeqModel.liveUnavailable', { reason: live.reason })}
-      </p>
-      <p className={styles.lede} style={{ fontSize: '12px' }} data-testid="line-role-seq-caveat">{t('status.lineRoleSeqModel.caveat')}</p>
+      <details style={{ fontSize: '12px' }}>
+        <summary style={{ cursor: 'pointer', color: 'var(--text-secondary)' }}>{t('status.lineRoleSeqModel.moreSummary')}</summary>
+        <p className={styles.lede} style={{ fontSize: '12px' }}>{t('status.lineRoleSeqModel.intro')}</p>
+        <p className={styles.lede} style={{ fontSize: '12px' }}>
+          {t('status.lineRoleSeqModel.metrics', {
+            docs: seq.metrics.testDocs,
+            macro: f(seq.metrics.macroF1),
+            baseMacro: f(seq.metrics.baseline.macroF1),
+            head: f(seq.metrics.headingF1),
+            baseHead: f(seq.metrics.baseline.headingF1),
+            h1: f(seq.metrics.h1),
+            h2: f(seq.metrics.h2),
+            h3: f(seq.metrics.h3),
+          })}
+        </p>
+        <p className={styles.lede} style={{ fontSize: '12px' }} data-testid="line-role-seq-release">
+          {t('status.lineRoleSeqModel.release', {
+            version: seq.modelVersion,
+            tag: seq.releaseTag,
+            sha: shortSha(seq.sha256),
+            bytes: seq.sizeBytes.toLocaleString(i18n.language),
+          })}{' '}
+          <a className={styles.footerLink} href={`https://github.com/${seq.repository}/releases/tag/${seq.releaseTag}`} target="_blank" rel="noopener noreferrer">
+            {t('status.lineRoleModel.releaseLink')}
+          </a>
+        </p>
+        <p className={styles.lede} style={{ fontSize: '12px' }} role="status" data-testid="line-role-seq-live">{liveText}</p>
+        <p className={styles.lede} style={{ fontSize: '12px' }} data-testid="line-role-seq-caveat">{t('status.lineRoleSeqModel.caveat')}</p>
+      </details>
     </div>
   );
 }
@@ -176,13 +188,15 @@ export function LineRoleModelCard({ model, seq }: { readonly model: LineRoleMode
       <p className={styles.lede} style={{ fontSize: '12px' }} data-testid="line-role-model-caveat">
         {t('status.lineRoleModel.headingCaveat')}
       </p>
+      <ModelHistoryChart history={history} />
+
+      <details style={{ marginTop: '0.75rem' }} data-testid="line-role-model-details">
+        <summary style={{ cursor: 'pointer', fontSize: '13px', color: 'var(--text-secondary)' }}>{t('status.lineRoleModel.detailsSummary')}</summary>
       {hybrid && (
         <p className={styles.lede} data-testid="line-role-model-hybrid">
           {t('status.lineRoleModel.hybridSummary', formatHybridSummary(model))}
         </p>
       )}
-
-      <ModelHistoryChart history={history} />
 
       <div className={styles.tableWrap} style={{ marginTop: '0.75rem' }}>
         <table className={styles.table}>
@@ -265,6 +279,7 @@ export function LineRoleModelCard({ model, seq }: { readonly model: LineRoleMode
           {t('status.lineRoleModel.trainerLink')}
         </a>
       </p>
+      </details>
       {seq !== undefined && <LineRoleSeqRow seq={seq} />}
     </section>
   );

@@ -904,7 +904,8 @@
       "liveActive": "نجح الفحص المباشر: يقدّم هذا الموقع الإصدار {{tag}} (sha256 {{sha}}…) وقد تم التحقق منه.",
       "liveUnavailable": "فشل الفحص المباشر ({{reason}}) — تستخدم المستندات القواعد الاستدلالية فقط.",
       "liveDisabled": "النموذج معطَّل لهذه الصفحة (?lineRoleModel=0).",
-      "headingCaveat": "مقياس F1 للعناوين (بغض النظر عن المستوى) ليس أفضل بدرجة معنوية من القواعد الاستدلالية. في المستندات، يكتفي النموذج بخفض العناوين التي وجدتها القواعد وتعديل مستوياتها، ولا يضيف عناوين أبدًا."
+      "headingCaveat": "Headings are not significantly better than the heuristic's; the model only re-levels or demotes headings the heuristics found.",
+      "detailsSummary": "Details: per-class scores, hybrid, release"
     },
     "lineRoleSeqModel": {
       "title": "نموذج أدوار الأسطر التسلسلي (اختياري، وليس الافتراضي)",
@@ -916,7 +917,9 @@
       "liveChecking": "جارٍ فحص النموذج التسلسلي المنشور…",
       "liveActive": "نجح الفحص المباشر: يقدّم هذا الموقع الإصدار {{tag}} (sha256 {{sha}}…) وقد تم التحقق منه.",
       "liveUnavailable": "فشل الفحص المباشر ({{reason}}) — يعود ?lineRoleModel=seq إلى النموذج المتعلَّم الافتراضي ثم إلى القواعد الاستدلالية.",
-      "caveat": "تحفظات: جزء من المكسب يأتي من قراءة نص السطر (نموذج GBDT يعتمد على النص يسدّ نحو نصف فجوة F1 الكلي)؛ وتستخدم الدرجات تسميات v3 المجمّدة (الحقيقة المرجعية للواسِم، و22.5% من أسطر الاختبار «other» غير مطابقة)، وليست تعليقًا بشريًا؛ ودرجة F1 لكل مستوى لـ h4–h6 ضعيفة. وفي المستندات يقتصر على خفض العناوين التي وجدتها القواعد وتعديل مستوياتها. وليس هو الافتراضي."
+      "caveat": "Part of the gain comes from reading line text; scores use automatically labelled test data, not human annotation; h4–h6 are weak. Still only demotes and re-levels headings. Not the default.",
+      "metricsShort": "Macro-F1 {{macro}} vs {{baseMacro}} · heading F1 {{head}} vs {{baseHead}} for the default model ({{docs}} test docs).",
+      "moreSummary": "Caveats and release"
     }
   },
   "compare": {

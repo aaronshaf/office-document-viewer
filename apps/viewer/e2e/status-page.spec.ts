@@ -171,7 +171,11 @@ test.describe('Status dashboard — summary chart, telemetry and URL state', () 
     await expect(panel.getByTestId('real-pdf-a11y-card')).toBeVisible();
     await expect(panel.getByTestId('line-role-model-card')).toBeVisible();
     await expect(panel.getByTestId('line-role-model-badge')).toContainText(/Not in use|heuristics active/i);
-    const lineRoleTable = panel.getByTestId('line-role-model-card').getByRole('table');
+    // The per-class table, hybrid line and release live in a collapsed "Details" disclosure.
+    const details = panel.getByTestId('line-role-model-details');
+    await expect(details.getByRole('table')).toBeHidden();
+    await details.locator('summary').click();
+    const lineRoleTable = details.getByRole('table');
     await expect(lineRoleTable).toBeVisible();
     // Label, n, Model F1, Heuristic F1, Hybrid F1, Δ
     await expect(lineRoleTable.getByRole('columnheader')).toHaveCount(6);

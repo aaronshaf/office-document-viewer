@@ -901,7 +901,8 @@
       "liveActive": "Live check passed: this site serves release {{tag}} (sha256 {{sha}}…) and it verified.",
       "liveUnavailable": "Live check failed ({{reason}}) — documents fall back to heuristics only.",
       "liveDisabled": "Model disabled for this page (?lineRoleModel=0).",
-      "headingCaveat": "Level-agnostic heading F1 is not significantly better than the heuristic's. In documents the model only demotes and re-levels headings the heuristics found; it never adds headings."
+      "headingCaveat": "Headings are not significantly better than the heuristic's; the model only re-levels or demotes headings the heuristics found.",
+      "detailsSummary": "Details: per-class scores, hybrid, release"
     },
     "readingOrderSub": "Kendall τ · paragraph & column order",
     "structureF1": "Structure F1",
@@ -916,7 +917,9 @@
       "liveChecking": "Checking the deployed sequence model…",
       "liveActive": "Live check passed: this site serves release {{tag}} (sha256 {{sha}}…) and it verified.",
       "liveUnavailable": "Live check failed ({{reason}}) — ?lineRoleModel=seq falls back to the default learned model, then to the heuristics.",
-      "caveat": "Caveats: part of the gain comes from reading the line text (a text-aware GBDT closes about half of the macro-F1 gap); scores use frozen v3 labels (the labeler's ground truth, 22.5% of TEST lines are unmatched “other”), not human annotation; per-level F1 for h4–h6 is weak. In documents it still only demotes and re-levels headings the heuristics found. Not the default."
+      "caveat": "Part of the gain comes from reading line text; scores use automatically labelled test data, not human annotation; h4–h6 are weak. Still only demotes and re-levels headings. Not the default.",
+      "metricsShort": "Macro-F1 {{macro}} vs {{baseMacro}} · heading F1 {{head}} vs {{baseHead}} for the default model ({{docs}} test docs).",
+      "moreSummary": "Caveats and release"
     }
   },
   "compare": {
