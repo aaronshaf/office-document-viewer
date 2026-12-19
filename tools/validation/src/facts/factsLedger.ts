@@ -1285,6 +1285,20 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     implementationStatus: 'partial',
     notes: 'MS-OI29500 implementer notes (22 facts); numbering.ts handles isLgl, lvlRestart, lvlText, numStyleLink; abstractNumId/ilvl range bounds and some numFmt/start edge rules not enforced.',
   },
+  'wml-oi29500-comments-bookmarks.json': {
+    ownerFiles: [`${DOCX}/blocks.ts`, `${DOCX}/paragraph.ts`, `${DOCX}/textbox.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes: 'MS-OI29500 implementer notes (20 facts); comment/bookmark/permission ranges are parsed; initials/author/name length caps, local-time dates, header/footer range dropping, duplicate-name and clamp rules not enforced.',
+  },
+  'wml-oi29500-revisions.json': {
+    ownerFiles: [`${DOCX}/run.ts`, `${DOCX}/table.ts`, `${DOCX}/wordExtensions.ts`, `${DOCX}/paragraph.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes: 'MS-OI29500 implementer notes (23 facts); ins/del/moveFrom/moveTo and sectPrChange are parsed; paragraph-mark ins split semantics, nested/overlap rules, range-count caps, trPrChange/cellDel handling not enforced.',
+  },
   // @scaffold-ledger — `bun tools/validation/src/facts/syncFacts.ts --scaffold-ledger --write` inserts stub rows for new fact sets above this line. Keep it last.
 };
 

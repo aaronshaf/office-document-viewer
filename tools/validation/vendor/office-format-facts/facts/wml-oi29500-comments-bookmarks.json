@@ -1,0 +1,340 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "wml-oi29500-comments-bookmarks",
+  "facts": [
+    {
+      "id": "wml.oi29500CommentsBookmarks.docPartPrLastChildWins",
+      "kind": "behavior",
+      "subject": "w:docPartPr",
+      "value": {
+        "repeated_children": "when a child element repeats inside glossary document entry properties, Word keeps only the final occurrence"
+      },
+      "viewer_relevance": "Read glossary entry properties with last-wins semantics for repeated children.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.311 Part 1 §17.12.7 docPartPr (Glossary Document Entry Properties)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500CommentsBookmarks.docPartsEmptyAllowed",
+      "kind": "content-model",
+      "subject": "w:docParts",
+      "value": {
+        "min_children": "Word writes glossary lists with zero docPart children even though the schema asks for at least one"
+      },
+      "viewer_relevance": "Accept a docParts list with no entries without treating it as malformed.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.312 Part 1 §17.12.8 docParts (List of Glossary Document Entries)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500CommentsBookmarks.commentInitialsMaxLength",
+      "kind": "value-space",
+      "subject": "w:comment",
+      "value": {
+        "initials_max": "the initials attribute is capped at nine characters in Word, although the standard sets no limit"
+      },
+      "viewer_relevance": "Truncate or flag comment initials longer than nine characters.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.313 Part 1 §17.13.4.2 comment (Comment Content)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500CommentsBookmarks.commentAuthorMaxLength",
+      "kind": "value-space",
+      "subject": "w:comment",
+      "value": {
+        "author_max": "the author attribute is capped at 255 characters in Word"
+      },
+      "viewer_relevance": "Limit comment author strings to 255 characters when matching Word.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.313 Part 1 §17.13.4.2 comment (Comment Content)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500CommentsBookmarks.commentNoRevisionChildren",
+      "kind": "invariant",
+      "subject": "w:comment",
+      "value": {
+        "forbidden": "revision markup elements such as ins, del, moveFrom, moveTo, rPrChange, pPrChange and the cell and custom XML range revisions should not appear inside comment content; Word does not support them there"
+      },
+      "viewer_relevance": "Do not expect tracked-change markup inside comment bodies; treat it as unsupported when it appears.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.313 Part 1 §17.13.4.2 comment (Comment Content)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500CommentsBookmarks.commentDateUtcSignifierIgnored",
+      "kind": "behavior",
+      "subject": "w:comment",
+      "value": {
+        "date_zone": "Word stores the comment date in the author's local time, so the trailing UTC marker is ignored on load and the value is read as local time"
+      },
+      "viewer_relevance": "Do not shift comment timestamps by the UTC marker; read the wall-clock value as local.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.313 Part 1 §17.13.4.2 comment (Comment Content)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500CommentsBookmarks.commentRangeEndAloneIsAnchor",
+      "kind": "behavior",
+      "subject": "w:commentRangeEnd",
+      "value": {
+        "orphan_end": "a commentRangeEnd with no matching start does not define a range; the position of the commentReference element becomes the single anchor"
+      },
+      "viewer_relevance": "When a range end has no start, anchor the comment at its commentReference.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.314 Part 1 §17.13.4.3 commentRangeEnd (Comment Anchor Range End)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500CommentsBookmarks.commentRangeIgnoredInAnnotations",
+      "kind": "behavior",
+      "subject": "w:commentRangeStart",
+      "value": {
+        "ignored_containers": "Word drops range markers placed in headers, footers, text boxes, footnotes or endnotes, despite the schema accepting them there"
+      },
+      "viewer_relevance": "Skip comment range markers that sit inside headers, footers, text boxes, footnotes or endnotes.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.314 Part 1 §17.13.4.3 commentRangeEnd (Comment Anchor Range End)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.315 Part 1 §17.13.4.4 commentRangeStart (Comment Anchor Range Start)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500CommentsBookmarks.commentRangeStartCountLimit",
+      "kind": "value-space",
+      "subject": "w:commentRangeStart",
+      "value": {
+        "max_ranges": "Word refuses to open a document with more than 32767 comment ranges, although the standard allows an unbounded count"
+      },
+      "viewer_relevance": "Enforce a 32767 ceiling on comment ranges when emulating Word load limits.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.315 Part 1 §17.13.4.4 commentRangeStart (Comment Anchor Range Start)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500CommentsBookmarks.commentRangeStartOrphanIsAnchor",
+      "kind": "behavior",
+      "subject": "w:commentRangeStart",
+      "value": {
+        "orphan_start": "a commentRangeStart with no matching end is treated as a point; the commentReference location is the single anchor"
+      },
+      "viewer_relevance": "When a range start has no end, anchor the comment at its commentReference.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.315 Part 1 §17.13.4.4 commentRangeStart (Comment Anchor Range Start)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500CommentsBookmarks.commentReferenceIgnoredInAnnotations",
+      "kind": "behavior",
+      "subject": "w:commentReference",
+      "value": {
+        "ignored_containers": "a reference mark sitting in notes, text boxes, headers or footers is discarded by Word even though the schema admits it"
+      },
+      "viewer_relevance": "Do not render or anchor comment reference marks that appear inside notes, text boxes, headers or footers.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.316 Part 1 §17.13.4.5 commentReference (Comment Content Reference Mark)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500CommentsBookmarks.bookmarkMathObjectSpan",
+      "kind": "invariant",
+      "subject": "w:bookmarkStart",
+      "value": {
+        "math_span": "a bookmark may not start inside a math object and end outside it, or the reverse; the standard permits this"
+      },
+      "viewer_relevance": "Keep bookmark start and end on the same side of a math object boundary.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.354 Part 1 §17.13.6 Bookmarks"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500CommentsBookmarks.bookmarkCountLimit",
+      "kind": "value-space",
+      "subject": "w:bookmarkStart",
+      "value": {
+        "max_bookmarks": "Word fails to open a file with more than 16380 bookmarks when the uiCompat97to2003 setting is present, and more than 2147483647 otherwise"
+      },
+      "viewer_relevance": "Apply the Word bookmark count ceiling that depends on the uiCompat97to2003 setting.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.354 Part 1 §17.13.6 Bookmarks"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500CommentsBookmarks.bookmarkNameMaxLength",
+      "kind": "value-space",
+      "subject": "w:bookmarkStart",
+      "value": {
+        "name_max": "Word accepts bookmark names of at most 40 characters; further name restrictions follow the legacy .doc bookmark table rules"
+      },
+      "viewer_relevance": "Cap bookmark names at 40 characters when matching Word.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.356 Part 1 §17.13.6.2 bookmarkStart (Bookmark Start)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500CommentsBookmarks.bookmarkDuplicateNameLastWins",
+      "kind": "behavior",
+      "subject": "w:bookmarkStart",
+      "value": {
+        "duplicate_name": "when several bookmarks share a name, Word keeps the last one and drops the others; the standard says the first one wins"
+      },
+      "viewer_relevance": "Resolve duplicate bookmark names by keeping the final occurrence.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.356 Part 1 §17.13.6.2 bookmarkStart (Bookmark Start)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500CommentsBookmarks.bookmarkColumnRangeClamp",
+      "kind": "behavior",
+      "subject": "w:bookmarkStart",
+      "value": {
+        "col_first_after_col_last": "when colFirst is greater than colLast, Word treats colFirst as equal to colLast",
+        "col_last_past_table": "when colLast exceeds the table column count, the bookmark runs from colFirst past the end of the row",
+        "both_past_table": "when both column indices exceed the table column count, the bookmark sits past the end of the row"
+      },
+      "viewer_relevance": "Clamp table-column bookmark spans to the Word rules instead of discarding them.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.356 Part 1 §17.13.6.2 bookmarkStart (Bookmark Start)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500CommentsBookmarks.permIdInt32",
+      "kind": "value-space",
+      "subject": "w:permStart",
+      "value": {
+        "id_type": "the id on permStart and permEnd is any string in the standard; Word accepts only 32-bit integers"
+      },
+      "viewer_relevance": "Treat non-integer range permission ids as unusable for pairing with Word.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.357 Part 1 §17.13.7.1 permEnd (Range Permission End)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.358 Part 1 §17.13.7.2 permStart (Range Permission Start)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500CommentsBookmarks.permRangeCountLimit",
+      "kind": "value-space",
+      "subject": "w:permStart",
+      "value": {
+        "max_ranges": "Word refuses to open a file with more than 32752 range permissions when uiCompat97to2003 is present, and more than 2147483647 otherwise"
+      },
+      "viewer_relevance": "Apply the Word range permission ceiling that depends on uiCompat97to2003.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.357 Part 1 §17.13.7.1 permEnd (Range Permission End)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.358 Part 1 §17.13.7.2 permStart (Range Permission Start)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500CommentsBookmarks.permColumnsUnpredictable",
+      "kind": "behavior",
+      "subject": "w:permStart",
+      "value": {
+        "out_of_range_columns": "when colFirst or colLast exceed the table column count, Word does not ignore the attributes as the standard says; behaviour is unpredictable"
+      },
+      "viewer_relevance": "Avoid relying on out-of-range column indices for range permissions; flag them for review.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.358 Part 1 §17.13.7.2 permStart (Range Permission Start)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500CommentsBookmarks.permEdGrpIgnoredWhenEd",
+      "kind": "behavior",
+      "subject": "w:permStart",
+      "value": {
+        "precedence": "when both ed and edGrp are present, Word uses ed and ignores edGrp"
+      },
+      "viewer_relevance": "Prefer the individual editor when both editor attributes are set on a permission.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.358 Part 1 §17.13.7.2 permStart (Range Permission Start)"
+        }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

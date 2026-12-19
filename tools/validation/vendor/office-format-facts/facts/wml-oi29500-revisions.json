@@ -1,0 +1,403 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "wml-oi29500-revisions",
+  "facts": [
+    {
+      "id": "wml.oi29500Revisions.cellDelIdNotNegativeOne",
+      "kind": "value-space",
+      "subject": "w:cellDel",
+      "value": {
+        "id_forbidden": "the id attribute is an integer in the schema sense, but Word rejects the value -1"
+      },
+      "viewer_relevance": "Do not accept an id of -1 on cell deletion markers as a valid revision id.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.317 Part 1 §17.13.5.1 cellDel (Table Cell Deletion)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Revisions.customXmlDelRangeAppliesToSdt",
+      "kind": "behavior",
+      "subject": "w:customXmlDelRangeStart",
+      "value": {
+        "targets": "the deletion range applies to customXml elements and also to structured document tag elements, which Word uses for both"
+      },
+      "viewer_relevance": "Render deletion of custom XML and structured document tag content through the same range markers.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.320 Part 1 §17.13.5.4 customXmlDelRangeEnd (Custom XML Markup Deletion End)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.321 Part 1 §17.13.5.5 customXmlDelRangeStart (Custom XML Markup Deletion Start)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Revisions.customXmlDelRangeNoOverlap",
+      "kind": "invariant",
+      "subject": "w:customXmlDelRangeStart",
+      "value": {
+        "overlap": "a custom XML deletion range may not overlap any other custom XML deletion range; the standard allows overlap"
+      },
+      "viewer_relevance": "Reject or split custom XML deletion ranges that overlap one another.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.321 Part 1 §17.13.5.5 customXmlDelRangeStart (Custom XML Markup Deletion Start)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Revisions.customXmlInsRangeSdtAndStartSemantics",
+      "kind": "behavior",
+      "subject": "w:customXmlInsRangeStart",
+      "value": {
+        "targets": "insertion applies to custom XML elements and structured document tag elements",
+        "pair_semantics": "Word uses only the semantics and restrictions of the start marker, not the combined start and end rules the standard applies to it"
+      },
+      "viewer_relevance": "Drive custom XML insertion from the start marker alone when reading Word-produced files.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.322 Part 1 §17.13.5.6 customXmlInsRangeEnd (Custom XML Markup Insertion End)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.323 Part 1 §17.13.5.7 customXmlInsRangeStart (Custom XML Markup Insertion Start)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Revisions.customXmlInsRangeNoOverlap",
+      "kind": "invariant",
+      "subject": "w:customXmlInsRangeStart",
+      "value": {
+        "overlap": "custom XML insertion ranges may not overlap one another; the standard permits overlap"
+      },
+      "viewer_relevance": "Treat overlapping custom XML insertion ranges as invalid when matching Word.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.323 Part 1 §17.13.5.7 customXmlInsRangeStart (Custom XML Markup Insertion Start)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Revisions.customXmlMoveFromSdtAndMathUnsupported",
+      "kind": "behavior",
+      "subject": "w:customXmlMoveFromRangeStart",
+      "value": {
+        "targets": "move-source markers apply to custom XML elements, and Word also applies them to structured document tag elements",
+        "math_paragraph": "custom XML move spans that enter, exit, or wrap an oMathPara produce erratic output in Word"
+      },
+      "viewer_relevance": "Avoid trusting custom XML move source ranges that cross an oMathPara boundary.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.324 Part 1 §17.13.5.8 customXmlMoveFromRangeEnd (Custom XML Markup Move Source End)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.325 Part 1 §17.13.5.9 customXmlMoveFromRangeStart (Custom XML Markup Move Source Start)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Revisions.customXmlMoveToSdtAndContainer",
+      "kind": "behavior",
+      "subject": "w:customXmlMoveToRangeStart",
+      "value": {
+        "targets": "move-destination markers apply to custom XML elements and also to structured document tag elements",
+        "source_container": "a move-destination marker nested inside a move source container is ignored by Word",
+        "writer_placement": "Word always writes move-destination markers inside a move destination container, though the standard calls other placements non-conformant"
+      },
+      "viewer_relevance": "Ignore move-destination markers that sit inside a move source container.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.326 Part 1 §17.13.5.10 customXmlMoveToRangeEnd (Custom XML Markup Move Destination Location End)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.327 Part 1 §17.13.5.11 customXmlMoveToRangeStart (Custom XML Markup Move Destination Location Start)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Revisions.customXmlMoveNoOverlap",
+      "kind": "invariant",
+      "subject": "w:customXmlMoveToRangeStart",
+      "value": {
+        "overlap": "custom XML move source ranges and move destination ranges may not overlap other ranges of the same kind; the standard allows overlap"
+      },
+      "viewer_relevance": "Reject overlapping custom XML move ranges of the same role.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.325 Part 1 §17.13.5.9 customXmlMoveFromRangeStart (Custom XML Markup Move Source Start)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.327 Part 1 §17.13.5.11 customXmlMoveToRangeStart (Custom XML Markup Move Destination Location Start)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Revisions.delMathPrChildNotPrevious",
+      "kind": "content-model",
+      "subject": "w:del",
+      "value": {
+        "allowed_child": "for a deleted math control character, the run properties child is the current rPr; the previous-properties form is not accepted by Word"
+      },
+      "viewer_relevance": "Read the rPr under a deleted math control character as current run properties.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.329 Part 1 §17.13.5.13 del (Deleted Math Control Character)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Revisions.insMathPrChildNotPrevious",
+      "kind": "content-model",
+      "subject": "w:ins",
+      "value": {
+        "allowed_child": "for an inserted math control character, the run properties child is the current rPr rather than the previous-properties form",
+        "min_occurs": "the rPr child is optional in Word even though the standard gives it a minimum occurrence of one"
+      },
+      "viewer_relevance": "Accept an inserted math control character without an rPr child, and read any present rPr as current.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.332 Part 1 §17.13.5.16 ins (Inserted Math Control Character)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Revisions.delRunNoNesting",
+      "kind": "invariant",
+      "subject": "w:del",
+      "value": {
+        "nesting": "a deletion may not sit inside another deletion; Word does not support nested deletions"
+      },
+      "viewer_relevance": "Flatten or reject nested deleted run content instead of building nested deletion state.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.330 Part 1 §17.13.5.14 del (Deleted Run Content)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Revisions.insRunNoNesting",
+      "kind": "invariant",
+      "subject": "w:ins",
+      "value": {
+        "nesting": "an insertion may not sit inside another insertion; Word does not support nested insertions"
+      },
+      "viewer_relevance": "Flatten or reject nested inserted run content.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.334 Part 1 §17.13.5.18 ins (Inserted Run Content)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Revisions.insAuthorRequired",
+      "kind": "value-space",
+      "subject": "w:ins",
+      "value": {
+        "author": "the author attribute is required; Word follows the schema and does not fall back to the prose behaviour for a missing author"
+      },
+      "viewer_relevance": "Treat an insertion without an author as schema-invalid.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.334 Part 1 §17.13.5.18 ins (Inserted Run Content)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Revisions.insParagraphMarkMeaningReversed",
+      "kind": "behavior",
+      "subject": "w:ins",
+      "value": {
+        "paragraph_mark": "on a paragraph mark, Word reads the element as marking the mark as inserted, meaning the paragraph's text was split off into a new paragraph, not that the mark is deleted and merged"
+      },
+      "viewer_relevance": "Interpret an inserted paragraph mark as a split point, not a merge with the following paragraph.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.336 Part 1 §17.13.5.20 ins (Inserted Paragraph)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Revisions.moveFromParagraphIgnored",
+      "kind": "behavior",
+      "subject": "w:moveFrom",
+      "value": {
+        "paragraph_form": "the paragraph-level move source element carries semantics in the standard, but Word ignores it"
+      },
+      "viewer_relevance": "Do not apply move-source paragraph markers when rendering; treat them as no-ops.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.337 Part 1 §17.13.5.21 moveFrom (Move Source Paragraph)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Revisions.moveFromRunNoNesting",
+      "kind": "invariant",
+      "subject": "w:moveFrom",
+      "value": {
+        "nesting": "move source content may not be nested inside another move source; Word does not support nesting"
+      },
+      "viewer_relevance": "Do not expect nested moveFrom runs from Word-produced files.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.338 Part 1 §17.13.5.22 moveFrom (Move Source Run Content)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Revisions.moveMathTrackedAsInsDel",
+      "kind": "behavior",
+      "subject": "w:moveFrom",
+      "value": {
+        "math_moves": "tracked moves inside math objects and functions are not kept as moves; Word treats the move source as an insertion and deletion pair and the move destination as a deletion and insertion pair"
+      },
+      "viewer_relevance": "Render tracked moves inside math as insert and delete pairs rather than as moves.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.338 Part 1 §17.13.5.22 moveFrom (Move Source Run Content)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.341 Part 1 §17.13.5.25 moveTo (Move Destination Run Content)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Revisions.moveFromRangeStartCountLimit",
+      "kind": "value-space",
+      "subject": "w:moveFromRangeStart",
+      "value": {
+        "max_ranges": "Word refuses to open a document with too many move source and destination ranges: 32751 when uiCompat97to2003 is set, otherwise 2147483647"
+      },
+      "viewer_relevance": "Apply the Word move range ceiling that depends on uiCompat97to2003.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.340 Part 1 §17.13.5.24 moveFromRangeStart (Move Source Location Container - Start)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Revisions.moveToNoNesting",
+      "kind": "invariant",
+      "subject": "w:moveTo",
+      "value": {
+        "nesting": "a move destination may not be a descendant of another move destination; the standard allows it"
+      },
+      "viewer_relevance": "Reject or flatten moveTo elements nested inside other moveTo elements.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.341 Part 1 §17.13.5.25 moveTo (Move Destination Run Content)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Revisions.moveToParagraphIgnored",
+      "kind": "behavior",
+      "subject": "w:moveTo",
+      "value": {
+        "paragraph_form": "the paragraph-level move destination element has defined semantics in the standard, but Word ignores it"
+      },
+      "viewer_relevance": "Treat move-destination paragraph markers as no-ops when rendering.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.342 Part 1 §17.13.5.26 moveTo (Move Destination Paragraph)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Revisions.moveToRangeEndFirstWins",
+      "kind": "behavior",
+      "subject": "w:moveToRangeEnd",
+      "value": {
+        "duplicate_id": "when several move destination ends share an id, Word uses the first one in document order to find the container end"
+      },
+      "viewer_relevance": "Pick the first move destination end in document order when ids repeat.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.343 Part 1 §17.13.5.27 moveToRangeEnd (Move Destination Location Container - End)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Revisions.sectPrChangePreviousIsRelative",
+      "kind": "behavior",
+      "subject": "w:sectPrChange",
+      "value": {
+        "previous_props": "the previous section properties are applied relative to the current set of properties in Word, not read as a complete standalone set"
+      },
+      "viewer_relevance": "Overlay recorded previous section properties onto current ones when showing a section revision.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.348 Part 1 §17.13.5.32 sectPrChange (Revision Information for Section Properties)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Revisions.trPrChangeNotInTableStyles",
+      "kind": "invariant",
+      "subject": "w:trPrChange",
+      "value": {
+        "table_style": "row property revisions are not allowed inside table style definitions; Word does not accept them there"
+      },
+      "viewer_relevance": "Do not look for or honour row property revisions in table style parts.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.353 Part 1 §17.13.5.37 trPrChange (Revision Information for Table Row Properties)"
+        }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}
