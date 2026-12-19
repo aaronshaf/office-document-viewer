@@ -1,0 +1,384 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "wml-oi29500-web-settings",
+  "facts": [
+    {
+      "id": "wml.oi29500WebSettings.allowPngOffStillWritesPng",
+      "kind": "behavior",
+      "subject": "w:allowPNG",
+      "value": {
+        "off_state": "with allowPNG switched off, Word still writes PNG image files when saving as a web page",
+        "reason": "the generated page is organised so a browser does not need those PNG files to render correctly"
+      },
+      "viewer_relevance": "Do not expect a web-page export with allowPNG off to omit PNG images; Word still produces them.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.428 Part 1 §17.15.2.1 allowPNG (Allow PNG as Graphic Format)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500WebSettings.blockQuoteYieldsToBodyDiv",
+      "kind": "behavior",
+      "subject": [
+        "w:blockQuote",
+        "w:bodyDiv"
+      ],
+      "value": {
+        "precedence": "when both blockQuote and bodyDiv are present, Word keeps the bodyDiv data and discards blockQuote",
+        "scope": "the precedence applies when the div is a direct child of the divs element"
+      },
+      "viewer_relevance": "For a div directly under divs, take the body element from bodyDiv and ignore blockQuote.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.429 Part 1 §17.15.2.2 blockQuote (Data for HTML blockquote Element)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.430 Part 1 §17.15.2.3 bodyDiv (Data for HTML body Element)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500WebSettings.leftFrameAttributeRightBottomOnly",
+      "kind": "behavior",
+      "subject": "w:left",
+      "value": {
+        "scope": "the frame attribute on a left border is applied only to the right and bottom borders in Word",
+        "gap": "the standard leaves open which borders the attribute governs"
+      },
+      "viewer_relevance": "Apply the frame attribute from a left border element to the right and bottom edges only.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.439 Part 1 §17.15.2.21 left (Left Border for HTML div)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500WebSettings.splitterColorIgnoresThemeColor",
+      "kind": "behavior",
+      "subject": "w:color",
+      "value": {
+        "theme_color": "Word does not use a themeColor attribute on a frameset splitter color",
+        "computed_rgb": "Word derives an RGB colour from the themeShade and themeTint attributes when they are present on a color element nested in framesetSplitbar"
+      },
+      "viewer_relevance": "Derive the splitter bar colour from themeShade and themeTint, not from themeColor.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.432 Part 1 §17.15.2.5 color (Frameset Splitter Color)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500WebSettings.divIdRejectsZero",
+      "kind": "value-space",
+      "subject": "w:div",
+      "value": {
+        "id": "the id attribute is an integer, but Word does not accept the value 0"
+      },
+      "viewer_relevance": "Treat a div id of 0 as invalid rather than as a usable identifier.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.433 Part 1 §17.15.2.6 div (Information About Single HTML div Element)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500WebSettings.doNotOrganizeIgnoredWithoutLongNames",
+      "kind": "behavior",
+      "subject": "w:doNotOrganizeInFolder",
+      "value": {
+        "precedence": "Word ignores doNotOrganizeInFolder whenever doNotUseLongFileNames is true or an equivalent setting is in effect"
+      },
+      "viewer_relevance": "Skip the supporting-file folder rule when the long-file-names suppression setting is on.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.434 Part 1 §17.15.2.10 doNotOrganizeInFolder (Do Not Place Supporting Files in Subdirectory)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500WebSettings.encodingRoundtripExceptions",
+      "kind": "behavior",
+      "subject": "w:encoding",
+      "value": {
+        "default_encoding": "Word does not preserve the encoding element when its value equals the current default encoding",
+        "unsupported": "Word does not preserve the encoding element when its value names an encoding Word does not support"
+      },
+      "viewer_relevance": "Expect the encoding element to be dropped on round trip when it names the default or an unsupported encoding.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.435 Part 1 §17.15.2.14 encoding (Output Encoding When Saving as Web Page)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500WebSettings.encodingValueMaxLength",
+      "kind": "value-space",
+      "subject": "w:encoding",
+      "value": {
+        "max_length": "Word caps the val attribute at 255 characters, although the standard sets no length limit"
+      },
+      "viewer_relevance": "Reject or truncate encoding val strings longer than 255 characters.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.435 Part 1 §17.15.2.14 encoding (Output Encoding When Saving as Web Page)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500WebSettings.frameLayoutOmittedMeansNone",
+      "kind": "default",
+      "subject": "w:frameLayout",
+      "value": {
+        "omitted": "when frameLayout is absent, Word uses the value none, rather than the vertical stacking the standard describes for a row frameset"
+      },
+      "viewer_relevance": "Treat a missing frameLayout as none, not as a stacked row layout.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.436 Part 1 §17.15.2.17 frameLayout (Frameset Layout)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500WebSettings.emptyFramesetActsAsOneFrame",
+      "kind": "behavior",
+      "subject": "w:frameset",
+      "value": {
+        "empty": "an empty frameset, nested or root, is handled as though it held one frame element with default values"
+      },
+      "viewer_relevance": "Render an empty frameset as a single default frame.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.437 Part 1 §17.15.2.18 frameset (Nested Frameset Definition)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.438 Part 1 §17.15.2.19 frameset (Root Frameset Definition)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500WebSettings.longDescIgnored",
+      "kind": "behavior",
+      "subject": "w:longDesc",
+      "value": {
+        "handling": "Word discards the frame long-description element even though the standard defines it"
+      },
+      "viewer_relevance": "Ignore longDesc on frames when rendering or re-saving the document.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.440 Part 1 §17.15.2.23 longDesc (Frame Long Description)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500WebSettings.frameNameMaxLength",
+      "kind": "value-space",
+      "subject": "w:name",
+      "value": {
+        "max_length": "Word limits the val attribute of a frame name to 255 characters"
+      },
+      "viewer_relevance": "Limit frame name values to 255 characters.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.441 Part 1 §17.15.2.30 name (Frame Name)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500WebSettings.optimizeForBrowserFixedIe6",
+      "kind": "behavior",
+      "subject": "w:optimizeForBrowser",
+      "value": {
+        "target": "Word does not derive the target browser from the settings listed alongside optimizeForBrowser; it always uses Internet Explorer 6 as the target"
+      },
+      "viewer_relevance": "Assume an Internet Explorer 6 target for optimizeForBrowser regardless of the other browser-profile settings.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.442 Part 1 §17.15.2.33 optimizeForBrowser (Disable Features Not Supported by Target Web Profile)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500WebSettings.optimizeForBrowserTargetIgnored",
+      "kind": "behavior",
+      "subject": "w:optimizeForBrowser",
+      "value": {
+        "target_attribute": "Word ignores the target attribute that is meant to name the HTML profile used when saving"
+      },
+      "viewer_relevance": "Do not use the optimizeForBrowser target attribute to choose an HTML profile.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.442 Part 1 §17.15.2.33 optimizeForBrowser (Disable Features Not Supported by Target Web Profile)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500WebSettings.pixelsPerInchRange",
+      "kind": "value-space",
+      "subject": "w:pixelsPerInch",
+      "value": {
+        "range": "Word accepts val only from 0 through 1023 inclusive, narrower than the unbounded integer the standard implies"
+      },
+      "viewer_relevance": "Clamp or reject pixelsPerInch values outside 0 to 1023.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.443 Part 1 §17.15.2.34 pixelsPerInch (Pixels per Inch for Graphics/Images)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500WebSettings.frameSizeValueForms",
+      "kind": "value-space",
+      "subject": "w:sz",
+      "value": {
+        "accepted_forms": "Word accepts an integer from 1 to 32767 followed by an asterisk, an integer from 1 to 500 followed by a percent sign, or an integer that divided by pixelsPerInch yields a value from 0 through 22",
+        "string_scope": "the standard permits any string; Word restricts it to these forms, for both frame and nested frameset sz elements"
+      },
+      "viewer_relevance": "Parse frame and nested frameset sz values only in the three Word-accepted forms.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.446 Part 1 §17.15.2.39 sz (Frame Size)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.447 Part 1 §17.15.2.40 sz (Nested Frameset Size)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500WebSettings.frameSizeOmittedDefaults",
+      "kind": "default",
+      "subject": "w:sz",
+      "value": {
+        "frame": "when sz is omitted on a frame, Word treats the size as 1*",
+        "nested_frameset": "when sz is omitted on a nested frameset, Word treats the size as a relative value of 1"
+      },
+      "viewer_relevance": "Fall back to a relative size of 1 when sz is missing on a frame or nested frameset.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.446 Part 1 §17.15.2.39 sz (Frame Size)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.447 Part 1 §17.15.2.40 sz (Nested Frameset Size)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500WebSettings.targetScreenSizeIgnored",
+      "kind": "behavior",
+      "subject": "w:targetScreenSz",
+      "value": {
+        "handling": "Word ignores the ideal minimum target screen size even though the standard gives it a meaning"
+      },
+      "viewer_relevance": "Do not size generated web pages from targetScreenSz.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.448 Part 1 §17.15.2.41 targetScreenSz (Target Screen Size for Web Page)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500WebSettings.framesetTitleDroppedOnRoundtrip",
+      "kind": "behavior",
+      "subject": "w:title",
+      "value": {
+        "scope": "Word disregards a title element placed inside a frameset, so that title is lost when the document is saved again"
+      },
+      "viewer_relevance": "Expect a title nested in a frameset to disappear after a round trip through Word.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.449 Part 1 §17.15.2.42 title (Frame or Frameset Title)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500WebSettings.legacyBreakingRulesPolarityInverted",
+      "kind": "behavior",
+      "subject": "w:applyBreakingRules",
+      "value": {
+        "break_opportunities": "Word allows break opportunities after the listed Ethiopic and Amharic characters only when the setting is on, which is the reverse of the standard's wording"
+      },
+      "viewer_relevance": "Permit line breaks after the listed Ethiopic and Amharic characters only when applyBreakingRules is on.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.451 Part 1 §17.15.3.2 applyBreakingRules (Use Legacy Ethiopic and Amharic Line Breaking Rules)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500WebSettings.breakingRulesAutoEnabledForComplexScripts",
+      "kind": "default",
+      "subject": "w:applyBreakingRules",
+      "value": {
+        "off_value": "an explicit 0, off, or false does not guarantee the setting stays off; Word may switch it on once editing is enabled for a right-to-left or complex-script language"
+      },
+      "viewer_relevance": "Do not assume applyBreakingRules stays off when the document has right-to-left or complex-script editing enabled.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.451 Part 1 §17.15.3.2 applyBreakingRules (Use Legacy Ethiopic and Amharic Line Breaking Rules)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500WebSettings.backslashYenNeedsJapaneseSupport",
+      "kind": "behavior",
+      "subject": "w:doNotLeaveBackslashAlone",
+      "value": {
+        "condition": "Word converts backslashes to yen signs only when the setting is on and Japanese language support is installed"
+      },
+      "viewer_relevance": "Convert backslashes to yen signs only when doNotLeaveBackslashAlone is on and Japanese language support is available.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.452 Part 1 §17.15.3.6 doNotLeaveBackslashAlone (Display Backslash As Yen Sign)"
+        }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

@@ -1,0 +1,283 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "wml-oi29500-field-syntax",
+  "facts": [
+    {
+      "id": "wml.oi29500FieldSyntax.fieldTypeNeedsSeparatorSpace",
+      "kind": "behavior",
+      "subject": "w:instrText",
+      "value": {
+        "separator": "when the code does not open with a nested field, Word insists on a whitespace gap after the type name",
+        "reason": "that gap stops a custom name from being parsed as a built-in type followed by a literal string"
+      },
+      "viewer_relevance": "Split the field type from its arguments at the first whitespace unless the instruction opens with a nested field.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.453 Part 1 §17.16.1 Syntax"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500FieldSyntax.switchCountLimits",
+      "kind": "value-space",
+      "subject": "w:instrText",
+      "value": {
+        "formatting_switches": "Word accepts at most ten formatting switches in one field",
+        "field_specific_switches": "Word accepts at most ten field-specific switches in one field",
+        "scope": "the standard places no bound on the number of switches"
+      },
+      "viewer_relevance": "Cap each field at ten formatting switches and ten field-specific switches.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.453 Part 1 §17.16.1 Syntax"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500FieldSyntax.pictureSwitchSingleAndLeading",
+      "kind": "invariant",
+      "subject": "w:instrText",
+      "value": {
+        "count": "a field carries at most one picture switch",
+        "position": "the picture switch must come before every other switch in the field"
+      },
+      "viewer_relevance": "Accept at most one picture switch per field and only as the first switch.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.453 Part 1 §17.16.1 Syntax"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500FieldSyntax.documentInformationFieldTypeAdded",
+      "kind": "content-model",
+      "subject": "w:instrText",
+      "value": {
+        "added_type": "Word recognises PRIVATE as a document-information field type in addition to the general field syntax"
+      },
+      "viewer_relevance": "Recognise PRIVATE as a document-information field type.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.453 Part 1 §17.16.1 Syntax"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500FieldSyntax.linksAndReferencesFieldTypesAdded",
+      "kind": "content-model",
+      "subject": "w:instrText",
+      "value": {
+        "added_types": "Word recognises DDE, DDEAUTO, GLOSSARY, INCLUDE, IMPORT, and SHAPE as links-and-references field types, some of which supersede the general syntax"
+      },
+      "viewer_relevance": "Recognise DDE, DDEAUTO, GLOSSARY, INCLUDE, IMPORT, and SHAPE as field types, with their Word-specific meanings.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.453 Part 1 §17.16.1 Syntax"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500FieldSyntax.userDefinedFieldsUnimplemented",
+      "kind": "behavior",
+      "subject": "user-defined-field",
+      "value": {
+        "support": "Word does not implement user-defined fields from the general field syntax"
+      },
+      "viewer_relevance": "Do not attempt to evaluate user-defined fields; treat them as unsupported.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.453 Part 1 §17.16.1 Syntax"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500FieldSyntax.instructionMeansCode",
+      "kind": "mapping",
+      "subject": "w:instrText",
+      "value": {
+        "term": "Word reads the word instruction in the field syntax as meaning code, and a field's code may itself contain another field"
+      },
+      "viewer_relevance": "Read the word instruction in the field syntax as the field code, which may embed a nested field.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.453 Part 1 §17.16.1 Syntax"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500FieldSyntax.fieldTypeNameNoNesting",
+      "kind": "behavior",
+      "subject": "w:instrText",
+      "value": {
+        "type_name": "the field-type name must be literal text; Word does not accept a field-type name built from nested fields, although a field may be nested in the instruction body"
+      },
+      "viewer_relevance": "Reject a field whose type name is assembled from nested fields.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.454 Part 1 §17.16.2 XML representation"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500FieldSyntax.cellReferenceBookmarkInTable",
+      "kind": "behavior",
+      "subject": [
+        "w:bookmarkStart",
+        "w:instrText"
+      ],
+      "value": {
+        "missing_cell": "inside a table, a formula that names a bookmark spelled like a cell reference which does not exist produces an error message",
+        "non_numeric_cell": "an existing table cell without a numeric value is read as 0",
+        "numeric_cell": "an existing table cell with a numeric value supplies that value"
+      },
+      "viewer_relevance": "Evaluate cell-reference bookmarks inside tables against the table cell: error when absent, zero when non-numeric, the number otherwise.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.455 Part 1 §17.16.3.2 Bookmarks"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500FieldSyntax.cellReferenceBookmarkOutsideTable",
+      "kind": "behavior",
+      "subject": [
+        "w:bookmarkStart",
+        "w:instrText"
+      ],
+      "value": {
+        "invalid_bookmark": "outside a table, a formula naming a bookmark that does not exist is read as 0",
+        "non_numeric_bookmark": "a valid bookmark without a numeric value is read as 0",
+        "numeric_bookmark": "a valid bookmark with a numeric value supplies that value"
+      },
+      "viewer_relevance": "Outside tables, resolve a missing or non-numeric bookmark in a formula to zero and use the stored number otherwise.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.455 Part 1 §17.16.3.2 Bookmarks"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500FieldSyntax.reservedFunctionNamesNotBookmarks",
+      "kind": "invariant",
+      "subject": [
+        "w:bookmarkStart",
+        "w:instrText"
+      ],
+      "value": {
+        "rule": "a reserved function name cannot serve as a bookmark name inside a formula or expression"
+      },
+      "viewer_relevance": "Refuse to treat a reserved function name as a bookmark reference in a formula.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.455 Part 1 §17.16.3.2 Bookmarks"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500FieldSyntax.percentBindsTighterThanMultiplicative",
+      "kind": "behavior",
+      "subject": "w:instrText",
+      "value": {
+        "precedence": "in formula evaluation, the percentage operator binds more tightly than multiplication, division, and exponentiation, reversing the order the standard gives"
+      },
+      "viewer_relevance": "Apply the percent operator before *, /, and ^ when evaluating field formulas.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.456 Part 1 §17.16.3.3 Operators"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500FieldSyntax.r1c1CellReferencesAbsoluteOnly",
+      "kind": "value-space",
+      "subject": "w:instrText",
+      "value": {
+        "forms": "Word accepts table cell references in R1C1 notation as well as A1-style names",
+        "absolute_only": "in R1C1 notation Word recognises only absolute row and column references"
+      },
+      "viewer_relevance": "Accept R1C1 table cell references only in absolute form; treat relative R1C1 forms as invalid.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.457 Part 1 §17.16.3.5 Table cell references"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500FieldSyntax.dateSwitchQuotingRule",
+      "kind": "value-space",
+      "subject": "w:instrText",
+      "value": {
+        "quoting": "a date-time switch argument containing whitespace must be wrapped in quotation marks; quotes are optional when the argument has no whitespace"
+      },
+      "viewer_relevance": "Require quotes around date-time switch arguments that contain spaces and accept them unquoted otherwise.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.458 Part 1 §17.16.4.1 Date and time formatting"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500FieldSyntax.mergeFormatInetPictureFields",
+      "kind": "behavior",
+      "subject": [
+        "w:instrText"
+      ],
+      "value": {
+        "fields": "on INCLUDEPICTURE and IMPORT fields, the MERGEFORMATINET switch argument is recognised",
+        "effect": "Word keeps the dimensions of the existing picture so that an updated picture is scaled to those dimensions"
+      },
+      "viewer_relevance": "On INCLUDEPICTURE and IMPORT fields, size an updated picture to the dimensions of the previous result when MERGEFORMATINET is present.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.459 Part 1 §17.16.4.3 General formatting"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500FieldSyntax.mergeFormatInetOtherFields",
+      "kind": "behavior",
+      "subject": "w:instrText",
+      "value": {
+        "other_fields": "on any field other than INCLUDEPICTURE or IMPORT, the MERGEFORMATINET switch behaves exactly like MERGEFORMAT"
+      },
+      "viewer_relevance": "Treat MERGEFORMATINET on other fields as MERGEFORMAT.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.459 Part 1 §17.16.4.3 General formatting"
+        }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

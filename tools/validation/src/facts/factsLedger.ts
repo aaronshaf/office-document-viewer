@@ -1315,6 +1315,22 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     notes:
       'Mail-merge data-source metadata (recipientData, activeRecord, headerSource, field maps, query): authoring/merge bookkeeping with no rendering effect on a viewer, ignored safely. (24 facts)',
   },
+  'wml-oi29500-field-syntax.json': {
+    ownerFiles: [`${DOCX}/fields.ts`, `${DOCX}/run.ts`, `${DOCX}/paragraph.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'fields.ts handles common field instructions (SEQ, MERGEFORMAT, simple fields); switch-count limits, formula operator precedence, R1C1 refs and missing-bookmark formula rules not enforced (16 facts).',
+  },
+  'wml-oi29500-web-settings.json': {
+    ownerFiles: [`${DOCX}/index.ts`],
+    verificationKind: 'safe-ignore',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'unimplemented',
+    notes:
+      'webSettings.xml (frameset layout, pixelsPerInch, div ids, applyBreakingRules/backslash handling): web-view/legacy-frameset settings the viewer never reads; ignored safely apart from the minor line-breaking polarity note (22 facts).',
+  },
   // @scaffold-ledger — `bun tools/validation/src/facts/syncFacts.ts --scaffold-ledger --write` inserts stub rows for new fact sets above this line. Keep it last.
 };
 
