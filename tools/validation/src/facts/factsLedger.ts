@@ -1201,6 +1201,20 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     notes:
       'text:name is read for bookmarks, indexes, sections and variable declarations; bookmark/reference-mark point-range pairing, section/index uniqueness and declare-before-use ordering of variable/user-field names are not enforced.',
   },
+  'wml-oi29500-table-borders-grid-shading.json': {
+    ownerFiles: [`${DOCX}/table.ts`, `${DOCX}/styles.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes: 'MS-OI29500 table implementer notes (15 facts); table.ts/styles.ts handle gridSpan/gridBefore/gridAfter, cantSplit, tblInd, tblLook, tcBorders/tblBorders, trHeight, cell spacing; floating tblpPr, wBefore, and Word-specific fallbacks/limits not enforced.',
+  },
+  'wml-oi29500-table-layout-widths-cells.json': {
+    ownerFiles: [`${DOCX}/table.ts`, `${DOCX}/styles.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes: 'MS-OI29500 table implementer notes (18 facts); table.ts/styles.ts handle gridSpan/gridBefore/gridAfter, cantSplit, tblInd, tblLook, tcBorders/tblBorders, trHeight, cell spacing; floating tblpPr, wBefore, and Word-specific fallbacks/limits not enforced.',
+  },
   // @scaffold-ledger — `bun tools/validation/src/facts/syncFacts.ts --scaffold-ledger --write` inserts stub rows for new fact sets above this line. Keep it last.
 };
 

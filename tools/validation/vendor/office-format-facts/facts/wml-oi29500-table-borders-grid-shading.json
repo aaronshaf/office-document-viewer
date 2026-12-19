@@ -1,0 +1,387 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "wml-oi29500-table-borders-grid-shading",
+  "facts": [
+    {
+      "id": "wml.oi29500Tbl.cellMarginExceptionNil",
+      "kind": "behavior",
+      "subject": [
+        "w:bottom (cell margin exception)",
+        "w:end (cell margin exception)",
+        "w:start (cell margin exception)"
+      ],
+      "value": {
+        "spec_reading": "a width whose type is nil is treated as a zero width",
+        "word_behavior": "the cell margin exception element is ignored entirely when its type is nil"
+      },
+      "viewer_relevance": "A nil-typed margin exception must not override the inherited cell margin; skip the element rather than applying a zero margin.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.116 Part 1 §17.4.2 bottom"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.124 Part 1 §17.4.10 end"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.147 Part 1 §17.4.35 start"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Tbl.cellMarginDefaultWidth",
+      "kind": "default",
+      "subject": [
+        "w:bottom (cell margin default)",
+        "w:end (cell margin default)",
+        "w:start (cell margin default)"
+      ],
+      "value": {
+        "spec_reading": "a percentage or auto width on a margin default is to be disregarded",
+        "word_behavior": "the width is replaced by a zero default when the type is pct or auto"
+      },
+      "viewer_relevance": "Do not try to resolve percentage or auto margins against the cell; treat them as zero, which matches Word.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.119 Part 1 §17.4.5 bottom"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.125 Part 1 §17.4.11 end"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.146 Part 1 §17.4.34 start"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Tbl.cantSplitClipping",
+      "kind": "behavior",
+      "subject": "w:cantSplit",
+      "value": {
+        "spec_reading": "a row that cannot fit on one page is allowed to flow across several pages",
+        "word_behavior": "the row begins on a fresh page and overflowing content is clipped instead of continuing onto later pages"
+      },
+      "viewer_relevance": "When cantSplit is set and a row is taller than the page, clip the overflow rather than paginating the row; a paginator that splits rows will disagree with Word.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.120 Part 1 §17.4.6 cantSplit"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Tbl.crossReferenceOnly",
+      "kind": "invariant",
+      "subject": [
+        "w:bidiVisual",
+        "w:cnfStyle",
+        "w:hideMark",
+        "w:jc",
+        "w:bottom",
+        "w:end",
+        "w:start",
+        "w:insideH",
+        "w:insideV",
+        "w:top"
+      ],
+      "value": {
+        "w:bidiVisual": "tblPr clauses",
+        "w:cnfStyle (row and cell)": "trPr and tcPr clauses",
+        "w:hideMark": "tcPr clauses",
+        "w:jc (exception and row)": "lvlJc clause",
+        "edge border elements": "generic border clauses, see provenance"
+      },
+      "viewer_relevance": "These notes carry no Word-specific divergence of their own; resolve them through the referenced clauses instead of looking for extra rules here.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.115 Part 1 §17.4.1 bidiVisual"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.117 Part 1 §17.4.3 bottom"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.118 Part 1 §17.4.4 bottom"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.121 Part 1 §17.4.7 cnfStyle"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.122 Part 1 §17.4.8 cnfStyle"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.126 Part 1 §17.4.12 end"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.127 Part 1 §17.4.13 end"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.134 Part 1 §17.4.21 hideMark"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.135 Part 1 §17.4.22 insideH"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.137 Part 1 §17.4.24 insideV"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.139 Part 1 §17.4.26 jc"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.140 Part 1 §17.4.27 jc"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.145 Part 1 §17.4.33 start"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.148 Part 1 §17.4.36 start"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Tbl.divIdZero",
+      "kind": "value-space",
+      "subject": "w:divId val",
+      "value": {
+        "spec_reading": "any integer is permitted for the val attribute",
+        "word_behavior": "a value of 0 is not allowed"
+      },
+      "viewer_relevance": "Treat divId val=0 as out of range when mapping table rows to HTML-derived div identifiers.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.123 Part 1 §17.4.9 divId"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Tbl.gridAfterIgnored",
+      "kind": "behavior",
+      "subject": "w:gridAfter",
+      "value": {
+        "conflict": "when the value conflicts with the table grid the element is ignored",
+        "word_limit": "only zero and negative values are ignored; positive values are honoured"
+      },
+      "viewer_relevance": "Compare gridAfter against the table grid and drop it on conflict; a zero or negative count is never used as a trailing-column count.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.128 Part 1 §17.4.14 gridAfter"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Tbl.gridBeforeLimit",
+      "kind": "value-space",
+      "subject": "w:gridBefore",
+      "value": {
+        "spec_reading": "a value larger than the grid column count is ignored",
+        "word_behavior": "Word requires the value to stay within the grid column count; larger values give unpredictable layout. Only non-negative values are understood"
+      },
+      "viewer_relevance": "Clamp or reject gridBefore values above the grid column count and negative values; do not rely on a predictable outcome for oversized values.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.129 Part 1 §17.4.15 gridBefore"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Tbl.gridSpanZero",
+      "kind": "default",
+      "subject": "w:gridSpan val",
+      "value": {
+        "spec_reading": "a span of 0 is allowed",
+        "word_behavior": "a gridSpan of 0 is treated exactly like a span of 1"
+      },
+      "viewer_relevance": "Normalise gridSpan 0 to 1 before computing cell geometry or merged-cell widths.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.130 Part 1 §17.4.17 gridSpan"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Tbl.headerHiddenIgnored",
+      "kind": "behavior",
+      "subject": [
+        "w:header",
+        "w:headers",
+        "w:hidden (inside a table style)"
+      ],
+      "value": {
+        "header_refs": "the header cell reference and the header cell list are always ignored",
+        "hidden_in_style": "a hidden flag placed inside a table style definition is ignored; the spec allows it"
+      },
+      "viewer_relevance": "Do not build accessibility header associations from header/headers, and do not hide rows because of a hidden flag inside a table style.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.131 Part 1 §17.4.18 header"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.132 Part 1 §17.4.19 headers"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.133 Part 1 §17.4.20 hidden"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Tbl.insideBorderCellSpacing",
+      "kind": "behavior",
+      "subject": [
+        "w:insideH (cell)",
+        "w:insideV (cell)"
+      ],
+      "value": {
+        "spec_reading": "inside borders are drawn whenever the table has cell spacing",
+        "word_behavior": "even with cell spacing, the inside border is still resolved through the cell border conflict algorithm"
+      },
+      "viewer_relevance": "Do not special-case cell spacing to bypass border conflict resolution; run the same resolver for inside borders in spaced and unspaced tables.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.136 Part 1 §17.4.23 insideH"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.138 Part 1 §17.4.25 insideV"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Tbl.tblBorderConflict",
+      "kind": "behavior",
+      "subject": [
+        "w:tblBorders",
+        "w:insideH (table)",
+        "w:insideV (table)"
+      ],
+      "value": {
+        "spec_reading": "with nonzero cell spacing there is no border conflict, even when inside table borders overlap cell borders",
+        "word_behavior": "with nonzero cell spacing, inside table-level borders can still conflict with cell borders; the conflict is resolved by the tcBorders procedure"
+      },
+      "viewer_relevance": "Feed table-level insideH and insideV exception borders into the same conflict resolver used for tcBorders even when cell spacing is set.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.150 Part 1 §17.4.38 tblBorders"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.151 Part 1 §17.4.39 tblBorders"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Tbl.tblAlignmentDefault",
+      "kind": "default",
+      "subject": "w:jc (table alignment)",
+      "value": {
+        "spec_reading": "when no alignment is set anywhere in the style hierarchy, the table is left-justified with zero indentation",
+        "word_behavior": "Word keeps honouring the indentation in that situation"
+      },
+      "viewer_relevance": "When no table alignment is resolved, apply the table's indentation rather than forcing zero indent.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.141 Part 1 §17.4.28 jc"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Tbl.tblShadingCellSpacing",
+      "kind": "behavior",
+      "subject": [
+        "w:shd (table exception)",
+        "w:shd (table)"
+      ],
+      "value": {
+        "spec_reading": "table shading paints the cells of the table",
+        "word_behavior": "Word paints table shading only into the cell spacing gaps; the val attribute is required, although the spec describes it as both required and optional"
+      },
+      "viewer_relevance": "Draw table-level shading in the gaps between cells, not behind cell content, and treat a missing val as invalid.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.142 Part 1 §17.4.30 shd"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.143 Part 1 §17.4.31 shd"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Tbl.cellShadingFallback",
+      "kind": "default",
+      "subject": "w:shd (table cell)",
+      "value": {
+        "theme_tint_vs_shade": "when both themeTint and themeShade are present, Word applies themeTint",
+        "omitted_shd": "when shd is absent the cell shading comes from the table style, not from table-level settings",
+        "val_required": "val is treated as mandatory",
+        "theme_fill_fallback": "when themeFill is omitted, Word falls back to the fill attribute"
+      },
+      "viewer_relevance": "Use a fixed precedence for theme colour attributes, fall back to the table style for missing shading, and read fill when themeFill is absent.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.144 Part 1 §17.4.32 shd"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Tbl.tblMergeAdjacent",
+      "kind": "behavior",
+      "subject": "w:tbl",
+      "value": {
+        "spec_reading": "two tbl elements with the same style and no paragraph between them form a single table",
+        "word_behavior": "Word keeps the two tables separate whenever either one is absolutely placed through tblpPr"
+      },
+      "viewer_relevance": "Group adjacent tables into one layout unit only when the same style applies and neither table is absolutely positioned.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.149 Part 1 §17.4.37 tbl"
+        }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

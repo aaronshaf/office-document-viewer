@@ -1,0 +1,477 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "wml-oi29500-table-layout-widths-cells",
+  "facts": [
+    {
+      "id": "wml.oi29500Tbl.cellSpacingWidthDefault",
+      "kind": "default",
+      "subject": [
+        "w:tblCellSpacing (row)",
+        "w:tblCellSpacing (exception)",
+        "w:tblCellSpacing (default)"
+      ],
+      "value": {
+        "spec_reading": "percentage or auto widths on tblCellSpacing are ignored",
+        "word_behavior": "the spacing width falls back to zero when type is pct or auto"
+      },
+      "viewer_relevance": "Resolve table cell spacing as a fixed length only; percentage or auto spacing collapses to zero, as in Word.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.152 Part 1 §17.4.43 tblCellSpacing"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.153 Part 1 §17.4.44 tblCellSpacing"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.154 Part 1 §17.4.45 tblCellSpacing"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Tbl.tblIndJustification",
+      "kind": "behavior",
+      "subject": "w:tblInd",
+      "value": {
+        "spec_reading": "the indent is dropped when the table is not left-justified",
+        "word_behavior": "the indent is kept when justification is anything other than left"
+      },
+      "viewer_relevance": "Apply tblInd regardless of the table's justification value so centred or right-aligned tables keep their indent as Word does.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.155 Part 1 §17.4.50 tblInd"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.156 Part 1 §17.4.51 tblInd"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Tbl.firstRowExceptionScope",
+      "kind": "behavior",
+      "subject": [
+        "w:tblInd (exception)",
+        "w:tblLayout",
+        "w:tblW (exception)"
+      ],
+      "value": {
+        "exception_scope": "the spec lets an exception property sit on any row; Word reads it only from the first row, where it applies to the whole table, and ignores it elsewhere",
+        "tblLayout_autofit": "a tblLayout exception with the autofit value is ignored, and so is one outside the first row",
+        "tblLayout_omitted": "the spec defaults the layout to autofit; Word instead uses the layout from the parent table's default properties"
+      },
+      "viewer_relevance": "Collect table-level exception properties from the first row only; apply the table's default layout (not autofit) when tblLayout is absent.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.156 Part 1 §17.4.51 tblInd"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.158 Part 1 §17.4.53 tblLayout"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.167 Part 1 §17.4.64 tblW"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Tbl.tblLookDefaultsAndCorners",
+      "kind": "default",
+      "subject": "w:tblLook",
+      "value": {
+        "omitted_bitmask": "the spec assumes an all-zero style option bitmask; Word assumes 0x04A0 when tblLook is absent",
+        "corner_cells": {
+          "top-left": "header row with first column",
+          "top-right": "header row with last column",
+          "bottom-left": "total row with first column",
+          "bottom-right": "total row with last column"
+        },
+        "val_fallback": "Word reads the transitional val attribute only when none of the specific option attributes are present"
+      },
+      "viewer_relevance": "Seed table style options with 0x04A0 when tblLook is missing and give the four corner cells their own style resolution.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.159 Part 1 §17.4.54 tblLook"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.160 Part 1 §17.4.55 tblLook"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Tbl.tblpPrPositioning",
+      "kind": "behavior",
+      "subject": "w:tblpPr",
+      "value": {
+        "horizontal_origin": "Word always measures horizontal floating position from the left edge, even in right-to-left paragraphs where the spec flips the reference edge",
+        "defaults": "Word defaults vertAnchor to margin and horzAnchor to text; the spec defaults both to page",
+        "ignored_when": [
+          "every attribute is omitted",
+          "the table sits inside a textbox, footnote, endnote or comment",
+          "tblpX and tblpY are both 0, horzAnchor is text and vertAnchor is anything other than text"
+        ]
+      },
+      "viewer_relevance": "Anchor floating tables to the left edge with margin/text defaults, and drop tblpPr when one of the ignore conditions holds.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.162 Part 1 §17.4.57 tblpPr"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Tbl.tblpPrRangeOffset",
+      "kind": "value-space",
+      "subject": [
+        "w:tblpPr leftFromText",
+        "w:tblpPr rightFromText",
+        "w:tblpPr topFromText",
+        "w:tblpPr bottomFromText",
+        "w:tblpPr tblpX",
+        "w:tblpPr tblpY"
+      ],
+      "value": {
+        "spec_reading": "any integer is accepted",
+        "word_range": "integers from 0 through 32767",
+        "save_load_offset": "to avoid the all-zero ignore condition, Word writes each position one twentieth of a point larger than the real value and subtracts that offset again on read, so a stored 1 reads back as 0"
+      },
+      "viewer_relevance": "Clamp distance attributes to 0..32767 and undo the one-twentieth-point write offset when reading tblpX and tblpY from Word-saved files.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.162 Part 1 §17.4.57 tblpPr"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Tbl.zeroNilWidthsAsAuto",
+      "kind": "default",
+      "subject": [
+        "w:tblW",
+        "w:tcW"
+      ],
+      "value": {
+        "zero_width": "a w of 0 makes the preferred width zero in the spec, but Word reads the type as auto",
+        "nil_type": "a type of nil is read as auto by Word; the spec does not say what nil means here",
+        "omitted_tblW": "when tblW is omitted, Word takes the table width from the preferred table width element"
+      },
+      "viewer_relevance": "Treat zero-valued or nil-typed table and cell widths as auto-sized, and do not let a zero width collapse the column.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.166 Part 1 §17.4.63 tblW"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.167 Part 1 §17.4.64 tblW"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.171 Part 1 §17.4.71 tcW"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Tbl.tblWidthValues",
+      "kind": "value-space",
+      "subject": "CT_TblWidth (w, type)",
+      "value": {
+        "pct_without_sign": "with type pct and no percent sign, w is read in fiftieths of a percent",
+        "pct_with_sign": "when w carries a percent sign, type is ignored and w is read as whole percentage points",
+        "w_datatype": "w uses the short integer form, with no percent sign in the stored value",
+        "non_negative": "w must be zero or greater for every CT_TblWidth element except tblInd",
+        "unit_suffixes": "for type dxa, a unit suffix (mm, cm, in, pt, pc or pi) is honoured on load; Word may rewrite the value in twips on save"
+      },
+      "viewer_relevance": "Parse CT_TblWidth by branching on whether w contains a percent sign, and convert dxa values with unit suffixes before layout.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.185 Part 1 §17.4.87 CT_TblWidth"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Tbl.structuralLimits",
+      "kind": "invariant",
+      "subject": [
+        "w:tbl",
+        "w:tr",
+        "w:tc",
+        "w:tblStyle"
+      ],
+      "value": {
+        "cells_per_row": "the spec does not cap tc elements in a row; Word accepts at most 63, and a row with more is treated as invalid",
+        "empty_row": "a row must contain at least one child besides its row properties; otherwise the file is considered corrupt",
+        "tblStyle_length": "the spec puts no limit on the val attribute of tblStyle; Word limits it to 253 characters"
+      },
+      "viewer_relevance": "Reject or flag rows with more than 63 cells and rows with no cell content, and truncate or reject over-long tblStyle values.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.165 Part 1 §17.4.62 tblStyle"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.168 Part 1 §17.4.65 tc"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.178 Part 1 §17.4.78 tr"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Tbl.ignoredChildren",
+      "kind": "behavior",
+      "subject": [
+        "w:tblStyleRowBandSize",
+        "w:tblStyleColBandSize",
+        "w:tc id attribute"
+      ],
+      "value": {
+        "band_size_children": "the spec allows the band size elements as children of tblPr; Word does not accept them there",
+        "cell_id": "the id attribute on tc is valid in the spec but Word ignores it"
+      },
+      "viewer_relevance": "Do not read band sizes from tblPr, and do not key cells on their tc id attribute.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.163 Part 1 §17.4.58 tblPr"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.164 Part 1 §17.4.59 tblPr"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.168 Part 1 §17.4.65 tc"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Tbl.tcBordersLookup",
+      "kind": "behavior",
+      "subject": "w:tcBorders",
+      "value": {
+        "lookup_order": [
+          "a cell border that is omitted or none falls back to the table style",
+          "if still unset, use the matching table-level border exception (insideH, insideV and the outer edges)",
+          "if still unset, use the matching table-level border"
+        ],
+        "spacing_nonzero": "when tblCellSpacing is nonzero, every cell border and outer table border is drawn with no conflict resolution",
+        "spacing_zero": "with zero spacing, adjacent borders can conflict and go through the weighting procedure below"
+      },
+      "viewer_relevance": "Resolve each edge border through the cell, style, table exception, then table chain before any conflict check.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.169 Part 1 §17.4.66 tcBorders"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Tbl.tcBordersConflict",
+      "kind": "behavior",
+      "subject": "w:tcBorders conflict resolution",
+      "value": {
+        "none_and_nil": "a conflicting none border yields to the opposing border; a nil border suppresses the edge",
+        "weight": "the winning border has the higher weight, derived from its width in eighths of a point and a per-style number; dotted and dashed styles always weigh 1",
+        "style_numbers": {
+          "single": 1,
+          "thick": 2,
+          "double": 3,
+          "dotDash": 8,
+          "dotDotDash": 9,
+          "triple": 10,
+          "wave": 20,
+          "doubleWave": 21,
+          "dashSmallGap": 22,
+          "dashDotStroked": 23,
+          "threeDEmboss": 24,
+          "threeDEngrave": 25,
+          "outset": 26,
+          "inset": 27
+        },
+        "equal_weight_precedence": "when weights tie, a fixed precedence list of styles decides, running from single and thick at the top through the thin-thick variants, wave forms, and the 3D and outset/inset styles",
+        "equal_style_color": "when the style is identical, the border with the darker colour (smaller brightness value) is shown; a further brightness tie-break follows, and a final tie uses reading order"
+      },
+      "viewer_relevance": "Implement the weight table with the style numbers listed, then the style precedence list, then the colour brightness and reading-order fallbacks; the exact weighting formula is not reproduced in this fact.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.169 Part 1 §17.4.66 tcBorders"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Tbl.cellRenderingDefaults",
+      "kind": "default",
+      "subject": [
+        "w:tcFitText",
+        "w:textDirection",
+        "w:vAlign"
+      ],
+      "value": {
+        "fit_text_paragraphs": "fit-text applies only to the first paragraph of a multi-paragraph cell; later paragraphs are not fitted",
+        "fit_text_glyphs": "where the spec only asks for reduced inter-character spacing, Word also narrows the horizontal size of non-space glyphs",
+        "text_direction_default": "when textDirection is omitted and the table style does not set it, Word uses lrTb rather than inheriting the section direction",
+        "vertical_alignment": "only top, center and bottom are accepted; other ST_VerticalJc values are not honoured by Word"
+      },
+      "viewer_relevance": "Apply fit-text to the first paragraph only and shrink glyph width as well as spacing, default cell text flow to lrTb instead of the section direction, and restrict vertical alignment to top, center or bottom.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.170 Part 1 §17.4.67 tcFitText"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.172 Part 1 §17.4.72 textDirection"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.181 Part 1 §17.4.83 vAlign"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Tbl.diagonalBorderStyles",
+      "kind": "behavior",
+      "subject": [
+        "w:tl2br",
+        "w:tr2bl"
+      ],
+      "value": {
+        "spec_reading": "any border style may be used for diagonal cell borders",
+        "word_behavior": "Word draws diagonal borders as one solid line for most styles; dotted, dashed, dashSmallGap, dotDash, dotDotDash and double are the styles it handles differently",
+        "omitted": "when the diagonal element is absent, Word uses the border from the table style"
+      },
+      "viewer_relevance": "Limit diagonal border styling to a solid line unless the style is in Word's special list, and fall back to the table style border when the element is absent.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.173 Part 1 §17.4.73 tl2br"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.179 Part 1 §17.4.79 tr2bl"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Tbl.cellTopMarginNil",
+      "kind": "behavior",
+      "subject": "w:top (cell margin exception)",
+      "value": {
+        "spec_reading": "a nil type means the current width is 0",
+        "word_behavior": "the element is ignored when its type is nil"
+      },
+      "viewer_relevance": "Skip a top margin exception whose type is nil, leaving the inherited top margin in effect.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.177 Part 1 §17.4.77 top"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Tbl.trHeightRules",
+      "kind": "behavior",
+      "subject": "w:trHeight",
+      "value": {
+        "default_rule": "a missing hRule means auto in the spec; Word reads it as atLeast",
+        "val_range": "the spec uses unsignedLong for val; Word limits it to unsignedInt values from 0 through 31680",
+        "exact_zero": "an exact rule with a val of 0 is rejected by Word; the val must be nonzero",
+        "exact_padding": "with an exact rule Word sets the row to the stated height plus the largest bottom cell padding among the row's cells, rather than the exact height alone"
+      },
+      "viewer_relevance": "Default missing hRule to atLeast, clamp val to 31680, and add the tallest bottom padding to exact row heights.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.180 Part 1 §17.4.80 trHeight"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Tbl.wBeforeGridColumns",
+      "kind": "mapping",
+      "subject": "w:wBefore",
+      "value": {
+        "spec_reading": "the width applies to the grid columns named by gridAfter",
+        "word_behavior": "the width applies to the grid columns named by gridBefore"
+      },
+      "viewer_relevance": "Map wBefore onto the leading gridBefore columns when computing row widths; following the spec's gridAfter mapping would misplace the width.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.184 Part 1 §17.4.86 wBefore"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Tbl.crossReferenceLayout",
+      "kind": "invariant",
+      "subject": [
+        "w:tblOverlap",
+        "w:top (table)",
+        "w:top (cell margin default)",
+        "w:vMerge",
+        "w:wAfter"
+      ],
+      "value": {
+        "notes_defer_to": "the notes for tblPr, top (§17.4.77), tcPr and trPr; the vMerge note defers to tcPr, and the wAfter note defers to top and trPr"
+      },
+      "viewer_relevance": "These clauses hold no Word-specific divergence of their own; apply the referenced tblPr, tcPr and trPr rules when handling them.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.161 Part 1 §17.4.56 tblOverlap"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.174 Part 1 §17.4.74 top"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.175 Part 1 §17.4.75 top"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.176 Part 1 §17.4.76 top"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.182 Part 1 §17.4.84 vMerge"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.183 Part 1 §17.4.85 wAfter"
+        }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}
