@@ -202,7 +202,7 @@ describe('PDF a11y inference: figures, code and lists (pdfjs-tracemonkey.pdf, rf
     const expectedFigures = doc.pages.reduce((n, p) => n + (p.inferredFigures?.length ?? 0), 0);
     const html = render(doc, 'reflow');
 
-    const reflowFigures = html.match(/<figure class="odv-pdf-reflow-figure"/g) ?? [];
+    const reflowFigures = html.match(/<figure class="odv-pdf-reflow-figure[ "]/g) ?? [];
     expect(reflowFigures).toHaveLength(expectedFigures);
     expect(html).toContain('<pre class="odv-code-block" data-a11y-source="inferred"><code>');
     expect(html).toMatch(/\n/);

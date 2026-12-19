@@ -640,6 +640,19 @@ export function inferPageFigures(
       }
     }
 
+    // Chart / picture figures render their labels inside the figure region (Reader draws the graphic with its text),
+    // so those labels are consumed here instead of being emitted again as body paragraphs.
+    if (figureKind === 'chart' || (figureKind === 'diagram' && clusterImages.length > 0)) {
+      // Only labels inside the graphics' own extent (never the caption-inflated cluster box, which can reach body text).
+      const gBoxes = [...clusterGraphics.map((g) => g.bbox), ...clusterImages.map((img) => img.bbox)];
+      if (gBoxes.length > 0) {
+        const gb = unionBBox(gBoxes);
+        for (const s of clusterSpans) {
+          if (s.cx >= gb.x0 - 2 && s.cx <= gb.x1 + 2 && s.cy >= gb.y0 - 2 && s.cy <= gb.y1 + 2) extraSpanIds.push(s.span.id);
+        }
+      }
+    }
+
     const spanIds = Array.from(new Set([...cap.spanIds, ...extraSpanIds]));
     const hadImageAlt = clusterImages.some((img) => img.alt !== undefined && cleanLabel(img.alt) !== null);
     const altMissing = !hadImageAlt && figureKind === 'figure' && textLines === undefined;

@@ -17,6 +17,7 @@ import {
   type PdfTextSpan,
 } from '@office-document-viewer/core';
 
+import { computeFigureRegion, PX_PER_PT, type PdfFigureRegion } from './pdfFigureRegion.js';
 import { buildEmbeddedFontFaceCss, resolveFontStack, type HostFontStackOverride } from './fonts.js';
 import {
   isInferredCodeParagraph,
@@ -2101,6 +2102,7 @@ function renderReflowFallback(
   page: PdfPage,
   assetUrls: ReadonlyMap<string, string>,
   visibility: ReadonlyMap<string, boolean>,
+  owned: ReadonlySet<number> = new Set<number>(),
 ): string {
   const parts: string[] = [];
   const text = page.textSpans
@@ -2112,7 +2114,7 @@ function renderReflowFallback(
   if (text !== '') {
     parts.push(`<p class="odv-paragraph">${escapeHtml(text)}</p>`);
   }
-  parts.push(renderReflowImages(page, assetUrls, visibility));
+  parts.push(renderReflowImages(page, assetUrls, visibility, owned));
   return parts.join('');
 }
 
@@ -2120,21 +2122,35 @@ function renderReflowImages(
   page: PdfPage,
   assetUrls: ReadonlyMap<string, string>,
   visibility: ReadonlyMap<string, boolean>,
+  owned: ReadonlySet<number> = new Set<number>(),
 ): string {
   const parts: string[] = [];
-  for (const img of page.images) {
-    if (!isOcgVisible(visibility, img.ocgId)) {
-      continue;
+  page.images.forEach((img, idx) => {
+    if (owned.has(idx) || !isOcgVisible(visibility, img.ocgId)) {
+      return;
     }
     const src = assetUrls.get(img.assetId);
     if (src === undefined) {
-      continue;
+      return;
     }
+    // Natural size (PDF points → CSS px), shrunk to the column; height reserved by aspect-ratio so late loads don't shift layout.
+    const wPx = Math.max(1, Math.round(img.widthPt * PX_PER_PT * 100) / 100);
+    const hPx = Math.max(1, Math.round(img.heightPt * PX_PER_PT * 100) / 100);
     parts.push(
-      `<img class="odv-image" src="${escapeAttr(src)}" alt="${escapeAttr(img.alt ?? '')}" />`,
+      `<img class="odv-image odv-pdf-reflow-image" src="${escapeAttr(src)}" alt="${escapeAttr(img.alt ?? '')}" width="${wPx}" height="${hPx}" loading="lazy" decoding="async" />`,
     );
-  }
+  });
   return parts.join('');
+}
+
+/** Indices of page images that belong to a graphical figure region (rendered inside its SVG, not loose). */
+function figureImageSet(page: PdfPage, ctx: ReflowFigureCtx): ReadonlySet<number> {
+  const owned = new Set<number>();
+  for (const fig of page.inferredFigures ?? []) {
+    const region = figureRegionOf(fig, ctx);
+    if (region !== undefined) for (const i of region.imageIdx) owned.add(i);
+  }
+  return owned;
 }
 
 const PDF_REFLOW_TARGET_BODY_PT = 11.5;
@@ -2243,7 +2259,59 @@ function normalizeReflowBlocks(
   });
 }
 
-function renderReflowFigure(fig: PdfInferredFigure): string {
+interface ReflowFigureCtx {
+  readonly page: PdfPage;
+  readonly doc: PdfDocumentIR;
+  readonly options: RenderHtmlOptions;
+  readonly assetUrls: ReadonlyMap<string, string>;
+  readonly visibility: ReadonlyMap<string, boolean>;
+}
+
+/** Graphical figures (chart / picture) that own page images or vector paths render as one inline SVG region. */
+function figureRegionOf(fig: PdfInferredFigure, ctx: ReflowFigureCtx): PdfFigureRegion | undefined {
+  if (fig.textLines !== undefined && fig.textLines.length > 0) return undefined;
+  return computeFigureRegion(ctx.page, fig.rect, fig.caption, (ocg) => isOcgVisible(ctx.visibility, ocg));
+}
+
+function renderReflowGraphicFigure(fig: PdfInferredFigure, region: PdfFigureRegion, ctx: ReflowFigureCtx): string {
+  const { page, doc } = ctx;
+  const c = region.crop;
+  const sub: PdfPage = {
+    ...page,
+    images: region.imageIdx.map((i) => page.images[i]!),
+    paths: region.pathIdx.map((i) => page.paths[i]!),
+    textSpans: region.spanIdx.map((i) => page.textSpans[i]!),
+    annotations: [],
+    blocks: [],
+    inferredFigures: [],
+    pageSemantics: undefined,
+    spanOrder: undefined,
+    artifactSpanIndices: undefined,
+    inferredMath: undefined,
+  } as unknown as PdfPage;
+  const layers =
+    renderGraphicsLayers(sub, ctx.assetUrls, ctx.visibility, doc.fonts) +
+    renderTextLayer(sub, ctx.options, doc, ctx.visibility);
+  const k = PX_PER_PT;
+  const vbW = round2((c.x1 - c.x0) * k);
+  const vbH = round2((c.y1 - c.y0) * k);
+  const caption = fig.caption?.trim();
+  const alt = caption !== undefined && caption !== '' ? caption : fig.summary;
+  const pageWPx = round2(page.widthPt * k);
+  const pageHPx = round2(page.heightPt * k);
+  const svg =
+    `<svg class="odv-pdf-figure-svg" xmlns="http://www.w3.org/2000/svg" viewBox="${round2(c.x0 * k)} ${round2(c.y0 * k)} ${vbW} ${vbH}" ` +
+    `width="${vbW}" height="${vbH}" preserveAspectRatio="xMidYMid meet" style="aspect-ratio: ${vbW} / ${vbH}; max-width: min(100%, ${vbW}px);" ` +
+    `role="group" aria-label="${escapeAttr(alt)}" data-figure-region="${escapeAttr(fig.id)}">` +
+    `<title>${escapeHtml(alt)}</title>` +
+    `<foreignObject x="0" y="0" width="${pageWPx}" height="${pageHPx}"><div xmlns="http://www.w3.org/1999/xhtml" class="odv-pdf-figure-page" style="width: ${pt(page.widthPt)}; height: ${pt(page.heightPt)};">${layers}</div></foreignObject></svg>`;
+  const cap = caption !== undefined && caption !== '' ? `<figcaption>${escapeHtml(caption)}</figcaption>` : '';
+  return `<figure class="odv-pdf-reflow-figure odv-pdf-reflow-graphic" data-a11y-source="inferred" data-figure-kind="${escapeAttr(fig.kind)}" data-figure-graphic="true">${svg}${cap}</figure>`;
+}
+
+function renderReflowFigure(fig: PdfInferredFigure, ctx: ReflowFigureCtx): string {
+  const region = figureRegionOf(fig, ctx);
+  if (region !== undefined) return renderReflowGraphicFigure(fig, region, ctx);
   const attrs = `class="odv-pdf-reflow-figure" data-a11y-source="inferred" data-figure-kind="${escapeAttr(fig.kind)}"`;
   const caption = fig.caption?.trim();
   if (fig.textLines !== undefined && fig.textLines.length > 0) {
@@ -2261,24 +2329,24 @@ function renderReflowFigure(fig: PdfInferredFigure): string {
 }
 
 /** Reader mode: inferred figures with a fixed `blockIndex`, inserted at that slot in the block stream. */
-function renderReflowFiguresAt(page: PdfPage, blockIndex: number): string {
+function renderReflowFiguresAt(page: PdfPage, blockIndex: number, ctx: ReflowFigureCtx): string {
   return (page.inferredFigures ?? [])
     .filter((fig) => fig.blockIndex === blockIndex)
-    .map(renderReflowFigure)
+    .map((fig) => renderReflowFigure(fig, ctx))
     .join('');
 }
 
 /** Reader mode: figures without `blockIndex` still render after the page body. */
-function renderReflowFiguresTrailing(page: PdfPage): string {
+function renderReflowFiguresTrailing(page: PdfPage, ctx: ReflowFigureCtx): string {
   return (page.inferredFigures ?? [])
     .filter((fig) => fig.blockIndex === undefined)
-    .map(renderReflowFigure)
+    .map((fig) => renderReflowFigure(fig, ctx))
     .join('');
 }
 
 /** Reader mode: all inferred figures (legacy path when blocks are empty). */
-function renderReflowFigures(page: PdfPage): string {
-  return (page.inferredFigures ?? []).map(renderReflowFigure).join('');
+function renderReflowFigures(page: PdfPage, ctx: ReflowFigureCtx): string {
+  return (page.inferredFigures ?? []).map((fig) => renderReflowFigure(fig, ctx)).join('');
 }
 
 /**
@@ -2327,12 +2395,13 @@ function renderReflowPage(
 ): string {
   const theme = options.theme ?? (options.highContrast ? 'high-contrast' : 'light');
   const ctx = createContext(doc, { ...options, assetUrls }, theme);
+  const figCtx: ReflowFigureCtx = { page, doc, options, assetUrls, visibility };
   let inner: string;
   if (page.blocks.length > 0) {
     const blocks = normalizeReflowBlocks(page.blocks, fontScale, !isDarkTheme(theme));
     const interleaved: string[] = [];
     for (let i = 0; i < blocks.length; i += 1) {
-      interleaved.push(renderReflowFiguresAt(page, i));
+      interleaved.push(renderReflowFiguresAt(page, i, figCtx));
       // Items of one list render as ONE <ol>/<ul> (not one list per item) unless a figure interrupts them.
       let end = i + 1;
       const listId = reflowListId(blocks[i]!);
@@ -2340,7 +2409,7 @@ function renderReflowPage(
         while (
           end < blocks.length &&
           reflowListId(blocks[end]!) === listId &&
-          renderReflowFiguresAt(page, end) === ''
+          renderReflowFiguresAt(page, end, figCtx) === ''
         ) {
           end += 1;
         }
@@ -2348,13 +2417,13 @@ function renderReflowPage(
       interleaved.push(renderReflowBlocks(blocks.slice(i, end), ctx));
       i = end - 1;
     }
-    interleaved.push(renderReflowFiguresAt(page, blocks.length));
+    interleaved.push(renderReflowFiguresAt(page, blocks.length, figCtx));
     inner =
       interleaved.join('') +
-      renderReflowImages(page, assetUrls, visibility) +
-      renderReflowFiguresTrailing(page);
+      renderReflowImages(page, assetUrls, visibility, figureImageSet(page, figCtx)) +
+      renderReflowFiguresTrailing(page, figCtx);
   } else {
-    inner = renderReflowFallback(page, assetUrls, visibility) + renderReflowFigures(page);
+    inner = renderReflowFallback(page, assetUrls, visibility, figureImageSet(page, figCtx)) + renderReflowFigures(page, figCtx);
   }
   const ariaLabel = escapeAttr(pdfPageAriaLabel(page, doc.pages.length));
   return `<section class="odv-pdf-reflow-page" id="odv-pdf-page-${page.pageNumber}" data-page="${page.pageNumber}"${a11ySourceAttr(doc)} aria-label="${ariaLabel}">${inner}</section>`;

@@ -370,6 +370,45 @@ export const PDF_RULES = `
   padding-inline-start: 1.25rem;
 }
 
+/* Graphical figure (Reader mode): one inline vector SVG scaled to the column, aspect ratio reserved, height capped. */
+.odv-pdf-reflow-graphic {
+  padding: 0.25rem 0 0.5rem;
+  border-inline-start: 0;
+  background: transparent;
+}
+
+.odv-pdf-figure-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 70vh;
+  margin: 0 auto;
+  background: var(--odv-page-bg);
+  border-radius: 4px;
+}
+
+.odv-pdf-figure-page {
+  position: relative;
+  overflow: hidden;
+  background: var(--odv-page-bg);
+  color: var(--odv-text-color);
+}
+
+.odv-pdf-reflow-graphic figcaption {
+  margin-top: 0.4rem;
+  font-size: 0.9em;
+}
+
+.odv-pdf-reflow-image {
+  display: block;
+  max-width: 100%;
+  max-height: 70vh;
+  width: auto;
+  height: auto;
+  margin: 1rem auto;
+  object-fit: contain;
+}
+
 /* Inferred code block (Reader mode): monospace, whitespace preserved, wraps instead of overflowing. */
 .odv-code-block {
   margin: 1rem 0;
