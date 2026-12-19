@@ -1,0 +1,418 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "dml-oi29500-core-colors",
+  "facts": [
+    {
+      "id": "dml.oi29500CoreColors.buildAttributesAreIndicators",
+      "kind": "behavior",
+      "subject": ["bldChart/@bld", "bldDgm attributes"],
+      "value": {
+        "role": "indicator of an existing build, not a controller that starts one"
+      },
+      "viewer_relevance": "Read bld on bldChart and the bldDgm attributes as descriptive flags about a build, not as switches that drive animation.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1198 Part 1 §20.1.2.2.1, bldChart" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1199 Part 1 §20.1.2.2.2, bldDgm" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500CoreColors.nonVisualPropsAllDocumentKinds",
+      "kind": "behavior",
+      "subject": ["cNvCxnSpPr", "cNvGraphicFramePr", "cNvGrpSpPr"],
+      "value": {
+        "rendering_scope": "presentations, spreadsheets, and word-processing documents, not only slides"
+      },
+      "viewer_relevance": "Honor these non-visual property elements in every document kind, not just when a slide is rendered.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1200 Part 1 §20.1.2.2.4, cNvCxnSpPr" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1201 Part 1 §20.1.2.2.5, cNvGraphicFramePr" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1202 Part 1 §20.1.2.2.6, cNvGrpSpPr" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500CoreColors.lockGroupSharedAcrossObjects",
+      "kind": "behavior",
+      "subject": ["picLocks", "spLocks", "cxnSpLocks"],
+      "value": {
+        "shared_group": "one locking attribute group serves connectors, shapes, pictures, and other graphic objects",
+        "reading": "the group's attributes apply to shapes and pictures as well as connection shapes"
+      },
+      "viewer_relevance": "Parse the lock attributes once for every locked object type; then apply per-element ignore rules.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1213 Part 1 §20.1.2.2.31, picLocks" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1214 Part 1 §20.1.2.2.34, spLocks" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500CoreColors.cxnSpLocksIgnoredAttributes",
+      "kind": "behavior",
+      "subject": "cxnSpLocks",
+      "value": {
+        "ignored_on_connection_shapes": ["noChangeShapeType", "noEditPoints", "noRot"]
+      },
+      "viewer_relevance": "Do not enforce noChangeShapeType, noEditPoints, or noRot on connection shapes.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1203 Part 1 §20.1.2.2.11, cxnSpLocks" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500CoreColors.picLocksIgnoredAttributes",
+      "kind": "behavior",
+      "subject": "picLocks",
+      "value": {
+        "ignored_on_pictures": ["noChangeArrowheads", "noChangeShapeType", "noEditPoints", "noRot"],
+        "powerpoint_also_ignores": ["noAdjustHandles"],
+        "word_also_ignores": ["noMove", "noResize"]
+      },
+      "viewer_relevance": "Skip the listed lock attributes on pictures, with the extra per-application ignores applied in PowerPoint and Word.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1213 Part 1 §20.1.2.2.31, picLocks" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500CoreColors.spLocksIgnoredAttributes",
+      "kind": "behavior",
+      "subject": "spLocks",
+      "value": {
+        "ignored_on_shapes": ["noChangeArrowheads", "noRot"],
+        "powerpoint_also_ignores": ["noAdjustHandles", "noChangeShapeType while converting the shape to a freeform"]
+      },
+      "viewer_relevance": "Skip noChangeArrowheads and noRot on shapes; PowerPoint also skips noAdjustHandles and the freeform conversion lock.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1214 Part 1 §20.1.2.2.34, spLocks" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500CoreColors.grpSpLocksGroupScope",
+      "kind": "behavior",
+      "subject": "grpSpLocks",
+      "value": {
+        "applies_to": "group shapes",
+        "not": "connection shapes"
+      },
+      "viewer_relevance": "Apply grpSpLocks to group shapes, not to connectors as the base text suggests.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1209 Part 1 §20.1.2.2.21, grpSpLocks" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500CoreColors.graphicFrameAspectLockOnTypedSize",
+      "kind": "behavior",
+      "subject": "graphicFrameLocks/@noChangeAspect",
+      "value": {
+        "direct_drag_resize": "noChangeAspect ignored",
+        "typed_dimensions": "noChangeAspect honored"
+      },
+      "viewer_relevance": "Enforce the aspect lock only when size is entered numerically, not when a frame is dragged.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1208 Part 1 §20.1.2.2.19, graphicFrameLocks" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500CoreColors.graphicFrameNoMoveNoResizeIgnored",
+      "kind": "behavior",
+      "subject": ["graphicFrame/@noMove", "graphicFrame/@noResize"],
+      "value": {
+        "implemented": false
+      },
+      "viewer_relevance": "Ignore noMove and noResize on graphic frames; they have no effect in Office.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1208 Part 1 §20.1.2.2.19, graphicFrameLocks (b)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500CoreColors.graphicFrameNoSelectTarget",
+      "kind": "behavior",
+      "subject": "graphicFrameLocks/@noSelect",
+      "value": {
+        "blocks_selection_of": "the graphic frame itself"
+      },
+      "viewer_relevance": "When noSelect is set on graphicFrameLocks, block selection of the frame rather than of a picture inside it.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1208 Part 1 §20.1.2.2.19, graphicFrameLocks (c)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500CoreColors.dgmBldStepShapesOnly",
+      "kind": "behavior",
+      "subject": "dgm/@bldStep",
+      "value": {
+        "supported": "build steps that animate individual diagram shapes",
+        "not_supported": "animating the whole diagram as one object"
+      },
+      "viewer_relevance": "Accept bldStep only for per-shape build steps; treat whole-diagram animation as unsupported.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1204 Part 1 §20.1.2.2.12, dgm" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500CoreColors.connectionIdIdxAllConnections",
+      "kind": "behavior",
+      "subject": ["endCxn/@id", "endCxn/@idx", "stCxn/@id", "stCxn/@idx"],
+      "value": {
+        "scope": "every connection, not only the final connection"
+      },
+      "viewer_relevance": "Resolve id and idx on both the start and end connection of each connector, not only the last one.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1205 Part 1 §20.1.2.2.13, endCxn" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1216 Part 1 §20.1.2.2.36, stCxn" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500CoreColors.extUriRequired",
+      "kind": "attributes",
+      "subject": "ext/@uri",
+      "value": {
+        "required": true
+      },
+      "viewer_relevance": "Reject an ext element that omits its uri attribute.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1206 Part 1 §20.1.2.2.14, ext" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500CoreColors.graphicDataUriRequired",
+      "kind": "attributes",
+      "subject": "graphicData/@uri",
+      "value": {
+        "required": true
+      },
+      "viewer_relevance": "Treat a graphicData element without a uri as malformed; its payload cannot be selected without one.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1207 Part 1 §20.1.2.2.17, graphicData (a)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500CoreColors.graphicDataUriDispatch",
+      "kind": "mapping",
+      "subject": "graphicData/@uri",
+      "value": {
+        "table_namespace": {"root": "tbl", "ref": "Part 1 §21.1.3.13, tbl"},
+        "diagram_namespace": {"root": "relIds", "ref": "Part 1 §21.4.2.22, relIds"},
+        "chart_namespace": {"root": "chart", "ref": "Part 1 §21.2.2.26, chart"},
+        "picture_namespace": {"root": "pic", "ref": "Part 1 §20.2.2.5, pic"},
+        "compatibility_namespace": {"root": "legacyDrawing", "ref": "Part 4 §17.2.2.1, legacyDrawing"},
+        "locked_canvas_namespace": {"root": "lockedCanvas", "ref": "Part 1 §20.3.2.1, lockedCanvas"},
+        "presentation_ole_namespace": {"root": "oleObj", "ref": "Part 1 §19.3.2.4, oleObj"}
+      },
+      "viewer_relevance": "Choose the graphicData payload parser from the uri namespace using this table; unknown namespaces should be kept as opaque data.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1207 Part 1 §20.1.2.2.17, graphicData (b)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500CoreColors.lnAlignCapDefaults",
+      "kind": "default",
+      "subject": ["ln/@algn", "ln/@cap"],
+      "value": {
+        "algn_when_omitted": "ctr",
+        "cap_when_omitted": "flat, not the sq value the base text names"
+      },
+      "viewer_relevance": "When algn or cap is omitted on ln, use centered alignment and flat caps.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1212 Part 1 §20.1.2.2.24, ln (a, b)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500CoreColors.lnHeadTailCapIgnoredInRPr",
+      "kind": "behavior",
+      "subject": ["ln/tailEnd", "ln/headEnd", "ln/@cap"],
+      "value": {
+        "ignored_when_parent": "rPr"
+      },
+      "viewer_relevance": "When an outline sits inside text run properties, drop tailEnd, headEnd, and cap.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1212 Part 1 §20.1.2.2.24, ln (c)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500CoreColors.lnWidthZeroIsHairline",
+      "kind": "behavior",
+      "subject": "ln/@w",
+      "value": {
+        "omitted_or_zero": "draw a resolution-dependent line one device unit thick (a screen pixel or one printer dot)",
+        "with_noFill": "width ignored; no line is drawn"
+      },
+      "viewer_relevance": "Map a missing or zero line width to a one-device-unit hairline, unless the line fill is noFill.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1212 Part 1 §20.1.2.2.24, ln (e)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500CoreColors.lnFillDefaultSolid",
+      "kind": "default",
+      "subject": "ln line-fill choice",
+      "value": {
+        "when_omitted": "solidFill"
+      },
+      "viewer_relevance": "If an outline has no line-fill child, paint it as a solid fill.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1212 Part 1 §20.1.2.2.24, ln (f)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500CoreColors.lnChartStyleDataPointOverride",
+      "kind": "behavior",
+      "subject": "ln under dataPointLine",
+      "value": {
+        "condition": "a chart-style data point omits its outline, the data-point entry applies complex formatting such as pattern or gradient fill, glow, shadow, 3-D effect, or dashing to a series, and the style is used in a chart part with the chartex relationship type",
+        "result": "the ln under dataPointLine replaces the omitted outline"
+      },
+      "viewer_relevance": "In chartex styles with complex data-point formatting, take the outline from dataPointLine when the data-point spPr omits one.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1212 Part 1 §20.1.2.2.24, ln (d)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500CoreColors.styleFontRefScope",
+      "kind": "behavior",
+      "subject": "style/fontRef",
+      "value": {
+        "applies_to": "sp",
+        "ignored_on": ["pic", "cxnSp"]
+      },
+      "viewer_relevance": "Use fontRef from a style only for shapes; skip it on pictures and connectors.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1217 Part 1 §20.1.2.2.37, style (a)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500CoreColors.stylePrecedenceOverSpPr",
+      "kind": "behavior",
+      "subject": ["spPr", "style", "txBody"],
+      "value": {
+        "spPr_overrides_style_refs": ["lnRef", "effectRef", "fillRef", "fontRef"],
+        "txBody_overrides_fontRef_on_sp": true
+      },
+      "viewer_relevance": "Resolve style references first, then let explicit spPr and txBody values win for the same property.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1217 Part 1 §20.1.2.2.37, style (b, c)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500CoreColors.percentLiteralReadBothWriteThousandths",
+      "kind": "value-space",
+      "subject": [
+        "alpha", "alphaMod", "alphaOff", "blue", "blueMod", "blueOff",
+        "green", "greenMod", "greenOff", "hslClr", "hue", "hueMod", "hueOff",
+        "lum", "lumMod", "lumOff", "red", "redMod", "redOff", "shade", "tint",
+        "sat", "satMod", "satOff"
+      ],
+      "value": {
+        "types": {
+          "ST_PositiveFixedPercentage": ["alpha", "alphaMod", "alphaOff", "blue", "blueMod", "blueOff", "green", "greenMod", "greenOff", "hslClr", "hue", "hueMod", "hueOff", "lum", "lumMod", "lumOff", "red", "redMod", "redOff", "shade", "tint"],
+          "ST_Percentage": ["sat", "satMod", "satOff"]
+        },
+        "read_forms": ["a number followed by a percent sign", "an integer in thousandths of a percent with no sign"],
+        "write_form": "integer in thousandths of a percent with no sign"
+      },
+      "viewer_relevance": "Accept both percent spellings when reading color modifiers, and write only the thousandths-integer form.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1218 Part 1 §20.1.2.3.1, alpha (b)" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1219 Part 1 §20.1.2.3.2, alphaMod" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1220 Part 1 §20.1.2.3.3, alphaOff" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1221 Part 1 §20.1.2.3.4, blue (b)" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1222 Part 1 §20.1.2.3.5, blueMod" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1223 Part 1 §20.1.2.3.6, blueOff" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1224 Part 1 §20.1.2.3.10, green" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1225 Part 1 §20.1.2.3.11, greenMod" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1226 Part 1 §20.1.2.3.12, greenOff" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1227 Part 1 §20.1.2.3.13, hslClr (a)" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1228 Part 1 §20.1.2.3.14, hue" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1229 Part 1 §20.1.2.3.15, hueMod" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1230 Part 1 §20.1.2.3.16, hueOff" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1231 Part 1 §20.1.2.3.19, lum (b)" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1232 Part 1 §20.1.2.3.20, lumMod" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1233 Part 1 §20.1.2.3.21, lumOff (b)" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1235 Part 1 §20.1.2.3.23, red (b)" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1236 Part 1 §20.1.2.3.24, redMod" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1237 Part 1 §20.1.2.3.25, redOff" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1238 Part 1 §20.1.2.3.26, sat (b)" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1239 Part 1 §20.1.2.3.27, satMod" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1240 Part 1 §20.1.2.3.28, satOff (b)" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1241 Part 1 §20.1.2.3.31, shade" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1243 Part 1 §20.1.2.3.34, tint" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500CoreColors.lumSatChildOverridesAttribute",
+      "kind": "behavior",
+      "subject": ["lum", "sat"],
+      "value": {
+        "conflict": "a child element wins over the same value set as an attribute of the parent element",
+        "risk": "may produce unexpected color"
+      },
+      "viewer_relevance": "When a lum or sat child and a parent attribute both set the same channel, let the child win, but expect odd colors.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1231 Part 1 §20.1.2.3.19, lum (a)" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1238 Part 1 §20.1.2.3.26, sat (a)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500CoreColors.lumOffSatOffUnsupported",
+      "kind": "behavior",
+      "subject": ["lumOff", "satOff"],
+      "value": {
+        "supported_by_office": false,
+        "effect": "may produce unexpected color"
+      },
+      "viewer_relevance": "Treat lumOff and satOff as unsupported; applying them is optional and may mismatch Office.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1233 Part 1 §20.1.2.3.21, lumOff (a)" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1240 Part 1 §20.1.2.3.28, satOff (a)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500CoreColors.prstClrValRequired",
+      "kind": "attributes",
+      "subject": "prstClr/@val",
+      "value": {
+        "required": true
+      },
+      "viewer_relevance": "Reject a preset color that omits val, rather than guessing a default.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1234 Part 1 §20.1.2.3.22, prstClr" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500CoreColors.sysClrLastClrPersistence",
+      "kind": "behavior",
+      "subject": "sysClr/@lastClr",
+      "value": {
+        "optional": true,
+        "meaning": "RGB value of the system color last resolved for this file"
+      },
+      "viewer_relevance": "Use lastClr as a cached fallback RGB when the system color cannot be resolved; do not require it.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1242 Part 1 §20.1.2.3.33, sysClr" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

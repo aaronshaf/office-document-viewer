@@ -1411,6 +1411,22 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     notes:
       'chart.ts and the renderer handle barDir, grouping, gapWidth, explosion and doughnut/pie/line/area/scatter; holeSize, varyColors, overlap defaults, of-pie split settings and surface/bubble specifics are not all enforced (26 facts).',
   },
+  'dml-oi29500-core-colors.json': {
+    ownerFiles: [`${OOXML}/theme.ts`, `${PPTX}/shapes.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'theme.ts implements colour transforms (lumMod/satMod/hueOff/shade/tint/alpha, prstClr/sysClr/hslClr); lock/connection elements (cxnSpLocks, graphicFrameLocks, stCxn/endCxn) are not read and Word/PowerPoint-specific edge rules are not all enforced (27 facts).',
+  },
+  'dml-oi29500-text-body.json': {
+    ownerFiles: [`${PPTX}/text.ts`, `${PPTX}/table.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'text.ts handles bodyPr, autofit, spacing, bullets; table.ts handles tblGrid/gridCol; tableStyleId, cell3D and the cells-per-row/dimension rules are not enforced (one upstream fact is flagged needs) (28 facts).',
+  },
   // @scaffold-ledger — `bun tools/validation/src/facts/syncFacts.ts --scaffold-ledger --write` inserts stub rows for new fact sets above this line. Keep it last.
 };
 

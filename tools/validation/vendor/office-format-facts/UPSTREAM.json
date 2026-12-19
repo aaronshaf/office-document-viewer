@@ -1,7 +1,7 @@
 {
   "repository": "https://github.com/aaronshaf/office-format-facts",
   "license": "Apache-2.0",
-  "commit": "a38fa0fce3ddfc13373d197187234a2784c6c902",
+  "commit": "dffe6df09e985428848ea53a5eb7b731eaee63a4",
   "excludedSuites": [
     "formula-semantics.json",
     "spreadsheet-cells.json",
@@ -188,6 +188,8 @@
     "dml-odrawxml-part-structures-security.json",
     "dml-oi29500-chart-axes.json",
     "dml-oi29500-chart-types.json",
+    "dml-oi29500-core-colors.json",
+    "dml-oi29500-text-body.json",
     "dml-preset-guides-effects.json",
     "dml-shapes-transforms.json",
     "dml-smartart-diagram-extensions.json",
@@ -628,6 +630,8 @@
     "facts/dml-odrawxml-part-structures-security.json": "18d88f47fe924b0e46805f2ff513bad2801ed77494ca28de6ddb4bb748b4ca19",
     "facts/dml-oi29500-chart-axes.json": "89523aca19a933ae32e7b58cea6f617b3d74499b1500dba2921eb81712a91946",
     "facts/dml-oi29500-chart-types.json": "c7ca4485205f394b90d5a64066b0e0bfb6ff20b5804a0bf93187e9e8b930f543",
+    "facts/dml-oi29500-core-colors.json": "4a13aad46d292dc915aeb9f7dd66c5b0098ebf507fc25c2ce2754c47628d021d",
+    "facts/dml-oi29500-text-body.json": "c248a1bffbac19ba3e026986ff354c7ba8f00b87714c896bd5485b703b93c058",
     "facts/dml-preset-guides-effects.json": "abd9c6d2cea53b8a8e9d4bcd995939cf6efded09c6a889fd88480277fa4dbafc",
     "facts/dml-shapes-transforms.json": "da6f111bc530038d5aa67a7da3dd81847cc9390555ea3d650530fa1b7f60a502",
     "facts/dml-smartart-diagram-extensions.json": "6b76864a2f2412489943ec3314dbcd83c8967c8da1ddcf93722817c9d9d4d139",

@@ -1,0 +1,480 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "dml-oi29500-text-body",
+  "facts": [
+    {
+      "id": "dml.oi29500TextBody.percentLiteralReadBothWriteThousandths",
+      "kind": "value-space",
+      "subject": ["ST_TextFontScalePercent", "ST_TextSpacingPercent"],
+      "value": {
+        "read_forms": ["a number followed by a percent sign", "an integer in thousandths of a percent with no sign"],
+        "write_form": "integer in thousandths of a percent with no sign"
+      },
+      "viewer_relevance": "Accept both percent spellings for font-scale and spacing percentages, and write only the thousandths-integer form.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1378 Part 1 §21.1.2.1, Body Formatting (a)" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1386 Part 1 §21.1.2.2.5, lnSpc (b)" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1391 Part 1 §21.1.2.2.11, spcPct" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500TextBody.bodyPrImpliedFalseFlags",
+      "kind": "default",
+      "subject": ["bodyPr/@anchorCtr", "bodyPr/@forceAA", "bodyPr/@fromWordArt", "bodyPr/@rtlCol"],
+      "value": {
+        "when_omitted": false
+      },
+      "viewer_relevance": "Treat omitted anchorCtr, forceAA, fromWordArt, and rtlCol on bodyPr as false.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1379 Part 1 §21.1.2.1.1, bodyPr (a)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500TextBody.bodyPrAttributeInheritance",
+      "kind": "behavior",
+      "subject": "bodyPr attributes",
+      "value": {
+        "order": [
+          "txDef child of the theme part",
+          "lnDef child of the theme part",
+          "spDef child of the theme part"
+        ],
+        "powerpoint_extra_step": "a matching child of the slide master, consulted after the theme chain",
+        "fallback": "the default written on the bodyPr element"
+      },
+      "viewer_relevance": "For an unspecified bodyPr attribute, walk the theme default styles in order, then the PowerPoint slide master, then the built-in default.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1379 Part 1 §21.1.2.1.1, bodyPr (b)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500TextBody.bodyPrWordRotBuildGate",
+      "kind": "behavior",
+      "subject": "bodyPr/@rot",
+      "value": {
+        "word_builds_before": "15609.10000 on Windows or 65.22080801 on Mac",
+        "word_behavior": "the rot value is bypassed and text stays unrotated"
+      },
+      "viewer_relevance": "Ignore bodyPr rot when reproducing Word output from the older builds listed here.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1379 Part 1 §21.1.2.1.1, bodyPr" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500TextBody.spAutoFitResizesShape",
+      "kind": "behavior",
+      "subject": "spAutoFit",
+      "value": {
+        "spec_reading": "text is scaled so all of it sits inside the shape bounds",
+        "office_behavior": "the containing shape is resized to hold the text"
+      },
+      "viewer_relevance": "When spAutoFit is present, grow or shrink the shape to fit its text instead of scaling the text.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1382 Part 1 §21.1.2.1.4, spAutoFit (b)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500TextBody.defPPrIgnoredParagraphFallback",
+      "kind": "behavior",
+      "subject": ["defPPr", "p (paragraph without pPr)"],
+      "value": {
+        "defPPr": "ignored when resolving paragraph properties",
+        "fallback": "the matching level child of lstStyle, then the pPr element's own values"
+      },
+      "viewer_relevance": "Skip defPPr entirely for paragraph formatting; fall back to the lstStyle level child when a paragraph has no properties.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1383 Part 1 §21.1.2.2.2, defPPr (a)" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1387 Part 1 §21.1.2.2.6, p (a)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500TextBody.pPrInheritanceOrder",
+      "kind": "behavior",
+      "subject": "pPr attributes",
+      "value": {
+        "order": [
+          "matching-level child of an lstStyle in the same package part as the text",
+          "matching-level child of the lstStyle inside the theme element"
+        ],
+        "powerpoint_extra_step": "the corresponding child of the slide master, after the theme step",
+        "fallback": "the default written on the pPr element"
+      },
+      "viewer_relevance": "Resolve missing pPr attributes through the local list style, then the theme list style, then (in PowerPoint) the slide master, then the built-in default.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1388 Part 1 §21.1.2.2.7, pPr (a)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500TextBody.lnSpcVerticalForVerticalText",
+      "kind": "behavior",
+      "subject": "lnSpc",
+      "value": {
+        "horizontal_text": "vertical spacing between lines",
+        "vertical_text": "horizontal spacing between lines"
+      },
+      "viewer_relevance": "Apply lnSpc along the line-stacking axis, which is horizontal when text runs vertically.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1386 Part 1 §21.1.2.2.5, lnSpc (a)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500TextBody.fldTypeAttributeFreeText",
+      "kind": "value-space",
+      "subject": "fld/@type",
+      "value": {
+        "syntax": "no fixed syntax; the generating application may store any text that should be refreshed before rendering",
+        "reserved_values": "see dml.oi29500TextBody.fldReservedValueSets"
+      },
+      "viewer_relevance": "Accept any string as fld type; only the reserved names get special date or number formatting.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1385 Part 1 §21.1.2.2.4, fld (a, b)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500TextBody.fldReservedValueSets",
+      "kind": "mapping",
+      "subject": "fld/@type",
+      "value": {
+        "shared_2010_and_2013": ["slidenum", "datetime", "datetime1 through datetime13"],
+        "office_2010_only": {"datetimeFigureOut": "equivalent to datetime1"},
+        "office_2013_only": ["uaqdatetime1 through uaqdatetime7"],
+        "calendar_note": "the uaqdatetime family uses the Umm al-Qura calendar"
+      },
+      "viewer_relevance": "Recognize the datetime family for both Office versions; add the uaqdatetime family and drop datetimeFigureOut when matching Office 2013 behavior.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1385 Part 1 §21.1.2.2.4, fld (a, b)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500TextBody.rPrOfficeDefaults",
+      "kind": "default",
+      "subject": ["rPr/@kern", "rPr/@smtClean", "rPr/@sz", "rPr/@noProof", "rPr/@cap", "rPr/@baseline"],
+      "value": {
+        "kern_when_omitted": "no kerning",
+        "smtClean_when_omitted": true,
+        "sz_when_omitted": 1800,
+        "noProof_when_omitted": false,
+        "cap_when_omitted": "none",
+        "baseline_when_omitted": 0,
+        "baseline_sign": "negative for subscript, positive for superscript"
+      },
+      "viewer_relevance": "When run properties omit these attributes, use no kerning, smart-clean on, 18-point size, no proofing lock, no caps, and baseline 0.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1399 Part 1 §21.1.2.3.9, rPr (a, b, d, e, f, g)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500TextBody.rPrInheritanceAndDefRPrFallback",
+      "kind": "behavior",
+      "subject": ["rPr", "r (text run without rPr)"],
+      "value": {
+        "order": [
+          "matching-level child of an lstStyle in the same package part as the text",
+          "matching-level child of the lstStyle inside the theme element"
+        ],
+        "powerpoint_extra_step": "the corresponding slide master child, after the theme step",
+        "run_without_rPr": "Office assigns the rPr defaults instead of using the defRPr element"
+      },
+      "viewer_relevance": "Resolve missing run attributes through list styles, then the slide master in PowerPoint, then the rPr defaults; do not substitute defRPr.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1398 Part 1 §21.1.2.3.8, r (a)" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1399 Part 1 §21.1.2.3.9, rPr (c)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500TextBody.underlineFillAndStrokeScope",
+      "kind": "behavior",
+      "subject": ["uFillTx", "uLn"],
+      "value": {
+        "uFillTx": "the underline fill and all of its fill properties match the enclosing text run",
+        "uLn_ignored_children_and_attributes": ["tailEnd", "headEnd", "cap"],
+        "uLn_ignored_when_parent": "rPr"
+      },
+      "viewer_relevance": "Let an underline with uFillTx copy the run's fill, and drop tailEnd, headEnd, and cap on underline strokes inside a run.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1401 Part 1 §21.1.2.3.13, uFillTx (a)" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1402 Part 1 §21.1.2.3.14, uLn (a)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500TextBody.buSzValRequired",
+      "kind": "attributes",
+      "subject": ["buSzPct/@val", "buSzPts/@val"],
+      "value": {
+        "required": true
+      },
+      "viewer_relevance": "Reject a bullet size element that omits val instead of assuming a size.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1404 Part 1 §21.1.2.4.9, buSzPct (a)" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1405 Part 1 §21.1.2.4.10, buSzPts (a)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500TextBody.fontPanoseIgnoredTypefaceUsed",
+      "kind": "behavior",
+      "subject": ["latin/@panose", "latin/@typeface", "cs", "ea", "sym", "buFont", "font"],
+      "value": {
+        "panose": "not implemented; ignored on read and not written",
+        "typeface": "used for all text when the face is installed; substitution logic otherwise"
+      },
+      "viewer_relevance": "Ignore panose on these font elements; use typeface directly and fall back to substitution only when the face is missing.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1397 Part 1 §21.1.2.3.7, latin (a, d)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500TextBody.fontCharsetValues",
+      "kind": "mapping",
+      "subject": ["buFont/@charset", "cs/@charset", "ea/@charset", "font/@charset", "latin/@charset", "sym/@charset"],
+      "value": {
+        "0x00": "ANSI (iso-8859-1)",
+        "0x01": "default",
+        "0x02": "symbol: characters U+0000 to U+00FF are drawn from the font's private-use range U+FF00 to U+FFFF",
+        "0x4D": "Macintosh Standard Roman",
+        "0x80": "JIS (shift_jis)",
+        "0x81": "Hangul (ks_c_5601-1987)",
+        "0x82": "Johab (KS C-5601-1992)",
+        "0x86": "GB-2312 (GBK)",
+        "0x88": "Chinese Big Five (Big5)",
+        "0xA1": "Greek (windows-1253)",
+        "0xA2": "Turkish (iso-8859-9)",
+        "0xA3": "Vietnamese (windows-1258)",
+        "0xB1": "Hebrew (windows-1255)",
+        "0xB2": "Arabic (windows-1256)",
+        "0xBA": "Baltic (windows-1257)",
+        "0xCC": "Russian (windows-1251)",
+        "0xDE": "Thai (windows-874)",
+        "0xEE": "Eastern European (windows-1250)",
+        "0xFF": "OEM set not defined by the standard",
+        "other": "application-defined; may be ignored",
+        "stored_value_rule": "determined by querying the font when present; left unchanged when the font is missing"
+      },
+      "viewer_relevance": "Use the charset byte as a font-substitution hint; keep the stored value when the font is missing.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1397 Part 1 §21.1.2.3.7, latin (b)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500TextBody.fontPitchFamilyValues",
+      "kind": "mapping",
+      "subject": ["buFont/@pitchFamily", "cs/@pitchFamily", "ea/@pitchFamily", "font/@pitchFamily", "latin/@pitchFamily", "sym/@pitchFamily"],
+      "value": {
+        "layout": "high nibble selects the font family; low nibble selects the pitch",
+        "pitch_low_nibble": {"0x0": "default pitch", "0x1": "fixed pitch", "0x2": "variable pitch"},
+        "family_high_nibble": {"0x0": "unknown family", "0x1": "roman", "0x2": "swiss", "0x3": "modern", "0x4": "script", "0x5": "decorative"},
+        "stored_value_rule": "determined by querying the font when present; left unchanged when the font is missing"
+      },
+      "viewer_relevance": "Split pitchFamily into a family nibble and a pitch nibble when choosing a substitute font.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1397 Part 1 §21.1.2.3.7, latin (c)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500TextBody.hlinkActionAttributeValues",
+      "kind": "mapping",
+      "subject": ["hlinkClick/@action", "hlinkHover/@action", "hlinkMouseOver/@action"],
+      "value": {
+        "action_type": "unrestricted string; the reserved ppaction:// values below are PowerPoint's",
+        "reserved": {
+          "ppaction://customshow?id=SHOW_ID": "start the named custom show",
+          "ppaction://customshow?id=SHOW_ID&return=true": "start the custom show, then resume this presentation",
+          "ppaction://hlinkfile": "open the external file named by the r:id relationship",
+          "ppaction://hlinkpres?slideindex=SLIDE_NUM": "open the external presentation named by r:id at the given slide",
+          "ppaction://hlinkshowjump?jump=endshow": "end the show",
+          "ppaction://hlinkshowjump?jump=firstslide": "go to the first slide",
+          "ppaction://hlinkshowjump?jump=lastslide": "go to the last slide",
+          "ppaction://hlinkshowjump?jump=lastslideviewed": "go back to the slide previously viewed",
+          "ppaction://hlinkshowjump?jump=nextslide": "go to the next slide",
+          "ppaction://hlinkshowjump?jump=previousslide": "go to the previous slide",
+          "ppaction://hlinkshowjump?jump=SLIDE_NUM": "go to slide number SLIDE_NUM in this package",
+          "ppaction://hlinksldjump": "go to the slide part named by r:id",
+          "ppaction://macro?name=MACRO_NAME": "run the named macro in this presentation",
+          "ppaction://program": "run the external application named by r:id",
+          "ppaction://noaction": "no action; highlight and snd still apply",
+          "ppaction://media": "play the media object of the parent element",
+          "ppaction://ole?verb=OLE_VERB_INDEX": "run the OLE verb with that index"
+        }
+      },
+      "viewer_relevance": "Accept any action string, but dispatch the ppaction:// forms to their listed behaviors; hlinkHover and hlinkMouseOver follow the same rules.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1395 Part 1 §21.1.2.3.5, hlinkClick (a)" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1396 Part 1 §21.1.2.3.6, hlinkMouseOver" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500TextBody.lvlNpPrDefaultsAndLevelIgnored",
+      "kind": "default",
+      "subject": ["pPr", "defPPr", "lvl1pPr", "lvl2pPr", "lvl3pPr", "lvl4pPr", "lvl5pPr", "lvl6pPr", "lvl7pPr", "lvl8pPr", "lvl9pPr"],
+      "value": {
+        "marL_when_omitted": 0,
+        "indent_when_omitted": 0,
+        "defTabSz_when_omitted": 914400,
+        "eaLnBrk_when_omitted": true,
+        "hangingPunct_when_omitted": true,
+        "latinLnBrk_when_omitted": false,
+        "lvl_attribute": "ignored when present on lvl1pPr through lvl9pPr"
+      },
+      "viewer_relevance": "Use zero margin and zero indent, East Asian line breaking on, hanging punctuation on, Latin line breaking off, and a 914400 EMU default tab stop; drop the lvl attribute on the level elements.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1406 Part 1 §21.1.2.4.13, lvl1pPr (a–g)" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1407–§2.1.1414 Part 1 §21.1.2.4.14–§21.1.2.4.21, lvl2pPr–lvl9pPr" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500TextBody.cell3DDefaults",
+      "kind": "default",
+      "subject": ["cell3D/@prstMaterial", "cell3D/lightRig/@rig"],
+      "value": {
+        "prstMaterial_when_omitted": "dkEdge",
+        "rig_when_lightRig_absent": "flood"
+      },
+      "viewer_relevance": "Default table-cell 3-D material to dkEdge, and treat a missing lightRig as flood lighting.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1415 Part 1 §21.1.3.1, cell3D (a, b)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500TextBody.gridColWidthMinimum",
+      "kind": "value-space",
+      "subject": "gridCol/@w",
+      "value": {
+        "unit": "EMU",
+        "minimum": "the cell's left and right margins from tcPr, plus 2 points per cell in the column",
+        "points_to_emu": 12700
+      },
+      "viewer_relevance": "Clamp a gridCol width up to the cell margins plus two points for each cell in its column.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1416 Part 1 §21.1.3.2, gridCol" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500TextBody.tableStyleIdInvalidNoStyle",
+      "kind": "behavior",
+      "subject": "tableStyleId",
+      "value": {
+        "unknown_or_invalid_id": "no table style is applied"
+      },
+      "viewer_relevance": "When tableStyleId names neither a built-in nor a user table style, render the table without a style.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1423 Part 1 §21.1.3.12, tableStyleId (a)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500TextBody.tblDimensionAndRowCellCounts",
+      "kind": "value-space",
+      "subject": ["tbl (row count)", "tblGrid/gridCol (column count)", "tr/tc (cells per row)"],
+      "value": {
+        "rows": "1 to 1000 inclusive",
+        "grid_columns": "1 to 1000 inclusive gridCol children of tblGrid",
+        "cells_per_row": "equal to the number of gridCol children of tblGrid"
+      },
+      "needs": "confirm whether Office accepts a one-column table; the tr note's lower bound reads greater than 1, while the tbl and tblGrid notes allow greater than 0",
+      "viewer_relevance": "Cap a table at 1000 rows and 1000 grid columns, and require each row to have exactly as many cells as there are grid columns.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1424 Part 1 §21.1.3.13, tbl (a, b, c)" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1425 Part 1 §21.1.3.14, tblGrid (a)" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1427 Part 1 §21.1.3.18, tr (b)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500TextBody.tblMergeGeometryRules",
+      "kind": "invariant",
+      "subject": ["tc/@gridSpan", "tc/@rowSpan"],
+      "value": {
+        "anchor": "the top-left cell of a merge sets the merged width with gridSpan and the merged height with rowSpan",
+        "first_row_of_merge": "every cell shares the anchor's rowSpan; gridSpan is 1 on all but the anchor",
+        "first_column_of_merge": "every cell shares the anchor's gridSpan; rowSpan is 1 on all but the anchor",
+        "other_cells": "gridSpan and rowSpan are both 1",
+        "overlap": "merges may not overlap"
+      },
+      "viewer_relevance": "Validate each merge against its anchor's spans before layout; reject overlapping merges.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1424 Part 1 §21.1.3.13, tbl (d)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500TextBody.tblMergeBorderRules",
+      "kind": "invariant",
+      "subject": ["lnL", "lnR", "lnT", "lnB"],
+      "value": {
+        "neighbor_merges": "the interior borders shared by neighboring merges must have matching line properties",
+        "interior_ignored": ["lnL", "lnT"]
+      },
+      "viewer_relevance": "Require neighboring merges to agree on their shared interior border, and ignore lnL and lnT on interior borders.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1424 Part 1 §21.1.3.13, tbl (e, f)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500TextBody.tcSpanBounds",
+      "kind": "value-space",
+      "subject": ["tc/@rowSpan", "tc/@gridSpan"],
+      "value": {
+        "minimum": 1,
+        "rowSpan_upper_bound": "for a table with R rows, a cell in row r may span at most R minus r plus 1 rows",
+        "gridSpan_upper_bound": "for a table with C columns, a cell in column c may span at most C minus c plus 1 columns"
+      },
+      "viewer_relevance": "Clamp rowSpan and gridSpan to at least 1 and to the space that remains from the cell's position to the table edge.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1426 Part 1 §21.1.3.16, tc (a, b)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500TextBody.tcHMergeVMergeFlags",
+      "kind": "invariant",
+      "subject": ["tc/@hMerge", "tc/@vMerge"],
+      "value": {
+        "hMerge": "false on the first column of a merge; true on the other cells of that merge",
+        "vMerge": "false on the first row of a merge; true on the other cells of that merge"
+      },
+      "viewer_relevance": "Use hMerge and vMerge flags to mark which cells are covered by a merge anchor, not to define the merge size.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1426 Part 1 §21.1.3.16, tc (c)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500TextBody.trHeightRules",
+      "kind": "value-space",
+      "subject": "tr/@h",
+      "value": {
+        "unit": "EMU",
+        "non_negative": true,
+        "allowed": "0, or at least the row's minimal height",
+        "max": "0x3FFFFFFF",
+        "minimal_row_height": "top margin plus bottom margin of the cells, plus 2 points for each cell in the row"
+      },
+      "viewer_relevance": "Accept a row height of 0 or one no smaller than the minimal row height and no larger than 0x3FFFFFFF EMU; clamp others.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1427 Part 1 §21.1.3.18, tr (a)" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}
