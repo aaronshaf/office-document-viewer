@@ -1,0 +1,428 @@
+{
+ "1. numbered vs unnumbered GT headings": {
+  "all GT headings": {
+   "n": 14916,
+   "unnumbered": 6824,
+   "heuristic": 0.6344864574953071,
+   "B3": 0.8143380709752392,
+   "shipped": 0.8355591311343523,
+   "base_v4": 0.8540627514078842,
+   "numdrop30_v4": 0.8544515956020381
+  },
+  "numbered": {
+   "n": 8092,
+   "unnumbered": 0,
+   "heuristic": 0.745304003954523,
+   "B3": 0.929106936892404,
+   "shipped": 0.933662876915472,
+   "base_v4": 0.9503460207612456,
+   "numdrop30_v4": 0.9483193277310924
+  },
+  "**unnumbered**": {
+   "n": 6824,
+   "unnumbered": 6824,
+   "heuristic": 0.5030773739742087,
+   "B3": 0.678243454474404,
+   "shipped": 0.7192262602579133,
+   "base_v4": 0.7398886283704572,
+   "numdrop30_v4": 0.7431418522860493
+  }
+ },
+ "2. by corpus (document type)": {
+  "round-trip (DOCX/ODT->PDF) / all": {
+   "n": 1282,
+   "unnumbered": 927,
+   "heuristic": 0.49921996879875197,
+   "B3": 0.5322412896515861,
+   "shipped": 0.7435257410296412,
+   "base_v4": 0.7480499219968799,
+   "numdrop30_v4": 0.7321372854914197
+  },
+  "round-trip (DOCX/ODT->PDF) / unnumbered": {
+   "n": 927,
+   "unnumbered": 927,
+   "heuristic": 0.3516720604099245,
+   "B3": 0.38475368572455954,
+   "shipped": 0.6770226537216828,
+   "base_v4": 0.6839266450916937,
+   "numdrop30_v4": 0.67529665587918
+  },
+  "arXiv batch 1 / all": {
+   "n": 2000,
+   "unnumbered": 883,
+   "heuristic": 0.764,
+   "B3": 0.8905,
+   "shipped": 0.8754,
+   "base_v4": 0.8797,
+   "numdrop30_v4": 0.8814
+  },
+  "arXiv batch 1 / unnumbered": {
+   "n": 883,
+   "unnumbered": 883,
+   "heuristic": 0.6024915062287656,
+   "B3": 0.7655719139297847,
+   "shipped": 0.7526613816534542,
+   "base_v4": 0.7592298980747452,
+   "numdrop30_v4": 0.7628539071347678
+  },
+  "arXiv batch 2 / all": {
+   "n": 5723,
+   "unnumbered": 2584,
+   "heuristic": 0.6334090511969247,
+   "B3": 0.824334556468053,
+   "shipped": 0.8358203739297572,
+   "base_v4": 0.8650008736676569,
+   "numdrop30_v4": 0.8652105539052944
+  },
+  "arXiv batch 2 / unnumbered": {
+   "n": 2584,
+   "unnumbered": 2584,
+   "heuristic": 0.4713622291021672,
+   "B3": 0.7079463364293085,
+   "shipped": 0.7077399380804953,
+   "base_v4": 0.7404024767801858,
+   "numdrop30_v4": 0.7442724458204334
+  },
+  "arXiv batch 3 / all": {
+   "n": 5096,
+   "unnumbered": 1911,
+   "heuristic": 0.6377551020408163,
+   "B3": 0.8556384092098377,
+   "shipped": 0.8575353218210363,
+   "base_v4": 0.8684850863422292,
+   "numdrop30_v4": 0.8706436420722136
+  },
+  "arXiv batch 3 / unnumbered": {
+   "n": 1911,
+   "unnumbered": 1911,
+   "heuristic": 0.5285190999476713,
+   "B3": 0.7364381650095936,
+   "shipped": 0.746938775510204,
+   "base_v4": 0.7572998430141287,
+   "numdrop30_v4": 0.763265306122449
+  },
+  "PMC JATS (tagged, unseen) / all": {
+   "n": 815,
+   "unnumbered": 519,
+   "heuristic": 0.5165644171779141,
+   "B3": 0.7427402862985684,
+   "shipped": 0.7433128834355829,
+   "base_v4": 0.7909202453987729,
+   "numdrop30_v4": 0.8039263803680983
+  },
+  "PMC JATS (tagged, unseen) / unnumbered": {
+   "n": 519,
+   "unnumbered": 519,
+   "heuristic": 0.6685934489402697,
+   "B3": 0.6917148362235067,
+   "shipped": 0.6928709055876686,
+   "base_v4": 0.7402697495183045,
+   "numdrop30_v4": 0.7510597302504817
+  }
+ },
+ "3. by font size relative to body (fontSizeRatioToBody)": {
+  "font ratio <1.0 (smaller than body) / unnumbered": {
+   "n": 2218,
+   "unnumbered": 2218,
+   "heuristic": 0.12939585211902616,
+   "B3": 0.5202885482416592,
+   "shipped": 0.5241659152389541,
+   "base_v4": 0.5595130748422003,
+   "numdrop30_v4": 0.5651938683498647
+  },
+  "font ratio <1.0 (smaller than body) / numbered": {
+   "n": 1421,
+   "unnumbered": 0,
+   "heuristic": 0.47501759324419424,
+   "B3": 0.8892798498709827,
+   "shipped": 0.9065446868402534,
+   "base_v4": 0.93652357494722,
+   "numdrop30_v4": 0.9318789584799437
+  },
+  "font ratio 1.0-1.05 (body size) / unnumbered": {
+   "n": 1694,
+   "unnumbered": 1694,
+   "heuristic": 0.2792207792207792,
+   "B3": 0.3964974419519874,
+   "shipped": 0.5914994096812279,
+   "base_v4": 0.6234946871310508,
+   "numdrop30_v4": 0.6230224321133414
+  },
+  "font ratio 1.0-1.05 (body size) / numbered": {
+   "n": 2394,
+   "unnumbered": 0,
+   "heuristic": 0.49164578111946533,
+   "B3": 0.8301308827624617,
+   "shipped": 0.8568922305764411,
+   "base_v4": 0.8898913951545531,
+   "numdrop30_v4": 0.8808688387635757
+  },
+  "font ratio 1.05-1.15 / unnumbered": {
+   "n": 544,
+   "unnumbered": 544,
+   "heuristic": 0.8511029411764706,
+   "B3": 0.9105392156862745,
+   "shipped": 0.8944852941176471,
+   "base_v4": 0.9150735294117648,
+   "numdrop30_v4": 0.925
+  },
+  "font ratio 1.05-1.15 / numbered": {
+   "n": 1340,
+   "unnumbered": 0,
+   "heuristic": 0.9731343283582089,
+   "B3": 0.994776119402985,
+   "shipped": 0.9810447761194031,
+   "base_v4": 0.9873134328358208,
+   "numdrop30_v4": 0.9916417910447761
+  },
+  "font ratio 1.15-1.35 / unnumbered": {
+   "n": 1232,
+   "unnumbered": 1232,
+   "heuristic": 0.9626623376623377,
+   "B3": 0.9650974025974024,
+   "shipped": 0.9423701298701297,
+   "base_v4": 0.9396103896103896,
+   "numdrop30_v4": 0.9464285714285714
+  },
+  "font ratio 1.15-1.35 / numbered": {
+   "n": 2367,
+   "unnumbered": 0,
+   "heuristic": 0.9750739332488382,
+   "B3": 0.9992958738205887,
+   "shipped": 0.9868187579214194,
+   "base_v4": 0.9891001267427124,
+   "numdrop30_v4": 0.9914659907055345
+  },
+  "font ratio >1.35 / unnumbered": {
+   "n": 1136,
+   "unnumbered": 1136,
+   "heuristic": 0.9014084507042254,
+   "B3": 0.9844483568075116,
+   "shipped": 0.9646126760563379,
+   "base_v4": 0.9651408450704226,
+   "numdrop30_v4": 0.9621478873239436
+  },
+  "font ratio >1.35 / numbered": {
+   "n": 570,
+   "unnumbered": 0,
+   "heuristic": 0.9947368421052631,
+   "B3": 0.9982456140350877,
+   "shipped": 0.9915789473684209,
+   "base_v4": 0.990877192982456,
+   "numdrop30_v4": 0.9915789473684209
+  }
+ },
+ "3b. by size-tier rank within the document (`sizeTierRank`: 1 = largest font tier)": {
+  "size-tier rank 1 (largest) / unnumbered": {
+   "n": 4499,
+   "unnumbered": 4499,
+   "heuristic": 0.6972660591242499,
+   "B3": 0.7738015855375268,
+   "shipped": 0.8325405645699044,
+   "base_v4": 0.8468993109579906,
+   "numdrop30_v4": 0.8492553900866858
+  },
+  "size-tier rank 1 (largest) / numbered": {
+   "n": 6941,
+   "unnumbered": 0,
+   "heuristic": 0.7807232387264083,
+   "B3": 0.9403063919704173,
+   "shipped": 0.9420544590116698,
+   "base_v4": 0.9563175334966143,
+   "numdrop30_v4": 0.9556548047831726
+  },
+  "size-tier rank 2 / unnumbered": {
+   "n": 1099,
+   "unnumbered": 1099,
+   "heuristic": 0.25204731574158323,
+   "B3": 0.48316651501364877,
+   "shipped": 0.535031847133758,
+   "base_v4": 0.5530482256596906,
+   "numdrop30_v4": 0.5586897179253867
+  },
+  "size-tier rank 2 / numbered": {
+   "n": 882,
+   "unnumbered": 0,
+   "heuristic": 0.5804988662131519,
+   "B3": 0.866591080876795,
+   "shipped": 0.8997732426303856,
+   "base_v4": 0.9287981859410431,
+   "numdrop30_v4": 0.9197278911564626
+  },
+  "size-tier rank 3 (body) / unnumbered": {
+   "n": 859,
+   "unnumbered": 859,
+   "heuristic": 0.02211874272409779,
+   "B3": 0.5832363213038416,
+   "shipped": 0.5431897555296856,
+   "base_v4": 0.5981373690337602,
+   "numdrop30_v4": 0.610477299185099
+  },
+  "size-tier rank 3 (body) / numbered": {
+   "n": 213,
+   "unnumbered": 0,
+   "heuristic": 0.40375586854460094,
+   "B3": 0.8372456964006261,
+   "shipped": 0.8159624413145539,
+   "base_v4": 0.859154929577465,
+   "numdrop30_v4": 0.8431924882629108
+  },
+  "size-tier rank 4+ / unnumbered": {
+   "n": 367,
+   "unnumbered": 367,
+   "heuristic": 0.0,
+   "B3": 0.3133514986376022,
+   "shipped": 0.2937329700272479,
+   "base_v4": 0.3193460490463215,
+   "numdrop30_v4": 0.30517711171662126
+  },
+  "size-tier rank 4+ / numbered": {
+   "n": 56,
+   "unnumbered": 0,
+   "heuristic": 0.25,
+   "B3": 0.875,
+   "shipped": 0.875,
+   "base_v4": 0.8964285714285714,
+   "numdrop30_v4": 0.8892857142857142
+  }
+ },
+ "4. by document length and boldness": {
+  "<25 pages / unnumbered": {
+   "n": 3104,
+   "unnumbered": 3104,
+   "heuristic": 0.529639175257732,
+   "B3": 0.664196735395189,
+   "shipped": 0.7670747422680413,
+   "base_v4": 0.7818943298969072,
+   "numdrop30_v4": 0.7874355670103094
+  },
+  "<25 pages / numbered": {
+   "n": 3498,
+   "unnumbered": 0,
+   "heuristic": 0.7524299599771298,
+   "B3": 0.9431103487707261,
+   "shipped": 0.9592910234419668,
+   "base_v4": 0.9658662092624356,
+   "numdrop30_v4": 0.9690680388793597
+  },
+  "25-100 pages / unnumbered": {
+   "n": 2953,
+   "unnumbered": 2953,
+   "heuristic": 0.5079580088046055,
+   "B3": 0.6939835195846032,
+   "shipped": 0.683237385709448,
+   "base_v4": 0.7073484591940399,
+   "numdrop30_v4": 0.705655265831358
+  },
+  "25-100 pages / numbered": {
+   "n": 3329,
+   "unnumbered": 0,
+   "heuristic": 0.7686993091018324,
+   "B3": 0.9451286672674476,
+   "shipped": 0.935416040853109,
+   "base_v4": 0.9526584559927905,
+   "numdrop30_v4": 0.9468909582457196
+  },
+  ">100 pages / unnumbered": {
+   "n": 767,
+   "unnumbered": 767,
+   "heuristic": 0.3767926988265971,
+   "B3": 0.6744893524554542,
+   "shipped": 0.6641460234680574,
+   "base_v4": 0.6951760104302477,
+   "numdrop30_v4": 0.7082138200782268
+  },
+  ">100 pages / numbered": {
+   "n": 1265,
+   "unnumbered": 0,
+   "heuristic": 0.6640316205533597,
+   "B3": 0.8482213438735178,
+   "shipped": 0.8581818181818182,
+   "base_v4": 0.9013438735177866,
+   "numdrop30_v4": 0.8947035573122532
+  },
+  "bold / unnumbered": {
+   "n": 3548,
+   "unnumbered": 3548,
+   "heuristic": 0.8083427282976324,
+   "B3": 0.87880496054115,
+   "shipped": 0.8611048478015781,
+   "base_v4": 0.8736189402480269,
+   "numdrop30_v4": 0.8735062006764375
+  },
+  "not bold / unnumbered": {
+   "n": 3276,
+   "unnumbered": 3276,
+   "heuristic": 0.17246642246642246,
+   "B3": 0.4610297110297111,
+   "shipped": 0.5655677655677656,
+   "base_v4": 0.595054945054945,
+   "numdrop30_v4": 0.6019536019536019
+  }
+ },
+ "5a. RETENTION: GT headings the shipped HEURISTIC already finds, kept by each system (the viewer only lets the model demote, so this is what users see)": {
+  "heuristic-found / numbered": {
+   "n": 6031,
+   "unnumbered": 0,
+   "heuristic": 1.0,
+   "B3": 0.9997236500303984,
+   "shipped": 0.9801691261813962,
+   "base_v4": 0.9812303100646659,
+   "numdrop30_v4": 0.9824904659260485
+  },
+  "heuristic-found / **unnumbered**": {
+   "n": 3433,
+   "unnumbered": 3433,
+   "heuristic": 1.0,
+   "B3": 0.977279347509467,
+   "shipped": 0.9309059131954558,
+   "base_v4": 0.93498397902709,
+   "numdrop30_v4": 0.9352752694436354
+  },
+  "round-trip (DOCX/ODT->PDF) / heuristic-found unnumbered": {
+   "n": 326,
+   "unnumbered": 326,
+   "heuristic": 1.0,
+   "B3": 0.9703476482617587,
+   "shipped": 0.8012269938650306,
+   "base_v4": 0.7723926380368098,
+   "numdrop30_v4": 0.7742331288343559
+  },
+  "arXiv batch 1 / heuristic-found unnumbered": {
+   "n": 532,
+   "unnumbered": 532,
+   "heuristic": 1.0,
+   "B3": 0.9968671679197993,
+   "shipped": 0.97593984962406,
+   "base_v4": 0.9763157894736841,
+   "numdrop30_v4": 0.9774436090225563
+  },
+  "arXiv batch 2 / heuristic-found unnumbered": {
+   "n": 1218,
+   "unnumbered": 1218,
+   "heuristic": 1.0,
+   "B3": 0.9876847290640394,
+   "shipped": 0.9520525451559934,
+   "base_v4": 0.9568144499178982,
+   "numdrop30_v4": 0.9545155993431855
+  },
+  "arXiv batch 3 / heuristic-found unnumbered": {
+   "n": 1010,
+   "unnumbered": 1010,
+   "heuristic": 1.0,
+   "B3": 0.9834983498349835,
+   "shipped": 0.9532673267326732,
+   "base_v4": 0.9615841584158416,
+   "numdrop30_v4": 0.9601980198019803
+  },
+  "PMC JATS (tagged, unseen) / heuristic-found unnumbered": {
+   "n": 347,
+   "unnumbered": 347,
+   "heuristic": 1.0,
+   "B3": 0.8991354466858791,
+   "shipped": 0.8443804034582133,
+   "base_v4": 0.8703170028818443,
+   "numdrop30_v4": 0.8818443804034584
+  }
+ }
+}

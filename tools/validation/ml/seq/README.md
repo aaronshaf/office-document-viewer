@@ -376,3 +376,74 @@ $PY evaluate.py --data $W/seq/data.npz --view {all,clean,core} --label-key {y,y_
 $PY leaderboard.py --data ... --dataset ... --run runs/NAME                                  # append to leaderboard.jsonl
 $PY window_parity.py --ckpt runs/NAME/seed1.pt --mode int8 --data $W/seq/data.npz --out DIR && node gru_infer.mjs --check-window DIR DIR/window.json
 ```
+
+## Round 3 (ML-O3): numbering-robust sequence models on splitVersion 4
+
+**Why.** The shipped opt-in BiGRU+text model (round 2, d=128) demotes real UNNUMBERED headings in real PDFs (`pdfjs-canvas-vectors` 9 -> 2 headings:
+`Attributes`, `Methods`; `rfc9457`: `Table of Contents`). The frozen-TEST metrics did not predict it: arXiv headings are mostly numbered.
+
+### Files (round 3)
+
+| file | role |
+|---|---|
+| `numbering.py` | `numbering_len(text)`: leading section-number token (`1.2 `, `A.3 `, `IV. `, `3) `); shared by prep, mining, augmentation |
+| `prep_v4s.py` | `combined4.jsonl` -> `data_v4s.npz` (splits-v4, real TRAIN only): frozen v3 labels `y`, `y_audit` (audited where the v4-audit dataset has the row, else = `y`: batch 3 was never re-audited), `group`, `numlen` |
+| `seqlib.py` (extended) | `numbering strip` (`--strip`, doc-level, headings only) / `numbering dropout` (`--numdrop`, label-blind) augmentation on the text channel AND the feature channel, `--up-unnum` loss weight, `--relsize` large-relative-to-body features, `--hard` per-row hard-example weights, `norm=` re-use of a checkpoint's standardisation |
+| `oof_hard.py` | K-fold OOF predictions on TRAIN -> hard examples (GT headings the OOF model demotes) |
+| `mine.py` | hard-example mining tables (`results/seq3_mining.md`) |
+| `eval_seq3.py` | paired document bootstrap on TEST subsets with numbered / unnumbered heading recall, precision, F1 and the viewer-policy (`pol_*`) metrics |
+| `make_stress.py`, `stress_report.py` | numbering-stripped stress copy of VAL/TEST and its before/after report |
+| `score_ckpt.py`, `score_stress.sh` | score checkpoints on another npz with the checkpoint's own normalisation |
+| `select_val.py` | variant selection on VAL only |
+| `real_rows.py`, `real_pdf_check.py`, `tools/validation/src/a11y/dumpPdfLines.ts` | retention of the heuristic's headings on real PDFs (python / in-product TS path) |
+| `pack_container.py` | `odv-seq-v1` int8 container writer (python twin of `packContainer`), not published |
+| `sweep_seq3.sh`, `test_seq3.py` | the queue of runs, unit tests |
+
+### Results (round 3)
+
+All numbers: 5 seeds, frozen v3 labels `y`, TEST of splitVersion 4, paired document bootstrap (1000 resamples, 95% CI of the difference vs the shipped d=128 model). Full tables: `results/seq3/*.md`; mining: `results/seq3_mining.md`.
+Selection on VAL only (`select_val.py`; score = mean of VAL macro-F1 on original and numbering-stripped VAL; this rule was fixed after seeing phase-1 results). Selected: **d128 `numdrop30`**, **l1d96 `strip50`**, audited-label family `s3a_d128_strip50` / `s3a_l1d96_numdrop30`. The hard-example-weighted (`hard3*`) variants lost on VAL.
+
+| TEST subset | system | macro-F1 | heading F1 | unnumbered-heading recall | unnumbered F1 |
+|---|---|---|---|---|---|
+| v4 (265 docs) | heuristic | 0.287 | 0.669 | 0.502 | 0.529 |
+| | GBDT recipe B (v4 train) | 0.528 | 0.713 | 0.728 | 0.588 |
+| | **shipped seq d128 (before)** | 0.644 | 0.782 | 0.708 | 0.648 |
+| | d128 numdrop30 (after) | 0.655 (Δ+0.011 sig) | 0.790 (Δ+0.008 ns) | 0.731 (Δ+0.023 ns) | 0.667 (Δ+0.019 sig) |
+| | d128 strip50 | 0.660 (Δ+0.016 sig) | 0.793 (Δ+0.012 sig) | 0.754 (Δ+0.046 sig) | 0.669 (Δ+0.021 sig) |
+| | l1d96 strip50 vs shipped l1d96 | 0.646 vs 0.634 | 0.773 vs 0.765 | 0.758 vs 0.700 | 0.640 vs 0.628 |
+| v3 (169) | shipped d128 -> numdrop30 | 0.638 -> 0.643 ns | 0.762 -> 0.769 ns | 0.669 -> 0.694 ns | 0.628 -> 0.648 sig |
+| original 91 | shipped d128 -> numdrop30 | 0.649 -> 0.652 ns | 0.708 -> 0.723 ns | 0.618 -> 0.617 | 0.551 -> 0.584 ns |
+| batch 3 (96) | shipped d128 -> numdrop30 | 0.633 -> 0.657 sig | 0.820 -> 0.829 ns | 0.805 -> 0.824 sig | 0.695 -> 0.709 ns |
+
+Audited-label (`s3a_*`) models score lower on the frozen-label TEST (macro 0.632-0.634 vs 0.644 shipped; heading -0.03 sig), as expected since TEST is scored on frozen labels, but are the best on the PMC stress set (heading 0.798-0.808). Use them only if the audited label definition is wanted.
+
+**Numbering dependence (stress, diagnostic).** Recall on originally-numbered GT headings of TEST after stripping the number token (3,708 of 7,003 GT headings): shipped 0.949 -> 0.880 (-0.069); d128 base 0.965 -> 0.910 (-0.054); numdrop30 -0.011; strip50 +0.013. So the training fixes remove the numbering dependence, at no significant in-distribution cost. Caveat: heuristic-derived features cannot be recomputed on the stripped copy.
+
+**PMC-JATS stress (39 real tagged docs, 815 GT headings, 63.7% unnumbered; diagnostic only).** Heading F1: heuristic 0.567, shipped 0.750, GBDT B3 0.689, d128 numdrop30 0.779 (Δ+0.029 sig), strip50 0.773 (Δ+0.023 sig); unnumbered recall 0.693 -> 0.751 (numdrop30) / 0.759 (strip50).
+
+**Negative / null results.** `up3` (loss weight 3 on unnumbered headings) raises unnumbered recall but costs precision: heading F1 -0.021 to -0.044 sig on TEST. `relsize` (9 "large relative to body" features) gives no benefit in distribution (heading -0.012 sig with strip50+up3) and needs TS runtime support, so it is NOT adopted and no TypeScript changed. Hard-example weights (K-fold OOF, `hard3`) did not help on VAL or TEST. The typographic guard lowers viewer-policy heading F1 (0.725 -> 0.704-0.715) for a small retention gain; confidence-thresholded demotion (tau=0.2) costs only 0.003-0.005 policy F1 and keeps ~1.3 points more unnumbered headings.
+
+**Real PDFs (in-product TS path, 5 seeds, kept headings, mean [min-max]).** `pdfjs-canvas-vectors` (heuristic 9): shipped d128 1.6 [1-2]; shipped l1d96 4.4; d128 numdrop30 2.4 [1-4]; l1d96 strip50 4.2; d128 strip50 3.2 [1-6]. `rfc9457` (33): shipped 29.0, numdrop30 29.6, l1d96 strip50 30.6 (the author names it still demotes are correctly not headings). The shipped GBDT keeps 9/9 and 33/33.
+
+### Is the demotion regression fixed? Honest answer: NO (partially)
+
+* What is fixed: the model no longer *relies on* the number token (numbering-stripped recall drop -0.069 -> ~-0.01), unnumbered-heading recall and PMC heading F1 improve significantly, and TEST macro-F1 improves by ~+0.01.
+* What is not: on `pdfjs-canvas-vectors` the seq model still demotes `Methods`, `Attributes`, `TextMetrics interface` (body probability 0.6-0.8 in most seeds; 2.4 of 9 kept vs 1.6 before; seed range 1-8). Neither a typographic guard nor tau-thresholding recovers them. The viewer's keyword/number demote guard therefore stays necessary, and the seq model should remain opt-in. Seed variance on single real PDFs is large, so the real-PDF counts are indicative, not a measurement.
+* Likely cause: in training data the unnumbered, body-sized, non-bold "heading-like" lines (API-reference style) are mostly labelled body (the OOF mining shows 32.6% of unnumbered vs 6.2% of numbered GT headings are demoted), i.e. label noise / ambiguity, not just numbering.
+
+### int8 export (not published)
+
+`s3_d128_numdrop30` seed 4 (best VAL, 0.6730): weights.int8.bin 549,436 bytes (< 0.6 MB), container 558,569 bytes; JS-vs-quantised-torch parity max |dlogp| 8.6e-6, argmax 128/128. `s3_l1d96_strip50` seed 5: 153,500 bytes, parity 6.3e-6, 128/128. Both containers load in the TS runtime (`seqModelSanity.ts`). Weights and data are never committed.
+
+### Caveats
+
+The mining pool uses VAL+TEST (VAL was used for early stopping of the retrained models); batch 3 was never audited (`y_audit` = `y`); the stress sets are diagnostic only and were not used for selection; the selection rule was fixed after seeing phase-1 results.
+
+### Reproduction (round 3)
+
+```bash
+$PY prep_v4s.py && $PY make_stress.py && ./sweep_seq3.sh      # data, stress copy, all runs (queue)
+$PY mine.py && $PY select_val.py ... && ./report_seq3.sh       # mining, VAL selection, results/seq3/*
+$PY window_parity.py --ckpt runs/s3_d128_numdrop30/seed4.pt --mode int8 --data $W/seq3/data_v4s.npz --out DIR && node gru_infer.mjs --check-window DIR DIR/window.json
+```

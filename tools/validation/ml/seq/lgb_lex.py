@@ -32,13 +32,14 @@ def main() -> None:
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--seeds", type=int, nargs="+", default=[42, 1, 2])
     ap.add_argument("--exclude", default="")
+    ap.add_argument("--y-key", default="y")
     ap.add_argument("--threads", type=int, default=5)
     a = ap.parse_args()
     d = np.load(a.data)
     names = [str(n) for n in d["names"]]
     keep = [i for i, n in enumerate(names) if not (a.exclude and re.search(a.exclude, n))]
     print(len(keep), "features,", sum(n.startswith(("lex_", "txt_")) for n in np.array(names)[keep]), "lexical")
-    x, y, sp = d["x"][:, keep], d["y"].astype(np.int32), d["split"]
+    x, y, sp = d["x"][:, keep], d[a.y_key].astype(np.int32), d["split"]
     tr, va, te = (np.flatnonzero(sp == k) for k in (0, 1, 2))
     wt, wv = balanced_sample_weights(y[tr], power=0.5), balanced_sample_weights(y[va], power=0.5)
 
