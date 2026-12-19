@@ -1,0 +1,234 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "wml-oi29500-structured-document-tags",
+  "facts": [
+    {
+      "id": "wml.oi29500Sdt.dataBinding",
+      "kind": "behavior",
+      "subject": "w:dataBinding",
+      "value": {
+        "rich_text_gallery": "the standard says to ignore the binding under a rich-text or document-part-gallery control; Word instead honours the binding and converts that control to plain text"
+      },
+      "viewer_relevance": "When a bound control is declared rich text or a gallery, treat it as plain text bound to its XML mapping, as Word does.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.193 Part 1 §17.5.2.6 dataBinding (XML Mapping)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Sdt.dateTableCells",
+      "kind": "content-model",
+      "subject": "w:date",
+      "value": {
+        "table_content": "a date control may not hold a table, and may hold no more than one table cell"
+      },
+      "viewer_relevance": "Reject or flatten date controls that wrap tables or multiple table cells.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.194 Part 1 §17.5.2.7 date (Date Structured Document Tag)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Sdt.docPartPlaceholderDisplay",
+      "kind": "behavior",
+      "subject": "w:docPart",
+      "value": {
+        "empty_display": "when the control's contents are empty, Word does not show the placeholder until the user clicks into and out of the control"
+      },
+      "viewer_relevance": "Do not expect placeholder text to appear immediately for an empty docPart-backed control.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.195 Part 1 §17.5.2.9 docPart (Document Part Reference)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Sdt.idDuplicate",
+      "kind": "behavior",
+      "subject": "w:id",
+      "value": {
+        "repeated_id": "when several controls share an id, Word unwraps every one except the last and keeps its contents, rather than renumbering the later ones"
+      },
+      "viewer_relevance": "When ids repeat, keep only the final control wrapper and unwrap the earlier ones, preserving their content.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.196 Part 1 §17.5.2.18 id (Unique ID)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Sdt.labelIgnored",
+      "kind": "behavior",
+      "subject": "w:label",
+      "value": {
+        "load": "Word ignores the label element"
+      },
+      "viewer_relevance": "Do not use the label identifier to group or name controls when emulating Word.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.197 Part 1 §17.5.2.19 label (Structured Document Tag Label)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Sdt.dateLid",
+      "kind": "value-space",
+      "subject": "w:lid",
+      "value": {
+        "date_picker": "the date picker language identifier follows the same rules as the general lid element"
+      },
+      "viewer_relevance": "Apply the same language-code handling to date picker lid values as to phonetic lid values.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.198 Part 1 §17.5.2.20 lid (Date Picker Language ID)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.371 Part 1 §17.14.17 lid"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Sdt.placeholderHidden",
+      "kind": "behavior",
+      "subject": "w:placeholder",
+      "value": {
+        "empty_display": "when the control's contents are empty, Word shows neither the control nor its placeholder text, which differs from the display rule the standard states"
+      },
+      "viewer_relevance": "Do not render an empty placeholder-backed control as a visible prompt when emulating Word.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.199 Part 1 §17.5.2.25 placeholder (Structured Document Tag Placeholder Text)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Sdt.runProperties",
+      "kind": "content-model",
+      "subject": [
+        "w:rPr"
+      ],
+      "value": {
+        "cross_reference": "run properties for control contents and for the control's end character defer to the run-property note given for math content; no separate Word rule is stated"
+      },
+      "viewer_relevance": "Handle sdt content run properties and end-character run properties the same way as the math run-property case.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.200 Part 1 §17.5.2.27 rPr (Run Properties For Structured Document Tag Contents)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.201 Part 1 §17.5.2.28 rPr (Structured Document Tag End Character Run Properties)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Sdt.rangeMarkerChildren",
+      "kind": "content-model",
+      "subject": [
+        "w:sdt"
+      ],
+      "value": {
+        "variants": "row-level, inline-level, and cell-level controls",
+        "extra_children": "Word accepts bookmark, comment, customXml insert/delete/move, and moveFrom/moveTo range start and end markers as children, although the standard forbids range elements here"
+      },
+      "viewer_relevance": "Allow range markers directly inside row, inline, and cell sdt wrappers and treat them as anchors, not content.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.202 Part 1 §17.5.2.30 sdt (Row-Level Structured Document Tag)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.203 Part 1 §17.5.2.31 sdt (Inline-Level Structured Document Tag)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.204 Part 1 §17.5.2.32 sdt (Cell-Level Structured Document Tag)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Sdt.contentMathReference",
+      "kind": "content-model",
+      "subject": [
+        "w:sdtContent"
+      ],
+      "value": {
+        "variants": "cell-level, block-level, row-level, and inline-level content",
+        "cross_reference": "child rules for every sdtContent variant defer to the math notes for oMath and oMathPara; no separate Word rule is stated"
+      },
+      "viewer_relevance": "Apply the math container child rules when reading sdtContent in any of its four placements.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.205 Part 1 §17.5.2.33 sdtContent (Cell-Level Structured Document Tag Content)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.206 Part 1 §17.5.2.34 sdtContent (Block-Level Structured Document Tag Content)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.207 Part 1 §17.5.2.35 sdtContent (Row-Level Structured Document Tag Content)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.208 Part 1 §17.5.2.36 sdtContent (Inline-Level Structured Document Tag Content)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Sdt.tabIndexIgnored",
+      "kind": "behavior",
+      "subject": "w:tabIndex",
+      "value": {
+        "load": "Word ignores the navigation order index"
+      },
+      "viewer_relevance": "Do not reorder focus or navigation based on tabIndex values when emulating Word.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.209 Part 1 §17.5.2.41 tabIndex (Structured Document Tag Navigation Order Index)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Sdt.temporaryRemoval",
+      "kind": "behavior",
+      "subject": "w:temporary",
+      "value": {
+        "edit_removal": "the wrapper is meant to be removed when its contents change, but in limited picture-insertion cases Word keeps it"
+      },
+      "viewer_relevance": "Expect temporary wrappers to usually disappear after edits, with a known exception when pictures are inserted.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.210 Part 1 §17.5.2.43 temporary (Remove Structured Document Tag When Contents Are Edited)"
+        }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

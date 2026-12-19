@@ -1,0 +1,141 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "wml-oi29500-custom-xml-smart-tags",
+  "facts": [
+    {
+      "id": "wml.oi29500CustomXml.attrName",
+      "kind": "value-space",
+      "subject": "w:attr",
+      "value": {
+        "name_type": "custom XML attribute names are restricted to XML NCName values of at most 255 characters, narrower than the generic string the standard allows"
+      },
+      "viewer_relevance": "Reject or flag custom XML attribute names that are not NCNames or that exceed 255 characters.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.186 Part 1 §17.5.1.1 attr (Custom XML Attribute)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500CustomXml.smartTagAttrUri",
+      "kind": "value-space",
+      "subject": "w:attr",
+      "value": {
+        "uri_value": "for smart tag property attributes the uri must equal the single fixed Office smart-tag namespace name; the standard places no limit on uri"
+      },
+      "viewer_relevance": "Expect only the fixed Office smart-tag namespace name in smart tag property uri attributes and treat any other value as nonconforming.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.187 Part 1 §17.5.1.2 attr (Smart Tag Property)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500CustomXml.inlineRevisionWrappers",
+      "kind": "behavior",
+      "subject": [
+        "w:ins",
+        "w:del",
+        "w:moveTo",
+        "w:moveFrom"
+      ],
+      "value": {
+        "inline_customXml": "Word fails to load the file when one of these revision wrappers contains an inline customXml element"
+      },
+      "viewer_relevance": "Do not try to recover inline custom XML inside revision wrappers; the file is one Word itself rejects.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.188 Part 1 §17.5.1.3 customXml (Inline-Level Custom XML Element)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500CustomXml.inlineParents",
+      "kind": "content-model",
+      "subject": "w:customXml",
+      "value": {
+        "extra_parents": "inline custom XML is also tolerated inside math degree, denominator, base, function-name, limit, numerator, math-block, subscript, and superscript containers"
+      },
+      "viewer_relevance": "Accept inline custom XML under math argument and math function elements, not only under the parents the standard lists.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.188 Part 1 §17.5.1.3 customXml (Inline-Level Custom XML Element)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.192 Part 1 §17.5.1.9 smartTag (Inline-Level Smart Tag)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500CustomXml.uriDeclared",
+      "kind": "invariant",
+      "subject": [
+        "w:customXml"
+      ],
+      "value": {
+        "schema_declaration": "the uri namespace needs a matching attachedSchema declaration; Word will not open inline- or block-level custom XML without one, and also demands it at cell level"
+      },
+      "viewer_relevance": "Before rendering a custom XML wrapper, confirm its uri has a matching attachedSchema declaration in the package.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.188 Part 1 §17.5.1.3 customXml (Inline-Level Custom XML Element)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.189 Part 1 §17.5.1.4 customXml (Cell-Level Custom XML Element)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.191 Part 1 §17.5.1.6 customXml (Block-Level Custom XML Element)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500CustomXml.elementNcName",
+      "kind": "value-space",
+      "subject": [
+        "w:customXml",
+        "w:smartTag"
+      ],
+      "value": {
+        "custom_xml_element_names": "inline, cell, row, and block custom XML element names must be XML NCNames no longer than 255 characters; the standard accepts any string",
+        "smart_tag_element_names": "smart tag element names must be NCNames, with no length cap stated"
+      },
+      "viewer_relevance": "Treat custom XML element names that are not NCNames or exceed 255 characters, and smart tag names that are not NCNames, as malformed for Word-compatible reading.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.188 Part 1 §17.5.1.3 customXml (Inline-Level Custom XML Element)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.189 Part 1 §17.5.1.4 customXml (Cell-Level Custom XML Element)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.190 Part 1 §17.5.1.5 customXml (Row-Level Custom XML Element)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.191 Part 1 §17.5.1.6 customXml (Block-Level Custom XML Element)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.192 Part 1 §17.5.1.9 smartTag (Inline-Level Smart Tag)"
+        }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

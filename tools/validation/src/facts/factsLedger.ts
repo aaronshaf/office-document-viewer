@@ -1243,6 +1243,20 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     implementationStatus: 'partial',
     notes: 'MS-OI29500 implementer notes (15 facts); sections.ts parses pgSz/pgMar/cols/pgBorders/lnNumType/pgNumType; twip range clamps, border corner/image attributes and printerSettings discard not all enforced.',
   },
+  'wml-oi29500-custom-xml-smart-tags.json': {
+    ownerFiles: [`${DOCX}/body.ts`, `${DOCX}/paragraph.ts`, `${DOCX}/blocks.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes: 'MS-OI29500 implementer notes (6 facts); customXml/smartTag content is read through leniently; NCName/length validation and Word load-failure rules (attachedSchema, revision wrappers) not enforced by the viewer.',
+  },
+  'wml-oi29500-structured-document-tags.json': {
+    ownerFiles: [`${DOCX}/body.ts`, `${DOCX}/paragraph.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes: 'MS-OI29500 implementer notes (12 facts); body.ts/paragraph.ts read sdt content, placeholder and dataBinding; duplicate-id unwrapping, dataBinding type conversion, range-marker placement and ignored label/tabIndex rules not all enforced.',
+  },
   // @scaffold-ledger — `bun tools/validation/src/facts/syncFacts.ts --scaffold-ledger --write` inserts stub rows for new fact sets above this line. Keep it last.
 };
 
