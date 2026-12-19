@@ -1,0 +1,322 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "pml-oi29500-presentation",
+  "facts": [
+    {
+      "id": "pml.oi29500Presentation.custShowIdLinkage",
+      "kind": "invariant",
+      "subject": ["presentation/custShowLst/custShow/@id", "presentation/custShowLst/custShow"],
+      "value": {
+        "uniqueness": "custom show ids must be unique across the whole presentation",
+        "linkage": "each custShow id must resolve to a custom show defined in the custShowLst collection",
+        "writing": "Office writes these ids as consecutive integers"
+      },
+      "viewer_relevance": "Resolve custom show references by id against custShowLst and expect Office-written ids to count upward without gaps.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1098 Part 1 §19.2.1.5, custShow" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1099 Part 1 §19.2.1.6, custShow" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.oi29500Presentation.embeddedFontTypefaceUniqueAndUsed",
+      "kind": "invariant",
+      "subject": ["presentation/embeddedFontLst", "presentation/embeddedFontLst/embeddedFont", "presentation/embeddedFontLst/embeddedFont/font"],
+      "value": {
+        "typeface": "each embeddedFont entry must carry a different typeface name",
+        "usage": "every font listed in embeddedFontLst is expected to be used by text in the presentation",
+        "font_name_handling": "the embedded font name is read with the same rules as a latin typeface reference"
+      },
+      "viewer_relevance": "Deduplicate embedded fonts by typeface name and treat a listed font with no usage as stale rather than as a required resource.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1100 Part 1 §19.2.1.10, embeddedFontLst" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1102 Part 1 §19.2.1.13, font" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.oi29500Presentation.extUriRequired",
+      "kind": "attribute",
+      "subject": "presentation/extLst/ext/@uri",
+      "value": {
+        "requirement": "Office treats the uri attribute on each ext entry as mandatory even though the base schema leaves it optional"
+      },
+      "viewer_relevance": "When an ext entry lacks a uri, do not assume a default extension identity; flag it as malformed for Office-compatible readers.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1101 Part 1 §19.2.1.11, ext" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.oi29500Presentation.kinsokuLangValues",
+      "kind": "value-space",
+      "subject": "presentation/kinsoku/@lang",
+      "value": {
+        "japanese": ["ja-jp"],
+        "korean": ["ko-kr"],
+        "chinese_simplified": ["zh-cn", "zh-sg", "ii-cn"],
+        "chinese_traditional": ["zh-tw", "zh-hk", "zh-mo"],
+        "case": "case insensitive"
+      },
+      "viewer_relevance": "Select kinsoku line-breaking rules by normalizing lang to lower case and matching it against these five Office values.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1103 Part 1 §19.2.1.17, kinsoku" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.oi29500Presentation.modifyVerifierAlgIdExt",
+      "kind": "behavior",
+      "subject": "presentation/modifyVerifier/@algIdExt",
+      "value": {
+        "meaning": "a hash algorithm outside the base standard, which Office accepts only when a CryptoAPI provider implements it",
+        "companion": "when algIdExt is present, cryptProviderTypeExt must name that provider"
+      },
+      "viewer_relevance": "Before verifying a modify password hash that uses algIdExt, look up the named provider and fail closed if no provider implements the algorithm.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1104 Part 1 §19.2.1.19, modifyVerifier" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.oi29500Presentation.modifyVerifierHashProcedure",
+      "kind": "behavior",
+      "subject": ["presentation/modifyVerifier/@hashData", "presentation/modifyVerifier/@saltData", "presentation/modifyVerifier/@spinCount"],
+      "value": {
+        "hashData": "Base64 encoding of the binary output of the hashing algorithm",
+        "saltData": "Base64 text, typically 16 bytes; the decoded bytes feed the hash",
+        "chain": "initial digest over password and salt, then spinCount rounds where each round hashes the previous digest together with a 32-bit little-endian counter starting at zero",
+        "spin_count_scope": "the initial digest is not counted toward spinCount"
+      },
+      "viewer_relevance": "Decode salt before hashing, start the counter at zero, and perform exactly spinCount rounds after the initial digest when checking a password.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1104 Part 1 §19.2.1.19, modifyVerifier" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.oi29500Presentation.modifyVerifierCryptAlgSid",
+      "kind": "value-space",
+      "subject": "presentation/modifyVerifier/@cryptAlgorithmSid",
+      "value": {
+        "accepted": [1, 2, 3, 4, 12, 13, 14]
+      },
+      "viewer_relevance": "Reject cryptAlgorithmSid values outside this set rather than attempting a guessed algorithm.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1104 Part 1 §19.2.1.19, modifyVerifier" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.oi29500Presentation.modifyVerifierAttributeForm",
+      "kind": "producer-behavior",
+      "subject": ["presentation/modifyVerifier", "presentation/modifyVerifier/@algorithmName", "presentation/modifyVerifier/@hashValue", "presentation/modifyVerifier/@saltValue"],
+      "value": {
+        "gate": "Office writes the attribute-named form (algorithmName, hashValue, saltValue, spinCount) only when the per-user UseIsoPasswordVerifier registry flag is set to 1",
+        "reserved_algorithm_names": ["MD2", "MD4", "MD5", "RIPEMD-128", "RIPEMD-160", "SHA-1", "SHA-256", "SHA-384", "SHA-512", "WHIRLPOOL"],
+        "weak_names": ["MD2", "MD4", "MD5", "RIPEMD-128"]
+      },
+      "viewer_relevance": "Recognize the reserved algorithm names when reading algorithmName, and treat MD2, MD4, MD5, and RIPEMD-128 as legacy when judging a stored hash.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1104 Part 1 §19.2.1.19, modifyVerifier" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.oi29500Presentation.slideSizeCoordinates",
+      "kind": "value-space",
+      "subject": ["presentation/notesSz/@cx", "presentation/notesSz/@cy", "presentation/sldSz/@cx", "presentation/sldSz/@cy"],
+      "value": {
+        "coordinate_type": "cx and cy on notesSz and sldSz use the slide-size coordinate type rather than the generic positive coordinate type",
+        "axis_mapping": "cx is the width and cy is the height of the extents rectangle, measured in EMUs, for both notesSz and sldSz",
+        "sldSz_default": "when sldSz is absent, the default slide surface is 9144000 by 6858000 EMUs"
+      },
+      "viewer_relevance": "Read cx as width and cy as height for both the notes page and the slide surface, and fall back to 9144000 by 6858000 when sldSz is missing.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1105 Part 1 §19.2.1.22, notesSz" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1110 Part 1 §19.2.1.39, sldSz" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.oi29500Presentation.sldSzTypeAttribute",
+      "kind": "behavior",
+      "subject": "presentation/sldSz/@type",
+      "value": {
+        "rule": "the type attribute is consulted only when the cx and cy pair corresponds to more than one named size"
+      },
+      "viewer_relevance": "When cx and cy match a unique size, ignore the type label; use the label only to choose among ambiguous named sizes.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1110 Part 1 §19.2.1.39, sldSz" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.oi29500Presentation.photoAlbumState",
+      "kind": "behavior",
+      "subject": ["photoAlbum", "pic/nvPicPr/nvPr/@isPhoto"],
+      "value": {
+        "membership": "a picture belongs to the album when its nvPr isPhoto attribute is true",
+        "saved_settings": "bw, frame, layout, and showCaptions store the last state of the album dialog rather than a rule for rendering"
+      },
+      "viewer_relevance": "Find album pictures by their isPhoto flag and treat the album options as remembered editor state, not as per-slide rendering instructions.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1106 Part 1 §19.2.1.24, photoAlbum" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.oi29500Presentation.presenterModeSingleMonitor",
+      "kind": "behavior",
+      "subject": "presentation/present",
+      "value": {
+        "presenter_view": "full-screen presenter mode shows the slide show alone; notes and navigation controls are not split onto a second monitor"
+      },
+      "viewer_relevance": "Do not render the slide show on one display and notes on another when emulating presenter mode.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1107 Part 1 §19.2.1.25, present" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.oi29500Presentation.presentationAttributeRanges",
+      "kind": "value-space",
+      "subject": ["presentation/presentation/@firstSlideNum", "presentation/presentation/@serverZoom"],
+      "value": {
+        "firstSlideNum": "integer from 0 through 9999 inclusive",
+        "serverZoom": "positive percentage only; zero and negative values are not valid"
+      },
+      "viewer_relevance": "Clamp firstSlideNum into 0 through 9999 and reject serverZoom values that are not positive percentages.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1108 Part 1 §19.2.1.26, presentation" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.oi29500Presentation.presentationUiFlagsAndIgnored",
+      "kind": "behavior",
+      "subject": ["presentation/presentation/@showSpecialPlsOnTitleSld", "presentation/presentation/@strictFirstAndLastChars", "presentation/presentation/@conformance"],
+      "value": {
+        "showSpecialPlsOnTitleSld": "remembers the last user choice for showing header and footer placeholders on title slides",
+        "strictFirstAndLastChars": "ignored when the kinsoku language is ja-jp",
+        "conformance": "ignored entirely"
+      },
+      "viewer_relevance": "Do not use conformance to choose a validator, and skip strict line-start and line-end rules for Japanese kinsoku sets.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1108 Part 1 §19.2.1.26, presentation" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.oi29500Presentation.sldRgRangeRules",
+      "kind": "behavior",
+      "subject": "presentation/custShowLst/custShow/sldRg",
+      "value": {
+        "reference": "slide range semantics are inherited from the pRg element notes rather than restated for sldRg"
+      },
+      "viewer_relevance": "Interpret sldRg start and end values with the same rules used for pRg slide ranges.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1109 Part 1 §19.2.1.38, sldRg" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.oi29500Presentation.smartTagsStorePart",
+      "kind": "packaging",
+      "subject": "presentation/smartTags/@id",
+      "value": {
+        "target": "the relationship named by id resolves to a legacy binary smart-tag store part",
+        "layout": "that binary part has no RecordHeader wrapper and follows the PowerPoint 97-2003 binary smart-tag container"
+      },
+      "viewer_relevance": "Resolve smartTags/@id through the presentation relationships and parse the part as a bare legacy container, not as a record-header stream.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1111 Part 1 §19.2.1.40, smartTags" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.oi29500Presentation.guidePositionOrigin",
+      "kind": "behavior",
+      "subject": "presentation/viewPr/guideLst/guide/@pos",
+      "value": {
+        "origin": "pos values act as offsets from the slide's upper-left corner"
+      },
+      "viewer_relevance": "Place guides by adding pos to the slide's top-left origin rather than to the window or canvas origin.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1112 Part 1 §19.2.2.4, guide" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.oi29500Presentation.normalViewBarStateSwap",
+      "kind": "behavior",
+      "subject": ["presentation/viewPr/normalViewPr/@vertBarState", "presentation/viewPr/normalViewPr/@horzBarState"],
+      "value": {
+        "vertBarState": "controls the side content region in Office, the reverse of the base standard's wording",
+        "horzBarState": "controls the slide region in Office, the reverse of the base standard's wording"
+      },
+      "viewer_relevance": "When restoring normal view, apply vertBarState to the side panel and horzBarState to the slide area.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1113 Part 1 §19.2.2.6, normalViewPr" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.oi29500Presentation.normalViewRestoredChildrenIgnored",
+      "kind": "behavior",
+      "subject": ["presentation/viewPr/normalViewPr/restoredTop", "presentation/viewPr/normalViewPr/restoredLeft"],
+      "value": {
+        "restoredTop": "ignored while horzBarState is minimized or maximized",
+        "restoredLeft": "ignored while vertBarState is minimized or maximized"
+      },
+      "viewer_relevance": "Skip restoredTop or restoredLeft geometry whenever the matching bar state is minimized or maximized.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1113 Part 1 §19.2.2.6, normalViewPr" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.oi29500Presentation.viewOriginCrossReference",
+      "kind": "behavior",
+      "subject": "presentation/viewPr/origin",
+      "value": {
+        "reference": "origin offsets follow the chOff rules from the drawing text notes rather than a separate definition"
+      },
+      "viewer_relevance": "Apply view origin offsets with the same child-offset arithmetic used for chOff.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1114 Part 1 §19.2.2.9, origin" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.oi29500Presentation.restoredSizeMeaning",
+      "kind": "behavior",
+      "subject": ["presentation/viewPr/normalViewPr/restoredLeft/@sz", "presentation/viewPr/normalViewPr/restoredTop/@sz", "presentation/viewPr/normalViewPr/restoredTop/@autoAdjust"],
+      "value": {
+        "restoredLeft_sz": "width of the slide region",
+        "restoredTop_sz": "height of the slide region",
+        "restoredTop_autoAdjust": "sets the size of the slide region, not of the side content region"
+      },
+      "viewer_relevance": "Size the slide region from restoredLeft/@sz for width and restoredTop/@sz for height; apply restoredTop/@autoAdjust to that same region.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1115 Part 1 §19.2.2.11, restoredLeft" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1116 Part 1 §19.2.2.12, restoredTop" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.oi29500Presentation.scaleRatioAndIntegerBounds",
+      "kind": "value-space",
+      "subject": ["presentation/viewPr/scale/sx", "presentation/viewPr/scale/sy"],
+      "value": {
+        "ratio": "the ratio of sx to sy must stay between 0.03 and 5 inclusive",
+        "n_and_d": "the n and d attributes are read as 32-bit signed integers, not 64-bit"
+      },
+      "viewer_relevance": "Reject view scales whose ratio falls outside 0.03 to 5, and parse n and d with int32 range checks.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1117 Part 1 §19.2.2.13, scale" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

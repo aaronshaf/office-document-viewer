@@ -1363,6 +1363,22 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     notes:
       'oMath/oMathPara and math runs are converted in math.ts; mathPr settings (dispDef, defJc, intLim, smallFrac, wrap, spacing), ruby/comments inside math and ST_UnSignedInteger narrowing are not read (14 facts).',
   },
+  'pml-oi29500-presentation.json': {
+    ownerFiles: [`${PPTX}/index.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'index.ts reads sldSz, custShow and embeddedFont; notesSz, firstSlideNum range, modifyVerifier, swapped normalViewPr bar states and scale-ratio bounds are not read (22 facts).',
+  },
+  'pml-oi29500-slides.json': {
+    ownerFiles: [`${PPTX}/index.ts`, `${PPTX}/masters.ts`, `${PPTX}/shapes.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'masters.ts/shapes.ts handle backgrounds and placeholder idx inheritance; bwMode, bgPr grpFill rejection, OLE embed/link/control specifics, tag name/val and TIMING grammar rules are not enforced (15 facts).',
+  },
   // @scaffold-ledger — `bun tools/validation/src/facts/syncFacts.ts --scaffold-ledger --write` inserts stub rows for new fact sets above this line. Keep it last.
 };
 

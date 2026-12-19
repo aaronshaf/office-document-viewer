@@ -1,0 +1,222 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "pml-oi29500-slides",
+  "facts": [
+    {
+      "id": "pml.oi29500Slides.backgroundBlackWhiteMode",
+      "kind": "behavior",
+      "subject": "slide/cSld/bg/@bwMode",
+      "value": {
+        "rule": "bwMode selects how the background is painted when the view is in black-and-white mode"
+      },
+      "viewer_relevance": "Apply bwMode only when rendering in a black-and-white view; leave full-colour backgrounds untouched otherwise.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1118 Part 1 §19.3.1.1, bg" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.oi29500Slides.bgPrGroupFillForbidden",
+      "kind": "invariant",
+      "subject": "slide/cSld/bg/bgPr",
+      "value": {
+        "rule": "a group fill child is not permitted inside bgPr; Office does not accept one there"
+      },
+      "viewer_relevance": "Treat a grpFill child of bgPr as invalid and fall back to the other background fill or to no fill.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1119 Part 1 §19.3.1.2, bgPr" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.oi29500Slides.sharedElementCrossReferences",
+      "kind": "behavior",
+      "subject": ["slide/cSld/bg/bgPr/blipFill", "slide/cSld/spTree/grpSpPr", "slide/cSld/spTree/sp/spPr", "slide/cSld/spTree/graphicFrame/xfrm"],
+      "value": {
+        "blipFill": "picture-fill notes are carried by the DrawingML blipFill notes",
+        "grpSpPr": "group shape property notes are carried by the DrawingML grpSpPr notes",
+        "spPr": "shape property notes are carried by the DrawingML spPr notes",
+        "xfrm": "graphic frame transform notes are carried by the DrawingML xfrm notes"
+      },
+      "viewer_relevance": "For fills, group properties, shape properties, and frame transforms, reuse the DrawingML notes instead of expecting different behaviour at the PresentationML layer.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1120 Part 1 §19.3.1.4, blipFill" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1123 Part 1 §19.3.1.23, grpSpPr" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1129 Part 1 §19.3.1.44, spPr" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1130 Part 1 §19.3.1.53, xfrm" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.oi29500Slides.controlsElementPlacement",
+      "kind": "invariant",
+      "subject": ["slide/cSld/controls", "handoutMaster/cSld", "notes/cSld", "notesMaster/cSld"],
+      "value": {
+        "rule": "a controls child is not allowed under cSld when the enclosing part is a handout master, a notes slide, or a notes master"
+      },
+      "viewer_relevance": "Drop or ignore controls entries found in handout, notes, or notes-master common slide data.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1121 Part 1 §19.3.1.16, cSld" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.oi29500Slides.custDataIdResolution",
+      "kind": "packaging",
+      "subject": "slide/custDataLst/custData/@id",
+      "value": {
+        "rule": "the id on custData must name an item that exists in the customer data store; the base standard leaves the target type open"
+      },
+      "viewer_relevance": "Resolve custData ids against the customer data store and report an unresolved id rather than guessing a target type.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1122 Part 1 §19.3.1.17, custData" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.oi29500Slides.notesMasterShapeOrder",
+      "kind": "behavior",
+      "subject": ["notesMaster", "notesMaster/cSld/spTree"],
+      "value": {
+        "instance": "the notesMaster element is the instance type used for notes master slides, not handout masters",
+        "z_order": "shapes are stacked in the order they appear in the document, and note text is always drawn in front"
+      },
+      "viewer_relevance": "Paint notes master shapes in document order and keep the notes text layer above every other shape.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1124 Part 1 §19.3.1.27, notesMaster" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.oi29500Slides.notesStyleScope",
+      "kind": "behavior",
+      "subject": "notesStyle",
+      "value": {
+        "scope": "notesStyle sets text formatting for all text in the notes page view and in the notes master view"
+      },
+      "viewer_relevance": "Apply notesStyle to notes text in both the notes page and the notes master editor, not only to the master.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1125 Part 1 §19.3.1.28, notesStyle" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.oi29500Slides.nvPrPhotoAndPlaceholderRestrictions",
+      "kind": "invariant",
+      "subject": ["nvPr/@isPhoto", "nvPr/ph", "nvGrpSpPr/nvPr", "nvCxnSpPr/nvPr"],
+      "value": {
+        "isPhoto": "not supported when the nvPr parent is nvGrpSpPr",
+        "ph": "not allowed as a child of nvPr when the parent is nvCxnSpPr or nvGrpSpPr"
+      },
+      "viewer_relevance": "Ignore isPhoto on group-level nvPr and reject ph markers on connectors or groups, since Office never treats them as placeholders.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1126 Part 1 §19.3.1.33, nvPr" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.oi29500Slides.placeholderIdxRules",
+      "kind": "invariant",
+      "subject": ["ph/@idx", "slide/cSld/spTree/sp/nvSpPr/nvPr/ph"],
+      "value": {
+        "reserved": "the sentinel 0xffffffff cannot serve as idx for placeholders in master-type containers, slide layouts, or notes slides",
+        "uniqueness": "placeholder idx values must not repeat within a master, notes master, handout master, layout, or notes slide, and two slide placeholders may not share an idx unless it is 0xffffffff",
+        "layout_match": "a slide placeholder with idx other than 0xffffffff needs a layout placeholder with the same attribute values"
+      },
+      "viewer_relevance": "Validate idx uniqueness per container and match slide placeholders to layout placeholders before rendering inheritance.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1127 Part 1 §19.3.1.36, ph" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.oi29500Slides.placeholderInheritanceModel",
+      "kind": "behavior",
+      "subject": ["slide/cSld/spTree/sp/nvSpPr/nvPr/ph", "notesSlide/cSld/spTree/sp/nvSpPr/nvPr/ph"],
+      "value": {
+        "slide": "a slide placeholder inherits from the layout placeholder with the same idx",
+        "notes_slide": "on a notes page, a placeholder picks up its properties from the notes master entry whose type attribute matches"
+      },
+      "viewer_relevance": "Look up inheritance by idx for slides and by type for notes slides, because the two cases use different keys.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1127 Part 1 §19.3.1.36, ph" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.oi29500Slides.sldRootElement",
+      "kind": "mapping",
+      "subject": "slide",
+      "value": {
+        "role": "in Office, the sld element is the root of each slide part, even though the base standard describes it as a list entry"
+      },
+      "viewer_relevance": "Parse each slide part with sld as its document root and do not expect a slide-list wrapper.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1128 Part 1 §19.3.1.38, sld" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.oi29500Slides.controlShowAsIconAndThumbnail",
+      "kind": "behavior",
+      "subject": ["control", "control/@showAsIcon", "control/@imgW", "control/@imgH", "oleObj/@showAsIcon", "oleObj/@imgW", "oleObj/@imgH"],
+      "value": {
+        "showAsIcon": "a stored user preference that asks for an icon rather than the native rendering of the embedded object",
+        "imgW_imgH": "the thumbnail image dimensions of the embedded control or object, not the frame size"
+      },
+      "viewer_relevance": "Choose icon or native rendering from showAsIcon, and size the cached thumbnail from imgW and imgH rather than from the frame.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1131 Part 1 §19.3.2.1, control" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1134 Part 1 §19.3.2.4, oleObj" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.oi29500Slides.embedAndLinkOleRoles",
+      "kind": "mapping",
+      "subject": ["embed", "link", "oleObj"],
+      "value": {
+        "embed": "an OLE object stored inside the presentation package",
+        "link": "a reference to an external OLE object",
+        "oleObj": "the shared element that describes either kind of embedded object or control"
+      },
+      "viewer_relevance": "Load embed content from the package and treat link as an external reference that may be missing at view time.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1132 Part 1 §19.3.2.2, embed" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1133 Part 1 §19.3.2.3, link" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1134 Part 1 §19.3.2.4, oleObj" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.oi29500Slides.tagNameValueRequired",
+      "kind": "invariant",
+      "subject": ["tagLst/tag/@name", "tagLst/tag/@val", "tagLst"],
+      "value": {
+        "required": "Office requires both the name and val attributes, although the base standard treats them as optional",
+        "uniqueness": "tag names must be unique without regard to letter case within one tagLst"
+      },
+      "viewer_relevance": "Reject tag elements missing name or val, and detect duplicate tag names case-insensitively inside each tagLst.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1135 Part 1 §19.3.3.1, tag" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.oi29500Slides.tagTimingValue",
+      "kind": "value-space",
+      "subject": "tagLst/tag[@name=\"TIMING\"]/@val",
+      "value": {
+        "name": "TIMING",
+        "grammar": "a string of zero or more pipe-separated entries, each a decimal number of seconds with exactly one digit after the point",
+        "meaning": "each entry is the advance time for one animation build on the slide, where the first zero is the time the slide appears during a show",
+        "empty": "an empty string means the slide has no animation builds"
+      },
+      "viewer_relevance": "Parse TIMING by splitting on pipes, read each entry as seconds with one decimal place, and treat an empty value as no auto-advance timing.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1135 Part 1 §19.3.3.1, tag" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}
