@@ -53,3 +53,7 @@ Opt-in URL: `https://aaronshaf.github.io/office-document-viewer/?file=/office-do
 - `/status?tab=a11y`: second row "Sequence line-role model (opt-in, not the default)" with release `model-line-role-seq-v1`, sha256 `958b831584d2…`, 557,680 bytes, metrics (macro-F1 0.638 vs 0.527, heading F1 0.762 vs 0.666, h1/h2/h3) and the caveats; with `&lineRoleModel=seq` the live check reads "Live check passed: this site serves release model-line-role-seq-v1 (sha256 958b831584d2…) and it verified."; with the seq URL blocked: "Live check failed (Failed to fetch) — … falls back to the default learned model, then to the heuristics."
 - Known cosmetic gap: in the "fell back to the GBDT" tooltip the reason shows `—` when the sequence model never loaded (the failure happened in the loader, not in scoring).
 - Offline specs: `apps/viewer/e2e/pdf-line-role-seq-model.spec.ts` (default / seq ok / 404 / blocked / tampered / corrupt / GBDT fallback / kill switch / status row).
+
+## Known limitation (round 3, ML-O3)
+
+The shipped model demotes real unnumbered headings (e.g. `pdfjs-canvas-vectors` 9 -> ~2). Round 3 (`tools/validation/ml/seq/README.md`, "Round 3") removed its dependence on the numbering token and improved unnumbered recall, but did NOT fix this regression on real API-reference style PDFs. Keep the model opt-in and keep the viewer's keyword/number demote guard.

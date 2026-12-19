@@ -39,12 +39,43 @@ class Data:
     vocab: int = 0
     norm: dict = field(default_factory=dict)
     teacher: torch.Tensor | None = None  # [N, K] LightGBM probabilities (OOF on train) for distillation
+    # numbering augmentation (seq3): numbered-heading info, only filled when the npz has `numlen`
+    numlen: torch.Tensor | None = None   # [N] int64 leading section-number token length (0 = none)
+    docid: torch.Tensor | None = None    # [N] int64 document index (npz `doc`)
+    hn_frac: torch.Tensor | None = None  # [N] float32 per-row (doc-level): share of the doc's lines that are NUMBERED headings
+    raw_share: torch.Tensor | None = None  # [N] float32 raw doc_numberedShare
+    aug: dict = field(default_factory=dict)  # column indices / z-values used by `apply_strip`
+    row_w: torch.Tensor | None = None    # [N] float32 per-row loss weight (hard-example mining); None = 1
 
 
-def load_data(path: Path, stack: Path | None = None, page_flag: bool = True, as_input: bool = True, teacher: bool = False, y_key: str = "y", doctype: bool = False) -> Data:
+REL_NAMES = ["rel_logRatio", "rel_gt105", "rel_gt115", "rel_gt135", "rel_dPrev", "rel_dNext", "rel_localPeak", "rel_shortLarge", "rel_boldLarge"]
+
+
+def rel_size_features(x: np.ndarray, names: list[str]) -> np.ndarray:
+    """'Large relative to body' signals derived ONLY from existing dump columns (a runtime can recompute them from the 68 inputs):
+    log size ratio, three step flags, difference to the previous / next line's ratio, local peak, large+short, large+bold."""
+    ix = {n: i for i, n in enumerate(names)}
+    r = np.nan_to_num(x[:, ix["fontSizeRatioToBody"]], nan=1.0)
+    pr = np.nan_to_num(x[:, ix["prev_fontSizeRatioToBody"]], nan=r)  # missing neighbour: no difference
+    nx = np.nan_to_num(x[:, ix["next_fontSizeRatioToBody"]], nan=r)
+    pr = np.where(np.isnan(x[:, ix["prev_fontSizeRatioToBody"]]), r, pr)
+    nx = np.where(np.isnan(x[:, ix["next_fontSizeRatioToBody"]]), r, nx)
+    wc = np.nan_to_num(x[:, ix["wordCount"]], nan=99.0)
+    bold = np.nan_to_num(x[:, ix["isBold"]], nan=0.0) > 0.5
+    big = r > 1.05
+    return np.stack([np.log(np.clip(r, 0.25, 6.0)), big, r > 1.15, r > 1.35, np.clip(r - pr, -2, 2), np.clip(r - nx, -2, 2),
+                     (r - pr > 0.05) & (r - nx > 0.05), big & (wc <= 10), big & bold], 1).astype(np.float64)
+
+
+def load_data(path: Path, stack: Path | None = None, page_flag: bool = True, as_input: bool = True, teacher: bool = False, y_key: str = "y", doctype: bool = False,
+              relsize: bool = False, norm: dict | None = None) -> Data:
+    """`norm` (a checkpoint's `norm` dict) re-uses that model's standardisation / char vocabulary instead of fitting on this file's TRAIN."""
     d = np.load(path)
     x = d["x"].astype(np.float64)
-    pc_raw = x[:, [str(n) for n in d["names"]].index("doc_pageCount")].copy()
+    names_l = [str(n) for n in d["names"]]
+    pc_raw = x[:, names_l.index("doc_pageCount")].copy()
+    raw_share = x[:, names_l.index("doc_numberedShare")].copy().astype(np.float32) if "doc_numberedShare" in names_l else None
+    rel_raw = rel_size_features(x, names_l) if relsize else None
     split, doc, page = d["split"], d["doc"], d["page"]
     # documents must be contiguous
     chg = np.flatnonzero(np.diff(doc) != 0) + 1
@@ -54,17 +85,32 @@ def load_data(path: Path, stack: Path | None = None, page_flag: bool = True, as_
     tr = split == 0
     # --- numeric normalisation (fit on TRAIN only)
     ncol = x.shape[1]
-    nonneg = np.nanmin(x[tr], 0) >= 0
-    logc = nonneg & (np.nanmax(x[tr], 0) > 30)
+    if norm is not None:
+        logc = np.zeros(ncol, bool); logc[norm["logCols"]] = True
+    else:
+        nonneg = np.nanmin(x[tr], 0) >= 0
+        logc = nonneg & (np.nanmax(x[tr], 0) > 30)
     x[:, logc] = np.log1p(x[:, logc])
-    mu = np.nanmean(x[tr], 0)
-    sd = np.nanstd(x[tr], 0)
-    sd[~(sd > 1e-9)] = 1.0
-    miss_cols = np.flatnonzero(np.isnan(x[tr]).any(0))
+    if norm is not None:
+        mu, sd, miss_cols = np.array(norm["mean"]), np.array(norm["std"]), np.array(norm["missCols"], dtype=int)
+    else:
+        mu = np.nanmean(x[tr], 0)
+        sd = np.nanstd(x[tr], 0)
+        sd[~(sd > 1e-9)] = 1.0
+        miss_cols = np.flatnonzero(np.isnan(x[tr]).any(0))
     miss = np.isnan(x[:, miss_cols]).astype(np.float32)
     z = np.clip((x - mu) / sd, -6, 6)
     z = np.nan_to_num(z, nan=0.0).astype(np.float32)
     parts = [z, miss]
+    rel_norm = None
+    if relsize:
+        if norm is not None and "rel" in norm:
+            rmu, rsd = np.array(norm["rel"]["mean"]), np.array(norm["rel"]["std"])
+        else:
+            rmu, rsd = rel_raw[tr].mean(0), rel_raw[tr].std(0)
+            rsd[~(rsd > 1e-9)] = 1.0
+        rel_norm = {"mean": rmu.tolist(), "std": rsd.tolist(), "names": REL_NAMES}
+        parts.append(np.clip((rel_raw - rmu) / rsd, -6, 6).astype(np.float32))
     if page_flag:
         newpage = np.r_[1, (np.diff(page) != 0) | (np.diff(doc) != 0)].astype(np.float32)
         nextnew = np.r_[newpage[1:], 1].astype(np.float32)
@@ -78,10 +124,13 @@ def load_data(path: Path, stack: Path | None = None, page_flag: bool = True, as_
     xf = np.concatenate(parts, 1)
     # --- chars
     t = d["txt"]
-    cnt = np.bincount(t[tr].ravel(), minlength=65536)
-    cnt[0] = 0
-    top = np.argsort(-cnt)[:254]
-    top = top[cnt[top] >= 5]
+    if norm is not None:
+        top = np.array(norm["chars"], dtype=np.int64)
+    else:
+        cnt = np.bincount(t[tr].ravel(), minlength=65536)
+        cnt[0] = 0
+        top = np.argsort(-cnt)[:254]
+        top = top[cnt[top] >= 5]
     lut = np.ones(65536, dtype=np.int64)
     lut[0] = 0
     lut[top] = np.arange(len(top)) + 2
@@ -93,8 +142,33 @@ def load_data(path: Path, stack: Path | None = None, page_flag: bool = True, as_
         split=split, doc=doc, dstart=torch.from_numpy(dstart).to(DEV), dend=torch.from_numpy(dend).to(DEV),
         n_feat=xf.shape[1], vocab=len(top) + 2,
         norm={"featureNames": [str(n) for n in d["names"]], "logCols": np.flatnonzero(logc).tolist(), "mean": mu.tolist(), "std": sd.tolist(), "missCols": miss_cols.tolist(),
-              "chars": top.tolist(), "pageFlag": bool(page_flag), "doctype": bool(doctype), "stack": bool(stack is not None and as_input)},
+              "chars": top.tolist(), "pageFlag": bool(page_flag), "doctype": bool(doctype), "stack": bool(stack is not None and as_input),
+              "relsize": bool(relsize), **({"rel": rel_norm} if rel_norm else {})},
     )
+    if "numlen" in d.files:  # numbering-augmentation inputs
+        yv = d[y_key].astype(np.int64)
+        heading = (yv >= 1) & (yv <= 6)
+        nl = d["numlen"].astype(np.int64)
+        nh = np.bincount(doc, weights=(heading & (nl > 0)).astype(np.float64))
+        cntd = np.bincount(doc).clip(min=1)
+        out.numlen = torch.from_numpy(nl).to(DEV)
+        out.docid = torch.from_numpy(doc.astype(np.int64)).to(DEV)
+        out.hn_frac = torch.from_numpy((nh / cntd)[doc].astype(np.float32)).to(DEV)
+        if raw_share is not None:
+            out.raw_share = torch.from_numpy(raw_share).to(DEV)
+
+        def z0(name: str, raw: float) -> float:
+            c = names_l.index(name)
+            v = np.log1p(raw) if logc[c] else raw
+            return float(np.clip((v - mu[c]) / sd[c], -6, 6))
+
+        mc = [int(c) for c in miss_cols]
+        nd = names_l.index("numberingDepth") if "numberingDepth" in names_l else -1
+        out.aug = {
+            "sw": names_l.index("startsWithNumbering"), "sw0": z0("startsWithNumbering", 0.0), "nd": nd,
+            "nd_miss": (len(names_l) + mc.index(nd)) if nd in mc else -1,
+            "share": names_l.index("doc_numberedShare"), "share_mu": float(mu[names_l.index("doc_numberedShare")]), "share_sd": float(sd[names_l.index("doc_numberedShare")]),
+        }
     if tproba is not None:
         out.teacher = torch.from_numpy(tproba).to(DEV)
     out.docs = {int(doc[s]): (int(s), int(e)) for s, e in zip(starts, ends)}
@@ -123,6 +197,10 @@ class Cfg:
     stack: bool = False
     sched: str = "onecycle"  # onecycle | plateau (halve lr when VAL stalls; trains until VAL plateaus)
     distill: float = 0.0     # weight of the soft-target term (LightGBM OOF probabilities as teacher)
+    strip_p: float = 0.0     # per epoch, P(document is "unnumbered"): numbering of its HEADING lines is removed (text prefix + numbering features)
+    numdrop_p: float = 0.0   # per epoch, P(numbered line loses its numbering) for ANY numbered line (label-blind numbering dropout)
+    up_unnum: float = 1.0    # loss weight multiplier of heading lines without numbering (incl. the stripped ones)
+    relsize: bool = False    # data-level flag (recorded here for the manifest): large-relative-to-body features appended
 
 
 class CharCNN(nn.Module):
@@ -204,6 +282,47 @@ def gather(D: Data, starts, lo, hi, L: int, use_text: bool):
     return x, t, mask, idc
 
 
+def draw_strip(D: Data, c: Cfg) -> tuple[torch.Tensor, torch.Tensor]:
+    """Per-epoch numbering augmentation masks over ALL rows: (strip [N] bool, doc_strip_row [N] bool)."""
+    N = len(D.y)
+    strip = torch.zeros(N, dtype=torch.bool, device=DEV)
+    dsr = torch.zeros(N, dtype=torch.bool, device=DEV)
+    if D.numlen is None or (c.strip_p <= 0 and c.numdrop_p <= 0):
+        return strip, dsr
+    cand = D.numlen > 0
+    if c.strip_p > 0:
+        ds = torch.rand(int(D.docid.max()) + 1, device=DEV) < c.strip_p
+        dsr = ds[D.docid]
+        strip |= dsr & cand & (D.y >= 1) & (D.y <= 6)
+    if c.numdrop_p > 0:
+        strip |= (torch.rand(N, device=DEV) < c.numdrop_p) & cand
+    return strip, dsr
+
+
+def apply_strip(D: Data, x: torch.Tensor, t: torch.Tensor | None, idc: torch.Tensor, mask: torch.Tensor, strip: torch.Tensor, dsr: torch.Tensor):
+    """Make stripped lines look like unnumbered ones on BOTH channels: drop the number token from the char ids, clear
+    startsWithNumbering / numberingDepth (+ its missing flag), and lower the document-level numbered share of stripped documents."""
+    a = D.aug
+    sm = strip[idc] & mask
+    x = x.clone()
+    x[..., a["sw"]] = torch.where(sm, torch.full_like(x[..., a["sw"]], a["sw0"]), x[..., a["sw"]])
+    if a["nd"] >= 0:
+        x[..., a["nd"]] = torch.where(sm, torch.zeros_like(x[..., a["nd"]]), x[..., a["nd"]])
+        if a["nd_miss"] >= 0:
+            x[..., a["nd_miss"]] = torch.where(sm, torch.ones_like(x[..., a["nd_miss"]]), x[..., a["nd_miss"]])
+    if D.raw_share is not None:
+        dm = dsr[idc] & mask
+        new = (D.raw_share[idc] - D.hn_frac[idc]).clamp(min=0)
+        x[..., a["share"]] = torch.where(dm, ((new - a["share_mu"]) / a["share_sd"]).clamp(-6, 6), x[..., a["share"]])
+    if t is not None:
+        C = t.shape[-1]
+        nl = torch.where(sm, D.numlen[idc], torch.zeros_like(idc))
+        pos = torch.arange(C, device=DEV)[None, None] + nl.unsqueeze(-1)
+        tp = torch.cat([t, torch.zeros_like(t)], -1)
+        t = torch.gather(tp, -1, pos.clamp(max=2 * C - 1))
+    return x, t
+
+
 def class_weights(D: Data, wpow: float) -> torch.Tensor:
     tr = torch.from_numpy(D.split == 0).to(DEV)
     cnt = torch.bincount(D.y[tr], minlength=NUM_CLASS).double()
@@ -265,6 +384,8 @@ def train_one(D: Data, c: Cfg, log=print, max_minutes: float = 30.0):
     hist = []
     for ep in range(c.epochs):
         net.train()
+        aug_on = D.numlen is not None and (c.strip_p > 0 or c.numdrop_p > 0)
+        strip, dsr = draw_strip(D, c)
         st, lo, hi = make_windows(D, tr_rows, L, rng)
         perm = torch.randperm(len(st), device=DEV)
         st, lo, hi = st[perm], lo[perm], hi[perm]
@@ -273,9 +394,23 @@ def train_one(D: Data, c: Cfg, log=print, max_minutes: float = 30.0):
             x, t, m, idc = gather(D, st[i : i + c.bs], lo[i : i + c.bs], hi[i : i + c.bs], L, c.use_text)
             if not m.any():
                 continue
+            if aug_on:
+                x, t = apply_strip(D, x, t, idc, m, strip, dsr)
             logits = net(x, t, m)
             y = D.y[idc]
-            loss = F.cross_entropy(logits[m], y[m], weight=cw)
+            if D.row_w is not None:
+                wr = D.row_w[idc][m]
+                ce = F.cross_entropy(logits[m], y[m], weight=cw, reduction="none")
+                if c.up_unnum != 1.0 and D.numlen is not None:
+                    wr = wr * (1 + (c.up_unnum - 1) * (((y >= 1) & (y <= 6)) & ((D.numlen[idc] == 0) | strip[idc])).float()[m])
+                loss = (ce * wr).sum() / (cw[y[m]] * wr).sum()
+            elif c.up_unnum != 1.0 and D.numlen is not None:
+                w_row = 1 + (c.up_unnum - 1) * (((y >= 1) & (y <= 6)) & ((D.numlen[idc] == 0) | strip[idc])).float()
+                ce = F.cross_entropy(logits[m], y[m], weight=cw, reduction="none")
+                wr = w_row[m]
+                loss = (ce * wr).sum() / (cw[y[m]] * wr).sum()
+            else:
+                loss = F.cross_entropy(logits[m], y[m], weight=cw)
             if c.distill > 0:
                 tp = D.teacher[idc][m]
                 soft = -(tp * F.log_softmax(logits[m], -1)).sum(-1)

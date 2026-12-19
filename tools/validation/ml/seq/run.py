@@ -35,15 +35,29 @@ def main() -> None:
     ap.add_argument("--sched", default="onecycle", choices=["onecycle", "plateau"])
     ap.add_argument("--patience", type=int, default=8)
     ap.add_argument("--max-minutes", type=float, default=30.0)
+    ap.add_argument("--y-key", default="y", help="label array of the npz used for TRAIN/early-stop (y | y_audit)")
+    ap.add_argument("--strip", type=float, default=0.0, help="P(doc unnumbered) per epoch: strip heading numbering (text + features)")
+    ap.add_argument("--numdrop", type=float, default=0.0, help="label-blind numbering dropout probability per numbered line")
+    ap.add_argument("--up-unnum", type=float, default=1.0, help="loss multiplier for unnumbered (and stripped) heading lines")
+    ap.add_argument("--relsize", action="store_true", help="append the large-relative-to-body features")
+    ap.add_argument("--hard", type=Path, help="oof_hard.py output: rows flagged as hard examples get loss weight --hard-w")
+    ap.add_argument("--hard-w", type=float, default=3.0)
     ap.add_argument("--seeds", type=int, nargs="+", default=[1, 2, 3])
     a = ap.parse_args()
-    D = S.load_data(a.data, a.stack, as_input=a.distill == 0, teacher=a.distill > 0, doctype=a.doctype)
+    D = S.load_data(a.data, a.stack, as_input=a.distill == 0, teacher=a.distill > 0, doctype=a.doctype, y_key=a.y_key, relsize=a.relsize)
+    if a.hard:
+        h = np.load(a.hard)
+        w = np.ones(len(D.y), dtype=np.float32)
+        w[h["rows"][h["hard"]]] = a.hard_w
+        D.row_w = torch.from_numpy(w).to(S.DEV)
+        print("hard rows", int(h["hard"].sum()), "weight", a.hard_w)
     od = a.out / a.name
     od.mkdir(parents=True, exist_ok=True)
     summary = []
     for seed in a.seeds:
         c = S.Cfg(arch=a.arch, d=a.d, layers=a.layers, window=a.window, use_text=a.text, drop=a.drop, lr=a.lr,
-                  epochs=a.epochs, seed=seed, sched=a.sched, patience=a.patience, stack=a.stack is not None and a.distill == 0, distill=a.distill)
+                  epochs=a.epochs, seed=seed, sched=a.sched, patience=a.patience, stack=a.stack is not None and a.distill == 0, distill=a.distill,
+                  strip_p=a.strip, numdrop_p=a.numdrop, up_unnum=a.up_unnum, relsize=a.relsize)
         t0 = time.time()
         log = open(od / f"seed{seed}.log", "w")
         def lg(m):
