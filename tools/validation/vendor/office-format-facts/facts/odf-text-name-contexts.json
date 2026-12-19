@@ -1,0 +1,201 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "odf-text-name-contexts",
+  "facts": [
+    {
+      "id": "odf.textName.general",
+      "kind": "attribute",
+      "subject": "text:name",
+      "value": "Part 3 attaches text:name to diverse text markup constructs; meaning ranges from unique object ids, paired range endpoints, declaration keys for field variables, and macro or metadata bindings.",
+      "viewer_relevance": "Always inspect the parent element before interpreting text:name as a bookmark target, index handle, or variable key.",
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.841.1 text:name General" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.textName.indexStructures",
+      "kind": "attributes",
+      "subject": [
+        "text:alphabetical-index",
+        "text:bibliography",
+        "text:illustration-index",
+        "text:object-index",
+        "text:table-index",
+        "text:user-index",
+        "text:table-of-content",
+        "text:index-title"
+      ],
+      "value": {
+        "datatype": "string (§18.2)",
+        "uniqueness": "each listed index or table-of-content element requires a document-unique text:name (clauses §8.2.3, §8.3–8.9)",
+        "role": "distinguishes parallel indexes of the same kind and feeds index-update fields"
+      },
+      "viewer_relevance": "Maintain a registry of index text:name values when refreshing text:index-body or cross-index fields so updates target the correct index instance.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.841.2 text:name text:alphabetical-index" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.841.3 text:name text:bibliography" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.841.9 text:name text:illustration-index" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.841.10 text:name text:index-title" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.841.11 text:name text:object-index" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.841.18 text:name text:table-of-content" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.841.19 text:name text:table-index" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.841.24 text:name text:user-index" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.textName.bookmarks",
+      "kind": "content-model",
+      "subject": ["text:bookmark", "text:bookmark-start", "text:bookmark-end"],
+      "value": {
+        "point": "text:bookmark (§6.2.1.2) uses string text:name as the bookmark label",
+        "range_pair": "text:bookmark-start (§6.2.1.3) and text:bookmark-end (§6.2.1.4) share one text:name; each endpoint matches exactly one counterpart in the document",
+        "datatype": "string (§18.2)"
+      },
+      "viewer_relevance": "Resolve internal hyperlinks and text:bookmark-ref fields by pairing start/end markers on equal text:name strings before extracting bookmark spans.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.841.4 text:name text:bookmark" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.841.5 text:name text:bookmark-end" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.841.6 text:name text:bookmark-start" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.textName.referenceMarks",
+      "kind": "content-model",
+      "subject": ["text:reference-mark", "text:reference-mark-start", "text:reference-mark-end"],
+      "value": {
+        "point": "text:reference-mark (§6.2.2.2) carries a unique string text:name for reference targets",
+        "range_pair": "text:reference-mark-start (§6.2.2.3) and text:reference-mark-end (§6.2.2.4) must pair through a single shared text:name across the document",
+        "datatype": "string (§18.2)"
+      },
+      "viewer_relevance": "text:reference-ref and similar fields key off reference-mark text:name values; unmatched start/end pairs should surface as validation errors.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.841.12 text:name text:reference-mark" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.841.13 text:name text:reference-mark-end" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.841.14 text:name text:reference-mark-start" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.textName.sections",
+      "kind": "element-type",
+      "subject": "text:section",
+      "value": {
+        "datatype": "string (§18.2)",
+        "uniqueness": "text:section (§5.4) text:name must be unique within the document",
+        "role": "identifies the section for linking, protection, and master-style binding"
+      },
+      "viewer_relevance": "Section-aware layout engines should index text:section text:name before applying text:section-source or conditional-text filters.",
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.841.15 text:name text:section" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.textName.sequenceVariables",
+      "kind": "content-model",
+      "subject": ["text:sequence-decl", "text:sequence"],
+      "value": {
+        "decl": "text:sequence-decl (§7.4.12) introduces a variableName (§18.3.40) text:name unique among sequence declarations",
+        "use": "text:sequence (§7.4.13) text:name must equal a sequence variable already declared earlier in document order",
+        "datatype": "variableName on both elements"
+      },
+      "viewer_relevance": "Evaluate caption counters by declaring text:sequence-decl first, then matching text:sequence text:name and text:sequence-ref text:ref-name to that declaration.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.841.16 text:name text:sequence" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.841.17 text:name text:sequence-decl" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.textName.documentVariables",
+      "kind": "content-model",
+      "subject": ["text:variable-decl", "text:variable-set", "text:variable-get", "text:variable-input"],
+      "value": {
+        "decl": "text:variable-decl (§7.4.3) assigns a unique variableName text:name",
+        "mutators": "text:variable-set (§7.4.4), text:variable-get (§7.4.5), and text:variable-input (§7.4.6) reference an already-declared variableName in document order",
+        "datatype": "variableName (§18.3.40)"
+      },
+      "viewer_relevance": "Build a forward-only symbol table while streaming body markup so variable field text:name tokens fail fast when no decl precedes them.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.841.25 text:name text:variable-set" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.841.26 text:name text:variable-decl" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.841.27 text:name text:variable-get" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.841.28 text:name text:variable-input" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.textName.userFields",
+      "kind": "content-model",
+      "subject": ["text:user-field-decl", "text:user-field-get", "text:user-field-input"],
+      "value": {
+        "decl": "text:user-field-decl (§7.4.8) declares a unique variableName text:name for user-defined fields",
+        "use": "text:user-field-get (§7.4.9) and text:user-field-input (§7.4.10) must name a field already declared by a preceding text:user-field-decl",
+        "datatype": "variableName (§18.3.40)"
+      },
+      "viewer_relevance": "Treat user-field text:name like document variables but scoped to the user-field declaration list in office:meta or text meta fields region.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.841.21 text:name text:user-field-decl" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.841.22 text:name text:user-field-get" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.841.23 text:name text:user-field-input" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.textName.userDefinedMeta",
+      "kind": "mapping",
+      "subject": ["text:user-defined", "meta:user-defined"],
+      "value": {
+        "datatype": "string (§18.2) on text:user-defined (§7.5.6)",
+        "binding": "text:name must equal the meta:name attribute on a paired meta:user-defined metadata entry"
+      },
+      "viewer_relevance": "When rendering text:user-defined placeholders, load values from the meta:user-defined node whose meta:name matches text:name.",
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.841.20 text:name text:user-defined" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.textName.formAndMacroFields",
+      "kind": "attributes",
+      "subject": ["text:drop-down", "text:execute-macro"],
+      "value": {
+        "text:drop-down": "string text:name unique per drop-down input field (§7.4.16)",
+        "text:execute-macro": "string text:name carries the macro identifier invoked when the field activates (§7.7.10)"
+      },
+      "viewer_relevance": "Form export pipelines should key dropdown state machines on drop-down text:name and route execute-macro text:name through the host application's macro resolver.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.841.7 text:name text:drop-down" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.841.8 text:name text:execute-macro" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.textName.datatypeSplit",
+      "kind": "value-space",
+      "subject": "text:name datatype",
+      "value": {
+        "string_hosts": "bookmarks, reference marks, sections, indexes, bibliography, user-defined meta bridge, drop-down, execute-macro (§18.2)",
+        "variableName_hosts": "sequence-decl/sequence, variable-decl family, user-field-decl family (§18.3.40)"
+      },
+      "viewer_relevance": "Apply NCName-style variable rules only on variableName hosts; plain string hosts accept broader label text for hyperlinks and indexes.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.841 text:name" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §18.2 string" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §18.3.40 variableName" }
+      ],
+      "confidence": "inferred"
+    },
+    {
+      "id": "odf.textName.viewer",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "pair bookmark and reference-mark start/end nodes on identical text:name strings",
+        "enforce unique text:name on sections and index elements",
+        "resolve variableName fields only after walking preceding decl elements in document order",
+        "join text:user-defined to meta:user-defined via matching name tokens"
+      ],
+      "viewer_relevance": "Consolidated read path for hyperlink, field, and index engines processing text:name across text:document-body markup.",
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.841 text:name" }],
+      "confidence": "inferred"
+    }
+  ]
+}

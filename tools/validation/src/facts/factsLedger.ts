@@ -1185,6 +1185,22 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     notes:
       'PowerPoint 2013 co-authoring change-tracking metadata (chgInfo, monikers, ChangeBit tokens): editing/undo bookkeeping with no rendering effect, ignored safely (same class as dml-command-monikers-changes.json).',
   },
+  'odf-draw-name-contexts.json': {
+    ownerFiles: [`${ODF}/odp.ts`, `${ODF}/styles.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC, T_R30_ODF],
+    implementationStatus: 'partial',
+    notes:
+      'draw:name is read for pages, layers, fill/hatch/marker/dash style names and enhanced-geometry equations; uniqueness of page names, shape/frame/group name indexing and draw:param key semantics are not enforced or exposed.',
+  },
+  'odf-text-name-contexts.json': {
+    ownerFiles: [`${ODF}/odt.ts`, `${ODF}/indexes.ts`, `${ODF}/sections.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC, T_R30_ODF],
+    implementationStatus: 'partial',
+    notes:
+      'text:name is read for bookmarks, indexes, sections and variable declarations; bookmark/reference-mark point-range pairing, section/index uniqueness and declare-before-use ordering of variable/user-field names are not enforced.',
+  },
   // @scaffold-ledger — `bun tools/validation/src/facts/syncFacts.ts --scaffold-ledger --write` inserts stub rows for new fact sets above this line. Keep it last.
 };
 

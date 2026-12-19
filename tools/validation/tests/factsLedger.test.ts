@@ -370,7 +370,7 @@ describe('facts compliance ledger', () => {
      */
     const CURRENT_UNIMPLEMENTED_CEILING = 291; // 272 + 19 safe-ignore facts of the two Wave-74 pml-pptx-command-* sets (change-tracking metadata a viewer ignores); real gaps unchanged
     const CURRENT_UNIMPLEMENTED_REAL_GAP_CEILING = 150;
-    const CURRENT_PARTIAL_CEILING = 828;
+    const CURRENT_PARTIAL_CEILING = 851; // 828 + 23 facts of the two Wave-76 odf-*-name-contexts sets (name resolution parsed, uniqueness/ordering rules not enforced)
 
     it('computes byStatus across every vendored fact using FACT_ID_OVERRIDES with FACT_SET_COVERAGE defaults', () => {
       const report = verifyFactsLedger();
