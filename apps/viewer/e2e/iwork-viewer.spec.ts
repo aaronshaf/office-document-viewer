@@ -132,4 +132,43 @@ test.describe('Apple iWork (.pages & .key) live viewer', () => {
     expect(slideCount).toBeGreaterThanOrEqual(5);
     expect(consoleErrors).toEqual([]);
   });
+  test('Keynote text frames never clip their text (python-packaging slide 4 last line fully inside the slide)', async ({ page }) => {
+    await setDisplay(page, 'light');
+    await page.goto('/?file=/test-documents/key-python-packaging.key');
+    const stage = page.getByTestId('document-stage');
+    await expect(stage).toHaveAttribute('data-doc-loaded', 'true', { timeout: 30_000 });
+    const slide = stage.locator('.odv-slide').nth(3);
+    await slide.scrollIntoViewIfNeeded();
+    const report = await slide.evaluate((slideEl) => {
+      const slideRect = slideEl.getBoundingClientRect();
+      const clippers: string[] = [];
+      let lastLineBottom = 0;
+      let lastLineText = '';
+      const walker = document.createTreeWalker(slideEl, NodeFilter.SHOW_TEXT);
+      for (let n = walker.nextNode(); n !== null; n = walker.nextNode()) {
+        const text = n.textContent ?? '';
+        if (text.trim() === '') continue;
+        for (let el = n.parentElement; el !== null && el !== slideEl; el = el.parentElement) {
+          const cs = getComputedStyle(el);
+          if (cs.overflowX !== 'visible' || cs.overflowY !== 'visible') clippers.push(`${el.className}:${cs.overflow}`);
+          // A clip-path may only extend the bottom edge (negative inset), never cut inside the frame.
+          const m = /inset\(0(?:px)? 0(?:px)? (-?[\d.]+)px(?: 0(?:px)?)?\)/.exec(cs.clipPath);
+          if (cs.clipPath !== 'none' && (m === null || Number(m[1]) > 0)) clippers.push(`${el.className}:clip-path ${cs.clipPath}`);
+        }
+        const range = document.createRange();
+        range.selectNodeContents(n);
+        const rects = Array.from(range.getClientRects()).filter((r) => r.height > 0);
+        const bottom = Math.max(...rects.map((r) => r.bottom));
+        if (text.includes('work anywhere')) {
+          lastLineBottom = bottom;
+          lastLineText = text.trim();
+        }
+      }
+      return { clippers, lastLineBottom, lastLineText, slideBottom: slideRect.bottom, slideTop: slideRect.top };
+    });
+    expect(report.clippers, 'no overflow:hidden/clip ancestor between slide text and the slide itself').toEqual([]);
+    expect(report.lastLineText).toContain('work anywhere');
+    expect(report.lastLineBottom).toBeLessThanOrEqual(report.slideBottom);
+    expect(report.lastLineBottom).toBeGreaterThan(report.slideTop);
+  });
 });

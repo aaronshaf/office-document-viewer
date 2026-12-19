@@ -232,6 +232,12 @@ export function normalizeOfficeFontLookupKey(rawLower: string): string {
     .replace(/-(bold|italic|bolditalic|regular|oblique|mt|psmt|ps)$/i, '')
     .replace(/(psmt|mt)$/i, '')
     .trim();
+  // Keynote/Core Text PostScript face names (`Helvetica-Light`, `HelveticaNeue-Medium`): not a family
+  // in any font table, so they used to fall through to the generic sans (wider than Helvetica) and
+  // wrap one line more than Keynote. Map them onto the Helvetica stacks (Arimo metric twin).
+  const helvetica = /^helvetica(neue)?-(?:light|ultralight|thin|medium|semibold|black|heavy|condensed\w*)$/.exec(stripped);
+  if (helvetica !== null) return helvetica[1] !== undefined ? 'helvetica neue' : 'helvetica';
+  if (stripped === 'helveticaneue') return 'helvetica neue';
   if (stripped === 'timesnewroman' || stripped === 'timesnewromanps') return 'times new roman';
   if (stripped === 'couriernew' || stripped === 'couriernewps') return 'courier new';
   if (stripped === 'arial' || stripped === 'arialmt') return 'arial';
@@ -377,6 +383,10 @@ export function resolveFontStack(
   const known = OFFICE_FONT_STACKS[normalized];
   let stack: string;
   if (known !== undefined) {
+    // Keep a host-installed exact PostScript face (macOS `Helvetica-Light`) ahead of the metric twin.
+    if (/^helvetica(neue)?-/i.test(trimmedPrimary)) {
+      return applyHostFontWaterfall(`${quoteFontName(trimmedPrimary)}, ${known}`, host);
+    }
     if (quotedAlts.length === 0) {
       stack = known;
     } else {

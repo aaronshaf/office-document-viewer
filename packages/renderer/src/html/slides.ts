@@ -123,6 +123,31 @@ function pptxFrameNeedsNaturalLineHeight(
   return 2 * maxFont <= contentH && 2 * maxFont * 1.5 > contentH;
 }
 
+/**
+ * Extra bottom clip allowance, in multiples of the frame's largest font size. Sized for the reported
+ * deck (4 wrapped lines of 80pt Helvetica Light, ~1.15 line height, in a 319pt frame overflow by
+ * 0.6 em); bigger values draw more over neighbouring content and cost SSIM against the LibreOffice
+ * import (measured in docs/key-text-frame-overflow.md).
+ */
+const KEYNOTE_TEXT_OVERFLOW_LINES = 0.7;
+
+/**
+ * Extra bottom clip allowance (pt) for a Keynote text frame: `KEYNOTE_TEXT_OVERFLOW_LINES` em of its largest run. Zero for
+ * frames without authored geometry (legacy placeholders, auto-grow zero-height boxes) or with an
+ * element-level shadow filter (a clip-path would cut the shadow).
+ */
+export function keynoteTextOverflowAllowancePt(
+  el: { readonly id: string; readonly heightPt: number; readonly shadowCss?: string },
+  blocks: readonly BlockNode[],
+): number {
+  if (!el.id.startsWith('kn-') || !(el.heightPt > 0) || el.shadowCss !== undefined) return 0;
+  let maxFont = 0;
+  for (const b of blocks) {
+    if (b.kind === 'paragraph') maxFont = Math.max(maxFont, maxRunFontPt(b.children));
+  }
+  return maxFont > 0 ? +(maxFont * KEYNOTE_TEXT_OVERFLOW_LINES).toFixed(2) : 0;
+}
+
 function dropLeadingSpaceBefore(blocks: readonly BlockNode[]): readonly BlockNode[] {
   const first = blocks[0];
   if (first === undefined || first.kind !== 'paragraph' || !((first.style.spaceBeforePt ?? 0) > 0)) {
@@ -297,6 +322,22 @@ function renderPresentation(doc: PresentationIR, ctx: RenderContext): string {
                 Object.assign(pos, {
                   padding: `${pt(ins.top)} ${pt(ins.right)} ${pt(ins.bottom)} ${pt(ins.left)}`,
                 });
+              }
+              // Keynote draws a fixed-size text box's overflowing lines past its frame edge (the frame
+              // is a layout box, not a mask). A fallback font that is wider than the authoring font
+              // wraps one line more, and `.odv-slide-element { overflow: hidden }` then cut that last
+              // line in half. Allow exactly that: the frame clips on the left, right and top as before
+              // but extends its bottom clip edge by a bounded allowance (see KEYNOTE_TEXT_OVERFLOW_LINES).
+              // Larger overflows stay clipped (they mean a mis-sized frame or a mis-measured wrap, and
+              // drawing them over neighbouring content scores worse against the LibreOffice import).
+              // Zero-height frames are auto-grow boxes whose stored height is not a layout size, and
+              // legacy `index.apxl` decks carry synthesized 100x100 placeholder frames (`key-N-M-...`
+              // ids, not `kn-` ids); both keep the historical clip, as do frames with a drop shadow.
+              if (doc.format === 'key') {
+                const allowance = keynoteTextOverflowAllowancePt(el, el.content.blocks);
+                if (allowance > 0) {
+                  Object.assign(pos, { overflow: 'visible', 'clip-path': `inset(0 0 -${pt(allowance)} 0)` });
+                }
               }
               extraClass = ' odv-slide-el';
               break;
