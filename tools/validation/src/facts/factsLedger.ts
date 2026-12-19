@@ -1379,6 +1379,22 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     notes:
       'masters.ts/shapes.ts handle backgrounds and placeholder idx inheritance; bwMode, bgPr grpFill rejection, OLE embed/link/control specifics, tag name/val and TIMING grammar rules are not enforced (15 facts).',
   },
+  'pml-oi29500-animation-behaviors.json': {
+    ownerFiles: [`${OOXML}/animations.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'unimplemented',
+    notes:
+      'anim/animClr/animEffect/animMotion/animRot/animScale behaviours, attrName, audio and build lists are not interpreted: animations.ts only extracts click-step metadata, consistent with the pml-odp-animations-timing roll-up (25 facts).',
+  },
+  'pml-oi29500-timing-nodes.json': {
+    ownerFiles: [`${OOXML}/animations.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'animations.ts walks cTn/par/seq nodes to derive click/with/after steps; cond, from/to parsing, tnLst depth rules, excl/wheel and ST_TL* type handling are not enforced (28 facts).',
+  },
   // @scaffold-ledger — `bun tools/validation/src/facts/syncFacts.ts --scaffold-ledger --write` inserts stub rows for new fact sets above this line. Keep it last.
 };
 

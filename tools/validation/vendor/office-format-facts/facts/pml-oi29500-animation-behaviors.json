@@ -1,0 +1,407 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "pml-oi29500-animation-behaviors",
+  "facts": [
+    {
+      "id": "pml.oi29500AnimationBehaviors.animToNotPercentage",
+      "kind": "behavior",
+      "subject": "anim/@to",
+      "value": {
+        "rule": "Office does not treat the to attribute on anim as a percentage, even though the base text describes it that way"
+      },
+      "viewer_relevance": "Parse anim/@to with the same string forms as from and by, not as a percent of some range.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1138 Part 1 §19.5.1, anim" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.oi29500AnimationBehaviors.animCalcModeAndValueTypeDefaults",
+      "kind": "default",
+      "subject": ["anim/@calcmode", "anim/@valueType"],
+      "value": {
+        "calcmode": "lin",
+        "valueType": "num"
+      },
+      "viewer_relevance": "When calcmode is omitted, interpolate linearly; when valueType is omitted, treat the animated value as numeric.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1138 Part 1 §19.5.1, anim" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.oi29500AnimationBehaviors.animFromByToStringForms",
+      "kind": "value-space",
+      "subject": ["anim/@from", "anim/@by", "anim/@to"],
+      "value": {
+        "accepted": [
+          "a named preset string as used on the to element",
+          "a colour literal paired with a real number, as used on the to element",
+          "any other string"
+        ]
+      },
+      "viewer_relevance": "Accept preset names, colour-plus-number strings, or free text on from, by, and to; do not require a generic schema string with no further shape.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1138 Part 1 §19.5.1, anim" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.oi29500AnimationBehaviors.animFromByToCombinations",
+      "kind": "invariant",
+      "subject": ["anim/@from", "anim/@by", "anim/@to", "anim/@valueType"],
+      "value": {
+        "legal": ["from_to same types", "from_by same types with to absent", "to_only with from absent", "by_only with from and to absent"],
+        "implied_start_to_only_or_by_only": {
+          "num": "0.0",
+          "clr": "HSL with every component 0",
+          "str": "empty"
+        },
+        "by_ignored": ["from_to", "to_only"]
+      },
+      "viewer_relevance": "Reject mixed from/by/to sets. When only to or only by is present, start numeric properties at 0.0, colours at HSL zeros, and strings empty; ignore by whenever to is also set.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1138 Part 1 §19.5.1, anim" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.oi29500AnimationBehaviors.animAttrNameLstAndGrpId",
+      "kind": "invariant",
+      "subject": ["anim/cBhvr/attrNameLst/attrName", "anim/cBhvr/@grpId"],
+      "value": {
+        "attrName": "attrNameLst must hold at least one attrName; extra siblings after the first are ignored",
+        "grpId": "must resolve to a group that actually exists in the timing tree"
+      },
+      "viewer_relevance": "Refuse an anim with an empty attrNameLst, animate only the first named property, and drop a grpId that does not name a live timing-tree group.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1138 Part 1 §19.5.1, anim" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.oi29500AnimationBehaviors.animClrSpaceTargetsAndRange",
+      "kind": "behavior",
+      "subject": ["animClr/@clrSpc", "animClr/cBhvr/attrNameLst", "animClr/from", "animClr/to", "animClr/by"],
+      "value": {
+        "clrSpc_default": "rgb",
+        "attrName_allowed": ["style.color", "fillcolor", "stroke.color"],
+        "attrName_cardinality": "at least one of the allowed names; only the first is honoured",
+        "from": "start colour; omitted from means black",
+        "to": "end colour",
+        "by": "delta added to the start to reach the end",
+        "by_or_to": "one of by or to is required; if both appear, by is ignored"
+      },
+      "viewer_relevance": "Default colour space to rgb, animate only style.color, fillcolor, or stroke.color (first name wins), start from black when from is missing, and prefer to over by when both children are present.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1139 Part 1 §19.5.2, animClr" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.oi29500AnimationBehaviors.animEffectNotTnLstChild",
+      "kind": "content-model",
+      "subject": ["animEffect", "tnLst"],
+      "value": {
+        "rule": "the tnLst child-list restriction also applies here: Office does not accept animEffect as a direct child of tnLst"
+      },
+      "viewer_relevance": "Place animEffect under a parallel or sequence node, not as a child of tnLst itself.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1140 Part 1 §19.5.3, animEffect" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.oi29500AnimationBehaviors.animMotionDefaults",
+      "kind": "default",
+      "subject": ["animMotion/@origin", "animMotion/@pathEditMode", "animMotion/@rAng"],
+      "value": {
+        "origin": "parent",
+        "pathEditMode": "relative",
+        "rAng": "0"
+      },
+      "viewer_relevance": "When origin, pathEditMode, or rAng is omitted, use parent, relative, and 0 respectively.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1141 Part 1 §19.5.4, animMotion" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.oi29500AnimationBehaviors.animMotionPathGrammar",
+      "kind": "value-space",
+      "subject": "animMotion/@path",
+      "value": {
+        "form": "an action letter plus the coordinates that action consumes",
+        "case": "uppercase letters take absolute slide points; lowercase letters take offsets from the current point",
+        "actions": {
+          "M_m": "one point; teleport with no interpolation",
+          "L_l": "one point; travel the shortest straight segment",
+          "C_c": "three points; cubic Bezier from the current point",
+          "Z_z": "no points; shortest return to the path start; upper and lower case are the same",
+          "E_e": "no points; stops the path and ignores anything after; implied if the string simply ends; upper and lower case are the same"
+        },
+        "coordinates": "fractions of slide extent; the pair 1,1 is the far corner when absolute, or one full slide width and height when relative",
+        "leading_zero": "a fraction strictly between 0 and 1 must write a 0 before the decimal; without it Office discards the point and reads the digits as an integer",
+        "formulas": "a whole formula sits in parentheses; nested parentheses are allowed down to depth 255, using the same formula language as tav",
+        "bad_arity": "the wrong number of coordinates for an action discards the entire path",
+        "empty": "a missing or blank path leaves the object still but still consumes the behaviour duration"
+      },
+      "viewer_relevance": "Tokenize path as M/L/C/Z/E commands (case selects absolute vs relative), scale 1,1 to the slide, require a leading 0 on fractions, reject a command with the wrong point count by dropping the whole path, and treat a blank path as a timed no-op.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1141 Part 1 §19.5.4, animMotion" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.oi29500AnimationBehaviors.animMotionPtsTypesAndAttrNames",
+      "kind": "behavior",
+      "subject": ["animMotion/@ptsTypes", "animMotion/cBhvr/attrNameLst/attrName"],
+      "value": {
+        "ptsTypes": "authoring hint for how the path looks around each point; ignored during playback",
+        "ptsTypes_mapping": "one character per path point in order; surplus characters are dropped; a missing character is F (corner line) when the following command is a line, otherwise f (corner curve)",
+        "attrName_slots": "at most two names; missing first defaults to ppt_x; missing second defaults to ppt_y; names after the second are ignored",
+        "attrName_allowed": ["style.fontSize", "ppt_r", "scaleX", "scaleY", "ppt_x", "ppt_y", "ppt_w", "ppt_h", "xskew", "yskew", "xshear", "yshear"]
+      },
+      "viewer_relevance": "Ignore ptsTypes while playing. Animate at most two of the allowed motion properties, filling ppt_x then ppt_y when a slot is empty.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1141 Part 1 §19.5.4, animMotion" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.oi29500AnimationBehaviors.animRotAttrAndRange",
+      "kind": "invariant",
+      "subject": ["animRot/cBhvr/attrNameLst/attrName", "animRot/@from", "animRot/@to", "animRot/@by"],
+      "value": {
+        "attrName_allowed": ["ppt_r", "r", "style.rotation"],
+        "attrName_cardinality": "at least one attrName; only the first is honoured",
+        "legal_range_combos": ["from_to", "from_by", "to_only", "by_only"],
+        "implied_start": "0 for to_only and by_only",
+        "by_ignored": ["from_to", "to_only"]
+      },
+      "viewer_relevance": "Rotate only ppt_r, r, or style.rotation (first name wins). Accept the same four from/to/by pairings as anim, start at 0 when from is missing, and ignore by when to is present.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1142 Part 1 §19.5.5, animRot" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.oi29500AnimationBehaviors.animScaleAttrAndRange",
+      "kind": "invariant",
+      "subject": ["animScale/cBhvr/attrNameLst/attrName", "animScale/@zoomContents", "animScale/@from", "animScale/@to", "animScale/@by"],
+      "value": {
+        "attrName": "at least two attrName children, expected to be ScaleX and ScaleY",
+        "zoomContents": "not supported",
+        "legal_range_combos": ["from_to", "from_by", "to_only", "by_only"],
+        "implied_start_to_only": [0, 0],
+        "implied_start_by_only": [1, 1],
+        "by_ignored": ["from_to", "to_only"]
+      },
+      "viewer_relevance": "Require ScaleX and ScaleY names, ignore zoomContents, start a to-only scale at (0,0) and a by-only scale at (1,1), and ignore by when to is present.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1143 Part 1 §19.5.6, animScale" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.oi29500AnimationBehaviors.attrNameOfficeExtras",
+      "kind": "value-space",
+      "subject": "attrName",
+      "value": {
+        "case": "names are matched without regard to letter case",
+        "ppt_geometry": ["ppt_x", "ppt_y", "ppt_w", "ppt_h", "ppt_c", "ppt_r"],
+        "other_2d": ["xshear", "yshear", "image", "ScaleX", "ScaleY", "r", "fillcolor"],
+        "three_d": [
+          "3d.object.rotation.x", "3d.object.rotation.y", "3d.object.rotation.z",
+          "3d.view.rotation.x", "3d.view.rotation.y", "3d.view.rotation.z",
+          "3d.object.scale.x", "3d.object.scale.y", "3d.object.scale.z",
+          "3d.view.scale.x", "3d.view.scale.y", "3d.view.scale.z",
+          "3d.object.translation.x", "3d.object.translation.y", "3d.object.translation.z",
+          "3d.view.translation.x", "3d.view.translation.y", "3d.view.translation.z"
+        ],
+        "progress": ["drawProgress", "drawProgressAllAtOnce"]
+      },
+      "viewer_relevance": "Resolve attrName case-insensitively and accept these Office extras in addition to the base-standard property names, including the ppt_* geometry names and the 3d.object / 3d.view rotation, scale, and translation components.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1144 Part 1 §19.5.7, attrName" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.oi29500AnimationBehaviors.audioNarrationTarget",
+      "kind": "invariant",
+      "subject": ["audio/@isNarration", "audio/cMediaNode/tgtEl/spTgt"],
+      "value": {
+        "isNarration": "may be true only when cMediaNode/tgtEl/spTgt names a sound shape whose nvPr contains wavAudioFile or audioFile"
+      },
+      "viewer_relevance": "Treat isNarration as false unless the audio node targets a shape that actually carries a wav or generic audio file under nvPr.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1145 Part 1 §19.5.9, audio" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.oi29500AnimationBehaviors.bldDgmOleDiagram",
+      "kind": "invariant",
+      "subject": ["bldDgm", "bldDgm/@spid", "bldDgm/@grpId"],
+      "value": {
+        "scope": "used only for OLE diagrams, not for every diagram kind",
+        "spid": "must name an OLE diagram that is on the slide",
+        "grpId": "must name a group that exists in the timing tree",
+        "uniqueness": "the (spid, grpId) pair must be unique inside the parent bldLst"
+      },
+      "viewer_relevance": "Ignore bldDgm on non-OLE diagrams, resolve spid to an OLE diagram on the current slide, and reject a duplicate spid/grpId pair in the same build list.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1146 Part 1 §19.5.12, bldDgm" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.oi29500AnimationBehaviors.bldGraphicChartOrDiagram",
+      "kind": "invariant",
+      "subject": ["bldGraphic/@spid", "bldGraphic/@grpId"],
+      "value": {
+        "spid": "must name a chart or diagram that is on the slide",
+        "grpId": "must name a group that exists in the timing tree",
+        "uniqueness": "the (spid, grpId) pair must be unique inside the parent bldLst"
+      },
+      "viewer_relevance": "Resolve bldGraphic/@spid to a chart or diagram on the slide and keep (spid, grpId) unique within bldLst.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1147 Part 1 §19.5.13, bldGraphic" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.oi29500AnimationBehaviors.bldOleChartShape",
+      "kind": "invariant",
+      "subject": ["bldOleChart/@spid", "bldOleChart/@grpId"],
+      "value": {
+        "spid": "must name a shape that is on the slide",
+        "grpId": "must name a group that exists in the timing tree",
+        "uniqueness": "the (spid, grpId) pair must be unique inside the parent bldLst"
+      },
+      "viewer_relevance": "Resolve bldOleChart/@spid to a shape on the slide and keep (spid, grpId) unique within bldLst.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1148 Part 1 §19.5.15, bldOleChart" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.oi29500AnimationBehaviors.bldPParagraphBuild",
+      "kind": "behavior",
+      "subject": ["bldP/@spid", "bldP/@grpId", "bldP/@advAuto", "bldP/@autoUpdateAnimBg", "bldP/@animBg", "bldP/@bldLvl", "bldP/@build"],
+      "value": {
+        "spid": "must name an sp on the slide whose tree contains a t element with real text",
+        "uniqueness": "the (spid, grpId) pair must be unique inside the parent bldLst",
+        "advAuto_indefinite": "treated as 0",
+        "autoUpdateAnimBg": "not supported",
+        "animBg_false": "the charRg inside tgtEl must have zero length",
+        "bldLvl": "honoured only when build is p, not when it is byParagraph"
+      },
+      "viewer_relevance": "Build paragraphs only for shapes that actually contain text, treat advAuto indefinite as zero, ignore autoUpdateAnimBg, require an empty charRg when animBg is false, and apply bldLvl only for build=p.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1149 Part 1 §19.5.16, bldP" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.oi29500AnimationBehaviors.bldSubMatchesParent",
+      "kind": "invariant",
+      "subject": ["bldSub", "bldGraphic/@spid"],
+      "value": {
+        "rule": "the parent bldGraphic spid must agree with the kind of bldSub child (chart versus diagram)"
+      },
+      "viewer_relevance": "Reject a bldSub whose child type does not match the graphic that the parent bldGraphic points at.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1150 Part 1 §19.5.17, bldSub" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.oi29500AnimationBehaviors.byPercentByParent",
+      "kind": "mapping",
+      "subject": ["by/@x", "by/@y", "animMotion/by", "animScale/by"],
+      "value": {
+        "under_animMotion": "x is a change in slide width fraction; y is a change in slide height fraction",
+        "under_animScale": "x is a change in the animated object's width fraction; y is a change in its height fraction"
+      },
+      "viewer_relevance": "Interpret by/@x and by/@y as slide-size deltas under animMotion and as object-size deltas under animScale, not as drawing coordinates.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1151 Part 1 §19.5.21, by" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.oi29500AnimationBehaviors.cBhvrPointStringsAndDefaults",
+      "kind": "behavior",
+      "subject": ["cBhvr/@by", "cBhvr/@from", "cBhvr/@to", "cBhvr/@additive", "cBhvr/@accumulate", "cBhvr/@xfrmType"],
+      "value": {
+        "point_string": "a 2D point: two reals or two formulas, split by space or comma; each formula is wrapped in parentheses; formula language matches tav, real-number language matches the to notes",
+        "additive_default": "base",
+        "accumulate_default": "none",
+        "xfrmType_default": "pt"
+      },
+      "viewer_relevance": "Parse by, from, and to on cBhvr as two-component points (numbers or parenthesized formulas). Default additive to base, accumulate to none, and xfrmType to pt.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1152 Part 1 §19.5.22, cBhvr" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.oi29500AnimationBehaviors.cBhvrRuntimeContext",
+      "kind": "value-space",
+      "subject": "cBhvr/@rctx",
+      "value": {
+        "shape": "semicolon-separated atoms, with an optional trailing semicolon",
+        "atom": "optional comparator (gte, gt, lte, lt, or !), then PPT or IE in any letter case, then an optional dotted decimal version",
+        "space": "spaces may sit around the comparator and before the version"
+      },
+      "viewer_relevance": "Match rctx as PPT/IE atoms with optional gte/gt/lte/lt/! prefixes and optional version suffixes, joined by semicolons, rather than as the two bare tokens from the base text.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1152 Part 1 §19.5.22, cBhvr" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.oi29500AnimationBehaviors.charRgBounds",
+      "kind": "invariant",
+      "subject": ["charRg/@st", "charRg/@end"],
+      "value": {
+        "rule": "end must be greater than st and no greater than the length of the animated text"
+      },
+      "viewer_relevance": "Clamp or reject a charRg whose end does not sit strictly after st and within the target string.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1153 Part 1 §19.5.23, charRg" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.oi29500AnimationBehaviors.cmdTypeDefault",
+      "kind": "default",
+      "subject": ["cmd/@type", "cmd", "tnLst"],
+      "value": {
+        "type_default": "call",
+        "tnLst": "the tnLst child-list restriction also applies: Office does not accept cmd as a direct child of tnLst"
+      },
+      "viewer_relevance": "Default cmd/@type to call, and nest cmd under a time node other than tnLst itself.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1154 Part 1 §19.5.28, cmd" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "pml.oi29500AnimationBehaviors.cMediaNodeMediaTarget",
+      "kind": "invariant",
+      "subject": ["cMediaNode/tgtEl/spTgt", "cMediaNode/tgtEl/sndTgt"],
+      "value": {
+        "tgtEl": "must hold either an spTgt that names a media shape or an sndTgt",
+        "media_shape_nvPr_children": ["videoFile", "wavAudioFile", "audioFile", "audioCd", "quickTimeFile"]
+      },
+      "viewer_relevance": "Resolve a media node only to a sound target or to a shape whose nvPr carries one of the listed media file children.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1155 Part 1 §19.5.29, cMediaNode" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}
