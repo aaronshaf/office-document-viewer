@@ -1,7 +1,7 @@
 {
   "repository": "https://github.com/aaronshaf/office-format-facts",
   "license": "Apache-2.0",
-  "commit": "4d2ebd923d30017e0458239fd37afa45c10756a3",
+  "commit": "c095444a93b6ee6134068c7a1b3f4b995e6646e1",
   "excludedSuites": [
     "formula-semantics.json",
     "spreadsheet-cells.json",
@@ -247,6 +247,8 @@
     "ole2-cfb-binary-layout.json",
     "ole2-cfb-embedded-objects.json",
     "omml-math.json",
+    "omml-oi29500-math-objects.json",
+    "omml-oi29500-math-paragraphs-settings.json",
     "ooxml-oe376-app-parts-formulas.json",
     "ooxml-oe376-customxml-signatures-math.json",
     "ooxml-oe376-normative-variations-part1.json",
@@ -679,6 +681,8 @@
     "facts/ole2-cfb-binary-layout.json": "c8233417cc3e937d238ce574364bc8144e2091fc10343205799f66a207256cab",
     "facts/ole2-cfb-embedded-objects.json": "2ae8360c3192df49635a92d69b3d2f38dbc353055be70a21e64e0626efb2cc52",
     "facts/omml-math.json": "89ac78504d22e20dc08025ea13f85c79004fe003a7c0b0a8cfac5075f80172a6",
+    "facts/omml-oi29500-math-objects.json": "a71e9490622624ffc31c0d8e7e0ece613d826c2773cf1d2e7317d7005e2a926a",
+    "facts/omml-oi29500-math-paragraphs-settings.json": "73c04834ca4512ef032e88119f4eccb6c58069e587a9e1631cf306b8caa69136",
     "facts/ooxml-oe376-app-parts-formulas.json": "0832d9ad8485fd10dda5eec49e6f29e01f9b2dbde558414fc142dc950f5ebbe9",
     "facts/ooxml-oe376-customxml-signatures-math.json": "167df401cb51fec3ad0779864a21f9b17c29f1b3f7dfc7310cd1cadaddcf30b6",
     "facts/ooxml-oe376-normative-variations-part1.json": "1fed85b81beafc17ffbbeeae6f1301c75b5e1b4938a420bbbca4f119f974115b",

@@ -1,0 +1,518 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "omml-oi29500-math-objects",
+  "facts": [
+    {
+      "id": "omml.oi29500Objects.hyperlinkSmartTagInMath",
+      "kind": "content-model",
+      "subject": [
+        "m:acc",
+        "m:bar",
+        "m:borderBox",
+        "m:box",
+        "m:deg",
+        "m:den",
+        "m:e",
+        "m:f",
+        "m:fName",
+        "m:func",
+        "m:groupChr",
+        "m:limLow",
+        "m:limUpp",
+        "m:m",
+        "m:nary",
+        "m:num",
+        "m:oMath",
+        "m:phant",
+        "m:rad",
+        "m:r",
+        "m:sPre",
+        "m:sSub",
+        "m:sSubSup",
+        "m:sSup"
+      ],
+      "value": {
+        "allowed": "Word allows hyperlink and smartTag as children inside office math containers even where the schema list for inline math alone does not name them"
+      },
+      "viewer_relevance": "Do not strip hyperlink or smartTag wrappers solely because they sit under a math object rather than under m:oMath in the schema diagram.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1643 Part 1 §22.1.2.1 acc (Accent)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1645 Part 1 §22.1.2.7 bar (Bar)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1648 Part 1 §22.1.2.11 borderBox (Border-Box Object)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1649 Part 1 §22.1.2.13 box (Box Object)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1658 Part 1 §22.1.2.26 deg (Degree)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1660 Part 1 §22.1.2.28 den (Denominator)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1662 Part 1 §22.1.2.32 e (Element (Argument))"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1664 Part 1 §22.1.2.36 f (Fraction Object)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1665 Part 1 §22.1.2.37 fName (Function Name)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1666 Part 1 §22.1.2.39 func (Function Apply Object)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1667 Part 1 §22.1.2.41 groupChr (Group-Character Object)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1674 Part 1 §22.1.2.54 limLow (Lower-Limit Object)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1675 Part 1 §22.1.2.56 limUpp (Upper-Limit Object)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1676 Part 1 §22.1.2.60 m (Matrix Object)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1682 Part 1 §22.1.2.70 nary (n-ary Operator Object)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1685 Part 1 §22.1.2.75 num (Numerator)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1687 Part 1 §22.1.2.77 oMath (Office Math)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1690 Part 1 §22.1.2.81 phant (Phantom Object)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1694 Part 1 §22.1.2.87 r (Run)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1695 Part 1 §22.1.2.88 rad (Radical Object)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1701 Part 1 §22.1.2.99 sPre (Pre-Sub-Superscript Object)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1702 Part 1 §22.1.2.101 sSub (Subscript Object)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1703 Part 1 §22.1.2.103 sSubSup (Sub-Superscript Object)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1704 Part 1 §22.1.2.105 sSup (Superscript Object)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "omml.oi29500Objects.alnOperatorEmuScope",
+      "kind": "behavior",
+      "subject": "m:aln",
+      "value": {
+        "box_only_non_emu": "aln is not applied to a box unless opEmu is on",
+        "schema_children": "aln affects the box function and also applies when placed on math runs"
+      },
+      "viewer_relevance": "Honor aln on math runs as well as on opEmu boxes; ignore aln on ordinary boxes.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1644 Part 1 §22.1.2.3 aln (Alignment)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "omml.oi29500Objects.barAndGroupChrPosition",
+      "kind": "default",
+      "subject": ["m:bar", "m:barPr", "m:groupChr", "m:pos", "ST_TopBot"],
+      "value": {
+        "barPr_omitted": "omitting barPr defaults the bar to bottom rather than top",
+        "pos_scope": "pos sets bar placement on bar objects and character placement on groupChr",
+        "pos_bar_default": "default bar position is bottom (bot), not top"
+      },
+      "viewer_relevance": "Default overbars to bottom when barPr is absent and treat ST_TopBot on bar and groupChr by parent context, not vertJc wording alone.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1646 Part 1 §22.1.2.8 barPr (Bar Properties)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1691 Part 1 §22.1.2.84 pos (Position)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1715 Part 1 §22.1.3.13 ST_TopBot (Top-Bottom)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "omml.oi29500Objects.baseJcMatrixAndArray",
+      "kind": "behavior",
+      "subject": "m:baseJc",
+      "value": {
+        "eqArr": "baseJc applies to equation arrays as well as matrices",
+        "surrounding_align": "matrices align to the surrounding text baseline"
+      },
+      "viewer_relevance": "Apply baseJc to eqArr and use baseline alignment between a matrix and adjacent paragraph text.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1647 Part 1 §22.1.2.9 baseJc (Matrix Base Justification)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "omml.oi29500Objects.brkManualLineBreaks",
+      "kind": "behavior",
+      "subject": "m:brk",
+      "value": {
+        "alnAt_max": "alnAt must stay below the index of the first operator that follows a manual break",
+        "run_operator": "brk on a math run is ignored unless the run begins with an operator",
+        "alignAt_anchor": "alignAt aligns the broken line to the first line of the equation, not only the previous line"
+      },
+      "viewer_relevance": "Clamp alnAt against operator indices, skip brk on non-leading-operator runs, and anchor alignAt to the equation first line.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1650 Part 1 §22.1.2.15 brk (Break)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "omml.oi29500Objects.matrixColumnRowCaps",
+      "kind": "value-space",
+      "subject": ["m:count", "m:mc", "m:mcs", "m:mr", "m:m", "m:cSp"],
+      "value": {
+        "count_omitted": "missing count implies one column",
+        "count_val": "val is limited from 1 through 64 even though the integer type allows up to 255",
+        "cSp_val": "minimum column width val is capped at 31680 twips",
+        "mcs_columns": "at most 64 columns per matrix",
+        "mr_mc_per_row": "at most 64 mc children per mr row",
+        "mr_rows": "at most 256 mr rows per matrix",
+        "mc_span": "one mc entry can describe a run of adjacent columns"
+      },
+      "viewer_relevance": "Enforce 64-column and 256-row ceilings, treat absent count as 1, cap cSp width, and allow one mc to cover multiple adjacent columns.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1653 Part 1 §22.1.2.21 count (Matrix Column Count)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1654 Part 1 §22.1.2.22 cSp (Minimum Matrix Column Width)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1676 Part 1 §22.1.2.60 m (Matrix Object)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1679 Part 1 §22.1.2.64 mc (Matrix Column)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1680 Part 1 §22.1.2.67 mcs (Matrix Columns)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1681 Part 1 §22.1.2.69 mr (Matrix Row)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "omml.oi29500Objects.matrixAndArraySpacing",
+      "kind": "behavior",
+      "subject": ["m:cGp", "m:cGpRule", "m:rSp", "m:rSpRule", "ST_UnSignedInteger"],
+      "value": {
+        "cGp_unsigned": "matrix column gap magnitudes follow the same unsigned-integer width rules as other math spacing attributes",
+        "cGpRule_link": "cGpRule shares the row and column gap rule semantics documented for rSpRule",
+        "rSp_parents": "rSp adjusts row spacing in equation arrays and in matrices",
+        "rSp_omit_reading": "when rSpRule is omitted, Word treats spacing as single-line for the array",
+        "rSpRule_units": "gaps are measured in twips, half-em steps, or half-line steps rather than raw points",
+        "rSpRule_default": "omitted rSpRule defaults to 0",
+        "rSpRule_rows": "rSpRule controls vertical spacing between rows, including under eqArrPr and mPr",
+        "unsigned_short": "spacing val attributes use an unsigned 16-bit range instead of full unsignedInt"
+      },
+      "viewer_relevance": "Lay out matrix and eqArr gaps with twips or half-em or half-line rSpRule modes, default rSpRule to 0, and parse spacing vals as unsignedShort.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1651 Part 1 §22.1.2.18 cGp (Matrix Column Gap)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1652 Part 1 §22.1.2.19 cGpRule (Matrix Column Gap Rule)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1696 Part 1 §22.1.2.92 rSp (Row Spacing (Array))"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1697 Part 1 §22.1.2.93 rSpRule (Row Spacing Rule)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1716 Part 1 §22.1.3.14 ST_UnSignedInteger (Unsigned integer.)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "omml.oi29500Objects.ctrlPrControlCharacterProps",
+      "kind": "behavior",
+      "subject": "m:ctrlPr",
+      "value": {
+        "storage": "character properties for the first control character live in the math object property block; remaining control characters store theirs on argument subtrees"
+      },
+      "viewer_relevance": "Resolve ctrlPr formatting from the object property bag for the leading control char and from argument nodes for the rest.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1655 Part 1 §22.1.2.23 ctrlPr (Control Properties)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "omml.oi29500Objects.delimiterArgumentLimits",
+      "kind": "value-space",
+      "subject": ["m:d", "m:e"],
+      "value": {
+        "e_max": "delimiter objects accept at most 1651564 m:e arguments in Word"
+      },
+      "viewer_relevance": "Reject or truncate delimiter argument lists beyond the Word cap of 1651564 m:e children.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1656 Part 1 §22.1.2.24 d (Delimiter Object)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "omml.oi29500Objects.degHideRadicalDegree",
+      "kind": "behavior",
+      "subject": "m:degHide",
+      "value": {
+        "non_empty": "degHide on with a non-empty degree still paints the degree, but in an unexpected position"
+      },
+      "viewer_relevance": "Do not assume degHide removes a populated degree subtree from layout.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1659 Part 1 §22.1.2.27 degHide (Hide Degree)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "omml.oi29500Objects.eqArrDistribution",
+      "kind": "behavior",
+      "subject": ["m:eqArr", "m:maxDist", "m:objDist"],
+      "value": {
+        "e_max": "equation arrays allow at most 64 m:e rows",
+        "maxDist": "maxDist expands eqArr rows only when alignment points define where extra space is inserted",
+        "objDist": "objDist is honored only when maxObj is present and enabled"
+      },
+      "viewer_relevance": "Cap eqArr at 64 lines, tie maxDist stretching to alignment markers, and gate objDist on maxObj.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1663 Part 1 §22.1.2.34 eqArr (Array Object)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1678 Part 1 §22.1.2.63 maxDist (Maximum Distribution)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1686 Part 1 §22.1.2.76 objDist (Object Distribution)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "omml.oi29500Objects.growOperatorStretch",
+      "kind": "behavior",
+      "subject": "m:grow",
+      "value": {
+        "parents": "grow applies to n-ary operators and delimiter fences",
+        "scope": "grow is evaluated per math object, not once for the whole document"
+      },
+      "viewer_relevance": "Stretch delimiters and n-ary characters per object when grow is on instead of applying one document-wide grow flag.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1668 Part 1 §22.1.2.43 grow (n-ary Grow)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "omml.oi29500Objects.limLowerUpperRole",
+      "kind": "behavior",
+      "subject": "m:lim",
+      "value": {
+        "role": "lim carries either a lower or an upper limit depending on its parent limit object"
+      },
+      "viewer_relevance": "Do not hard-code lim as always subscript; read the parent limLow or limUpp container.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1673 Part 1 §22.1.2.52 lim (Limit)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "omml.oi29500Objects.naryLimitPlacementAndHide",
+      "kind": "behavior",
+      "subject": ["m:nary", "m:naryLim", "m:sub", "m:sup", "m:subHide", "m:supHide"],
+      "value": {
+        "naryLim": "naryLim chooses limit positions when limLoc is omitted and when converting linear math input",
+        "sub_roles": "sub supplies lower limits on sPre, sSub, sSubSup and on n-ary operators",
+        "sup_roles": "sup supplies upper limits on sSup, sPre, sSubSup and on n-ary operators",
+        "subHide": "subHide on with a non-empty lower limit still shows that limit in the wrong place",
+        "supHide_default": "omitted supHide shows the upper limit, not the lower limit",
+        "supHide_on": "supHide on with a populated upper limit moves that limit beside the n-ary base"
+      },
+      "viewer_relevance": "Map sub and sup by parent script or n-ary, honor naryLim when limLoc is absent, and treat hide flags as layout shifters rather than strict suppressors.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1683 Part 1 §22.1.2.71 naryLim (n-ary Limit Location)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1706 Part 1 §22.1.2.112 sub (Subscript (Pre-Sub-Superscript))"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1707 Part 1 §22.1.2.113 subHide (Hide Subscript (n-ary))"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1708 Part 1 §22.1.2.114 sup (Superscript (Superscript object))"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1709 Part 1 §22.1.2.115 supHide (Hide Superscript (n-ary))"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "omml.oi29500Objects.boxNoBreakAndEmu",
+      "kind": "behavior",
+      "subject": ["m:box", "m:noBreak", "m:opEmu"],
+      "value": {
+        "noBreak_default": "noBreak defaults to on in Word rather than off",
+        "noBreak_opEmu": "when opEmu is on, noBreak is ignored and the box never line-breaks",
+        "opEmu_kind": "opEmu forces the box to act as a binary operator for spacing and breaks"
+      },
+      "viewer_relevance": "Default noBreak to on, never break opEmu boxes, and space opEmu boxes as binary operators.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1684 Part 1 §22.1.2.73 noBreak (No Break)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1689 Part 1 §22.1.2.80 opEmu (Operator Emulator)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "omml.oi29500Objects.sSupSuperscriptSemantics",
+      "kind": "behavior",
+      "subject": "m:sSup",
+      "value": {
+        "role": "sSup builds a superscript with base e and reduced script above-right, not a subscript block"
+      },
+      "viewer_relevance": "Lay out m:sSup as superscript placement even if older prose labels it as subscript.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1704 Part 1 §22.1.2.105 sSup (Superscript Object)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "omml.oi29500Objects.phantomTransparencyLayout",
+      "kind": "behavior",
+      "subject": "m:transp",
+      "value": {
+        "off": "transparency off suppresses extra phantom padding but still lays out the subtree",
+        "scope": "transparency behaves as documented only when the phantom wraps an inner math function without leading or trailing operators"
+      },
+      "viewer_relevance": "Keep phantom children visible when transp is off and only apply spacing tricks for eligible inner functions.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1711 Part 1 §22.1.2.117 transp (Transparent (Phantom))"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "omml.oi29500Objects.delimiterShapeWhenNoGrow",
+      "kind": "behavior",
+      "subject": ["m:shp", "ST_Shp"],
+      "value": {
+        "shp_ignored": "shp is ignored when dPr contains grow with val off",
+        "match_height": "delimiter shape match follows argument height, not arbitrary glyph outline"
+      },
+      "viewer_relevance": "Skip shp styling when grow is off and size matched delimiters to the enclosed argument height.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1699 Part 1 §22.1.2.97 shp (Shape (Delimiters))"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1714 Part 1 §22.1.3.10 ST_Shp (Shape (Delimiters))"
+        }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

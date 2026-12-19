@@ -1347,6 +1347,22 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     notes:
       'ST_* value handling is spread across table.ts/styles.ts/numbering.ts/sections.ts (vMerge, shd, textDirection, vAlign, numFmt); nil-shading semantics, cross-section vAlign fallback, ST_FFStatusTextVal cap and supported-numFmt limits not all enforced (39 facts).',
   },
+  'omml-oi29500-math-objects.json': {
+    ownerFiles: [`${DOCX}/math.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'matrix/eqArr/phantom objects are converted in math.ts; the 64/256 row-column limits, cSp cap, delimiter/n-ary grow rules, bar/groupChr pos defaults and noBreak/brk/aln semantics are not enforced (18 facts).',
+  },
+  'omml-oi29500-math-paragraphs-settings.json': {
+    ownerFiles: [`${DOCX}/math.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'oMath/oMathPara and math runs are converted in math.ts; mathPr settings (dispDef, defJc, intLim, smallFrac, wrap, spacing), ruby/comments inside math and ST_UnSignedInteger narrowing are not read (14 facts).',
+  },
   // @scaffold-ledger — `bun tools/validation/src/facts/syncFacts.ts --scaffold-ledger --write` inserts stub rows for new fact sets above this line. Keep it last.
 };
 

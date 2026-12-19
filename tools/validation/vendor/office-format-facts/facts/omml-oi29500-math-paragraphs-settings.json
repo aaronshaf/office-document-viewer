@@ -1,0 +1,275 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "omml-oi29500-math-paragraphs-settings",
+  "facts": [
+    {
+      "id": "omml.oi29500Para.disallowedForeignMarkupInMath",
+      "kind": "behavior",
+      "subject": ["m:oMath"],
+      "value": {
+        "ruby": "ruby inside math triggers unpredictable behaviour including failure to open",
+        "comments": "comments inside math are unstable",
+        "pict": "legacy pict inside math triggers unpredictable behaviour including failure to open"
+      },
+      "viewer_relevance": "Treat ruby, comment anchors, and pict inside math as high-risk constructs that may not round-trip or open in Word.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1642 Part 1 §22.1 Math"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "omml.oi29500Para.dispDefMathPrSwitch",
+      "kind": "behavior",
+      "subject": ["m:dispDef", "m:defJc", "m:wrapRight", "m:wrapIndent"],
+      "value": {
+        "off": "when dispDef is off, defJc, left and right margin fields, wrapRight, and wrapIndent are ignored and paragraph settings supply display spacing instead"
+      },
+      "viewer_relevance": "Fall back to paragraph indents and justification whenever dispDef is off instead of reading display-math margin children.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1661 Part 1 §22.1.2.30 dispDef (Use Display Math Defaults)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "omml.oi29500Para.defJcRequiredAttribute",
+      "kind": "behavior",
+      "subject": "m:defJc",
+      "value": {
+        "val_required": "Word always writes a val attribute on defJc"
+      },
+      "viewer_relevance": "Expect defJc val on load and emit one when serializing document defaults for math.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1657 Part 1 §22.1.2.25 defJc (Default Justification)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "omml.oi29500Para.jcParagraphJustification",
+      "kind": "default",
+      "subject": ["m:jc", "ST_Jc"],
+      "value": {
+        "omitted": "omitted jc on an math paragraph takes the document defJc default instead of centerGroup",
+        "centerGroup_reference": "centerGroup is measured against equation margins like center, not the full page width",
+        "centerGroup_internal": "centerGroup left-aligns stacked equations relative to each other before centering the group"
+      },
+      "viewer_relevance": "Default paragraph jc from defJc, center display groups inside equation margins, and left-align rows within a centerGroup stack.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1672 Part 1 §22.1.2.51 jc (Justification)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1713 Part 1 §22.1.3.7 ST_Jc (Justification)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "omml.oi29500Para.mathPrSpacingIgnored",
+      "kind": "behavior",
+      "subject": ["m:interSp", "m:intraSp", "m:postSp", "m:preSp"],
+      "value": {
+        "interSp": "interSp is ignored on read and is not written back",
+        "intraSp": "intraSp between display math paragraphs is not implemented",
+        "postSp": "postSp is ignored and removed on save",
+        "preSp": "preSp is ignored on read and is not written back"
+      },
+      "viewer_relevance": "Do not rely on interSp, intraSp, postSp, or preSp for vertical gaps; use paragraph spacing instead.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1669 Part 1 §22.1.2.48 interSp (Inter-Equation Spacing)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1671 Part 1 §22.1.2.50 intraSp (Intra-Equation Spacing)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1692 Part 1 §22.1.2.85 postSp (Post-Paragraph Spacing)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1693 Part 1 §22.1.2.86 preSp (Pre-Paragraph Spacing)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "omml.oi29500Para.integralLimitDefaults",
+      "kind": "behavior",
+      "subject": "m:intLim",
+      "value": {
+        "scope": "intLim drives integral limit positions when converting linear-format math and when limLoc is omitted on integrals"
+      },
+      "viewer_relevance": "Apply intLim both for linear-format import and as a fallback when integral limLoc is missing.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1670 Part 1 §22.1.2.49 intLim (Integral Limit Locations)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "omml.oi29500Para.mathFontDocumentDefault",
+      "kind": "behavior",
+      "subject": "m:mathFont",
+      "value": {
+        "length": "val is limited to 31 characters",
+        "creation_only": "mathFont applies while authoring new math in the app, not when loading existing files",
+        "empty_invalid": "empty or unsuitable font names are ignored",
+        "val_required": "val is always present on mathFont"
+      },
+      "viewer_relevance": "Treat mathFont as an in-session authoring default with a 31-character name cap, not as the sole font for parsed equations.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1677 Part 1 §22.1.2.61 mathFont (Math Font)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "omml.oi29500Para.smallFracNestedFractions",
+      "kind": "behavior",
+      "subject": "m:smallFrac",
+      "value": {
+        "scope": "smallFrac shrinks nested bar, noBar, or skw fractions inside another bar, noBar, or skw fraction in display math only"
+      },
+      "viewer_relevance": "Apply script-sized numerator and denominator only to qualifying nested display fractions, not every fraction globally.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1700 Part 1 §22.1.2.98 smallFrac (Small Fraction)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "omml.oi29500Para.oMathInlineStructure",
+      "kind": "content-model",
+      "subject": "m:oMath",
+      "value": {
+        "adjacent_merge": "adjacent oMath siblings merge unless separated by a WordprocessingML line-break element",
+        "nesting": "oMath nested inside another oMath or inside a math function argument prevents Word from opening the file",
+        "orphan_math": "math markup outside any oMath wrapper prevents Word from opening the file",
+        "outside_paragraph": "oMath directly under block containers other than a paragraph prevents Word from opening the file",
+        "block_parents": "oMath is not accepted as a direct child of body, notes, headers, footers, tables, structured document tag contents, or text boxes even though block content is allowed elsewhere"
+      },
+      "viewer_relevance": "Keep inline math inside paragraph runs, avoid nested oMath, and refuse bare math nodes when mirroring Word open rules.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1687 Part 1 §22.1.2.77 oMath (Office Math)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "omml.oi29500Para.oMathParaDisplayBlock",
+      "kind": "content-model",
+      "subject": "m:oMathPara",
+      "value": {
+        "adjacent_merge": "adjacent oMathPara in one paragraph collapse into a single oMathPara",
+        "inside_math": "oMathPara under any math function makes the file fail to open",
+        "outside_paragraph": "oMathPara not wrapped by a paragraph makes the file fail to open",
+        "block_parents": "oMathPara cannot sit directly under body, notes, headers, footers, tables, structured document tag contents, or text boxes"
+      },
+      "viewer_relevance": "Host display math only in paragraph-level oMathPara wrappers and never nest oMathPara inside function arguments.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1688 Part 1 §22.1.2.78 oMathPara (Office Math Paragraph)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "omml.oi29500Para.mathRunMarkupAndBreaks",
+      "kind": "content-model",
+      "subject": "m:r",
+      "value": {
+        "bold_italic": "bold or italic on WordprocessingML rPr inside a math run is ignored for display but moved into math rPr on save",
+        "br_inside_object": "line breaks are not allowed inside math functions",
+        "cr": "carriage-return elements are not allowed in math runs",
+        "tab": "tab elements inside math runs are ignored",
+        "track_changes": "revision insert and delete elements are allowed inside math runs"
+      },
+      "viewer_relevance": "Normalize math-run typography on math rPr, reject br and cr inside functions, ignore tabs, and preserve track-change wrappers in runs.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1694 Part 1 §22.1.2.87 r (Run)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "omml.oi29500Para.scriptAndStyleAlphanumeric",
+      "kind": "behavior",
+      "subject": ["m:scr", "m:sty"],
+      "value": {
+        "mapping": "scr and sty together remap Unicode characters into math alphanumeric code points, not ASCII alone",
+        "scr_default": "omitted scr defaults to roman",
+        "sty_default": "omitted sty defaults to italic",
+        "val_required": "both scr and sty always carry val in Word output"
+      },
+      "viewer_relevance": "Derive math alphanumeric glyphs from scr and sty pairs, default scr to roman and sty to italic, and require val on round trip.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1698 Part 1 §22.1.2.94 scr (Script)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1705 Part 1 §22.1.2.111 sty (style)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "omml.oi29500Para.mathTextWhitespace",
+      "kind": "behavior",
+      "subject": "m:t",
+      "value": {
+        "xml_space": "xml:space on math text is ignored; spaces are always preserved when reading m:t"
+      },
+      "viewer_relevance": "Always preserve literal spaces in m:t regardless of xml:space.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1710 Part 1 §22.1.2.116 t (Text)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "omml.oi29500Para.stBreakBinOperatorSide",
+      "kind": "behavior",
+      "subject": "ST_BreakBin",
+      "value": {
+        "after": "after places the break after the operator so the operator sits before the break",
+        "before": "before places the break before the operator so the operator sits after the break"
+      },
+      "viewer_relevance": "Mirror Word line-break side vocabulary for binary operators when wrapping display equations.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1712 Part 1 §22.1.3.1 ST_BreakBin (Break Binary Operators)"
+        }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}
