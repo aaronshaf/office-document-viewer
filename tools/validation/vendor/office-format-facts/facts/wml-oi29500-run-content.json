@@ -1,0 +1,210 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "wml-oi29500-run-content",
+  "facts": [
+    {
+      "id": "wml.oi29500RunContent.contentPartHandling",
+      "kind": "behavior",
+      "subject": "w:contentPart",
+      "value": {
+        "content_type": "Word refuses to open the document when the targeted part is not text/xml",
+        "unknown_namespace": "for text/xml parts, Word silently skips content whose root namespace is not recognized",
+        "recognized_roots": "Word 2013 onward recognizes W3C MathML and InkML root namespaces among content parts"
+      },
+      "viewer_relevance": "Fail closed on non-XML content parts and treat unfamiliar XML roots as optional, not fatal, when following Word load rules.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.102 Part 1 §17.3.3.2 contentPart"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500RunContent.controlShapeId",
+      "kind": "behavior",
+      "subject": "w:control",
+      "value": {
+        "shapeid_match": "shapeid resolves to a DrawingML object or a VML shape whose id attribute equals the attribute value"
+      },
+      "viewer_relevance": "Match embedded controls to either DrawingML or legacy VML shapes, not DrawingML alone.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.103 Part 1 §17.3.3.3 control"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500RunContent.drawingSingleChild",
+      "kind": "behavior",
+      "subject": "w:drawing",
+      "value": {
+        "child_count": "Word expects exactly one inline or anchor child and applies the last such child when several are present"
+      },
+      "viewer_relevance": "When multiple drawing children appear in one w:drawing, follow the final inline or anchor property set.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.104 Part 1 §17.3.3.9 drawing"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500RunContent.hpsRaiseDatatype",
+      "kind": "value-space",
+      "subject": "w:hpsRaise",
+      "value": {
+        "val_type": "Word stores hpsRaise val as a signed short integer, not an unsignedLong as the schema suggests"
+      },
+      "viewer_relevance": "Parse phonetic raise distance with signed 16-bit range semantics.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.105 Part 1 §17.3.3.12 hpsRaise"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500RunContent.lastRenderedPageBreak",
+      "kind": "behavior",
+      "subject": "w:lastRenderedPageBreak",
+      "value": {
+        "continuous_section": "during pagination Word may emit an extra lastRenderedPageBreak at a continuous section break",
+        "products": "applies to Office 2010, Office 2010 Server, and Office 2010 SP1"
+      },
+      "viewer_relevance": "Treat spare page-break markers near continuous section breaks as a known Word 2010-era artifact.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.106 Part 1 §17.3.3.13 lastRenderedPageBreak"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500RunContent.phoneticLid",
+      "kind": "value-space",
+      "subject": "w:lid",
+      "value": {
+        "language_codes": "Word accepts ISO 639-1 language tags in val but not four-digit hexadecimal language identifiers"
+      },
+      "viewer_relevance": "Map phonetic-guide language ids using letter codes only when emulating Word.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.107 Part 1 §17.3.3.14 lid"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.371 Part 1 §17.14.17 lid"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500RunContent.movieDropped",
+      "kind": "behavior",
+      "subject": "w:movie",
+      "value": {
+        "load": "Word ignores movie when loading WordprocessingML and the element is lost on roundtrip"
+      },
+      "viewer_relevance": "Do not expect embedded video metadata to survive opening and saving in Word.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.108 Part 1 §17.3.3.17 movie"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500RunContent.objectDrawingChild",
+      "kind": "behavior",
+      "subject": "w:object",
+      "value": {
+        "drawing_child": "when object contains a drawing child, Word keeps the static picture but severs the OLE link"
+      },
+      "viewer_relevance": "Show the fallback image only; do not treat the object as live when a DrawingML child is present.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.109 Part 1 §17.3.3.19 object"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500RunContent.objectEmbedLinkIgnored",
+      "kind": "behavior",
+      "subject": [
+        "w:objectEmbed",
+        "w:objectLink"
+      ],
+      "value": {
+        "objectEmbed": "Word always ignores objectEmbed",
+        "objectLink": "Word always ignores objectLink"
+      },
+      "viewer_relevance": "Do not read server, refresh, or embed metadata from these elements when targeting Word compatibility.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.110 Part 1 §17.3.3.20 objectEmbed"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.111 Part 1 §17.3.3.21 objectLink"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500RunContent.rubyPhoneticChildren",
+      "kind": "content-model",
+      "subject": [
+        "w:rubyBase",
+        "w:rt"
+      ],
+      "value": {
+        "rubyBase_extra": "rubyBase may contain customXml, fldSimple, hyperlink, and inline sdt children even though ISO/IEC 29500 does not list them",
+        "rt_notes": "phonetic rt defers to the same rubyBase and oMath child rules",
+        "oMath_hyperlink": "oMath may contain hyperlink and smartTag children in Word"
+      },
+      "viewer_relevance": "Accept rich inline markup inside phonetic base text and allow hyperlink or smartTag wrapping inside math when reading Word files.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.112 Part 1 §17.3.3.24 rt"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.113 Part 1 §17.3.3.27 rubyBase"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1687 Part 1 §22.1.2.77 oMath"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500RunContent.symFontLength",
+      "kind": "value-space",
+      "subject": "w:sym",
+      "value": {
+        "font_max": "font attribute values are limited to 31 characters"
+      },
+      "viewer_relevance": "Truncate or reject overlong symbol font names when validating Word-produced sym elements.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.114 Part 1 §17.3.3.30 sym"
+        }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

@@ -1229,6 +1229,20 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     implementationStatus: 'partial',
     notes: 'MS-OI29500 implementer notes (18 facts); styles.ts/run.ts parse rFonts, themeTint/Shade, kern, spacing, emboss/imprint, specVanish/webHidden; cs/rtl slot routing, HSL tint math, fitText, eastAsianLayout and range clamps not fully enforced.',
   },
+  'wml-oi29500-run-content.json': {
+    ownerFiles: [`${DOCX}/run.ts`, `${DOCX}/body.ts`, `${DOCX}/paragraph.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes: 'MS-OI29500 implementer notes (11 facts); run.ts/body.ts handle ruby, sym, hpsRaise, lastRenderedPageBreak, object; contentPart/control/phonetic lid and movie-drop rules not all enforced.',
+  },
+  'wml-oi29500-section-properties.json': {
+    ownerFiles: [`${DOCX}/sections.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes: 'MS-OI29500 implementer notes (15 facts); sections.ts parses pgSz/pgMar/cols/pgBorders/lnNumType/pgNumType; twip range clamps, border corner/image attributes and printerSettings discard not all enforced.',
+  },
   // @scaffold-ledger — `bun tools/validation/src/facts/syncFacts.ts --scaffold-ledger --write` inserts stub rows for new fact sets above this line. Keep it last.
 };
 

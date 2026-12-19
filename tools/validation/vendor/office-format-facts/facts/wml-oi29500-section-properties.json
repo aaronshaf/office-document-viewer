@@ -1,0 +1,302 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "wml-oi29500-section-properties",
+  "facts": [
+    {
+      "id": "wml.oi29500Section.pageBorderCornerAttrs",
+      "kind": "behavior",
+      "subject": [
+        "w:bottom",
+        "w:top"
+      ],
+      "value": {
+        "bottom_ignored": "on the section bottom page border, Word drops bottomLeft, bottomRight, and id",
+        "top_ignored": "on the section top page border, Word drops topLeft, topRight, and id"
+      },
+      "viewer_relevance": "Do not resolve corner-line or custom-image relationship ids on section top and bottom page borders in Word files.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.211 Part 1 §17.6.2 bottom"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.226 Part 1 §17.6.21 top"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Section.sideBorderImageId",
+      "kind": "behavior",
+      "subject": [
+        "w:left",
+        "w:right"
+      ],
+      "value": {
+        "id_attribute": "Word ignores the id relationship on section left and right page borders"
+      },
+      "viewer_relevance": "Treat custom border images on section left and right edges as absent when only an id is present.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.214 Part 1 §17.6.7 left"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.222 Part 1 §17.6.15 right"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Section.colDefinition",
+      "kind": "default",
+      "subject": "w:col",
+      "value": {
+        "space_default": "missing space is 0 in Word",
+        "w_when_unequal": "when parent cols has equalWidth false, Word requires col w to be present even though ISO/IEC 29500 marks w optional"
+      },
+      "viewer_relevance": "Default column gap to zero and require explicit widths on each col when equalWidth is false.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.212 Part 1 §17.6.3 col"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Section.colsLayout",
+      "kind": "value-space",
+      "subject": "w:cols",
+      "value": {
+        "num_range": "num is kept between 1 and 45 inclusive",
+        "equalWidth_default": "missing equalWidth is true",
+        "num_vs_children": "when equalWidth is false, num must equal the child col count; a missing num is read as 1"
+      },
+      "viewer_relevance": "Clamp column count, default to equal-width columns, and reconcile num with the number of col children when widths differ.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.213 Part 1 §17.6.4 cols"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Section.lnNumType",
+      "kind": "behavior",
+      "subject": "w:lnNumType",
+      "value": {
+        "start_range": "start is limited to 0..32767",
+        "start_semantics": "start is how many physical lines to skip before the first printed line number, not the displayed starting numeral",
+        "countBy_range": "countBy is kept between 1 and 100 inclusive"
+      },
+      "viewer_relevance": "Clamp line-number restart fields and treat start as a skip count when emulating Word pagination.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.215 Part 1 §17.6.8 lnNumType"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Section.paperSrc",
+      "kind": "value-space",
+      "subject": "w:paperSrc",
+      "value": {
+        "first_other_range": "first and other tray codes are limited to unsigned 16-bit values",
+        "devmode": "Word forwards the codes to the Windows printer DEVMODE structure, where they may be interpreted by the OS or a driver"
+      },
+      "viewer_relevance": "Clamp tray identifiers and expect driver-specific meaning rather than portable OOXML semantics.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.216 Part 1 §17.6.9 paperSrc"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Section.pgBordersDefaults",
+      "kind": "default",
+      "subject": "w:pgBorders",
+      "value": {
+        "zOrder": "missing zOrder is front",
+        "offsetFrom": "missing offsetFrom is text"
+      },
+      "viewer_relevance": "Paint page borders above body text and measure offsets from the text area unless attributes say otherwise.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.217 Part 1 §17.6.10 pgBorders"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Section.pgMarLimits",
+      "kind": "value-space",
+      "subject": "w:pgMar",
+      "value": {
+        "horizontal_margins": "right, left, header, footer, and gutter are each at most 31680 twips (22 inches)",
+        "vertical_margins": "top and bottom are each between -31680 and 31680 twips inclusive"
+      },
+      "viewer_relevance": "Clamp section margin and header/footer/gutter fields to Word's twip envelope before layout.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.218 Part 1 §17.6.11 pgMar"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Section.pgNumType",
+      "kind": "default",
+      "subject": "w:pgNumType",
+      "value": {
+        "chapStyle": "chapStyle must fit in an unsigned byte",
+        "chapSep_default": "missing chapSep is hyphen",
+        "fmt_default": "missing fmt is decimal",
+        "start_type": "start must be an unsigned 32-bit integer"
+      },
+      "viewer_relevance": "Apply Word's chapter-number defaults and validate chapter style, separator, format, and restart value ranges.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.219 Part 1 §17.6.12 pgNumType"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Section.pgSz",
+      "kind": "value-space",
+      "subject": "w:pgSz",
+      "value": {
+        "code_range": "code is kept between 0 and 118 inclusive",
+        "h_w_floor": "height and width must be at least the sum of applicable margins and column widths",
+        "h_w_ceiling": "height and width are each at most 31680 twips (22 inches)"
+      },
+      "viewer_relevance": "Clamp paper-size code and ensure page height and width sit between margin-carved minima and 22-inch maxima.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.220 Part 1 §17.6.13 pgSz"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Section.printerSettingsDiscarded",
+      "kind": "behavior",
+      "subject": "w:printerSettings",
+      "value": {
+        "roundtrip": "Word drops the printerSettings element and its Printer Settings part on save"
+      },
+      "viewer_relevance": "Do not rely on section-level printer settings parts surviving a Word roundtrip.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.221 Part 1 §17.6.14 printerSettings"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Section.sectPrRsidsAndPlacement",
+      "kind": "behavior",
+      "subject": "w:sectPr",
+      "value": {
+        "rsidSect_meaning": "rsidSect records the editing session when section properties last changed, unlike the generic rsidRPr wording",
+        "rsids_source": "rsid children on sectPr are ignored; Word copies rsids from the hosting paragraph for non-final sections and from the document's last paragraph for the final section",
+        "disallowed_hosts": "Word will not keep section properties on a paragraph that lives in a table cell or in any header, footer, note, comment, or text-box story"
+      },
+      "viewer_relevance": "Source revision ids from the paragraph, not from sectPr itself, and refuse section breaks in table or story parts Word disallows.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.224 Part 1 §17.6.18 sectPr"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Section.sectPrPrevTextDirection",
+      "kind": "behavior",
+      "subject": "w:sectPr",
+      "value": {
+        "previous_section": "Word overwrites text direction in previous-section properties with the direction from the current section"
+      },
+      "viewer_relevance": "When resolving prior-section snapshots, align textDirection with the following section rather than the stored previous value.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.225 Part 1 §17.6.19 sectPr"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Section.typeValRequired",
+      "kind": "invariant",
+      "subject": "w:type",
+      "value": {
+        "val": "Word requires the val attribute even though ISO/IEC 29500 treats it as optional"
+      },
+      "viewer_relevance": "Reject or repair section type elements with no val when strict Word compatibility is required.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.227 Part 1 §17.6.22 type"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Section.crossReferenceOnly",
+      "kind": "invariant",
+      "subject": [
+        "w:bottom",
+        "w:left",
+        "w:right",
+        "w:sectPr",
+        "w:top"
+      ],
+      "value": {
+        "w:bottom": "bar, run border, and field left clauses",
+        "w:left": "bar, run border, and field left clauses",
+        "w:right": "bar, run border, and field left clauses",
+        "w:top": "bar, run border, and field left clauses",
+        "w:sectPr (document final)": "non-final sectPr clauses"
+      },
+      "viewer_relevance": "These section notes add no separate Word rule beyond the referenced border and sectPr implementer notes.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.211 Part 1 §17.6.2 bottom"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.214 Part 1 §17.6.7 left"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.222 Part 1 §17.6.15 right"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.223 Part 1 §17.6.17 sectPr"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.226 Part 1 §17.6.21 top"
+        }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}
