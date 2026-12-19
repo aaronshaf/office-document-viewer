@@ -1,0 +1,413 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "wml-oi29500-style-definitions",
+  "facts": [
+    {
+      "id": "wml.oi29500Styles.inheritanceMayRepeat",
+      "kind": "behavior",
+      "subject": "w:style",
+      "value": {
+        "repeated_properties": "Word may emit a property on a style even when document defaults or an ancestor layer already carry the same unchanged value"
+      },
+      "viewer_relevance": "Do not treat a repeated property on a style as an error; Word files often restated values that a lower layer already set.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.228 Part 1 §17.7.1 Style Inheritance"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Styles.paragraphBeforeNumbering",
+      "kind": "behavior",
+      "subject": "w:style",
+      "value": {
+        "apply_order": "for a numbered paragraph Word paints paragraph-style properties first, then numbering-style properties, the reverse of numbering-first order"
+      },
+      "viewer_relevance": "When a paragraph has both a paragraph style and a numbering style, let the numbering style win conflicts after the paragraph style is applied.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.229 Part 1 §17.7.2 Style Hierarchy"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Styles.toggleEvenFalseLevels",
+      "kind": "behavior",
+      "subject": "w:style",
+      "value": {
+        "true_default": "with no direct toggle, a true document default, and the toggle present on several hierarchy layers, Word turns it on only when an even count of those layers resolve off"
+      },
+      "viewer_relevance": "In the true-default, no-direct-format case, count false results among layers that set the toggle and apply true only for an even count.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.230 Part 1 §17.7.3 Toggle Properties"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Styles.toggleMissingUsesDocDefaults",
+      "kind": "default",
+      "subject": "w:style",
+      "value": {
+        "omitted_layer": "a hierarchy layer that omits a toggle inherits the document-default value rather than a property-level fallback"
+      },
+      "viewer_relevance": "When a style layer is silent on a toggle, seed it from document defaults, not from the toggle's own default.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.230 Part 1 §17.7.3 Toggle Properties"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Styles.tableStyleTogglePre2016",
+      "kind": "behavior",
+      "subject": "w:style",
+      "value": {
+        "legacy_table_toggles": "Word releases before 2016 only honour table-style toggles that are written on the table style itself"
+      },
+      "viewer_relevance": "For pre-2016 Word, ignore inherited table-style toggles unless they appear on the referenced table style.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.230 Part 1 §17.7.3 Toggle Properties"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Styles.aliasDuplicatesAndCommas",
+      "kind": "behavior",
+      "subject": "w:aliases",
+      "value": {
+        "duplicate_names": "Word drops repeated alias strings, including a repeat of the primary name, instead of keeping every copy",
+        "consecutive_commas": "once two commas appear in a row, Word discards every alias after that point"
+      },
+      "viewer_relevance": "Deduplicate alias names against each other and the primary name, and stop reading aliases after a doubled comma.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.231 Part 1 §17.7.4.1 aliases (Alternate Style Names)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Styles.styleRefValLength",
+      "kind": "value-space",
+      "subject": [
+        "w:aliases",
+        "w:basedOn",
+        "w:link",
+        "w:next",
+        "w:style"
+      ],
+      "value": {
+        "val_length": "aliases, basedOn, link, and next val strings are capped at 253 characters; aliases past that cap are dropped, and a styleId longer than 253 is ignored"
+      },
+      "viewer_relevance": "Truncate or ignore style-id and alias val values beyond 253 characters when matching styles the way Word does.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.231 Part 1 §17.7.4.1 aliases (Alternate Style Names)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.233 Part 1 §17.7.4.3 basedOn (Parent Style ID)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.235 Part 1 §17.7.4.6 link (Linked Style Reference)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.238 Part 1 §17.7.4.10 next (Style For Next Paragraph)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.242 Part 1 §17.7.4.17 style (Style Definition)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Styles.autoRedefineParagraphOnly",
+      "kind": "behavior",
+      "subject": "w:autoRedefine",
+      "value": {
+        "style_kinds": "autoRedefine is honoured only on paragraph styles; other style kinds ignore it"
+      },
+      "viewer_relevance": "Apply auto-merge of user formatting into the style only when the style is a paragraph style.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.232 Part 1 §17.7.4.2 autoRedefine (Automatically Merge User Formatting Into Style Definition)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Styles.basedOnNoCycles",
+      "kind": "invariant",
+      "subject": "w:basedOn",
+      "value": {
+        "acyclic": "the basedOn chain must not loop; Word rejects a circular parent chain"
+      },
+      "viewer_relevance": "Detect cycles in basedOn before inheriting; a loop is a file Word itself will not honour.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.233 Part 1 §17.7.4.3 basedOn (Parent Style ID)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Styles.latentStylesPriorityCount",
+      "kind": "value-space",
+      "subject": [
+        "w:latentStyles",
+        "w:lsdException"
+      ],
+      "value": {
+        "priority_range": "defUIPriority and lsdException uiPriority are integers from 0 through 99, not unbounded",
+        "priority_default": "omitted defUIPriority behaves as 0, not 99",
+        "count_order": "count applies latent defaults to built-in styles in their built-in index order",
+        "omitted_count": "when count is absent, Word applies those defaults to every known built-in style"
+      },
+      "viewer_relevance": "Clamp latent UI priority to 0..99 with a 0 default, and walk built-in styles by index when applying latent defaults, covering all of them if count is missing.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.234 Part 1 §17.7.4.5 latentStyles (Latent Style Information)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.236 Part 1 §17.7.4.8 lsdException (Latent Style Exception)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Styles.linkLastWinsBidirectional",
+      "kind": "behavior",
+      "subject": "w:link",
+      "value": {
+        "duplicate_targets": "when several styles name the same link styleId, Word keeps only the last pairing and ignores the earlier ones",
+        "one_way": "a one-way link is rewritten as a two-way pairing on load"
+      },
+      "viewer_relevance": "Keep only the last link to a given styleId, and treat a one-sided link as mutual.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.235 Part 1 §17.7.4.6 link (Linked Style Reference)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Styles.nameCommaBan",
+      "kind": "value-space",
+      "subject": "w:name",
+      "value": {
+        "no_comma": "a primary style name may not contain a comma"
+      },
+      "viewer_relevance": "Reject or flag a primary style name that includes a comma.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.237 Part 1 §17.7.4.9 name (Primary Style Name)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Styles.nameCombinedLength",
+      "kind": "value-space",
+      "subject": [
+        "w:name",
+        "w:aliases"
+      ],
+      "value": {
+        "combined_cap": "the primary name, all aliases, and the comma separators between them together cannot exceed 253 characters"
+      },
+      "viewer_relevance": "Measure primary name plus aliases plus commas as one string and drop overflow past 253 characters.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.237 Part 1 §17.7.4.9 name (Primary Style Name)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Styles.nameWhitespaceTrim",
+      "kind": "behavior",
+      "subject": "w:name",
+      "value": {
+        "trim": "Word strips spaces from both ends of the primary style name"
+      },
+      "viewer_relevance": "Trim leading and trailing whitespace on a primary style name before matching or display.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.237 Part 1 §17.7.4.9 name (Primary Style Name)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Styles.reservedBuiltinNames",
+      "kind": "behavior",
+      "subject": "w:name",
+      "value": {
+        "reserved_pairs": "Word reserves a catalogue of built-in style names, each bound to a style kind (paragraph, character, table, or numbering); a reserved name with a missing or mismatched kind is renamed or retyped so it matches the built-in pairing"
+      },
+      "viewer_relevance": "When a reserved built-in name is used with the wrong or omitted type, correct the type or rename rather than keeping the mismatch.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.237 Part 1 §17.7.4.9 name (Primary Style Name)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Styles.personalBooleanVal",
+      "kind": "behavior",
+      "subject": [
+        "w:personal",
+        "w:personalCompose",
+        "w:personalReply"
+      ],
+      "value": {
+        "boolean_val": "personal, personalCompose, and personalReply take val as a boolean flag; Word does not treat val as a styleId to look up"
+      },
+      "viewer_relevance": "Read these three flags as on/off, not as identifiers of another style.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.239 Part 1 §17.7.4.11 personal (E-Mail Message Text Style)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.240 Part 1 §17.7.4.12 personalCompose (E-Mail Message Composition Style)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.241 Part 1 §17.7.4.13 personalReply (E-Mail Message Reply Style)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Styles.specialStyleIgnoredChildren",
+      "kind": "behavior",
+      "subject": "w:style",
+      "value": {
+        "empty_builtins": "Word ignores every child of a style whose styleId is TableNormal, NoList, or DefaultParagraphFont"
+      },
+      "viewer_relevance": "Treat those three built-in styleIds as shells: skip their nested properties.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.242 Part 1 §17.7.4.17 style (Style Definition)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Styles.styleCountCap",
+      "kind": "invariant",
+      "subject": "w:style",
+      "value": {
+        "max_styles": "Word will not open a package that holds more than 4079 styles"
+      },
+      "viewer_relevance": "Refuse or warn on a styles part with 4080 or more style definitions; Word itself will not load it.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.242 Part 1 §17.7.4.17 style (Style Definition)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Styles.uiPriorityRangeDefault",
+      "kind": "value-space",
+      "subject": "w:uiPriority",
+      "value": {
+        "range": "val is an integer from 0 through 99",
+        "omitted": "when uiPriority is missing, Word sorts the style to the front of the UI list, not the back"
+      },
+      "viewer_relevance": "Clamp uiPriority to 0..99, and place a style with no uiPriority at the start of the picker.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.243 Part 1 §17.7.4.19 uiPriority (Optional User Interface Sorting Order)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Styles.defaultPPrForbiddenChildren",
+      "kind": "content-model",
+      "subject": "w:pPr",
+      "value": {
+        "dropped": "on document-default paragraph properties Word rejects rPr, sectPr, pStyle, divId, cnfStyle, and pPrChange as children"
+      },
+      "viewer_relevance": "Ignore those six children under styles-part default pPr; they are not part of Word's model there.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.244 Part 1 §17.7.5.2 pPr (Paragraph Properties)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Styles.defaultRPrForbiddenChildren",
+      "kind": "content-model",
+      "subject": "w:rPr",
+      "value": {
+        "dropped": "on document-default run properties Word rejects rStyle, rtl, highlight, cs, oMath, and rPrChange as children"
+      },
+      "viewer_relevance": "Ignore those six children under styles-part default rPr.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.245 Part 1 §17.7.5.4 rPr (Run Properties)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Styles.tableStyleCornerToggleOrder",
+      "kind": "behavior",
+      "subject": [
+        "w:tblLook",
+        "w:tblStylePr"
+      ],
+      "value": {
+        "corners": "a corner-cell override runs only when tblLook has both the matching first-or-last row flag and the matching first-or-last column flag on",
+        "toggles": "a toggle written in a table style assigns that value outright instead of flipping the prior layer",
+        "stack": "later layers win in this sequence: odd then even row stripes, odd then even column stripes, opening then closing column, opening then closing row, then the four corners"
+      },
+      "viewer_relevance": "Gate corner overrides on both row and column tblLook bits, treat table-style toggles as assignments not flips, and apply conditional layers in the stripe-column-row-corner stack.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.246 Part 1 §17.7.6 Table Styles"
+        }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

@@ -1,0 +1,285 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "wml-oi29500-table-styles",
+  "facts": [
+    {
+      "id": "wml.oi29500TableStyles.condPPrDroppedChildren",
+      "kind": "content-model",
+      "subject": "w:pPr",
+      "value": {
+        "dropped": "under table-style conditional paragraph properties Word rejects rPr, sectPr, pStyle, divId, and cnfStyle as children"
+      },
+      "viewer_relevance": "Ignore those five children on tblStylePr pPr; they are not part of Word's table-style model.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.247 Part 1 §17.7.6.1 pPr (Table Style Conditional Formatting Paragraph Properties)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500TableStyles.condPPrMayFailOpen",
+      "kind": "content-model",
+      "subject": "w:pPr",
+      "value": {
+        "frame_direction": "under table-style conditional pPr, Word also rejects framePr, textDirection, and suppressOverlap, and may refuse to open the file"
+      },
+      "viewer_relevance": "Treat framePr, textDirection, or suppressOverlap on table-style pPr as a load failure, not as recoverable formatting.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.247 Part 1 §17.7.6.1 pPr (Table Style Conditional Formatting Paragraph Properties)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500TableStyles.condRPrDroppedChildren",
+      "kind": "content-model",
+      "subject": "w:rPr",
+      "value": {
+        "dropped": "under table-style conditional run properties Word rejects rStyle, rtl, highlight, cs, oMath, and rPrChange as children"
+      },
+      "viewer_relevance": "Ignore those six children on tblStylePr rPr.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.248 Part 1 §17.7.6.2 rPr (Table Style Conditional Formatting Run Properties)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500TableStyles.condTblPrDroppedChildren",
+      "kind": "content-model",
+      "subject": "w:tblPr",
+      "value": {
+        "dropped": "under table-style conditional tblPr Word rejects tblW, tblStyle, tblLook, tblLayout, bidiVisual, tblOverlap, tblpPr, tblStyleColBandSize, and tblStyleRowBandSize as children"
+      },
+      "viewer_relevance": "Ignore those nine children on tblStylePr tblPr.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.249 Part 1 §17.7.6.3 tblPr (Table Style Conditional Formatting Table Properties)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500TableStyles.styleTblPrDroppedChildren",
+      "kind": "content-model",
+      "subject": "w:tblPr",
+      "value": {
+        "dropped": "under a table style's whole-table tblPr Word rejects tblW, tblStyle, tblLook, tblLayout, bidiVisual, tblOverlap, and tblpPr as children"
+      },
+      "viewer_relevance": "Ignore those seven children on the table style's non-conditional tblPr.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.250 Part 1 §17.7.6.4 tblPr (Style Table Properties)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500TableStyles.colBandSize",
+      "kind": "value-space",
+      "subject": "w:tblStyleColBandSize",
+      "value": {
+        "range": "val is an integer from 0 through 3",
+        "default_zero": "omitted val behaves as 0, not 1",
+        "zero_means_off": "a 0 turns off column banding entirely"
+      },
+      "viewer_relevance": "Clamp column band size to 0..3, default missing values to 0, and skip column-band overrides when the size is 0.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.251 Part 1 §17.7.6.5 tblStyleColBandSize (Number of Columns in Column Band)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500TableStyles.condFormatPrecedence",
+      "kind": "behavior",
+      "subject": "w:tblStylePr",
+      "value": {
+        "stack": "Word applies tblStylePr layers so later ones override earlier ones, in this sequence: odd then even row stripes, odd then even column stripes, opening then closing column, opening then closing row, then the four corners"
+      },
+      "viewer_relevance": "Resolve overlapping tblStylePr by walking row bands, then column bands, then first/last column, then first/last row, then corners, with later layers winning.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.252 Part 1 §17.7.6.6 tblStylePr (Style Conditional Table Formatting Properties)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500TableStyles.rowBandSize",
+      "kind": "value-space",
+      "subject": "w:tblStyleRowBandSize",
+      "value": {
+        "default_zero": "omitted val behaves as 0, not 1",
+        "zero_means_off": "a 0 turns off row banding entirely",
+        "range": "val is an integer from 0 through 3"
+      },
+      "viewer_relevance": "Clamp row band size to 0..3, default missing values to 0, and skip row-band overrides when the size is 0.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.253 Part 1 §17.7.6.7 tblStyleRowBandSize (Number of Rows in Row Band)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500TableStyles.tcPrRowWide",
+      "kind": "behavior",
+      "subject": "w:tcPr",
+      "value": {
+        "whole_row": "vAlign, noWrap, and tcMar inside this conditional tcPr always paint the entire row, even when the parent tblStylePr targets a column or a single cell"
+      },
+      "viewer_relevance": "Apply those three cell properties to every cell in the row, not only to the conditional region named by tblStylePr.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.254 Part 1 §17.7.6.8 tcPr (Table Style Conditional Formatting Table Cell Properties)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500TableStyles.condTcPrDroppedChildren",
+      "kind": "content-model",
+      "subject": "w:tcPr",
+      "value": {
+        "dropped": "under table-style conditional tcPr Word rejects vMerge, tcW, textDirection, hMerge, gridSpan, hideMark, cnfStyle, cellMerge, cellIns, cellDel, tcFitText, and tcPrChange as children"
+      },
+      "viewer_relevance": "Ignore those twelve children on tblStylePr tcPr.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.254 Part 1 §17.7.6.8 tcPr (Table Style Conditional Formatting Table Cell Properties)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500TableStyles.styleTcPrDroppedAndBorders",
+      "kind": "content-model",
+      "subject": "w:tcPr",
+      "value": {
+        "dropped": "under a table style's whole-table cell properties Word rejects the same revision, merge, width, direction, and change children as on conditional tcPr",
+        "no_tcBorders": "tcBorders is not accepted on table-wide cell properties in a table style"
+      },
+      "viewer_relevance": "Drop the listed tcPr children on a table style's non-conditional cell properties, and ignore tcBorders there.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.255 Part 1 §17.7.6.9 tcPr (Style Table Cell Properties)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500TableStyles.condTrPrDroppedAndHidden",
+      "kind": "content-model",
+      "subject": "w:trPr",
+      "value": {
+        "hidden": "hidden under table-style conditional row properties is ignored",
+        "dropped": "Word also rejects trHeight, ins, del, divId, cnfStyle, gridBefore, gridAfter, wBefore, wAfter, and trPrChange as children of that trPr"
+      },
+      "viewer_relevance": "Skip hidden and those ten other children on tblStylePr trPr.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.256 Part 1 §17.7.6.10 trPr (Table Style Conditional Formatting Table Row Properties)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500TableStyles.styleTrPrDroppedAndHidden",
+      "kind": "content-model",
+      "subject": "w:trPr",
+      "value": {
+        "dropped": "under a table style's whole-table row properties Word rejects trHeight, ins, del, divId, cnfStyle, gridBefore, gridAfter, wBefore, wAfter, and trPrChange as children",
+        "hidden": "hidden on that trPr is ignored"
+      },
+      "viewer_relevance": "Skip hidden and those ten other children on a table style's non-conditional trPr.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.257 Part 1 §17.7.6.11 trPr (Style Table Row Properties)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500TableStyles.paraToggleReset",
+      "kind": "behavior",
+      "subject": "w:style",
+      "value": {
+        "assignment": "a toggle written in a paragraph style assigns that value outright instead of flipping the prior layer; a 1 forces the property on"
+      },
+      "viewer_relevance": "Treat paragraph-style toggles as set-to-value, not as XOR against the previous layer.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.258 Part 1 §17.7.8 Paragraph Styles"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500TableStyles.paraStylePPrDropped",
+      "kind": "content-model",
+      "subject": "w:pPr",
+      "value": {
+        "dropped": "under a paragraph style's pPr Word rejects rPr, sectPr, pStyle, divId, and cnfStyle as children"
+      },
+      "viewer_relevance": "Ignore those five children on a paragraph style's pPr.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.259 Part 1 §17.7.8.2 pPr (Style Paragraph Properties)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500TableStyles.paraStylePPrMayFailOpen",
+      "kind": "content-model",
+      "subject": "w:pPr",
+      "value": {
+        "frame_direction": "under a paragraph style's pPr, Word also rejects framePr, textDirection, and suppressOverlap, and may refuse to load the file"
+      },
+      "viewer_relevance": "Treat framePr, textDirection, or suppressOverlap on a paragraph style's pPr as a load failure.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.259 Part 1 §17.7.8.2 pPr (Style Paragraph Properties)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500TableStyles.charStyleRPrDropped",
+      "kind": "content-model",
+      "subject": "w:rPr",
+      "value": {
+        "dropped": "under style run properties Word rejects rStyle, rtl, highlight, cs, and oMath as children"
+      },
+      "viewer_relevance": "Ignore those five children on a style's rPr (17.7.9.1); rPrChange is not listed here.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.260 Part 1 §17.7.9.1 rPr (Run Properties)"
+        }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

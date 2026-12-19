@@ -1257,6 +1257,20 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     implementationStatus: 'partial',
     notes: 'MS-OI29500 implementer notes (12 facts); body.ts/paragraph.ts read sdt content, placeholder and dataBinding; duplicate-id unwrapping, dataBinding type conversion, range-marker placement and ignored label/tabIndex rules not all enforced.',
   },
+  'wml-oi29500-style-definitions.json': {
+    ownerFiles: [`${DOCX}/styles.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes: 'MS-OI29500 implementer notes (22 facts); styles.ts resolves basedOn chains, docDefaults and toggle properties; latentStyles/uiPriority ranges, name/alias length caps, reserved-name binding and the 4079-style load cap not enforced.',
+  },
+  'wml-oi29500-table-styles.json': {
+    ownerFiles: [`${DOCX}/styles.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes: 'MS-OI29500 implementer notes (17 facts); styles.ts applies tblStylePr conditional formatting and row/col band sizes; rejected-children rules, precedence edge cases and row-wide conditional tcPr rules not all enforced.',
+  },
   // @scaffold-ledger — `bun tools/validation/src/facts/syncFacts.ts --scaffold-ledger --write` inserts stub rows for new fact sets above this line. Keep it last.
 };
 
