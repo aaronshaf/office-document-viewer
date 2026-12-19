@@ -1215,6 +1215,20 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     implementationStatus: 'partial',
     notes: 'MS-OI29500 table implementer notes (18 facts); table.ts/styles.ts handle gridSpan/gridBefore/gridAfter, cantSplit, tblInd, tblLook, tcBorders/tblBorders, trHeight, cell spacing; floating tblpPr, wBefore, and Word-specific fallbacks/limits not enforced.',
   },
+  'wml-oi29500-paragraph-properties.json': {
+    ownerFiles: [`${DOCX}/paragraph.ts`, `${DOCX}/run.ts`, `${DOCX}/styles.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes: 'MS-OI29500 implementer notes (18 facts); styles.ts/paragraph.ts parse pBdr, framePr, tabs, outlineLvl, keepLines/widowControl; frame limits/defaults, tab range clamps, textDirection-in-frames and in-table keep rules not enforced.',
+  },
+  'wml-oi29500-run-properties.json': {
+    ownerFiles: [`${DOCX}/paragraph.ts`, `${DOCX}/run.ts`, `${DOCX}/styles.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes: 'MS-OI29500 implementer notes (18 facts); styles.ts/run.ts parse rFonts, themeTint/Shade, kern, spacing, emboss/imprint, specVanish/webHidden; cs/rtl slot routing, HSL tint math, fitText, eastAsianLayout and range clamps not fully enforced.',
+  },
   // @scaffold-ledger — `bun tools/validation/src/facts/syncFacts.ts --scaffold-ledger --write` inserts stub rows for new fact sets above this line. Keep it last.
 };
 

@@ -1,0 +1,395 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "wml-oi29500-paragraph-properties",
+  "facts": [
+    {
+      "id": "wml.oi29500Para.borderDefaults",
+      "kind": "default",
+      "subject": [
+        "w:bar",
+        "w:between",
+        "w:bottom",
+        "w:left",
+        "w:right",
+        "w:top"
+      ],
+      "value": {
+        "color": "ISO/IEC 29500 leaves color unspecified; Word treats a missing color as auto",
+        "sz": "a missing sz is 0 in Word",
+        "space": "a missing space is 0 in Word"
+      },
+      "viewer_relevance": "Seed paragraph-edge and facing-page borders with auto colour and zero size/padding before resolving theme or style overrides.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.38 Part 1 §17.3.1.4 bar"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.39 Part 1 §17.3.1.5 between"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.40 Part 1 §17.3.1.7 bottom"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.48 Part 1 §17.3.1.17 left"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.56 Part 1 §17.3.1.28 right"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.64 Part 1 §17.3.1.42 top"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Para.cnfStyleValFallback",
+      "kind": "behavior",
+      "subject": "w:cnfStyle",
+      "value": {
+        "spec_reading": "the element carries a set of dedicated conditional-format attributes",
+        "word_behavior": "when none of those dedicated attributes appear, Word instead consumes the Transitional extra val from ISO/IEC 29500 Part 4 clause 14.3.1.1"
+      },
+      "viewer_relevance": "Parse the bitmask-style val only as a fallback after checking for the individual conditional-format flags.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.41 Part 1 §17.3.1.8 cnfStyle"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Para.divIdZero",
+      "kind": "value-space",
+      "subject": "w:divId val",
+      "value": {
+        "spec_reading": "val may be any integer",
+        "word_behavior": "0 is rejected"
+      },
+      "viewer_relevance": "Treat a paragraph divId of 0 as out of range when associating the paragraph with an HTML-derived division.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.42 Part 1 §17.3.1.10 divId"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Para.framePr",
+      "kind": "behavior",
+      "subject": "w:framePr",
+      "value": {
+        "lines": "ISO/IEC 29500 allows any 32-bit integer; Word keeps lines in 1..10",
+        "h_range": "Word keeps frame height in 1..31680 twips",
+        "h_zero": "height 0 is read as auto, not as a zero-height frame",
+        "hAnchor_edge": "horizontal origin is the left edge in every paragraph direction",
+        "hAnchor_default": "missing hAnchor is text in Word, not page",
+        "vAnchor_default": "missing vAnchor is text in Word, not page",
+        "hRule_default": "when height is not 0, missing hRule is atLeast rather than auto"
+      },
+      "viewer_relevance": "Clamp frame line-count and height, treat height 0 as auto, measure float origin from the left, and default both anchors to text with atLeast sizing.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.43 Part 1 §17.3.1.11 framePr"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Para.indCharUnits",
+      "kind": "behavior",
+      "subject": "w:ind",
+      "value": {
+        "zero_char_units": "while walking the style chain, a character-unit indent of 0 is dropped together with earlier character-unit indents of the same family (endChars, firstLineChars, hangingChars, startChars)",
+        "nonzero_char_units": "a nonzero character-unit indent that appears earlier in the chain replaces a related indent that was not expressed in character units"
+      },
+      "viewer_relevance": "Resolve character-unit indents with Word's style-chain rules: skip zeros (and their earlier siblings) and let an earlier nonzero character-unit value win over a matching twip indent.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.44 Part 1 §17.3.1.12 ind"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Para.jcDefaultLeft",
+      "kind": "default",
+      "subject": "w:jc",
+      "value": {
+        "spec_reading": "if alignment is never set anywhere in the style chain, the paragraph stays unaligned",
+        "word_behavior": "Word left-aligns the paragraph in that situation"
+      },
+      "viewer_relevance": "When no jc resolves from direct formatting or styles, draw the paragraph flush left.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.45 Part 1 §17.3.1.13 jc"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Para.ignoredInsideTables",
+      "kind": "behavior",
+      "subject": [
+        "w:keepLines",
+        "w:mirrorIndents",
+        "w:widowControl"
+      ],
+      "value": {
+        "keepLines": "Word still allows a table-cell paragraph to break across pages even when keepLines is set",
+        "widowControl": "Word skips widow/orphan control for paragraphs inside a table",
+        "mirrorIndents_in_table": "Word skips mirrorIndents for paragraphs inside a table",
+        "mirrorIndents_hanging": "combined with a hanging indent, Word lines the hanging indent up to the left margin on odd pages instead of treating it as an inside/outside indent"
+      },
+      "viewer_relevance": "Disable keep-together, widow control, and mirrored indents inside tables; do not trust hanging+mirrorIndents on odd pages.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.46 Part 1 §17.3.1.14 keepLines"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.49 Part 1 §17.3.1.18 mirrorIndents"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.66 Part 1 §17.3.1.44 widowControl"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Para.kinsokuOverflowPunct",
+      "kind": "behavior",
+      "subject": [
+        "w:kinsoku",
+        "w:overflowPunct"
+      ],
+      "value": {
+        "kinsoku_scripts": "ISO/IEC 29500 names Simplified Chinese, Traditional Chinese, and Japanese; Word also applies the line-head/line-end rules to Korean",
+        "overflow_inventory": "overflowPunct is not 'any punctuation': Word uses a closed, script-specific set of code points that differs for Simplified Chinese, Traditional Chinese, Japanese, and Korean parent runs",
+        "conflict": "when both flags are on and they disagree about the same character, overflowPunct wins and kinsoku is dropped for that character"
+      },
+      "viewer_relevance": "Include Korean in kinsoku, restrict hanging punctuation to Word's per-script inventories, and let overflowPunct beat kinsoku on a shared character.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.47 Part 1 §17.3.1.16 kinsoku"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.52 Part 1 §17.3.1.21 overflowPunct"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Para.numPrIlvlInStyle",
+      "kind": "behavior",
+      "subject": "w:numPr",
+      "value": {
+        "spec_reading": "an ilvl that sits on a paragraph style's numbering reference is to be ignored",
+        "word_behavior": "Word still consumes that ilvl, and the numbering that results is not specified"
+      },
+      "viewer_relevance": "Do not assume a style-level ilvl is inert; treat its presence as unreliable numbering rather than a clean ignore.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.50 Part 1 §17.3.1.19 numPr"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Para.outlineLvlHeadings",
+      "kind": "behavior",
+      "subject": "w:outlineLvl",
+      "value": {
+        "spec_reading": "the element may be ignored in unspecified cases",
+        "word_behavior": "when the paragraph style ID is Heading1..Heading9, Word discards the stored outlineLvl and substitutes the matching rank 1..9"
+      },
+      "viewer_relevance": "For built-in Heading1..Heading9 styles, derive outline level from the heading rank instead of the outlineLvl element.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.51 Part 1 §17.3.1.20 outlineLvl"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Para.previousPropertyCopy",
+      "kind": "behavior",
+      "subject": [
+        "w:pPr (previous)",
+        "w:rPr (previous, paragraph mark)"
+      ],
+      "value": {
+        "pPr": "Word copies cnfStyle and divId on the previous-paragraph-properties snapshot from the live paragraph properties, so those two children cannot actually differ",
+        "rPr": "on the previous-run-properties snapshot of the paragraph mark, revision stamps (ins, del, moveFrom, moveTo) and the oMath flag are taken from the live mark properties"
+      },
+      "viewer_relevance": "When comparing previous versus current properties, do not expect cnfStyle, divId, revision stamps, or oMath to diverge; Word overwrites the snapshot from the live values.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.54 Part 1 §17.3.1.25 pPr"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.58 Part 1 §17.3.1.30 rPr"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Para.paraMarkListFormatting",
+      "kind": "behavior",
+      "subject": "w:rPr (paragraph mark)",
+      "value": {
+        "spec_reading": "how list-item body text reacts to formatting on the paragraph mark is unspecified",
+        "word_behavior": "run properties on a list item's paragraph mark restyle the mark and the numbering glyph, but they are not pushed onto that item's body runs or later runs"
+      },
+      "viewer_relevance": "Keep list-item body text on its own run properties; do not copy paragraph-mark rPr onto the item text or following runs.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.57 Part 1 §17.3.1.29 rPr"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Para.spacingLineUnits",
+      "kind": "behavior",
+      "subject": "w:spacing",
+      "value": {
+        "spec_reading": "beforeLines and afterLines apply in style-chain order as line-unit spacing",
+        "word_behavior": "an earlier nonzero line-unit spacing in the same family replaces a related spacing that was not expressed in line units"
+      },
+      "viewer_relevance": "When merging spacing through the style chain, let an earlier nonzero beforeLines/afterLines win over a matching twip before/after.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.60 Part 1 §17.3.1.33 spacing"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Para.tabPosRange",
+      "kind": "value-space",
+      "subject": "w:tab pos",
+      "value": {
+        "spec_reading": "pos is an unrestricted integer",
+        "word_range": "Word keeps custom tab positions in -31680..31680 twips"
+      },
+      "viewer_relevance": "Clamp custom tab stops to ±22 inches (±31680 twips) before layout.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.61 Part 1 §17.3.1.37 tab"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Para.textboxTightWrap",
+      "kind": "behavior",
+      "subject": "w:textboxTightWrap",
+      "value": {
+        "spec_reading": "val may be none, allLines, firstAndLastLine, firstLineOnly, or lastLineOnly",
+        "word_behavior": "on open, Word rewrites every val to allLines"
+      },
+      "viewer_relevance": "Tight-wrap to a text box as if every line participates; do not honour first-line or last-line-only wrapping stored in the file.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.62 Part 1 §17.3.1.40 textboxTightWrap"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Para.textDirectionFrameOnly",
+      "kind": "behavior",
+      "subject": "w:textDirection",
+      "value": {
+        "spec_reading": "the element sets text flow for the paragraph in every context",
+        "word_behavior": "Word consults it only when the paragraph lives in a text frame"
+      },
+      "viewer_relevance": "Ignore paragraph-level textDirection outside frames; use section or cell direction instead.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.63 Part 1 §17.3.1.41 textDirection"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Para.eastAsianLineBreak",
+      "kind": "behavior",
+      "subject": [
+        "w:topLinePunct",
+        "w:wordWrap"
+      ],
+      "value": {
+        "topLinePunct": "Word compresses start-of-line punctuation only on runs whose language is Japanese, Korean, Simplified Chinese, or Traditional Chinese",
+        "wordWrap_scripts": "character-level wrapping applies only to space-delimited writing systems",
+        "wordWrap_korean": "Korean wrapping is used only when Word also detects Korean text in the paragraph"
+      },
+      "viewer_relevance": "Limit start-of-line punctuation squeeze to CJK/Korean runs, and apply character-level wrapping only to space-delimited text (with a Korean-presence check).",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.65 Part 1 §17.3.1.43 topLinePunct"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.67 Part 1 §17.3.1.45 wordWrap"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Para.crossReferenceOnly",
+      "kind": "invariant",
+      "subject": [
+        "w:p",
+        "w:pStyle",
+        "w:shd"
+      ],
+      "value": {
+        "w:p": "oMath clause",
+        "w:pStyle": "pPr style clauses",
+        "w:shd": "cell shd clauses"
+      },
+      "viewer_relevance": "These notes carry no extra Word divergence of their own; apply the referenced oMath, style, and shading clauses instead.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.53 Part 1 §17.3.1.22 p"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.55 Part 1 §17.3.1.27 pStyle"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.59 Part 1 §17.3.1.31 shd"
+        }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

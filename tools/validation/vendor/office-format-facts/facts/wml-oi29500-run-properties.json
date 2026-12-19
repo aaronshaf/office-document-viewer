@@ -1,0 +1,436 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "wml-oi29500-run-properties",
+  "facts": [
+    {
+      "id": "wml.oi29500Run.scriptPropertyRouting",
+      "kind": "behavior",
+      "subject": [
+        "w:b",
+        "w:bCs",
+        "w:i",
+        "w:iCs",
+        "w:lang",
+        "w:sz",
+        "w:szCs"
+      ],
+      "value": {
+        "complex_when": "a run is treated as complex-script when cs or rtl is set, and as non-complex otherwise",
+        "non_complex_pair": "b, i, and sz apply only in the non-complex case",
+        "complex_pair": "bCs, iCs, szCs, and the bidi language apply only in the complex-script case"
+      },
+      "viewer_relevance": "Pick bold, italic, size, and bidi language from cs/rtl, not from Unicode script detection on the glyphs.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.68 Part 1 §17.3.2.1 b"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.69 Part 1 §17.3.2.2 bCs"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.80 Part 1 §17.3.2.16 i"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.81 Part 1 §17.3.2.17 iCs"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.84 Part 1 §17.3.2.20 lang"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.98 Part 1 §17.3.2.38 sz"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.99 Part 1 §17.3.2.39 szCs"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Run.bdoDirOMath",
+      "kind": "content-model",
+      "subject": [
+        "w:bdo",
+        "w:dir"
+      ],
+      "value": {
+        "spec_reading": "the listed parents of bdo and dir omit oMath",
+        "word_behavior": "Word may emit both elements as children of oMath"
+      },
+      "viewer_relevance": "Accept bdo and dir nested under OMML math when reading Word-produced files.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.70 Part 1 §17.3.2.3 bdo"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.74 Part 1 §17.3.2.8 dir"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Run.themeTintWins",
+      "kind": "behavior",
+      "subject": [
+        "w:bdr",
+        "w:color",
+        "w:u"
+      ],
+      "value": {
+        "themeTint_vs_themeShade": "when both themeTint and themeShade appear on bdr, color, or u, Word uses themeTint",
+        "u_color": "a missing underline color walks the style chain, then auto",
+        "u_val": "a missing underline val walks the style chain, then means no underline"
+      },
+      "viewer_relevance": "Prefer themeTint over themeShade on run borders, colour, and underline; default a bare u to auto colour and no line after the style chain.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.71 Part 1 §17.3.2.4 bdr"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.72 Part 1 §17.3.2.6 color"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.100 Part 1 §17.3.2.40 u"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Run.colorThemeMath",
+      "kind": "behavior",
+      "subject": "w:color",
+      "value": {
+        "hsl": "Word maps the theme RGB triple into HSL with each channel on 0..1, changes only lightness by the shade or tint percentage, then converts back to RGB; that procedure is the one used for run colour and is not the procedure given in other colour subclauses",
+        "frameset_splitbar": "on a frameset splitter colour, Word does not use the theme colour; it builds RGB from themeTint as red (255 if omitted), themeShade as green (255 if omitted), and blue fixed at 0"
+      },
+      "viewer_relevance": "Apply the HSL lightness tint/shade path for ordinary run colour, and the red/green/zero-blue construction only for frameset splitter colour.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.72 Part 1 §17.3.2.6 color"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Run.eastAsianLayout",
+      "kind": "behavior",
+      "subject": "w:eastAsianLayout",
+      "value": {
+        "rotation": "horizontal-in-vertical text is rotated 90 degrees counterclockwise (ISO/IEC 29500 also mentions 270 in one place)",
+        "vertCompress": "vertCompress is ignored",
+        "vs_fitText": "the whole element is dropped when fitText is also present on the parent paragraph",
+        "combine_vs_vert": "when combine is on, vert is ignored",
+        "numbering": "not honoured on numbering-level run properties",
+        "equation_and_direction": "skipped in OMML and whenever the run's bidi direction does not match its paragraph"
+      },
+      "viewer_relevance": "Rotate tate-chu-yoko 90 degrees left, skip vertCompress, and drop eastAsianLayout under fitText, combine+vert, numbering, math, or direction mismatch.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.75 Part 1 §17.3.2.10 eastAsianLayout"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Run.visualEffects",
+      "kind": "behavior",
+      "subject": [
+        "w:effect",
+        "w:shadow",
+        "w:smallCaps"
+      ],
+      "value": {
+        "effect": "blinkBackground, shimmer, and sparkle paint behind glyphs; they are not outline effects around the text",
+        "shadow": "the drop shadow is always down and to the right, including in RTL runs",
+        "smallCaps": "small caps are drawn a bit smaller than the run size, but the reduction is not a fixed 2-point drop"
+      },
+      "viewer_relevance": "Draw those three animations as backgrounds, keep shadows on the lower-right, and do not shrink small caps by exactly two points.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.76 Part 1 §17.3.2.11 effect"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.93 Part 1 §17.3.2.31 shadow"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.95 Part 1 §17.3.2.33 smallCaps"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Run.embossImprintShadow",
+      "kind": "invariant",
+      "subject": [
+        "w:emboss",
+        "w:imprint"
+      ],
+      "value": {
+        "spec_reading": "emboss must not share a run with imprint or outline, and imprint must not share a run with emboss or outline",
+        "word_behavior": "Word also forbids pairing either emboss or imprint with shadow"
+      },
+      "viewer_relevance": "Treat shadow as mutually exclusive with emboss and imprint, not only outline.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.77 Part 1 §17.3.2.13 emboss"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.82 Part 1 §17.3.2.18 imprint"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Run.fitText",
+      "kind": "behavior",
+      "subject": "w:fitText",
+      "value": {
+        "ignored_when": "skipped inside OMML math, inside structured document tags, and when the run's reading direction disagrees with the paragraph",
+        "omitted_id": "a missing id is treated as 0, and adjacent runs that also omit id (or set it to 0) share one fit-text group",
+        "val_range": "Word keeps val in 0..31680 twips",
+        "wins_over": "when fitText is present, spacing and eastAsianLayout on the same content are dropped"
+      },
+      "viewer_relevance": "Clamp fit-text widths, group contiguous id-0 runs, skip math/SDT/mismatched direction, and let fitText suppress tracking and East Asian layout.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.78 Part 1 §17.3.2.14 fitText"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Run.kernAndSpacing",
+      "kind": "value-space",
+      "subject": [
+        "w:kern",
+        "w:spacing"
+      ],
+      "value": {
+        "kern": "ISO/IEC 29500 types kern val as unsignedLong; Word uses unsignedInt bounds 0..3277",
+        "spacing_range": "Word keeps character spacing in -31680..31680 twips",
+        "spacing_vs_fitText": "character spacing is ignored when fitText is also present"
+      },
+      "viewer_relevance": "Clamp kerning and tracking to Word's integer ranges, and drop tracking whenever fitText is active.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.83 Part 1 §17.3.2.19 kern"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.96 Part 1 §17.3.2.35 spacing"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Run.noProofHyphenation",
+      "kind": "behavior",
+      "subject": "w:noProof",
+      "value": {
+        "spec_reading": "the flag suppresses spelling and grammar",
+        "word_behavior": "Word also skips hyphenation on those runs"
+      },
+      "viewer_relevance": "Treat noProof as a spell, grammar, and hyphenation suppress, not spelling alone.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.85 Part 1 §17.3.2.21 noProof"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Run.oMathParaMark",
+      "kind": "behavior",
+      "subject": "w:oMath",
+      "value": {
+        "spec_reading": "the oMath run flag may sit on any run",
+        "word_behavior": "Word honours it only on the paragraph-mark rPr"
+      },
+      "viewer_relevance": "Ignore oMath as a run property except on the paragraph mark.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.86 Part 1 §17.3.2.22 oMath"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Run.runMustBeInParagraph",
+      "kind": "invariant",
+      "subject": "w:r",
+      "value": {
+        "spec_reading": "runs may appear outside paragraphs",
+        "word_behavior": "Word will not open a file whose w:r is not nested, directly or indirectly, under a paragraph"
+      },
+      "viewer_relevance": "Reject or wrap runs that have no paragraph ancestor; a non-direct parent is fine as long as some w:p encloses the run.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.87 Part 1 §17.3.2.25 r"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Run.rFontsSlotSelection",
+      "kind": "behavior",
+      "subject": "w:rFonts",
+      "value": {
+        "cs_or_rtl": "when cs or rtl is set, always use the cs (or csTheme) face, ignoring code points",
+        "times_new_roman_shortcut": "otherwise, if the East Asian face is Times New Roman and the ascii and hAnsi faces are equal, use the ascii (or asciiTheme) face",
+        "unlisted": "code points not listed below use hAnsi (or hAnsiTheme)",
+        "ascii_ranges": "Basic Latin; Hebrew; Arabic and Arabic Supplement; Syriac; Thaana; Arabic Presentation Forms A and B; Alphabetic Presentation Forms U+FB1D..U+FB4F",
+        "always_east_asia": "Hangul jamo and syllables; Kangxi and ideographic-description characters; CJK punctuation, ideographs, compatibility forms, and surrogates; Hiragana, Katakana, Bopomofo, Yi; halfwidth/fullwidth forms; small-form variants",
+        "hint_east_asia": "many punctuation, symbol, Greek, Cyrillic, combining-mark, and Private Use ranges switch to the East Asian face only when hint is eastAsia (Alphabetic Presentation Forms U+FB00..U+FB1C included)",
+        "latin_exceptions": "Latin-1, Latin Extended A/B, and IPA default to hAnsi; with hint eastAsia a listed Latin-1 symbol subset uses the East Asian face, and extra Latin letters do so when the run language is Simplified or Traditional Chinese (or, for Extended A/B and IPA, when the East Asian font charset is Chinese5 or GB2312)",
+        "latin_extended_additional": "U+1E00..U+1EFF uses the East Asian face when hint is eastAsia and the run language is Simplified or Traditional Chinese"
+      },
+      "viewer_relevance": "Select ascii/hAnsi/cs/eastAsia faces with the cs-or-rtl override, the Times New Roman shortcut, then the Unicode-block table; do not pick a slot from character class alone.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.88 Part 1 §17.3.2.26 rFonts"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Run.rFontsDefaultsHierarchy",
+      "kind": "default",
+      "subject": "w:rFonts",
+      "value": {
+        "name_length": "ascii, hAnsi, cs, and eastAsia face names must be shorter than 32 characters",
+        "missing_faces": "Word's fallback face for all four slots is Times New Roman",
+        "theme_vs_explicit": "inside one rFonts element, an explicit slot and its matching theme slot still suppress each other as ISO/IEC 29500 describes",
+        "style_chain": "across the style chain, whichever of a pair (ascii/asciiTheme, cs/csTheme, eastAsia/eastAsiaTheme, hAnsi/hAnsiTheme) appears later replaces both earlier values of that pair"
+      },
+      "viewer_relevance": "Truncate over-long face names, default all slots to Times New Roman, and let a later style-level ascii or asciiTheme wipe both earlier ascii slots (same for the other three pairs).",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.88 Part 1 §17.3.2.26 rFonts"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Run.rStyle",
+      "kind": "behavior",
+      "subject": "w:rStyle",
+      "value": {
+        "target": "ISO/IEC 29500 describes the style as formatting the paragraph; Word applies the character style to the parent run",
+        "val_length": "val is capped at 253 characters"
+      },
+      "viewer_relevance": "Resolve rStyle against the run, not the paragraph, and reject or truncate style IDs longer than 253 characters.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.91 Part 1 §17.3.2.29 rStyle"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Run.specVanish",
+      "kind": "behavior",
+      "subject": "w:specVanish",
+      "value": {
+        "spec_reading": "the flag always hides the text",
+        "word_behavior": "Word ignores it unless vanish is also on"
+      },
+      "viewer_relevance": "Hide specVanish content only when vanish is set on the same run.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.97 Part 1 §17.3.2.36 specVanish"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Run.webHidden",
+      "kind": "behavior",
+      "subject": "w:webHidden",
+      "value": {
+        "in_character_style": "Word ignores webHidden when it arrives through a character style definition",
+        "previous_rPr": "if the flag sits only on previous run properties, Word copies it onto the current run properties at save time"
+      },
+      "viewer_relevance": "Do not hide web view content from a character style's webHidden, and persist a previous-rPr webHidden onto the live run on save.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.101 Part 1 §17.3.2.44 webHidden"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Run.crossReferenceOnly",
+      "kind": "invariant",
+      "subject": [
+        "w:cs",
+        "w:highlight",
+        "w:rPr",
+        "w:rtl",
+        "w:shd"
+      ],
+      "value": {
+        "w:cs": "rPr style clauses",
+        "w:highlight": "rPr style clauses",
+        "w:rPr (previous and current)": "oMath and del clauses",
+        "w:rtl": "rPr style clauses",
+        "w:shd": "cell shd clauses"
+      },
+      "viewer_relevance": "These notes carry no extra Word divergence of their own; apply the referenced rPr, oMath, del, and shading clauses instead.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.73 Part 1 §17.3.2.7 cs"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.79 Part 1 §17.3.2.15 highlight"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.89 Part 1 §17.3.2.27 rPr"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.90 Part 1 §17.3.2.28 rPr"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.92 Part 1 §17.3.2.30 rtl"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.94 Part 1 §17.3.2.32 shd"
+        }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}
