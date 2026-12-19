@@ -41,3 +41,9 @@ figure-listing commits only changed which text blocks surround it.
   caption) and the "(3d-morph, bitops-…)" paragraph shown as a code block.
 - Not click-to-expand; a very tall figure is scaled down (≤ 70vh) rather than scrollable.
 - Spans clipped by rotated labels (x-axis names) are drawn from the page text layer; their selection order follows page order.
+
+## Evidence (live Pages, Reader, tracemonkey p.11, headless Chromium)
+
+Before: `docs/evidence/figure-raster-before-live-dpr1.png`, `…-dpr2.png` (78 loose bar images).
+After: `docs/evidence/figure-raster-after-live-dpr1.png`, `…-dpr2.png` — one 568×315 px SVG, 9 text labels, caption,
+0 loose images, height < 80vh at both DPR 1 and 2; text and bars are vector-sharp at DPR 2.
