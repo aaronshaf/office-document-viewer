@@ -1,0 +1,478 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "wml-oi29500-document-settings",
+  "facts": [
+    {
+      "id": "wml.oi29500DocumentSettings.activeWritingStyleUnknownLangDropped",
+      "kind": "behavior",
+      "subject": "w:activeWritingStyle",
+      "value": {
+        "unknown_lang": "an unrecognized lang locale makes Word drop the whole element",
+        "appName": "only the token MSWord is recognized as appName",
+        "nlCheck_default": "missing nlCheck is off",
+        "dllVersion": "with nlCheck enabled, dllVersion occupies an unsigned 32-bit range; with nlCheck disabled, it occupies an unsigned 16-bit range",
+        "vendorID": "vendorID is a non-negative 32-bit signed integer, not an unbounded schema integer"
+      },
+      "viewer_relevance": "Ignore activeWritingStyle when lang is unknown or appName is not MSWord, and default nlCheck to off.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.383 Part 1 §17.15.1.1 activeWritingStyle (Grammar Checking Settings)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500DocumentSettings.alwaysMergeEmptyNamespaceWhenNoSchemas",
+      "kind": "default",
+      "subject": "w:alwaysMergeEmptyNamespace",
+      "value": {
+        "implicit_true": "when no attachedSchema entries exist and the body has no namespaced custom markup, Word treats missing alwaysMergeEmptyNamespace as true",
+        "no_error_namespace": "absence of the element does not move empty-namespace custom markup into an error namespace"
+      },
+      "viewer_relevance": "Do not flag empty-namespace custom markup as invalid when no schemas and no namespaced custom markup are present.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.384 Part 1 §17.15.1.3 alwaysMergeEmptyNamespace (Do Not Mark Custom XML Elements With No Namespace As Invalid)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500DocumentSettings.attachedTemplateRelIdNotVal",
+      "kind": "packaging",
+      "subject": "w:attachedTemplate",
+      "value": {
+        "relationship_kind": "Word requires the office-document relationships attachedTemplate kind listed in ISO/IEC 29500-1 §11.4; the parent otherwise has no named relationship kind",
+        "no_val": "Word does not read a val path on this element; the template location comes from the relationship id"
+      },
+      "viewer_relevance": "Resolve the attached template from the relationship id using the attachedTemplate relationship kind, and ignore any val path.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.385 Part 1 §17.15.1.6 attachedTemplate (Attached Document Template)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500DocumentSettings.autoFormatOverrideDropped",
+      "kind": "behavior",
+      "subject": "w:autoFormatOverride",
+      "value": {
+        "ignored": "Word drops autoFormatOverride; it never lets autoformat bypass formatting protection"
+      },
+      "viewer_relevance": "Ignore autoFormatOverride; keep formatting protection in force.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.388 Part 1 §17.15.1.9 autoFormatOverride (Allow Automatic Formatting to Override Formatting Protection Settings)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500DocumentSettings.bookFoldPrintingMarginsFlipped",
+      "kind": "behavior",
+      "subject": [
+        "w:bookFoldPrinting",
+        "w:bookFoldRevPrinting"
+      ],
+      "value": {
+        "gutter": "Word splits the sheet on the vertical midline with inner right gutters on the bisector and outer left gutters at the sheet edges, the opposite of the standard's left-inner layout",
+        "rev_sheet": "with reverse book-fold, page 3 is placed on the left half of the second printed signature"
+      },
+      "viewer_relevance": "Lay out book-fold sheets with inner right gutters at the fold, not inner left gutters.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.389 Part 1 §17.15.1.11 bookFoldPrinting (Book Fold Printing)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.391 Part 1 §17.15.1.13 bookFoldRevPrinting (Reverse Book Fold Printing)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500DocumentSettings.bookFoldPrintingSheetsOmittedWholeBooklet",
+      "kind": "default",
+      "subject": "w:bookFoldPrintingSheets",
+      "value": {
+        "omitted": "a missing element puts every page into one booklet rather than printing onto a single sheet",
+        "val_type": "val is a 16-bit signed integer with a floor of zero, not an unbounded schema integer"
+      },
+      "viewer_relevance": "When bookFoldPrintingSheets is absent, treat the whole document as one booklet and parse val as a non-negative short.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.390 Part 1 §17.15.1.12 bookFoldPrintingSheets (Number of Pages Per Booklet)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500DocumentSettings.clickAndTypeStyleMax253",
+      "kind": "value-space",
+      "subject": "w:clickAndTypeStyle",
+      "value": {
+        "val_length": "Word caps val at 253 characters"
+      },
+      "viewer_relevance": "Reject clickAndTypeStyle names longer than 253 characters.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.394 Part 1 §17.15.1.19 clickAndTypeStyle (Paragraph Style Applied to Automatically Generated Paragraphs)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500DocumentSettings.consecutiveHyphenLimitUnsignedShort",
+      "kind": "value-space",
+      "subject": "w:consecutiveHyphenLimit",
+      "value": {
+        "val_type": "val is an unsigned 16-bit integer, not an unbounded schema integer"
+      },
+      "viewer_relevance": "Parse consecutiveHyphenLimit as an unsigned 16-bit integer.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.396 Part 1 §17.15.1.22 consecutiveHyphenLimit (Maximum Number of Consecutively Hyphenated Lines)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500DocumentSettings.decimalSymbolTakenFromLocale",
+      "kind": "behavior",
+      "subject": "w:decimalSymbol",
+      "value": {
+        "ignored": "Word never reads this element; the radix character always comes from the host locale"
+      },
+      "viewer_relevance": "Evaluate field radix points from the host locale, not from decimalSymbol.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.397 Part 1 §17.15.1.23 decimalSymbol (Radix Point for Field Code Evaluation)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500DocumentSettings.defaultTableStyleTableGridMax253",
+      "kind": "default",
+      "subject": "w:defaultTableStyle",
+      "value": {
+        "omitted": "a missing element makes newly inserted tables use the TableGrid style",
+        "val_length": "Word caps val at 253 characters"
+      },
+      "viewer_relevance": "Fall back to TableGrid when defaultTableStyle is absent, and reject names longer than 253 characters.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.398 Part 1 §17.15.1.24 defaultTableStyle (Default Table Style for Newly Inserted Tables)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500DocumentSettings.defaultTabStopShortNonNeg",
+      "kind": "value-space",
+      "subject": "w:defaultTabStop",
+      "value": {
+        "val_type": "val is a 16-bit signed integer with a floor of zero, not an unsignedLong"
+      },
+      "viewer_relevance": "Parse defaultTabStop as a non-negative short, not as unsignedLong.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.399 Part 1 §17.15.1.25 defaultTabStop (Distance Between Automatic Tab Stops)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500DocumentSettings.drawingGridDisplayAxesSwapped",
+      "kind": "behavior",
+      "subject": [
+        "w:displayHorizontalDrawingGridEvery",
+        "w:displayVerticalDrawingGridEvery"
+      ],
+      "value": {
+        "horizontal_element": "displayHorizontalDrawingGridEvery spaces vertical lines, not horizontal lines",
+        "vertical_element": "displayVerticalDrawingGridEvery spaces horizontal lines, not vertical lines",
+        "vertical_omitted": "a missing vertical element still draws a horizontal line on every vertical grid unit",
+        "range": "both val attributes are clamped to 0 through 127"
+      },
+      "viewer_relevance": "Swap the drawing-grid display axes Word-style, clamp both counts to 0–127, and still show horizontal lines when the vertical setting is absent.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.400 Part 1 §17.15.1.27 displayHorizontalDrawingGridEvery (Distance between Horizontal Gridlines)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.401 Part 1 §17.15.1.28 displayVerticalDrawingGridEvery (Distance between Vertical Gridlines)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500DocumentSettings.documentProtectionSaltPrependAndEnforcement",
+      "kind": "behavior",
+      "subject": "w:documentProtection",
+      "value": {
+        "salt_order": "Word places salt bytes in front of the password; it does not append them",
+        "salt_form": "hashing uses the decoded salt bytes, not the base64 text",
+        "spin_seed": "the first hash of password-plus-salt is excluded from spinCount",
+        "enforcement_missing": "a missing enforcement flag still turns protection on"
+      },
+      "viewer_relevance": "Prepend decoded salt bytes, exclude the first hash from spinCount, and enforce protection even when enforcement is omitted.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.402 Part 1 §17.15.1.29 documentProtection (Document Editing Restrictions)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500DocumentSettings.documentProtectionSpinCountRange",
+      "kind": "value-space",
+      "subject": "w:documentProtection",
+      "value": {
+        "spinCount": "Word accepts spinCount only in 0 through 10000000 inclusive"
+      },
+      "viewer_relevance": "Clamp documentProtection spinCount to 0–10000000.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.402 Part 1 §17.15.1.29 documentProtection (Document Editing Restrictions)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500DocumentSettings.drawingGridOriginPageCorner",
+      "kind": "behavior",
+      "subject": "w:doNotUseMarginsForDrawingGridOrigin",
+      "value": {
+        "origin": "when this element is present, Word anchors the drawing grid at the page's top-left corner rather than at the margins"
+      },
+      "viewer_relevance": "Anchor the drawing grid at the page corner when doNotUseMarginsForDrawingGridOrigin is present.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.404 Part 1 §17.15.1.42 doNotUseMarginsForDrawingGridOrigin (Do Not Use Margins for Drawing Grid Origin)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500DocumentSettings.drawingGridOriginAxesSwapped",
+      "kind": "behavior",
+      "subject": [
+        "w:drawingGridHorizontalOrigin",
+        "w:drawingGridVerticalOrigin"
+      ],
+      "value": {
+        "horizontal_element": "drawingGridHorizontalOrigin is the offset for vertical lines",
+        "vertical_element": "drawingGridVerticalOrigin is the offset for horizontal lines"
+      },
+      "viewer_relevance": "Apply drawing-grid origin offsets on the swapped axes Word uses.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.405 Part 1 §17.15.1.44 drawingGridHorizontalOrigin (Drawing Grid Horizontal Origin Point)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.406 Part 1 §17.15.1.46 drawingGridVerticalOrigin (Drawing Grid Vertical Origin Point)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500DocumentSettings.hyphenationZoneOsLanguageDefault",
+      "kind": "default",
+      "subject": "w:hyphenationZone",
+      "value": {
+        "omitted": "a missing hyphenationZone does not fall back to 360 twips; Word picks a default from the host operating system's language"
+      },
+      "viewer_relevance": "Do not assume a 360-twip hyphenation zone when the element is absent; use an OS-language default.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.407 Part 1 §17.15.1.53 hyphenationZone (Hyphenation Zone)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500DocumentSettings.listSeparatorTakenFromLocale",
+      "kind": "behavior",
+      "subject": "w:listSeparator",
+      "value": {
+        "ignored": "Word never reads this element; the list-item separator for field evaluation always comes from the host locale"
+      },
+      "viewer_relevance": "Evaluate field list separators from the host locale, not from listSeparator.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.408 Part 1 §17.15.1.56 listSeparator (List Separator for Field Code Evaluation)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500DocumentSettings.kinsokuCustomSetsVsStrict",
+      "kind": "behavior",
+      "subject": [
+        "w:noLineBreaksAfter",
+        "w:noLineBreaksBefore",
+        "w:strictFirstAndLastChars"
+      ],
+      "value": {
+        "after_japanese": "for Japanese text, Word drops noLineBreaksAfter when strictFirstAndLastChars is also present",
+        "before_any": "Word drops noLineBreaksBefore whenever strictFirstAndLastChars is present",
+        "strict_wins": "on Japanese text, strictFirstAndLastChars replaces both custom kinsoku sets",
+        "after_max": "noLineBreaksAfter val is at most 50 characters",
+        "before_max": "noLineBreaksBefore val is at most 100 characters"
+      },
+      "viewer_relevance": "Let strictFirstAndLastChars override custom kinsoku sets, and cap after/before strings at 50 and 100 characters.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.409 Part 1 §17.15.1.58 noLineBreaksAfter (Custom Set of Characters Which Cannot End a Line)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.410 Part 1 §17.15.1.59 noLineBreaksBefore (Custom Set Of Characters Which Cannot Begin A Line)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.420 Part 1 §17.15.1.82 strictFirstAndLastChars (Use Strict Kinsoku Rules for Japanese Text)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500DocumentSettings.revisionViewMarkupHidesAnnotations",
+      "kind": "behavior",
+      "subject": "w:revisionView",
+      "value": {
+        "markup_false": "markup false hides every annotation on open, no matter what the sibling visibility flags say; Word does not use markup only as a gutter-width hint"
+      },
+      "viewer_relevance": "If revisionView markup is false, hide all annotations regardless of the other flags.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.414 Part 1 §17.15.1.69 revisionView (Visibility of Annotation Types)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500DocumentSettings.saveThroughXsltSolutionIdPreferred",
+      "kind": "behavior",
+      "subject": "w:saveThroughXslt",
+      "value": {
+        "id_dropped": "when solutionID is present, Word never falls back to the relationship id, even if solutionID cannot be used",
+        "unknown_solution": "an unrecognized solutionID makes Word drop the whole saveThroughXslt element"
+      },
+      "viewer_relevance": "If solutionID is present, ignore the relationship id; if it is unknown, ignore saveThroughXslt entirely.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.417 Part 1 §17.15.1.76 saveThroughXslt (Custom XSL Transform To Use When Saving As XML File)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500DocumentSettings.smartTagTypeNeedsNameAndUri",
+      "kind": "behavior",
+      "subject": "w:smartTagType",
+      "value": {
+        "required_pair": "Word drops the element when name or namespaceuri is missing, or when the pair does not match a smart tag already in the body",
+        "url_attr": "the url attribute is ignored when Word already has a URL for that name and namespaceuri pair"
+      },
+      "viewer_relevance": "Ignore smartTagType unless name and namespaceuri identify a smart tag in the document.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.419 Part 1 §17.15.1.81 smartTagType (Supplementary Smart Tag Information)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500DocumentSettings.summaryLengthPercentAndRoundtrip",
+      "kind": "value-space",
+      "subject": "w:summaryLength",
+      "value": {
+        "range": "val is an integer from 0 through 100",
+        "roundtrip": "Word omits the element on save unless AutoSummarize work ran during the session"
+      },
+      "viewer_relevance": "Clamp summaryLength to 0–100 and do not rely on it surviving a round trip.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.422 Part 1 §17.15.1.87 summaryLength (Percentage of Document to Use When Generating Summary)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500DocumentSettings.themeFontLangFromInstallAndKeyboards",
+      "kind": "default",
+      "subject": "w:themeFontLang",
+      "value": {
+        "defaults": "missing theme font languages are taken from the Office install language and installed keyboards, not from the Theme part's cs, ea, and latin elements"
+      },
+      "viewer_relevance": "Do not copy Theme-part script languages as the themeFontLang defaults.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.423 Part 1 §17.15.1.88 themeFontLang (Theme Font Languages)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500DocumentSettings.updateFieldsNotAlwaysPersisted",
+      "kind": "producer-behavior",
+      "subject": "w:updateFields",
+      "value": {
+        "roundtrip": "Word does not always write updateFields back out"
+      },
+      "viewer_relevance": "Do not assume updateFields will still be present after Word saves the file.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.424 Part 1 §17.15.1.90 updateFields (Automatically Recalculate Fields on Open)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500DocumentSettings.viewNormalMayLoadAsPrint",
+      "kind": "behavior",
+      "subject": "w:view",
+      "value": {
+        "normal": "under some load conditions Word treats val normal as unsupported and switches to print"
+      },
+      "viewer_relevance": "Be prepared for view normal to open as print.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.425 Part 1 §17.15.1.92 view (Document View Setting)"
+        }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

@@ -1,0 +1,411 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "wml-oi29500-mail-merge",
+  "facts": [
+    {
+      "id": "wml.oi29500MailMerge.includeExcludeInRecipientDataPart",
+      "kind": "packaging",
+      "subject": "w:odso",
+      "value": {
+        "include_exclude": "record keep-or-drop flags live in the recipientData part, not inside the odso blob in settings.xml as the standard describes"
+      },
+      "viewer_relevance": "Read include and exclude flags from the recipientData part rather than from settings odso.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.359 Part 1 §17.14 Mail Merge"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500MailMerge.odsoMapsBuiltInFields",
+      "kind": "mapping",
+      "subject": "w:odso",
+      "value": {
+        "column_targets": "odso column wiring points at Word's built-in merge slots, not at MERGEFIELD instruction names"
+      },
+      "viewer_relevance": "Treat odso maps as bindings to the built-in merge catalogue, not to MERGEFIELD names.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.359 Part 1 §17.14 Mail Merge"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.376 Part 1 §17.14.25 odso (Office Data Source Object Settings)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500MailMerge.activeRecordPastEndRefusesLoad",
+      "kind": "behavior",
+      "subject": "w:activeRecord",
+      "value": {
+        "beyond_count": "a val larger than the connected source's row count makes Word refuse to load the file instead of wrapping to row 1"
+      },
+      "viewer_relevance": "Treat an activeRecord past the last source row as fatal, not as a wrap to the first row.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.360 Part 1 §17.14.2 activeRecord (Record Currently Displayed In Merged Document)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500MailMerge.mergeFieldsBindColumnsDirectly",
+      "kind": "behavior",
+      "subject": "w:activeRecord",
+      "value": {
+        "field_lookup": "populated merge instructions name source columns themselves; they do not walk fieldMapData to find a column"
+      },
+      "viewer_relevance": "Resolve merge instruction names against source column names, not through fieldMapData.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.360 Part 1 §17.14.2 activeRecord (Record Currently Displayed In Merged Document)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500MailMerge.checkErrorsOnlyOneTwoThree",
+      "kind": "value-space",
+      "subject": "w:checkErrors",
+      "value": {
+        "allowed": "only 1, 2, and 3 survive a round trip; any other integer is dropped even though the standard lets apps invent extra codes"
+      },
+      "viewer_relevance": "Accept only checkErrors values 1, 2, and 3; discard other codes on load.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.361 Part 1 §17.14.4 checkErrors (Mail Merge Error Reporting Setting)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500MailMerge.colDelimUnsignedInt",
+      "kind": "value-space",
+      "subject": "w:colDelim",
+      "value": {
+        "val_type": "Word stores val as an unsigned 32-bit integer, not as a signed schema integer"
+      },
+      "viewer_relevance": "Parse colDelim val as an unsigned 32-bit integer.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.362 Part 1 §17.14.5 colDelim (Column Delimiter for Data Source)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500MailMerge.columnIndexUnsignedInt",
+      "kind": "value-space",
+      "subject": "w:column",
+      "value": {
+        "mapped_index": "the mapped-column index val is an unsigned 32-bit integer in Word",
+        "unique_index": "the unique-value column index val is likewise an unsigned 32-bit integer"
+      },
+      "viewer_relevance": "Parse both column index forms as unsigned 32-bit integers.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.363 Part 1 §17.14.6 column (Index of Column Being Mapped)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.364 Part 1 §17.14.7 column (Index of Column Containing Unique Values for Record)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500MailMerge.doNotSuppressBlankLinesFalseDropsSource",
+      "kind": "behavior",
+      "subject": "w:doNotSuppressBlankLines",
+      "value": {
+        "val_false": "val false does not mean 'allow blank-line removal'; Word then abandons the external source connection"
+      },
+      "viewer_relevance": "If doNotSuppressBlankLines is explicitly false, stop using the mail-merge source.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.366 Part 1 §17.14.12 doNotSuppressBlankLines (Remove Blank Lines from Merged Documents)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500MailMerge.dynamicAddressDefaultsOff",
+      "kind": "default",
+      "subject": "w:dynamicAddress",
+      "value": {
+        "missing": "country-aware address ordering is off when the element is absent; the standard's default is on"
+      },
+      "viewer_relevance": "Default dynamicAddress to off, not on.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.367 Part 1 §17.14.13 dynamicAddress (Use Country-Based Address Field Ordering)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500MailMerge.fHdrExcelWorkbooksOnly",
+      "kind": "behavior",
+      "subject": "w:fHdr",
+      "value": {
+        "honoured": "Word consults fHdr only for Excel workbook sources; every other source kind ignores the header-row flag"
+      },
+      "viewer_relevance": "Honour fHdr solely for Excel workbooks; ignore it for other source kinds.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.368 Part 1 §17.14.14 fHdr (First Row of Data Source Contains Column Names)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500MailMerge.fieldMapDataFixedOrderCatalogue",
+      "kind": "mapping",
+      "subject": "w:fieldMapData",
+      "value": {
+        "catalogue": "Word binds odso children to a fixed thirty-slot built-in catalogue (identity, courtesy title, given and family names, suffix, nickname, job and company, three address lines, locality, region, postal code, country, phones and faxes, email, web page, spouse name parts, ruby names, department)",
+        "order": "slot assignment follows document order of fieldMapData under odso; the mappedName child is ignored",
+        "target": "each entry wires a built-in slot to a source column, not a MERGEFIELD instruction"
+      },
+      "viewer_relevance": "Map fieldMapData by sibling order onto the thirty built-in slots and ignore mappedName.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.369 Part 1 §17.14.15 fieldMapData (External Data Source to Merge Field Mapping)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.374 Part 1 §17.14.23 mappedName (Predefined Merge Field Name)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500MailMerge.headerSourcePresenceRefusesLoad",
+      "kind": "behavior",
+      "subject": "w:headerSource",
+      "value": {
+        "present": "any headerSource element makes Word refuse to load the document"
+      },
+      "viewer_relevance": "Treat a present headerSource as fatal on open.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.370 Part 1 §17.14.16 headerSource (Header Definition File Path)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500MailMerge.lidRejectsHexLanguageCodes",
+      "kind": "value-space",
+      "subject": "w:lid",
+      "value": {
+        "hex_codes": "four-digit hexadecimal language tokens are not understood on this val; letter codes remain usable"
+      },
+      "viewer_relevance": "Ignore four-digit hex language codes on merge-field lid.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.371 Part 1 §17.14.17 lid (Merge Field Name Language ID)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500MailMerge.linkToQueryWrittenThenIgnored",
+      "kind": "producer-behavior",
+      "subject": "w:linkToQuery",
+      "value": {
+        "emit_and_ignore": "Word writes the element even when the query text does not point at an outside query file, then ignores it on read"
+      },
+      "viewer_relevance": "Do not treat linkToQuery as evidence that the query string names an external query file.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.372 Part 1 §17.14.18 linkToQuery (Query Contains Link to External Query File)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500MailMerge.mainDocumentTypeOptional",
+      "kind": "content-model",
+      "subject": "w:mailMerge",
+      "value": {
+        "mainDocumentType": "Word accepts mailMerge without a mainDocumentType child even though the schema marks that child required"
+      },
+      "viewer_relevance": "Allow mailMerge with no mainDocumentType child.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.373 Part 1 §17.14.20 mailMerge (Mail Merge Settings)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500MailMerge.nameCachesColumnColumnPicksIndex",
+      "kind": "behavior",
+      "subject": [
+        "w:name",
+        "w:column"
+      ],
+      "value": {
+        "name_role": "name snapshots the source column title from connect time; it is not the lookup key",
+        "column_role": "the column index child is what Word uses to pick the source column",
+        "name_omitted": "a missing name means that mapping has no cached title"
+      },
+      "viewer_relevance": "Select the mapped source column from the column index, and treat name as a cached label only.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.375 Part 1 §17.14.24 name (Data Source Name for Column)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500MailMerge.odsoRecipientDataAtMostOne",
+      "kind": "content-model",
+      "subject": "w:odso",
+      "value": {
+        "recipientData": "Word allows at most one recipientData child under odso, not an unbounded list"
+      },
+      "viewer_relevance": "Keep a single recipientData child under odso.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.376 Part 1 §17.14.25 odso (Office Data Source Object Settings)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500MailMerge.queryForbidsMutatingSql",
+      "kind": "invariant",
+      "subject": "w:query",
+      "value": {
+        "sql": "Word rejects query text that would change the source; the standard does not restrict statement kinds"
+      },
+      "viewer_relevance": "Refuse mail-merge queries that mutate the source.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.377 Part 1 §17.14.26 query (Query For Data Source Records To Merge)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500MailMerge.recipientDataRelationshipKind",
+      "kind": "packaging",
+      "subject": "w:recipientData",
+      "value": {
+        "relationship_kind": "Word binds this element to the office-document relationships recipientData kind, not the mailMergeRecipientData kind named in the standard"
+      },
+      "viewer_relevance": "Resolve recipientData parts using the relationships recipientData type Word emits.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.378 Part 1 §17.14.28 recipientData (Reference to Inclusion/Exclusion Data for Data Source)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500MailMerge.srcPathNeverConsulted",
+      "kind": "behavior",
+      "subject": "w:src",
+      "value": {
+        "unused": "Word never consults the ODSO source path element, even in the cases the standard lists"
+      },
+      "viewer_relevance": "Ignore w:src when locating the mail-merge source.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.379 Part 1 §17.14.30 src (ODSO Data Source File Path)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500MailMerge.tableNameOnlyWithoutQuery",
+      "kind": "behavior",
+      "subject": "w:table",
+      "value": {
+        "when_used": "Word reads the table name only when query is absent; a present query makes table unused"
+      },
+      "viewer_relevance": "Use table to pick a source table only when query is omitted.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.380 Part 1 §17.14.31 table (Data Source Table Name)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500MailMerge.udlStringNeverConsulted",
+      "kind": "behavior",
+      "subject": "w:udl",
+      "value": {
+        "unused": "Word never applies the UDL connection string, regardless of the conditions the standard names"
+      },
+      "viewer_relevance": "Ignore udl when opening a mail-merge source.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.381 Part 1 §17.14.34 udl (UDL Connection String)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500MailMerge.uniqueTagValBase64AndSourceDoc",
+      "kind": "value-space",
+      "subject": "w:uniqueTag",
+      "value": {
+        "val_type": "Word gives the element a val attribute whose type is binary-in-base64; the standard leaves the payload undefined",
+        "scope": "the tag ties a source row to the mail-merge source document, not to a finished merged output"
+      },
+      "viewer_relevance": "Read uniqueTag as a binary-in-base64 val that keys a source row to the source document.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.382 Part 1 §17.14.35 uniqueTag (Unique Value for Record)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500MailMerge.uniqueTagBlankColumnSynthesizedHash",
+      "kind": "behavior",
+      "subject": "w:uniqueTag",
+      "value": {
+        "empty_unique_column": "when the unique-value column is blank, Word synthesizes the tag by folding every column of that row into a 32-bit fingerprint and storing the fingerprint as binary-in-base64"
+      },
+      "viewer_relevance": "Expect a synthesized row fingerprint in uniqueTag when the unique-value column is empty.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.382 Part 1 §17.14.35 uniqueTag (Unique Value for Record)"
+        }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

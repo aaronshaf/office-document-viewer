@@ -1299,6 +1299,22 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     implementationStatus: 'partial',
     notes: 'MS-OI29500 implementer notes (23 facts); ins/del/moveFrom/moveTo and sectPrChange are parsed; paragraph-mark ins split semantics, nested/overlap rules, range-count caps, trPrChange/cellDel handling not enforced.',
   },
+  'wml-oi29500-document-settings.json': {
+    ownerFiles: [`${DOCX}/index.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'unimplemented',
+    notes:
+      'settings.xml notes (book-fold printing, drawing grid, documentProtection hashing, locale field punctuation, kinsoku sets, updateFields, attachedTemplate rel): the viewer reads only clrSchemeMapping/docVars-style settings; layout-relevant ones (kinsoku, punctuation) are genuine gaps, editing/print ones are inert. (26 facts)',
+  },
+  'wml-oi29500-mail-merge.json': {
+    ownerFiles: [`${DOCX}/index.ts`],
+    verificationKind: 'safe-ignore',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'unimplemented',
+    notes:
+      'Mail-merge data-source metadata (recipientData, activeRecord, headerSource, field maps, query): authoring/merge bookkeeping with no rendering effect on a viewer, ignored safely. (24 facts)',
+  },
   // @scaffold-ledger — `bun tools/validation/src/facts/syncFacts.ts --scaffold-ledger --write` inserts stub rows for new fact sets above this line. Keep it last.
 };
 

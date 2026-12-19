@@ -368,8 +368,8 @@ describe('facts compliance ledger', () => {
      * on (pack: IRIs, ActiveX/InfoPath parts, out-of-scope macros/command monikers) and 153 are real gaps.
      * A sync that adds in-scope facts scaffolds them `unimplemented`, so triage them (or consciously bump with a reason).
      */
-    const CURRENT_UNIMPLEMENTED_CEILING = 291; // 272 + 19 safe-ignore facts of the two Wave-74 pml-pptx-command-* sets (change-tracking metadata a viewer ignores); real gaps unchanged
-    const CURRENT_UNIMPLEMENTED_REAL_GAP_CEILING = 150;
+    const CURRENT_UNIMPLEMENTED_CEILING = 341; /* Wave-84: +24 safe-ignore mail-merge, +26 document-settings */ // 272 + 19 safe-ignore facts of the two Wave-74 pml-pptx-command-* sets (change-tracking metadata a viewer ignores); real gaps unchanged
+    const CURRENT_UNIMPLEMENTED_REAL_GAP_CEILING = 176; /* Wave-84: +26 wml-oi29500-document-settings (viewer reads few settings) */
     const CURRENT_PARTIAL_CEILING = 1088; // 1045 + 43 facts of Wave-83 wml-oi29500-comments-bookmarks/revisions (parsed, Word caps/semantics not enforced); 1003 + 42 facts of Wave-82 wml-oi29500-numbering/headers-footers-notes (core implemented, Word range/edge rules not enforced); 964 + 39 facts of Wave-81 wml-oi29500-style-definitions/table-styles (resolution implemented, Word caps/rejection rules not enforced); 946 + 18 facts of Wave-80 wml-oi29500-custom-xml-smart-tags/structured-document-tags (read leniently, Word validation/load-failure rules not enforced); 920 + 26 facts of Wave-79 wml-oi29500-section-properties/run-content (parsed, Word-specific limits not all enforced); 884 + 36 facts of Wave-78 wml-oi29500-paragraph/run-properties (parsed, Word-specific limits/defaults not all enforced); 851 + 33 facts of the two Wave-77 wml-oi29500-table-* sets (table.ts/styles.ts handle the core; floating/wBefore/limits not); 828 + 23 facts of the two Wave-76 odf-*-name-contexts sets (name resolution parsed, uniqueness/ordering rules not enforced)
 
     it('computes byStatus across every vendored fact using FACT_ID_OVERRIDES with FACT_SET_COVERAGE defaults', () => {
