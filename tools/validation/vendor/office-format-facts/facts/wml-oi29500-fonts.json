@@ -1,0 +1,304 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "wml-oi29500-fonts",
+  "facts": [
+    {
+      "id": "wml.oi29500Fonts.substitutionFieldsSessionReuse",
+      "kind": "behavior",
+      "subject": [
+        "w:altName",
+        "w:charset",
+        "w:family",
+        "w:notTrueType",
+        "w:panose1",
+        "w:pitch",
+        "w:sig"
+      ],
+      "value": {
+        "reuse": "if a missing face shares a name with a face already opened in this process, Word may rewrite the substitution fields for that name"
+      },
+      "viewer_relevance": "Do not treat substitution metadata as frozen just because the named face is missing; a prior load of that name in the same process can refresh it.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.261 Part 1 §17.8 Fonts"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.263 Part 1 §17.8.3.2 charset (Character Set Supported By Font)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.269 Part 1 §17.8.3.9 family (Font Family)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.271 Part 1 §17.8.3.12 notTrueType (Raster or Vector Font)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.272 Part 1 §17.8.3.13 panose1 (Panose-1 Typeface Classification Number)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.273 Part 1 §17.8.3.14 pitch (Font Pitch)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.274 Part 1 §17.8.3.16 sig (Supported Unicode Subranges and Code Pages)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Fonts.oneEmbeddedFacePerName",
+      "kind": "behavior",
+      "subject": [
+        "w:embedRegular",
+        "w:embedBold",
+        "w:embedItalic",
+        "w:embedBoldItalic"
+      ],
+      "value": {
+        "display": "Word paints a single embedded face per name, even when the regular, bold, italic, and bold-italic slots point at different binaries",
+        "across_files": "when several open documents embed different binaries under one name, one of those binaries is used for every weight and style of that name",
+        "on_save": "a rewrite stores all four slots as embeddings of that same face"
+      },
+      "viewer_relevance": "Pick one embedded binary per face name and apply it to every style slot; after a Word save, expect the four slots to match.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.261 Part 1 §17.8 Fonts"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Fonts.embedVariantRelationshipId",
+      "kind": "packaging",
+      "subject": [
+        "w:embedRegular",
+        "w:embedBold",
+        "w:embedItalic",
+        "w:embedBoldItalic"
+      ],
+      "value": {
+        "locator": "each style slot finds its binary through a relationship identifier on the element, not through an inline path"
+      },
+      "viewer_relevance": "Resolve embedRegular, embedBold, embedItalic, and embedBoldItalic from the relationship id targeting the font part.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.264 Part 1 §17.8.3.3 embedBold (Bold Style Font Style Embedding)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.265 Part 1 §17.8.3.4 embedBoldItalic (Bold Italic Font Style Embedding)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.266 Part 1 §17.8.3.5 embedItalic (Italic Font Style Embedding)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.267 Part 1 §17.8.3.6 embedRegular (Regular Font Style Embedding)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Fonts.altNameWholeString",
+      "kind": "behavior",
+      "subject": "w:altName",
+      "value": {
+        "parsing": "the whole val string is one substitute face; commas and other delimiters are not extra names"
+      },
+      "viewer_relevance": "Look up a single alternate face from the entire altName val, without splitting the string.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.262 Part 1 §17.8.3.1 altName (Alternate Names for Font)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Fonts.altNameMaxLength",
+      "kind": "value-space",
+      "subject": "w:altName",
+      "value": {
+        "max_length": "val is capped at 31 characters"
+      },
+      "viewer_relevance": "Truncate or reject altName val strings longer than 31 characters.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.262 Part 1 §17.8.3.1 altName (Alternate Names for Font)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Fonts.altNameRoundtripByInstallState",
+      "kind": "behavior",
+      "subject": "w:altName",
+      "value": {
+        "installed": "faces already present on the machine lose their altName on save",
+        "first_load": "other faces keep altName the first time they are opened in this process",
+        "later_load": "later opens of those other faces restore the earlier altName from this process"
+      },
+      "viewer_relevance": "Expect altName to vanish for installed faces, and to snap back to the first in-process value on later loads of other faces.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.262 Part 1 §17.8.3.1 altName (Alternate Names for Font)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Fonts.altNameWrittenOnUnknownResolve",
+      "kind": "behavior",
+      "subject": "w:altName",
+      "value": {
+        "unknown": "when Word maps an unknown face, it writes the mapped name into altName even if that field was already populated"
+      },
+      "viewer_relevance": "After Word resolves an unknown face, read the mapped name from altName rather than the original val.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.262 Part 1 §17.8.3.1 altName (Alternate Names for Font)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Fonts.charsetCharacterSetIgnored",
+      "kind": "behavior",
+      "subject": "w:charset",
+      "value": {
+        "ignored": "the characterSet attribute is skipped"
+      },
+      "viewer_relevance": "Use charset val, not characterSet, when matching Word.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.263 Part 1 §17.8.3.2 charset (Character Set Supported By Font)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Fonts.embedTrueTypeSkipsSubstituted",
+      "kind": "behavior",
+      "subject": "w:embedTrueTypeFonts",
+      "value": {
+        "scope": "a face that was filled in only by substitution, and is not installed, is not written into the package"
+      },
+      "viewer_relevance": "Do not expect embedTrueTypeFonts to store a face that Word obtained only as a substitute.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.268 Part 1 §17.8.3.8 embedTrueTypeFonts (Embed TrueType Fonts)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Fonts.fontNameLength",
+      "kind": "value-space",
+      "subject": "w:font",
+      "value": {
+        "length": "the name attribute must be from 1 through 31 characters"
+      },
+      "viewer_relevance": "Reject empty font names and names longer than 31 characters.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.270 Part 1 §17.8.3.10 font (Properties for a Single Font)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Fonts.fontNameCaseInsensitive",
+      "kind": "invariant",
+      "subject": "w:font",
+      "value": {
+        "matching": "face names compare without regard to letter case"
+      },
+      "viewer_relevance": "Treat Calibri and calibri as the same font table key.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.270 Part 1 §17.8.3.10 font (Properties for a Single Font)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Fonts.fontNameAtPrefixVertical",
+      "kind": "behavior",
+      "subject": "w:font",
+      "value": {
+        "marker": "a leading @ on the stored name marks the face for vertical layout"
+      },
+      "viewer_relevance": "Strip a leading @ for the real family name and use that face when laying out vertical text.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.270 Part 1 §17.8.3.10 font (Properties for a Single Font)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Fonts.panose1DroppedWhenUninstalled",
+      "kind": "behavior",
+      "subject": "w:panose1",
+      "value": {
+        "uninstalled": "panose1 is not kept for faces that are not present on the machine"
+      },
+      "viewer_relevance": "Expect panose1 to disappear after a round trip when the named face is not installed.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.272 Part 1 §17.8.3.13 panose1 (Panose-1 Typeface Classification Number)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Fonts.sigUsb0ClearedOnUnresolved",
+      "kind": "behavior",
+      "subject": "w:sig",
+      "value": {
+        "bug": "an unknown face that cannot be mapped via alternate name or character set may have usb0 bits forced to 0 whenever csb0 bits are set"
+      },
+      "viewer_relevance": "Do not trust usb0 on an unresolved unknown face when csb0 is non-zero; Word may have cleared it.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.274 Part 1 §17.8.3.16 sig (Supported Unicode Subranges and Code Pages)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Fonts.sigCsbHexWidth",
+      "kind": "value-space",
+      "subject": "w:sig",
+      "value": {
+        "width": "csb1 and csb2 are read as eight hex digits, not as four-digit encodings of csb0 and csb1"
+      },
+      "viewer_relevance": "Parse csb1 and csb2 as eight hex digits when reading Word font signatures.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.274 Part 1 §17.8.3.16 sig (Supported Unicode Subranges and Code Pages)"
+        }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

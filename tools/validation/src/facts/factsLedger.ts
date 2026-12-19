@@ -1331,6 +1331,22 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     notes:
       'webSettings.xml (frameset layout, pixelsPerInch, div ids, applyBreakingRules/backslash handling): web-view/legacy-frameset settings the viewer never reads; ignored safely apart from the minor line-breaking polarity note (22 facts).',
   },
+  'wml-oi29500-fonts.json': {
+    ownerFiles: [`${DOCX}/index.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'unimplemented',
+    notes:
+      'fontTable.xml details (altName handling, one embedded font per name, dropped substitution fields, sig/csb quirks): the docx parser does not read altName or embedded-font entries, so these are genuine gaps (low rendering impact) (15 facts).',
+  },
+  'wml-oi29500-simple-types.json': {
+    ownerFiles: [`${DOCX}/table.ts`, `${DOCX}/styles.ts`, `${DOCX}/numbering.ts`, `${DOCX}/sections.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'ST_* value handling is spread across table.ts/styles.ts/numbering.ts/sections.ts (vMerge, shd, textDirection, vAlign, numFmt); nil-shading semantics, cross-section vAlign fallback, ST_FFStatusTextVal cap and supported-numFmt limits not all enforced (39 facts).',
+  },
   // @scaffold-ledger — `bun tools/validation/src/facts/syncFacts.ts --scaffold-ledger --write` inserts stub rows for new fact sets above this line. Keep it last.
 };
 

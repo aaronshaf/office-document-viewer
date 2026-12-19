@@ -1,0 +1,671 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "wml-oi29500-simple-types",
+  "facts": [
+    {
+      "id": "wml.oi29500SimpleTypes.borderThinThickAndInsetOutset",
+      "kind": "behavior",
+      "subject": "ST_Border",
+      "value": {
+        "thin_thick_gap": "thinThickLargeGap, thinThickMediumGap, and thinThickSmallGap paint a thin stroke nested inside a thick stroke, without an extra outer thin stroke",
+        "inset_outset_fallback": "inset and outset collapse to a single stroke when the border is not on a table, or when the row's resolved tblCellSpacing is nil",
+        "inset_outset_css": "otherwise inset and outset follow CSS level-2 inset and outset painting"
+      },
+      "viewer_relevance": "Render the thinThick*Gap tokens as thin-inside-thick, and treat inset/outset as a single line off-table or when cell spacing is nil.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.528 Part 1 §17.18.2 ST_Border (Border Styles)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500SimpleTypes.borderCustomCorrupts",
+      "kind": "value-space",
+      "subject": "ST_Border",
+      "value": {
+        "custom": "the custom token makes Word treat the file as damaged"
+      },
+      "viewer_relevance": "Reject ST_Border custom rather than painting a custom border.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.528 Part 1 §17.18.2 ST_Border (Border Styles)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500SimpleTypes.brClearWebVsPrint",
+      "kind": "behavior",
+      "subject": "ST_BrClear",
+      "value": {
+        "clear": "the clear token is honoured in web layout and is unreliable in print layout"
+      },
+      "viewer_relevance": "Honour ST_BrClear clear only in web layout; do not depend on it in print layout.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.529 Part 1 §17.18.3 ST_BrClear (Line Break Text Wrapping Restart Location)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500SimpleTypes.captionPosAboveBelowOnly",
+      "kind": "value-space",
+      "subject": "ST_CaptionPos",
+      "value": {
+        "supported": "automatic captions accept only above and below; left and right are unused"
+      },
+      "viewer_relevance": "Place auto captions above or below the target; ignore left and right.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.530 Part 1 §17.18.5 ST_CaptionPos (Automatic Caption Positioning Values)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500SimpleTypes.characterSpacingFullWidthPunct",
+      "kind": "behavior",
+      "subject": "ST_CharacterSpacing",
+      "value": {
+        "target": "compression is applied to full-width punctuation, not to ordinary whitespace"
+      },
+      "viewer_relevance": "Squeeze full-width punctuation when ST_CharacterSpacing is set; leave ordinary spaces alone.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.531 Part 1 §17.18.7 ST_CharacterSpacing (Character-Level Whitespace Compression Settings)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500SimpleTypes.decimalNumberAsInt",
+      "kind": "value-space",
+      "subject": "ST_DecimalNumber",
+      "value": {
+        "base": "the type is a restriction of XML Schema int, not of unbounded integer"
+      },
+      "viewer_relevance": "Parse ST_DecimalNumber as a 32-bit int rather than an unbounded integer.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.532 Part 1 §17.18.10 ST_DecimalNumber (Decimal Number Value)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500SimpleTypes.displacedByCustomXmlMayDropParent",
+      "kind": "behavior",
+      "subject": "ST_DisplacedByCustomXml",
+      "value": {
+        "scope": "inside comments, headers, and footers, Word may drop the annotated parent when this attribute is present"
+      },
+      "viewer_relevance": "Do not rely on displacedByCustomXml on markup inside comments, headers, or footers; the parent may be ignored.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.533 Part 1 §17.18.13 ST_DisplacedByCustomXml (Location of Custom XML Markup Displacing an Annotation)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500SimpleTypes.docGridSnapToChars",
+      "kind": "behavior",
+      "subject": "ST_DocGrid",
+      "value": {
+        "not_alias": "snapToChars is not another name for linesAndChars",
+        "slots": "each line is cut into cells whose width is the character pitch on docGrid",
+        "eastAsia": "East Asian-classified glyphs take one cell each and sit in the middle of that cell",
+        "latin": "a contiguous ascii/hAnsi run is centered in the smallest whole number of cells that can hold it",
+        "complex": "a contiguous complex-script run is start-aligned across as many cells as it needs",
+        "line_pitch": "extra line pitch from docGrid still applies so the section keeps its target line and character counts"
+      },
+      "viewer_relevance": "Lay out snapToChars by packing classified runs into character-pitch cells, and still honour docGrid line pitch.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.534 Part 1 §17.18.14 ST_DocGrid (Document Grid Types)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500SimpleTypes.docPartBehaviorPg",
+      "kind": "behavior",
+      "subject": "ST_DocPartBehavior",
+      "value": {
+        "prior_para": "pg inserts a page-break character before the entry, but that character need not be the only content of the preceding paragraph",
+        "both_ends": "pg also adds a page break after the entry, so the part sits on its own page from both sides"
+      },
+      "viewer_relevance": "For building-block behavior pg, wrap the entry with a leading and a trailing page break; do not require the previous paragraph to be empty.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.535 Part 1 §17.18.15 ST_DocPartBehavior (Insertion Behavior Types)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500SimpleTypes.emMarkLanguageAndGlyphs",
+      "kind": "behavior",
+      "subject": "ST_Em",
+      "value": {
+        "language": "the East Asian language of the run is what Word uses to pick the mark",
+        "dot": "Korean uses U+02D9, Traditional Chinese uses U+2027, and every other East Asian language uses U+FF0E",
+        "circle": "Traditional Chinese circle marks stay above the glyphs rather than moving underneath",
+        "comma": "Korean and Traditional Chinese substitute a circle for the comma mark"
+      },
+      "viewer_relevance": "Resolve emphasis marks from the East Asian language; use Word's Korean/Traditional Chinese glyph and placement exceptions.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.536 Part 1 §17.18.24 ST_Em (Emphasis Mark Type)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500SimpleTypes.ffHelpTextValMaxLength",
+      "kind": "value-space",
+      "subject": "ST_FFHelpTextVal",
+      "value": {
+        "max_length": "help text is capped at 255 characters"
+      },
+      "viewer_relevance": "Limit form-field help text to 255 characters.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.537 Part 1 §17.18.25 ST_FFHelpTextVal (Help Text Value)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500SimpleTypes.ffNameMaxLength",
+      "kind": "value-space",
+      "subject": "ST_FFName",
+      "value": {
+        "max_length": "a form-field name is capped at 20 characters"
+      },
+      "viewer_relevance": "Limit form-field names to 20 characters.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.538 Part 1 §17.18.26 ST_FFName (Form Field Name Value)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500SimpleTypes.ffStatusTextValMaxLength",
+      "kind": "value-space",
+      "subject": "ST_FFStatusTextVal",
+      "value": {
+        "max_length": "status text is capped at 138 characters"
+      },
+      "viewer_relevance": "Limit form-field status text to 138 characters.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.539 Part 1 §17.18.27 ST_FFStatusTextVal (Status Text Value)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500SimpleTypes.frameLayoutNoneShowsOne",
+      "kind": "behavior",
+      "subject": "ST_FrameLayout",
+      "value": {
+        "none": "none means the frameset shows a single frame, not an empty frameset"
+      },
+      "viewer_relevance": "Render frameLayout none as one frame.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.540 Part 1 §17.18.31 ST_FrameLayout (Frameset Layout Order)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500SimpleTypes.ftnPosDocEndAndSectEnd",
+      "kind": "behavior",
+      "subject": "ST_FtnPos",
+      "value": {
+        "docEnd": "docEnd is not a supported footnote position",
+        "sectEnd": "sectEnd is painted like beneathText: notes sit just after the last text line on the page that holds the reference"
+      },
+      "viewer_relevance": "Ignore docEnd; treat sectEnd as beneath-text placement on the reference page.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.541 Part 1 §17.18.34 ST_FtnPos (Footnote Positioning Location)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500SimpleTypes.hdrFtrOddEvenFromSectionNumbering",
+      "kind": "behavior",
+      "subject": "ST_HdrFtr",
+      "value": {
+        "odd_even": "odd versus even is computed from the section's page-number settings, not by always counting from one"
+      },
+      "viewer_relevance": "Pick odd/even headers and footers from the section's numbering, including a non-one start.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.542 Part 1 §17.18.36 ST_HdrFtr (Header or Footer Type)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500SimpleTypes.hintCsMissingFromElectronicSchema",
+      "kind": "content-model",
+      "subject": "ST_Hint",
+      "value": {
+        "cs": "the printed annex lists cs, but the electronic schema package omits that token"
+      },
+      "viewer_relevance": "Do not reject ST_Hint cs just because the electronic strict schema file lacks it; the printed annex includes it.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.543 Part 1 §17.18.41 ST_Hint (Font Type Hint)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500SimpleTypes.hpsMeasureUnsignedIntRange",
+      "kind": "value-space",
+      "subject": "ST_HpsMeasure",
+      "value": {
+        "base": "the type is a restriction of XML Schema unsignedInt",
+        "range": "accepted values run from 2 through 3277"
+      },
+      "viewer_relevance": "Parse half-point measures as unsignedInt in 2..3277.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.544 Part 1 §17.18.42 ST_HpsMeasure (Measurement in Half-Points)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500SimpleTypes.jcBothSkipsLowKashida",
+      "kind": "behavior",
+      "subject": "ST_Jc",
+      "value": {
+        "both": "both does not apply lowKashida to Arabic"
+      },
+      "viewer_relevance": "When justification is both, do not enable low kashida on Arabic runs.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.545 Part 1 §17.18.44 ST_Jc (Horizontal Alignment Type)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500SimpleTypes.mailMergeDataTypeAccepted",
+      "kind": "value-space",
+      "subject": "ST_MailMergeDataType",
+      "value": {
+        "accepted": "Word reads textFile, database, spreadsheet, query, odbc, and native",
+        "fallback": "any other token is treated as textFile"
+      },
+      "viewer_relevance": "Accept the six Word mail-merge source tokens and map everything else to textFile.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.546 Part 1 §17.18.52 ST_MailMergeDataType (Mail Merge Data Source Type Values)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500SimpleTypes.mergeContinueWithoutRestart",
+      "kind": "behavior",
+      "subject": "ST_Merge",
+      "value": {
+        "vertical": "a continue on a vertically merged cell is still interpreted even when no earlier cell in the column has restart"
+      },
+      "viewer_relevance": "Keep reading vertical continue tokens when a restart is missing from earlier cells.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.547 Part 1 §17.18.57 ST_Merge (Merged Cell Type)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500SimpleTypes.numberFormatRemaps",
+      "kind": "mapping",
+      "subject": "ST_NumberFormat",
+      "value": {
+        "hindi": "hindiConsonants paints Hindi vowels and hindiVowels paints Hindi consonants",
+        "as_decimal": "bahtText and dollarText are painted as decimal",
+        "enclosed": "ideographEnclosedCircle wraps each ideograph in parentheses; decimalEnclosedCircleChinese uses only the first ten circled digits then falls back to decimal",
+        "chinese_zero": "chineseLegalSimplified uses the U+96F6 set for 0 through 9, and chineseCountingThousand omits the U+96F6 filler in the 10,000–100,000 band"
+      },
+      "viewer_relevance": "Remap the Hindi, currency-text, and circled-ideograph formats the way Word does rather than following the clause's labels.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.548 Part 1 §17.18.59 ST_NumberFormat (Numbering Format)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500SimpleTypes.numberFormatRestartAndCaps",
+      "kind": "behavior",
+      "subject": "ST_NumberFormat",
+      "value": {
+        "wrap": "aiueo and aiueoFullWidth wrap back to 1 after 46; chosung and ganada wrap after 14, instead of repeating the last letter",
+        "repeat_rule": "for aiueoFullWidth, arabicAbjad, arabicAlpha, and chicago, Word emits the chosen letter once and then extra copies for the leftover after subtracting the alphabet size",
+        "blank_after": "several long-form counting and legal styles go blank past 999,999; chicago past 116; hexadecimal past 65535; japaneseDigitalTenThousand past 9999; koreanLegal past 9,999,999",
+        "global_cap": "no format paints a value above 217483647, and some formats stop earlier"
+      },
+      "viewer_relevance": "Wrap the kana/chosung/ganada alphabets instead of stretching them, and leave the counter blank once Word's per-format ceiling is passed.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.548 Part 1 §17.18.59 ST_NumberFormat (Numbering Format)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500SimpleTypes.numberFormatMarksAndCodepoints",
+      "kind": "behavior",
+      "subject": "ST_NumberFormat",
+      "value": {
+        "joiners": "arabicAbjad gets U+200C before each item; arabicAlpha gets U+200C after each item; hebrew2 gets U+200F before each item",
+        "dashes": "numberInDashes puts U+0020 between the digits and each surrounding dash",
+        "codepoints": "chineseLegalSimplified uses U+842C for ten thousand; ideographLegalTraditional paints 3 as U+53C1 and follows the same U+96F6 rule as chineseLegalSimplified; japaneseLegal uses U+5104 from 100,000,000 up",
+        "korean_legal": "from 100 upward, koreanLegal reuses the koreanCounting construction"
+      },
+      "viewer_relevance": "Insert Word's extra marks and substitute codepoints when painting those numbering formats.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.548 Part 1 §17.18.59 ST_NumberFormat (Numbering Format)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500SimpleTypes.pageBorderNotFirstMeansRest",
+      "kind": "behavior",
+      "subject": "ST_PageBorderDisplay",
+      "value": {
+        "notFirstPage": "notFirstPage paints the border on every page of the section except the first"
+      },
+      "viewer_relevance": "Treat notFirstPage as skip-the-first-page, not as first-page-only.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.549 Part 1 §17.18.62 ST_PageBorderDisplay (Page Border Display Options)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500SimpleTypes.pointMeasureRange",
+      "kind": "value-space",
+      "subject": "ST_PointMeasure",
+      "value": {
+        "range": "accepted values run from 0 through 31"
+      },
+      "viewer_relevance": "Clamp or reject ST_PointMeasure outside 0..31.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.550 Part 1 §17.18.68 ST_PointMeasure (Measurement in Points)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500SimpleTypes.proofErrGramStartEnd",
+      "kind": "mapping",
+      "subject": "ST_ProofErr",
+      "value": {
+        "polarity": "gramStart marks the beginning of a grammar error and gramEnd marks the end"
+      },
+      "viewer_relevance": "Treat gramStart as the error's start and gramEnd as its end, the reverse of the clause's labels.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.551 Part 1 §17.18.70 ST_ProofErr (Proofing Error Type)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500SimpleTypes.rubyAlignSwapsInRtl",
+      "kind": "behavior",
+      "subject": "ST_RubyAlign",
+      "value": {
+        "rtl": "when the run is right-to-left, left is painted as right and right is painted as left"
+      },
+      "viewer_relevance": "Mirror ruby left/right alignment in RTL runs.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.552 Part 1 §17.18.75 ST_RubyAlign (Phonetic Guide Text Alignment)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500SimpleTypes.shdNilIgnoredOrClear",
+      "kind": "behavior",
+      "subject": "ST_Shd",
+      "value": {
+        "para_run": "nil is ignored on a paragraph or a run",
+        "table": "nil on a table, cell, or row is treated as no shading at all, not as clear"
+      },
+      "viewer_relevance": "Skip nil shading on paragraphs and runs; treat table/cell/row nil as absent shading.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.553 Part 1 §17.18.78 ST_Shd (Shading Patterns)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500SimpleTypes.signedMeasures32Bit",
+      "kind": "value-space",
+      "subject": [
+        "ST_SignedHpsMeasure",
+        "ST_SignedTwipsMeasure"
+      ],
+      "value": {
+        "width": "both types are read as 32-bit integers, not as unbounded integers"
+      },
+      "viewer_relevance": "Parse signed half-point and signed twip measures as 32-bit ints.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.554 Part 1 §17.18.80 ST_SignedHpsMeasure (Signed Measurement in Half-Points)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.555 Part 1 §17.18.81 ST_SignedTwipsMeasure (Signed Measurement in Twentieths of a Point)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500SimpleTypes.tabJcDecimalLeftRight",
+      "kind": "behavior",
+      "subject": "ST_TabJc",
+      "value": {
+        "decimal": "a decimal stop pins later run content to the first decimal mark that appears in that content",
+        "no_separator": "missing a decimal mark, Word pretends one sits immediately past the trailing digit of the earliest number in those runs",
+        "aliases": "left is treated as start and right as end",
+        "table_cell": "a cell with a single decimal tab gets an implicit tab so the contents snap to that stop"
+      },
+      "viewer_relevance": "Align decimal tabs on the locale separator (or an implicit one), map left/right to start/end, and auto-insert a tab in a one-stop decimal cell.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.556 Part 1 §17.18.84 ST_TabJc (Custom Tab Stop Type)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500SimpleTypes.tblStylePrWholeTableDropped",
+      "kind": "behavior",
+      "subject": "ST_TblStyleOverrideType",
+      "value": {
+        "wholeTable": "properties inside tblStylePr with type wholeTable are not applied and are stripped on save"
+      },
+      "viewer_relevance": "Ignore and drop tblStylePr when its type is wholeTable.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.557 Part 1 §17.18.89 ST_TblStyleOverrideType (Conditional Table Style Formatting Types)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500SimpleTypes.textDirectionInTables",
+      "kind": "behavior",
+      "subject": "ST_TextDirection",
+      "value": {
+        "not_alias": "inside a table the tokens are not aliases of lr, tb, tbV, lrV, or rl",
+        "btLr": "columns fill upward, then the next column is to the right",
+        "lrTb": "rows fill left-to-right, then the next row is below",
+        "lrTbV": "same row-first flow as lrTb, with East Asian glyphs turned 270 degrees",
+        "tbLrV": "columns fill downward then rightward, with every glyph turned 90 degrees",
+        "tbRl": "rows fill right-to-left, then the next row is below",
+        "tbRlV": "columns fill downward then rightward, with every glyph turned 90 degrees"
+      },
+      "viewer_relevance": "In tables, apply Word's per-token flow and rotation instead of the clause's alias table.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.558 Part 1 §17.18.93 ST_TextDirection (Text Flow Direction)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500SimpleTypes.textDirectionSectionIgnored",
+      "kind": "behavior",
+      "subject": "ST_TextDirection",
+      "value": {
+        "section": "at section scope Word skips btLr, rlV, and lrV"
+      },
+      "viewer_relevance": "Ignore btLr, rlV, and lrV when they appear on a section.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.558 Part 1 §17.18.93 ST_TextDirection (Text Flow Direction)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500SimpleTypes.textEffectColorsWhenBackgroundClose",
+      "kind": "behavior",
+      "subject": "ST_TextEffect",
+      "value": {
+        "contrast": "if the page background is too close to the system background colour, Word picks different animation colours so the effect stays visible"
+      },
+      "viewer_relevance": "Do not hard-code the clause's effect colours when page and system backgrounds are similar; Word substitutes others.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.559 Part 1 §17.18.94 ST_TextEffect (Animated Text Effects)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500SimpleTypes.textScaleRange",
+      "kind": "value-space",
+      "subject": "ST_TextScale",
+      "value": {
+        "range": "accepted percentages run from 1 through 600"
+      },
+      "viewer_relevance": "Reject a text scale of 0; accept 1 through 600.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.560 Part 1 §17.18.95 ST_TextScale (Text Expansion/Compression Percentage)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500SimpleTypes.verticalJcMultiSectionDefaultsTop",
+      "kind": "behavior",
+      "subject": "ST_VerticalJc",
+      "value": {
+        "conflict": "when one page holds several sections with different vertical alignment, Word ignores those values and uses top"
+      },
+      "viewer_relevance": "If mixed vertical alignments share a page, fall back to top for all of them.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.561 Part 1 §17.18.101 ST_VerticalJc (Vertical Alignment Type)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500SimpleTypes.viewNormalIsDraft",
+      "kind": "mapping",
+      "subject": "ST_View",
+      "value": {
+        "normal": "normal opens a draft view, not an outline view"
+      },
+      "viewer_relevance": "Map ST_View normal to draft, not outline.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.562 Part 1 §17.18.102 ST_View (Document View Values)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500SimpleTypes.wrapNoneBlocksSideFill",
+      "kind": "behavior",
+      "subject": "ST_Wrap",
+      "value": {
+        "distinct": "none and notBeside are not the same",
+        "none": "none forbids wrapping into leftover space on each line beside the frame"
+      },
+      "viewer_relevance": "Keep none and notBeside distinct; with none, do not fill the leftover line beside the frame.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.563 Part 1 §17.18.104 ST_Wrap (Text Wrapping around Text Frame Type)"
+        }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}
