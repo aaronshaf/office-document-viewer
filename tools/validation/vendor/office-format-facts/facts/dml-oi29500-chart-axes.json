@@ -1,0 +1,257 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "dml-oi29500-chart-axes",
+  "facts": [
+    {
+      "id": "dml.oi29500ChartAxes.axIdCapAndChartLinkage",
+      "kind": "invariant",
+      "subject": ["axId/@val", "catAx/axId/@val", "dateAx/axId/@val", "serAx/axId/@val", "valAx/axId/@val"],
+      "value": {
+        "unsigned_cap": "at most 2147483647",
+        "chart_link": "every axis axId val must equal the val on a chart-level axId that belongs to a catAx, dateAx, serAx, or valAx on the same chart"
+      },
+      "viewer_relevance": "Cap axId at 2147483647 and reject axis definitions whose id does not match a chart-level axis id on that chart.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1432 Part 1 §21.2.2.9, axId" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500ChartAxes.axPosIgnoredUseCrossing",
+      "kind": "behavior",
+      "subject": "axPos",
+      "value": {
+        "ignored": true,
+        "placement_sources": "valAx uses crosses; catAx and dateAx use crossesAt; perpendicular axis scaling orientation also drives placement"
+      },
+      "viewer_relevance": "Ignore axPos and derive axis placement from crosses, crossesAt, and the crossing axis orientation instead.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1433 Part 1 §21.2.2.10, axPos" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500ChartAxes.axisCrossIdLinkage",
+      "kind": "invariant",
+      "subject": ["catAx/crossAx/@val", "dateAx/crossAx/@val", "valAx/crossAx/@val"],
+      "value": {
+        "rule": "crossAx val must match the val of an axId on the parent chart"
+      },
+      "viewer_relevance": "Resolve crossAx only to another axis id declared on the same chart.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1444 Part 1 §21.2.2.25, catAx" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1450 Part 1 §21.2.2.39, dateAx" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1570 Part 1 §21.2.2.226, valAx" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500ChartAxes.crossAxUnsignedCap",
+      "kind": "value-space",
+      "subject": "crossAx/@val",
+      "value": {
+        "unsigned_cap": "at most 2147483647",
+        "chart_link": "must match an axId val on the parent chart"
+      },
+      "viewer_relevance": "Treat crossAx as a capped unsigned id that must point at another chart axis.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1446 Part 1 §21.2.2.31, crossAx" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500ChartAxes.crossesAtValueKind",
+      "kind": "behavior",
+      "subject": "crossesAt/@val",
+      "value": {
+        "crossing_valAx": "decimal on the value axis scale",
+        "crossing_dateAx": "integer serial on the date axis",
+        "crossing_catAx": "integer category index with 1 as the first category"
+      },
+      "viewer_relevance": "Coerce crossesAt to the crossed axis kind instead of using a single universal numeric interpretation.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1447 Part 1 §21.2.2.34, crossesAt" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500ChartAxes.axisBoundDoubleLimits",
+      "kind": "value-space",
+      "subject": ["crossesAt/@val", "max/@val", "min/@val", "custUnit/@val"],
+      "value": {
+        "forbidden_doubles": "positive and negative infinity and not-a-number are not supported"
+      },
+      "viewer_relevance": "Reject non-finite doubles on axis crossing values, scale bounds, and custom display units.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1447 Part 1 §21.2.2.34, crossesAt" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1497 Part 1 §21.2.2.107, max" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1498 Part 1 §21.2.2.108, min" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1448 Part 1 §21.2.2.36, custUnit" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500ChartAxes.displayUnitBuiltIn",
+      "kind": "behavior",
+      "subject": "builtInUnit",
+      "value": {
+        "axis_scale": "selects the axis display unit",
+        "label_fallback": "when dispUnitsLbl has no tx child, builtInUnit also supplies the label text shown beside the axis"
+      },
+      "viewer_relevance": "Apply builtInUnit to both scaling and the default display-unit caption when no custom tx is present.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1442 Part 1 §21.2.2.23, builtInUnit" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500ChartAxes.displayUnitCustom",
+      "kind": "behavior",
+      "subject": "custUnit/@val",
+      "value": {
+        "axis_scale": "custom display-unit multiplier for the axis",
+        "label_fallback": "when dispUnitsLbl has no tx child, the numeric val also drives the displayed unit caption"
+      },
+      "viewer_relevance": "Use custUnit for custom scaling and for the default unit label when dispUnitsLbl lacks tx.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1448 Part 1 §21.2.2.36, custUnit" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500ChartAxes.majorTickMarkRole",
+      "kind": "behavior",
+      "subject": "majorTickMark/@val",
+      "value": {
+        "office_reading": "val controls major tick mark placement, not minor tick placement as the base text suggests"
+      },
+      "viewer_relevance": "Treat majorTickMark as the major-axis tick position knob when mirroring Office.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1492 Part 1 §21.2.2.101, majorTickMark" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500ChartAxes.dateAxisUnitMinimums",
+      "kind": "value-space",
+      "subject": ["dateAx/majorUnit/@val", "dateAx/minorUnit/@val"],
+      "value": {
+        "date_axis_floor": "when the parent is dateAx, majorUnit/@val and minorUnit/@val cannot be below 1"
+      },
+      "viewer_relevance": "On dateAx, do not accept major or minor unit values below 1.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1493 Part 1 §21.2.2.103, majorUnit" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1499 Part 1 §21.2.2.112, minorUnit" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500ChartAxes.scalingOrientationMeaning",
+      "kind": "behavior",
+      "subject": "orientation/@val",
+      "value": {
+        "meaning": "whether values along the axis increase or decrease, not picture stretch on a data point"
+      },
+      "viewer_relevance": "Read scaling orientation as axis direction rather than fill stretch semantics.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1511 Part 1 §21.2.2.130, orientation" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500ChartAxes.serAxNumFmtPersistence",
+      "kind": "behavior",
+      "subject": "serAx/numFmt",
+      "value": {
+        "rendering": "ignored for display",
+        "round_trip": "loaded and written back unchanged"
+      },
+      "viewer_relevance": "Do not format series-axis labels from numFmt, but preserve the element on save.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1544 Part 1 §21.2.2.175, serAx" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500ChartAxes.tickLabelAndMarkIntervals",
+      "kind": "behavior",
+      "subject": ["tickLblSkip", "tickMarkSkip"],
+      "value": {
+        "tickLblSkip": "interval between drawn category labels, not merely a skip counter between every label",
+        "tickMarkSkip": "interval between drawn tick marks"
+      },
+      "viewer_relevance": "Interpret both skip elements as step intervals for label and tick placement.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1559 Part 1 §21.2.2.208, tickLblSkip" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1560 Part 1 §21.2.2.209, tickMarkSkip" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500ChartAxes.stAxisUnitPositiveFinite",
+      "kind": "value-space",
+      "subject": "ST_AxisUnit",
+      "value": {
+        "minimum": "greater than 0",
+        "forbidden": "positive infinity, negative infinity, and not-a-number"
+      },
+      "viewer_relevance": "Clamp custom axis units to finite positive doubles.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1579 Part 1 §21.2.3.1, ST_AxisUnit" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500ChartAxes.stBuiltInUnitTrillionsScale",
+      "kind": "behavior",
+      "subject": "ST_BuiltInUnit",
+      "value": {
+        "trillions_divisor": "1,000,000,000,000 rather than 1,000,000,000"
+      },
+      "viewer_relevance": "Scale the trillions built-in unit by one trillion when matching Office charts.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1582 Part 1 §21.2.3.6, ST_BuiltInUnit" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500ChartAxes.stCrossesAutoZeroPlacement",
+      "kind": "behavior",
+      "subject": "ST_Crosses",
+      "value": {
+        "autoZero": "cross at numeric zero when it exists; otherwise at the minimum when the minimum is above zero or the axis is non-numeric, or at the maximum when the maximum is below zero"
+      },
+      "viewer_relevance": "Implement autoZero with the non-numeric-axis minimum fallback Office adds.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1583 Part 1 §21.2.3.8, ST_Crosses" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500ChartAxes.stOrientationAxisDirection",
+      "kind": "behavior",
+      "subject": "ST_Orientation",
+      "value": {
+        "office_use": "axis value direction rather than picture placement on points or walls"
+      },
+      "viewer_relevance": "Map ST_Orientation on chart axes to increasing versus decreasing scales.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1589 Part 1 §21.2.3.30, ST_Orientation" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500ChartAxes.stSkipSignedInteger",
+      "kind": "value-space",
+      "subject": "ST_Skip",
+      "value": {
+        "underlying_type": "signed 32-bit integer instead of unsigned short"
+      },
+      "viewer_relevance": "Allow negative skip intervals only if they fit a signed int interpretation.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1596 Part 1 §21.2.3.44, ST_Skip" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

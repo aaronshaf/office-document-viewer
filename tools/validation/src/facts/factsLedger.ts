@@ -1395,6 +1395,22 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     notes:
       'animations.ts walks cTn/par/seq nodes to derive click/with/after steps; cond, from/to parsing, tnLst depth rules, excl/wheel and ST_TL* type handling are not enforced (28 facts).',
   },
+  'dml-oi29500-chart-axes.json': {
+    ownerFiles: [`${DOCX}/chart.ts`, `${REND}/chart.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'chart.ts parses catAx/valAx, axis deletion and orientation; majorUnit/minorUnit, dispUnits, crossesAt, tick-skip and ST_Skip/ST_Crosses specifics are not read (18 facts).',
+  },
+  'dml-oi29500-chart-types.json': {
+    ownerFiles: [`${DOCX}/chart.ts`, `${REND}/chart.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'chart.ts and the renderer handle barDir, grouping, gapWidth, explosion and doughnut/pie/line/area/scatter; holeSize, varyColors, overlap defaults, of-pie split settings and surface/bubble specifics are not all enforced (26 facts).',
+  },
   // @scaffold-ledger — `bun tools/validation/src/facts/syncFacts.ts --scaffold-ledger --write` inserts stub rows for new fact sets above this line. Keep it last.
 };
 

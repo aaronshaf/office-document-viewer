@@ -1,0 +1,377 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "dml-oi29500-chart-types",
+  "facts": [
+    {
+      "id": "dml.oi29500ChartTypes.plotGroupSerCap255",
+      "kind": "content-model",
+      "subject": ["areaChart/ser", "bar3DChart/ser", "bubbleChart/ser", "line3DChart/ser", "lineChart/ser", "radarChart/ser", "scatterChart/ser", "surface3DChart/ser", "surfaceChart/ser"],
+      "value": {
+        "max_ser_children": 255
+      },
+      "viewer_relevance": "Allow at most 255 series children on each listed plot-area chart group.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1430 Part 1 §21.2.2.5, areaChart" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1437 Part 1 §21.2.2.15, bar3DChart" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1441 Part 1 §21.2.2.20, bubbleChart" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1490 Part 1 §21.2.2.97, lineChart" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1530 Part 1 §21.2.2.153, radarChart" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1534 Part 1 §21.2.2.161, scatterChart" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1556 Part 1 §21.2.2.203, surface3DChart" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1557 Part 1 §21.2.2.204, surfaceChart" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500ChartTypes.barChartSerLinesOne",
+      "kind": "content-model",
+      "subject": "barChart/serLines",
+      "value": {
+        "max_occurrences": 1
+      },
+      "viewer_relevance": "Keep at most one serLines block under barChart.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1438 Part 1 §21.2.2.16, barChart" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500ChartTypes.barDirRequiredAttribute",
+      "kind": "attributes",
+      "subject": "barDir/@val",
+      "value": {
+        "required": true
+      },
+      "viewer_relevance": "Reject bar groups that omit barDir.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1439 Part 1 §21.2.2.17, barDir" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500ChartTypes.bubbleChartDisallowsBubble3D",
+      "kind": "content-model",
+      "subject": ["bubbleChart/bubble3D", "bubble3D"],
+      "value": {
+        "forbidden_child": "bubble3D may not appear under bubbleChart",
+        "bubble3D_note": "inherits the bubbleChart child restriction"
+      },
+      "viewer_relevance": "Strip or reject bubble3D inside bubbleChart while still reading standalone bubble3D flags elsewhere.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1440 Part 1 §21.2.2.19, bubble3D" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1441 Part 1 §21.2.2.20, bubbleChart" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500ChartTypes.doughnutHoleSizeRequired",
+      "kind": "content-model",
+      "subject": "doughnutChart/holeSize",
+      "value": {
+        "min_occurrences": 1
+      },
+      "viewer_relevance": "Require a holeSize child on every doughnut plot group.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1458 Part 1 §21.2.2.50, doughnutChart" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500ChartTypes.explosionUnsignedCap",
+      "kind": "value-space",
+      "subject": "explosion/@val",
+      "value": {
+        "unsigned_cap": "at most 2147483647"
+      },
+      "viewer_relevance": "Cap explosion offset percentages at the Office unsigned limit.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1465 Part 1 §21.2.2.61, explosion" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500ChartTypes.gapDepthCategorySpacing",
+      "kind": "behavior",
+      "subject": "gapDepth",
+      "value": {
+        "office_meaning": "percentage gap between adjacent categories along the depth axis, relative to bar, column, line, or base depth"
+      },
+      "viewer_relevance": "Measure gapDepth along category depth spacing rather than only bar-cluster width.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1474 Part 1 §21.2.2.74, gapDepth" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500ChartTypes.gapWidthClusterAndOfPie",
+      "kind": "behavior",
+      "subject": "gapWidth",
+      "value": {
+        "bar_charts": "percentage space between adjacent series clusters along the category axis for barChart, bar3DChart, and upDownBars",
+        "ofPieChart": "sets the primary pie radius for pie-of-pie and bar-of-pie layouts"
+      },
+      "viewer_relevance": "Switch gapWidth meaning when the parent is ofPieChart versus a bar family chart.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1475 Part 1 §21.2.2.75, gapWidth" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500ChartTypes.groupingLineAreaOnly",
+      "kind": "behavior",
+      "subject": "grouping/@val",
+      "value": {
+        "office_scope": "grouping on line and area charts only, not column charts as the base text states"
+      },
+      "viewer_relevance": "Apply the grouping element only to line and area plot groups when emulating Office.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1476 Part 1 §21.2.2.76, grouping" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500ChartTypes.holeSizeRequiredAttribute",
+      "kind": "attributes",
+      "subject": "holeSize/@val",
+      "value": {
+        "required": true,
+        "range": "follows ST_HoleSize where Office allows 1 through 90 rather than 10 through 90"
+      },
+      "viewer_relevance": "Require holeSize/@val and accept Office’s wider minimum hole size.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1480 Part 1 §21.2.2.82, holeSize" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1586 Part 1 §21.2.3.18, ST_HoleSize" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500ChartTypes.ofPieChartLayout",
+      "kind": "behavior",
+      "subject": "ofPieChart",
+      "value": {
+        "structure": "primary pie plus secondary bar or pie; secondary values roll into an Other slice on the primary pie"
+      },
+      "viewer_relevance": "Model ofPieChart as a dual-pane layout with a merged Other category on the main pie.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1507 Part 1 §21.2.2.126, ofPieChart" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500ChartTypes.ofPieTypeRequiredAttribute",
+      "kind": "attributes",
+      "subject": "ofPieType/@val",
+      "value": {
+        "required": true
+      },
+      "viewer_relevance": "Require ofPieType on every ofPieChart group.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1508 Part 1 §21.2.2.127, ofPieType" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500ChartTypes.overlapAdjacentSeries",
+      "kind": "behavior",
+      "subject": "overlap/@val",
+      "value": {
+        "meaning": "overlap between bars or columns of neighboring series within the same category"
+      },
+      "viewer_relevance": "Apply overlap as a within-category series overlap percentage.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1512 Part 1 §21.2.2.131, overlap" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500ChartTypes.pieChartsFirstSeriesOnly",
+      "kind": "behavior",
+      "subject": ["pieChart/ser", "pie3DChart/ser"],
+      "value": {
+        "multi_ser": "only the first ser is rendered",
+        "ser_cap": "at most 255 ser children on pie3DChart"
+      },
+      "viewer_relevance": "Draw pie and 3D pie charts from the first series only while still accepting up to 255 ser elements.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1518 Part 1 §21.2.2.140, pie3DChart" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1519 Part 1 §21.2.2.141, pieChart" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500ChartTypes.radarStyleRequiredAttribute",
+      "kind": "attributes",
+      "subject": "radarStyle/@val",
+      "value": {
+        "required": true
+      },
+      "viewer_relevance": "Require radarStyle on radar plot groups.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1531 Part 1 §21.2.2.154, radarStyle" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500ChartTypes.secondPiePtIndexRules",
+      "kind": "invariant",
+      "subject": "secondPiePt/@val",
+      "value": {
+        "index_base": "zero-based index into the chart series",
+        "uniqueness": "each secondPiePt val must be unique within its collection",
+        "unsigned_cap": "at most 2147483647"
+      },
+      "viewer_relevance": "Treat secondPiePt as unique zero-based series indexes capped at 2147483647.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1535 Part 1 §21.2.2.163, secondPiePt" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500ChartTypes.bar3DShapePlacement",
+      "kind": "behavior",
+      "subject": ["bar3DChart/shape", "bar3DChart/ser/shape"],
+      "value": {
+        "chart_level": "default series shape for the 3D bar group",
+        "series_level": "allowed only when an ancestor is bar3DChart"
+      },
+      "viewer_relevance": "Read bar3DChart shape as the group default and permit ser shape only under 3D bars.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1546 Part 1 §21.2.2.177, shape" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500ChartTypes.splitPosRanges",
+      "kind": "value-space",
+      "subject": "splitPos/@val",
+      "value": {
+        "parent_splitType_pos": "integer 0 through 32000 inclusive",
+        "parent_splitType_percent": "0.0 through 100.0 inclusive",
+        "requires_splitType": "splitPos is valid only when splitType is pos, percent, or val",
+        "non_finite": "positive infinity, negative infinity, and not-a-number are rejected"
+      },
+      "viewer_relevance": "Validate splitPos against splitType and reject non-finite doubles.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1553 Part 1 §21.2.2.195, splitPos" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500ChartTypes.splitTypeDefaultPosition",
+      "kind": "default",
+      "subject": "splitType/@val",
+      "value": {
+        "required": true,
+        "when_omitted": "split by position with split position equal to point count divided by three, rounded up",
+        "st_auto": "auto enumeration is not supported"
+      },
+      "viewer_relevance": "Default missing splitType to positional split at ceil(n/3) and reject auto in ST_SplitType.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1554 Part 1 §21.2.2.196, splitType" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1597 Part 1 §21.2.3.45, ST_SplitType" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500ChartTypes.varyColorsByPointRules",
+      "kind": "behavior",
+      "subject": "varyColors",
+      "value": {
+        "when_true": "points, markers, and pie slices may each use distinct colors and marker shapes",
+        "ignored_parents": "area3DChart, areaChart, stockChart; radarChart when radarStyle is filled",
+        "ignored_multi_series": "ignored when the chart carries multiple series"
+      },
+      "viewer_relevance": "Enable per-point color and marker variation only for supported single-series chart groups.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1571 Part 1 §21.2.2.227, varyColors" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500ChartTypes.stBarDirAnd3DShape",
+      "kind": "behavior",
+      "subject": ["ST_BarDir", "bar3DChart/shape"],
+      "value": {
+        "orientation": "bar versus column chooses horizontal versus vertical marker orientation",
+        "2D_geometry": "rectangles on flat bar charts",
+        "3D_geometry": "actual marker shape comes from the shape element on 3D bars"
+      },
+      "viewer_relevance": "Use ST_BarDir for orientation on all bar charts but defer 3D marker geometry to shape.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1580 Part 1 §21.2.3.3, ST_BarDir" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500ChartTypes.stBarGroupingStandardLikeClustered",
+      "kind": "behavior",
+      "subject": "ST_BarGrouping",
+      "value": {
+        "standard_on_2D": "behaves like clustered grouping",
+        "standard_on_3D": "one marker per series per category clustered along the depth axis"
+      },
+      "viewer_relevance": "Map standard bar grouping to clustered layout on 2D charts and depth-clustered markers on 3D charts.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1581 Part 1 §21.2.3.4, ST_BarGrouping" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500ChartTypes.stGroupingAppliesChartWide",
+      "kind": "behavior",
+      "subject": "ST_Grouping",
+      "value": {
+        "office_scope": "names how series are grouped on a chart, not only bar charts"
+      },
+      "viewer_relevance": "Apply ST_Grouping values across chart families, not strictly to bars.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1585 Part 1 §21.2.3.17, ST_Grouping" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500ChartTypes.stRadarStyleSeriesOverride",
+      "kind": "behavior",
+      "subject": "ST_RadarStyle",
+      "value": {
+        "override": "per-series line and marker formatting may replace the radar style preset"
+      },
+      "viewer_relevance": "Let series-level line and marker props override the radar style choice.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1593 Part 1 §21.2.3.37, ST_RadarStyle" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500ChartTypes.stScatterStyleOfficeRewrites",
+      "kind": "behavior",
+      "subject": "ST_ScatterStyle",
+      "value": {
+        "none": "file fails to load",
+        "smooth": "read as smoothMarker without markers on save",
+        "line": "read as lineMarker without markers on save",
+        "marker": "read as lineMarker without connecting lines on save",
+        "series_override": "line and marker settings on a series may override the style"
+      },
+      "viewer_relevance": "Reject scatter style none, remap legacy style tokens on load, and honor per-series line or marker overrides.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1594 Part 1 §21.2.3.40, ST_ScatterStyle" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500ChartTypes.stShapeTruncatedSolids",
+      "kind": "behavior",
+      "subject": "ST_Shape",
+      "value": {
+        "pyramidToMax": "truncated rectangular pyramids aimed at the chart maximum, clipped at each marker value",
+        "coneToMax": "truncated cones aimed at the chart maximum, clipped at each marker value"
+      },
+      "viewer_relevance": "Render pyramidToMax and coneToMax as truncated solids capped at each bar’s data value.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1595 Part 1 §21.2.3.42, ST_Shape" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}
