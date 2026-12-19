@@ -1,0 +1,331 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "vml-oi29500-office-extensions",
+  "facts": [
+    {
+      "id": "vml.oi29500OfficeExtensions.textboxSideStrokes",
+      "kind": "behavior",
+      "subject": ["o:bottom", "o:top", "o:left", "o:right", "o:column"],
+      "value": {
+        "visibility_gate": "render only when on is true, path closes with x, path is the 21600×21600 preset rectangle, o:spt is 202, and outline stroke is off",
+        "stroke_off_chain": "stroke is off when v:stroke/@on is false or stroked flags on shape or shapetype resolve false",
+        "weight_defaults": "weight defaults to 0.75 pt, non-negative up to 20116800 EMU; miterlimit capped at 32767",
+        "href_src": "persist src from href or althref; do not round-trip href or althref themselves",
+        "opacity_fraction": "opacity uses ST_Fraction"
+      },
+      "viewer_relevance": "Show text-box border strokes only for unstoked preset-202 rectangles and normalize weights like Office.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1817 Part 4 §19.2.2.1, bottom" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1822 Part 4 §19.2.2.6, column" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1830 Part 4 §19.2.2.16, left" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1838 Part 4 §19.2.2.26, right" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1843 Part 4 §19.2.2.32, top" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "vml.oi29500OfficeExtensions.calloutPresets",
+      "kind": "mapping",
+      "subject": "o:callout",
+      "value": {
+        "spt_matrix": "accentbar and textborder flags select o:spt 41–52 for segments one through three, or 178–181 for rightAngle variants",
+        "type_segments": "type oneSegment, twoSegment, or threeSegment sets segment count; default twoSegment",
+        "path_rules": "first subpath models callout; needs 2M+2 formula references for M segments and matching handles",
+        "drop_default": "drop defaults to user; dropauto only in Word when drop is user and type is not rightAngle",
+        "textborder_ns": "textborder false requires ns on the path for the text box outline",
+        "singleton": "one callout element per shape"
+      },
+      "viewer_relevance": "Rebuild callout geometry from o:spt, type, and first subpath formulas before drawing annotation lines.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1818 Part 4 §19.2.2.2, callout" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "vml.oi29500OfficeExtensions.clippathSingleton",
+      "kind": "behavior",
+      "subject": "o:clippath",
+      "value": {
+        "v_same_as_path": "v attribute grammar matches v:path/@v",
+        "singleton": "at most one clippath per host"
+      },
+      "viewer_relevance": "Clip fills and strokes using the same path command parser as v:path and allow only one clip path.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1819 Part 4 §19.2.2.3, clippath" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "vml.oi29500OfficeExtensions.colormenuDefaults",
+      "kind": "default",
+      "subject": "o:colormenu",
+      "value": {
+        "extrusioncolor": "default fillThenLine",
+        "fillcolor": "default FFFF00",
+        "shadowcolor": "default 808080",
+        "strokecolor": "default 0000FF",
+        "singleton": "one colormenu per document defaults block"
+      },
+      "viewer_relevance": "Seed UI color pickers from Office default palette strings when colormenu omits values.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1820 Part 4 §19.2.2.4, colormenu" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "vml.oi29500OfficeExtensions.colormruSingleton",
+      "kind": "content-model",
+      "subject": "o:colormru",
+      "value": {
+        "max_occurrences": 1
+      },
+      "viewer_relevance": "Keep at most one recent-color list element per shape defaults context.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1821 Part 4 §19.2.2.5, colormru" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "vml.oi29500OfficeExtensions.complexCrossRefs",
+      "kind": "invariant",
+      "subject": "o:complex",
+      "value": {
+        "ext_mode": "complex uses ST_Ext View only alongside pict and background cross-reference notes",
+        "oi29500_body": "MS-OI29500 adds no numeric deviations beyond cross-references for complex"
+      },
+      "viewer_relevance": "Treat o:complex as view-only Office markup and defer to linked pict or background implementer notes.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1823 Part 4 §19.2.2.7, complex" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1813 Part 4 §19.1.3.2, ST_Ext" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "vml.oi29500OfficeExtensions.diagramResize",
+      "kind": "behavior",
+      "subject": "o:diagram",
+      "value": {
+        "scale_defaults": "dgmscalex, dgmscaley, and dgmbasetextscale default to 65536 meaning 1:1 spacing or text scale",
+        "resize_coupling": "horizontal and vertical scale factors combine when repositioning diagram shapes",
+        "constrainbounds": "optional rectangle must stay inside current coordorigin and coordsize bounds",
+        "dgmstyle": "dgmstyle ignored on load and not guaranteed on save",
+        "singleton": "one diagram element per shape"
+      },
+      "viewer_relevance": "Resize organization diagrams using 65536-based scale factors and optional constrainbounds clipping.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1824 Part 4 §19.2.2.8, diagram" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "vml.oi29500OfficeExtensions.extrusionLimits",
+      "kind": "attributes",
+      "subject": "o:extrusion",
+      "value": {
+        "depth_bounds": "backdepth 0–9600 pt; foredepth 0–600 pt; edge 0–169093 pt",
+        "facet_quality": "facet 1f–32767f controls curve smoothness with default about 30000f",
+        "rotation_bounds": "rotationangle -90..90; orientationangle and skewangle allow fixed-point -32767f..32767f",
+        "colormode": "ignore colormode; color attribute or shape fill supplies extrusion color",
+        "plane_unsupported": "plane attribute unsupported",
+        "fraction_attrs": "brightness, diffusity, lightlevel, lightlevel2, and specularity use ST_Fraction",
+        "singleton": "one extrusion per shape"
+      },
+      "viewer_relevance": "Extrude shapes within Office depth and rotation caps and read color from color or fill when colormode is absent.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1825 Part 4 §19.2.2.11, extrusion" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "vml.oi29500OfficeExtensions.fieldCodesDefault",
+      "kind": "default",
+      "subject": "o:FieldCodes",
+      "value": {
+        "empty_default": "defaults to no value when omitted"
+      },
+      "viewer_relevance": "Treat missing FieldCodes on Office VML hosts as an empty switch collection.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1826 Part 4 §19.2.2.12, FieldCodes" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "vml.oi29500OfficeExtensions.oFillSaveRewrite",
+      "kind": "producer-behavior",
+      "subject": "o:fill",
+      "value": {
+        "background_to_solid": "type background forces parent v:fill type solid on save",
+        "gradientCenter": "maps parent v:fill to gradientRadial on save",
+        "gradientUnscaled": "maps parent v:fill to gradient on save",
+        "solid_drop": "type solid drops both o:fill and parent type on save",
+        "mirror_types": "gradient, gradientRadial, tile, pattern, or frame copy onto parent v:fill/@type and remove o:fill"
+      },
+      "viewer_relevance": "When reading saved packages, expect o:fill extension types to collapse into v:fill/@type like Office.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1827 Part 4 §19.2.2.13, fill" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "vml.oi29500OfficeExtensions.idmapBlocks",
+      "kind": "behavior",
+      "subject": "o:idmap",
+      "value": {
+        "block_index": "data value selects 1024-wide id blocks starting at index times 1024",
+        "read_ignore": "incoming value ignored on load",
+        "write_if_used": "index written only when a shape id falls in that block"
+      },
+      "viewer_relevance": "Allocate VML object ids in 1024 blocks and emit idmap indices only for blocks in use.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1828 Part 4 §19.2.2.14, idmap" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "vml.oi29500OfficeExtensions.inkPayload",
+      "kind": "packaging",
+      "subject": "o:ink",
+      "value": {
+        "i_encoding": "i attribute carries Ink Serialized Format binary, not plain base64 text",
+        "annotation": "annotation saved only as t",
+        "contentType_dropped": "contentType not loaded or saved",
+        "singleton": "one ink child per host"
+      },
+      "viewer_relevance": "Decode ink blobs with ISF rules, ignore contentType, and keep a single ink annotation per shape.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1829 Part 4 §19.2.2.15, ink" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "vml.oi29500OfficeExtensions.oleLinkHelpers",
+      "kind": "behavior",
+      "subject": ["o:LinkType", "o:LockedField", "o:FieldCodes"],
+      "value": {
+        "linktype_default": "LinkType defaults to Bitmap for linked OLE only",
+        "lockedfield_truth": "blank LockedField means true; literal t means false; default false",
+        "linked_only": "LockedField honored only for linked OLE objects"
+      },
+      "viewer_relevance": "Gate OLE refresh lock and alternate image LinkType to linked embeddings and invert LockedField blanks like Office.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1831 Part 4 §19.2.2.17, LinkType" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1833 Part 4 §19.2.2.19, LockedField" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "vml.oi29500OfficeExtensions.lockCropping",
+      "kind": "behavior",
+      "subject": "o:lock",
+      "value": {
+        "aspectratio_soft": "aspectratio lock not enforced in every UI surface",
+        "cropping_pictures": "cropping lock applies only to pictures",
+        "singleton": "one lock element per shape"
+      },
+      "viewer_relevance": "Apply crop locks to picture shapes only and treat aspectratio as advisory.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1832 Part 4 §19.2.2.18, lock" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "vml.oi29500OfficeExtensions.oleObjectRequired",
+      "kind": "attributes",
+      "subject": "o:OLEObject",
+      "value": {
+        "required_attrs": "id, ObjectID, ProgID, and ShapeID must all be present or object becomes a static image",
+        "objectid_format": "ObjectID is underscore plus integer 0..2147483647, regenerated each save",
+        "objectid_linked": "ObjectID unsupported for linked objects"
+      },
+      "viewer_relevance": "Keep OLE shapes live only when all four identifiers are present and expect new ObjectID on every save.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1834 Part 4 §19.2.2.20, OLEObject" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "vml.oi29500OfficeExtensions.proxyAndRules",
+      "kind": "content-model",
+      "subject": ["o:proxy", "o:r"],
+      "value": {
+        "proxy_required": "proxy requires connectloc and idref; start and end must be blank; idref uses ST_ObjIDRef",
+        "rule_type_match": "rule type arc, callout, or connector must reference a shape whose o:spt matches that kind",
+        "align_unsupported": "rules type align unsupported; how attribute unsupported"
+      },
+      "viewer_relevance": "Validate connector proxies and diagram rules against referenced shape preset ids before routing lines.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1835 Part 4 §19.2.2.21, proxy" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1836 Part 4 §19.2.2.22, r" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "vml.oi29500OfficeExtensions.diagramRelationship",
+      "kind": "behavior",
+      "subject": "o:rel",
+      "value": {
+        "ids_exist": "idsrc, iddest, and idcntr must reference existing shapes",
+        "idcntr_connector": "idcntr must name a connector shape",
+        "id_form": "ids use ST_ObjIDRef object-name references"
+      },
+      "viewer_relevance": "Wire diagram edges only when source, destination, and connector ids resolve to live connector geometry.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1837 Part 4 §19.2.2.24, rel" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "vml.oi29500OfficeExtensions.shapeDefaultsExtras",
+      "kind": "attributes",
+      "subject": "o:shapedefaults",
+      "value": {
+        "insetmode": "insetmode selects margin mode via ST_InsetMode defaulting to custom",
+        "allowoverlap": "allowoverlap false shifts shapes to avoid overlap",
+        "imagedata_child": "imagedata permitted under shapedefaults"
+      },
+      "viewer_relevance": "Apply default inset and overlap packing rules and accept imagedata under shape defaults.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1839 Part 4 §19.2.2.28, shapedefaults" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1840 Part 4 §19.2.2.29, shapelayout" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "vml.oi29500OfficeExtensions.signatureAndSkew",
+      "kind": "default",
+      "subject": ["o:signatureline", "o:skew"],
+      "value": {
+        "issignatureline_default": "issignatureline defaults to false, not true",
+        "signatureline_singleton": "one signatureline per shape",
+        "skew_matrix_bounds": "skew matrix entries use -2147483644f..2147483647f fixed-point",
+        "skew_origin_zero": "when pivot px and py are both zero Office fixes resulting coordinates per skew rules",
+        "skew_singleton": "one skew per shape"
+      },
+      "viewer_relevance": "Render signature lines with false default flag and apply skew matrices within Office numeric bounds.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1841 Part 4 §19.2.2.30, signatureline" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1842 Part 4 §19.2.2.31, skew" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "vml.oi29500OfficeExtensions.officeStEnums",
+      "kind": "value-space",
+      "subject": ["ST_BWMode", "ST_CalloutDrop", "ST_FillType", "ST_OLELinkType"],
+      "value": {
+        "st_bwmode": "hide unsupported; lightGrayscale spelled lightGrayScale",
+        "st_calloutdrop": "drop positions bottom, center, top, or user",
+        "st_filltype_pattern": "pattern enumeration tiles fill imagery",
+        "st_olelinktype": "linked preview supports Bitmap, EnhancedMetaFile, and Picture only"
+      },
+      "viewer_relevance": "Map Office VML enum tokens for black-and-white mode, callout drop, pattern fill, and OLE preview types.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1844 Part 4 §19.2.3.3, ST_BWMode" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1845 Part 4 §19.2.3.4, ST_CalloutDrop" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1846 Part 4 §19.2.3.14, ST_FillType" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1847 Part 4 §19.2.3.19, ST_OLELinkType" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

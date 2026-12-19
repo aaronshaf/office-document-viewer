@@ -1427,6 +1427,22 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     notes:
       'text.ts handles bodyPr, autofit, spacing, bullets; table.ts handles tblGrid/gridCol; tableStyleId, cell3D and the cells-per-row/dimension rules are not enforced (one upstream fact is flagged needs) (28 facts).',
   },
+  'vml-oi29500-core-shapes.json': {
+    ownerFiles: [`${DOCX}/drawing.ts`, `${DOCX}/textbox.ts`, `${DOCX}/wordExtensions.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'drawing.ts/textbox.ts handle v:shape, imagedata, textpath, formulas and textboxes; unit min/max limits, formula/handle caps, stroke/shadow/fill deviations and path-verb edge rules are not enforced (19 facts).',
+  },
+  'vml-oi29500-office-extensions.json': {
+    ownerFiles: [`${DOCX}/drawing.ts`, `${DOCX}/textbox.ts`, `${DOCX}/wordExtensions.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'drawing.ts/wordExtensions.ts handle o: extrusion and watermark-style shapes; text-box side strokes, callout preset ids, clippath, color menus, OLEObject, lock, skew and signatureline are not read (20 facts).',
+  },
   // @scaffold-ledger — `bun tools/validation/src/facts/syncFacts.ts --scaffold-ledger --write` inserts stub rows for new fact sets above this line. Keep it last.
 };
 

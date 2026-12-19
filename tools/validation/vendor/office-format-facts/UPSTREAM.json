@@ -1,7 +1,7 @@
 {
   "repository": "https://github.com/aaronshaf/office-format-facts",
   "license": "Apache-2.0",
-  "commit": "59c603143b209d71bff60ef5a25b2f813ec248e2",
+  "commit": "b6c6dbb17e06f67a519d6ec2e2a252fdd7f07013",
   "excludedSuites": [
     "formula-semantics.json",
     "spreadsheet-cells.json",
@@ -358,6 +358,8 @@
     "shared-variant-types-relationships.json",
     "style-resolution.json",
     "units-measures.json",
+    "vml-oi29500-core-shapes.json",
+    "vml-oi29500-office-extensions.json",
     "vml-shapes-drawings.json",
     "wml-columns-bidi-sdt.json",
     "wml-compat-flags.json",
@@ -800,6 +802,8 @@
     "facts/shared-variant-types-relationships.json": "98a77cc3e54d5e5123f4c6a8c0844014d79737342bfa4fe6665bb37d562b7aac",
     "facts/style-resolution.json": "76b47d72a39486756edfff109654e1d36b0db43fa479656126cf94c24cce049b",
     "facts/units-measures.json": "6eaa8848686f43f966511bf45b8f67d6b74c5f94a09b5b581c24e8266cd48b6e",
+    "facts/vml-oi29500-core-shapes.json": "c03373bc472fef786320df5202ad5d19fd5248f2d3303a0dcae19bd8166d9a2c",
+    "facts/vml-oi29500-office-extensions.json": "1ba0408b25c6783b034e770be11098ed9cb6c04d3607601a3e6ef533bd5b7162",
     "facts/vml-shapes-drawings.json": "caa8d1cea7fbe2a710c518621b470d33c3b173744763f049fa6d8e3b480ac210",
     "facts/wml-columns-bidi-sdt.json": "40b15028a3e6fe3820f70feca8ff0bdec3e53ddf43051dccd4c0163ac0c1e4f3",
     "facts/wml-compat-flags.json": "fbd350294efb7c8f1e5f6f481d072304416b3f23e367fc002ebdcf2ad9273101",
