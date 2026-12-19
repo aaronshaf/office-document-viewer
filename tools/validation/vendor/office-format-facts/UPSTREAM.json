@@ -1,7 +1,7 @@
 {
   "repository": "https://github.com/aaronshaf/office-format-facts",
   "license": "Apache-2.0",
-  "commit": "dffe6df09e985428848ea53a5eb7b731eaee63a4",
+  "commit": "59c603143b209d71bff60ef5a25b2f813ec248e2",
   "excludedSuites": [
     "formula-semantics.json",
     "spreadsheet-cells.json",
@@ -105,9 +105,11 @@
     "sml-formats-formulas.json",
     "sml-formulas-errors-arrays.json",
     "sml-modern-excel-extensions.json",
+    "sml-oi29500-date-time-functions.json",
     "sml-oi29500-formula-syntax.json",
     "sml-oi29500-lookup-text-functions.json",
     "sml-oi29500-page-layout.json",
+    "sml-oi29500-securities-functions.json",
     "sml-oi29500-styles.json",
     "sml-oi29500-workbook.json",
     "sml-oi29500-worksheet-cells.json",
