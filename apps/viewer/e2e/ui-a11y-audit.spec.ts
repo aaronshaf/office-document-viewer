@@ -460,6 +460,8 @@ test.describe('Status dashboard', () => {
     await page.getByRole('tab', { name: /PDF Accessibility/ }).click();
     await expect(page.getByTestId('a11y-distribution-chart')).toBeVisible();
     await expect(page.getByTestId('line-role-model-card')).toBeVisible();
+    // The per-class table lives in the card's collapsed "Details" disclosure.
+    await page.getByTestId('line-role-model-details').locator('summary').click();
     await expect(
       page.getByRole('table', { name: 'Per-class F1 on the held-out test split' }),
     ).toBeVisible();
