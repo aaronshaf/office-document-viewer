@@ -1,0 +1,331 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "wml-oi29500-headers-footers-notes",
+  "facts": [
+    {
+      "id": "wml.oi29500HdrFtrNotes.evenOddParityFromPageStart",
+      "kind": "behavior",
+      "subject": "w:evenAndOddHeaders",
+      "value": {
+        "first_page_parity": "Word decides whether the first sheet is even or odd from the section page-number start on pgNumType, not from raw page ordinality alone"
+      },
+      "viewer_relevance": "Pair even and odd headers using pgNumType start when evenAndOddHeaders is on.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.294 Part 1 §17.10.1 evenAndOddHeaders (Different Even/Odd Page Headers and Footers)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500HdrFtrNotes.missingHeaderInheritsPriorSection",
+      "kind": "behavior",
+      "subject": "w:hdr",
+      "value": {
+        "missing_type": "beyond the document first section, a missing header slot reuses the matching header from the immediately previous section instead of a blank part"
+      },
+      "viewer_relevance": "Cascade header parts forward across sections when a header type is absent.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.294 Part 1 §17.10.1 evenAndOddHeaders (Different Even/Odd Page Headers and Footers)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500HdrFtrNotes.footerRelationshipType",
+      "kind": "behavior",
+      "subject": "w:footerReference",
+      "value": {
+        "relationship_kind": "Word binds footerReference to the office document relationships footer type, not the shorter footer token (lacking the relationships path segment) named in the standard"
+      },
+      "viewer_relevance": "Resolve footer parts using the relationships footer relationship type Word emits.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.295 Part 1 §17.10.2 footerReference (Footer Reference)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500HdrFtrNotes.missingOddFooterInheritsPrior",
+      "kind": "behavior",
+      "subject": "w:footerReference",
+      "value": {
+        "odd_footer_missing": "when no odd-page footerReference is present, Word copies the odd-page footer from the previous section rather than the even-page footer"
+      },
+      "viewer_relevance": "Inherit the prior section odd footer, not the even footer, when the odd reference is absent.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.295 Part 1 §17.10.2 footerReference (Footer Reference)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500HdrFtrNotes.headerRelationshipType",
+      "kind": "behavior",
+      "subject": "w:headerReference",
+      "value": {
+        "relationship_kind": "Word binds headerReference to the office document relationships header type, not the shorter header token (lacking the relationships path segment) named in the standard"
+      },
+      "viewer_relevance": "Resolve header parts using the relationships header relationship type Word emits.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.298 Part 1 §17.10.5 headerReference (Header Reference)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500HdrFtrNotes.missingOddHeaderInheritsPrior",
+      "kind": "behavior",
+      "subject": "w:headerReference",
+      "value": {
+        "odd_header_missing": "when no odd-page headerReference is present, Word copies the odd-page header from the previous section rather than the even-page header"
+      },
+      "viewer_relevance": "Inherit the prior section odd header, not the even header, when the odd reference is absent.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.298 Part 1 §17.10.5 headerReference (Header Reference)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500HdrFtrNotes.titlePgFirstPageVariant",
+      "kind": "behavior",
+      "subject": "w:titlePg",
+      "value": {
+        "default_first_page": "when titlePg is off, the first page still follows odd-page header and footer slots unless evenAndOddHeaders changes parity via pgNumType start"
+      },
+      "viewer_relevance": "Pick first-page header or footer from odd or even slots based on pgNumType start when both titlePg and evenAndOddHeaders matter.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.299 Part 1 §17.10.6 titlePg (Different First Page Headers and Footers)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500HdrFtrNotes.titlePgMissingFirstHeaderCascade",
+      "kind": "behavior",
+      "subject": "w:titlePg",
+      "value": {
+        "missing_first_header": "with titlePg on, later sections without a first-page headerReference reuse the previous section first-page header instead of inserting a blank first-page part"
+      },
+      "viewer_relevance": "Cascade first-page headers across sections when titlePg is set but the first reference is missing.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.299 Part 1 §17.10.6 titlePg (Different First Page Headers and Footers)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500HdrFtrNotes.endnoteContentIdRange",
+      "kind": "value-space",
+      "subject": "w:endnote",
+      "value": {
+        "id_range": "endnote id must stay between negative 2147483648 and 32767 inclusive in Word"
+      },
+      "viewer_relevance": "Reject or clamp endnote ids outside the signed 32-bit lower bound through 32767 when pairing references.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.300 Part 1 §17.11.2 endnote (Endnote Content)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500HdrFtrNotes.specialEndnoteIdAndReferenceElements",
+      "kind": "behavior",
+      "subject": "w:endnote",
+      "value": {
+        "id_range": "special-list endnote ids obey the same negative 2147483648 through 32767 window",
+        "reference_match": "Word pairs list endnote ids with footnoteReference and endnoteReference markers in body text, not footnoteRef or endnoteRef elements"
+      },
+      "viewer_relevance": "Match endnote bodies to footnoteReference or endnoteReference runs using the shared id range rules.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.301 Part 1 §17.11.3 endnote (Special Endnote List)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500HdrFtrNotes.endnoteReferenceIdRange",
+      "kind": "value-space",
+      "subject": "w:endnoteReference",
+      "value": {
+        "id_range": "endnoteReference id must stay between negative 2147483648 and 32767 inclusive"
+      },
+      "viewer_relevance": "Apply the same endnote id bounds to inline endnoteReference markers.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.302 Part 1 §17.11.7 endnoteReference (Endnote Reference)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500HdrFtrNotes.endnoteReferenceIgnoredInAnnotations",
+      "kind": "behavior",
+      "subject": "w:endnoteReference",
+      "value": {
+        "comment_textbox": "endnoteReference inside a comment or text box is ignored and does not create a note link"
+      },
+      "viewer_relevance": "Skip endnoteReference processing when it appears in comment or text-box content.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.302 Part 1 §17.11.7 endnoteReference (Endnote Reference)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500HdrFtrNotes.footnoteContentUsesReferenceElements",
+      "kind": "behavior",
+      "subject": "w:footnote",
+      "value": {
+        "id_pairing": "footnote id on note content is matched to footnoteReference and endnoteReference markers in the document body"
+      },
+      "viewer_relevance": "Link footnote bodies using footnoteReference or endnoteReference ids, not footnoteRef or endnoteRef.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.304 Part 1 §17.11.10 footnote (Footnote Content)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500HdrFtrNotes.footnoteReferenceIgnoredInAnnotations",
+      "kind": "behavior",
+      "subject": "w:footnoteReference",
+      "value": {
+        "comment_textbox": "footnoteReference inside a comment or text box is ignored and does not create a note link"
+      },
+      "viewer_relevance": "Skip footnoteReference processing when it appears in comment or text-box content.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.305 Part 1 §17.11.14 footnoteReference (Footnote Reference)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500HdrFtrNotes.endnoteNumFmtDefaultLowerRoman",
+      "kind": "default",
+      "subject": "w:numFmt",
+      "value": {
+        "endnote_default": "Word defaults endnote numbering format to lower Roman numerals instead of decimal"
+      },
+      "viewer_relevance": "When endnote numFmt is omitted, paint endnotes with lower Roman, not decimal.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.306 Part 1 §17.11.17 numFmt (Endnote Numbering Format)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500HdrFtrNotes.endnoteNumFmtBulletMapsToDecimal",
+      "kind": "behavior",
+      "subject": "w:numFmt",
+      "value": {
+        "bullet_remap": "endnote numFmt set to bullet is treated as decimal numbering in Word"
+      },
+      "viewer_relevance": "Substitute decimal format when endnote numFmt requests bullet.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.306 Part 1 §17.11.17 numFmt (Endnote Numbering Format)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500HdrFtrNotes.separateFootEndNumFmt",
+      "kind": "behavior",
+      "subject": "w:numFmt",
+      "value": {
+        "independent_settings": "Word applies footnote numFmt only to footnotes and endnote numFmt only to endnotes, not one shared format for both streams"
+      },
+      "viewer_relevance": "Resolve footnote and endnote counters with separate numFmt elements at the note-settings level.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.306 Part 1 §17.11.17 numFmt (Endnote Numbering Format)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.307 Part 1 §17.11.18 numFmt (Footnote Numbering Format)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500HdrFtrNotes.footnoteNumFmtBulletMapsToDecimal",
+      "kind": "behavior",
+      "subject": "w:numFmt",
+      "value": {
+        "bullet_remap": "footnote numFmt set to bullet is treated as decimal numbering in Word"
+      },
+      "viewer_relevance": "Substitute decimal format when footnote numFmt requests bullet.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.307 Part 1 §17.11.18 numFmt (Footnote Numbering Format)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500HdrFtrNotes.numStartUnsignedShort",
+      "kind": "value-space",
+      "subject": "w:numStart",
+      "value": {
+        "val_datatype": "Word stores numStart val as an unsigned 16-bit integer rather than an unbounded schema integer"
+      },
+      "viewer_relevance": "Clamp footnote and endnote start values to 0..65535 when emulating Word counters.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.308 Part 1 §17.11.20 numStart (Footnote and Endnote Numbering Starting Value)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500HdrFtrNotes.footnotePosSectionWins",
+      "kind": "behavior",
+      "subject": "w:pos",
+      "value": {
+        "placement_scope": "Word reads footnote placement from each section and ignores document-wide footnote position settings"
+      },
+      "viewer_relevance": "Apply footnote pos per section; do not let a document-level pos override section choices.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.309 Part 1 §17.11.21 pos (Footnote Placement)"
+        }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

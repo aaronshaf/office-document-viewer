@@ -1,0 +1,379 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "wml-oi29500-numbering",
+  "facts": [
+    {
+      "id": "wml.oi29500Numbering.abstractNumIdNegative",
+      "kind": "behavior",
+      "subject": "w:abstractNum",
+      "value": {
+        "negative_id": "Word refuses to open a package when abstractNumId is less than zero"
+      },
+      "viewer_relevance": "Treat a negative abstractNumId as a hard load failure for Word compatibility.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.275 Part 1 §17.9.1 abstractNum (Abstract Numbering Definition)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Numbering.abstractNumIdRefMinZero",
+      "kind": "value-space",
+      "subject": "w:abstractNumId",
+      "value": {
+        "val_minimum": "abstractNumId val must be zero or greater; Word does not accept negative references"
+      },
+      "viewer_relevance": "Clamp or reject abstractNumId reference values below zero when matching Word.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.276 Part 1 §17.9.2 abstractNumId (Abstract Numbering Definition Reference)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Numbering.ilvlReferenceRange",
+      "kind": "value-space",
+      "subject": "w:ilvl",
+      "value": {
+        "val_range": "ilvl val is limited to 0 through 255 in Word"
+      },
+      "viewer_relevance": "Reject or clamp paragraph numbering level references outside 0..255 for Word files.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.277 Part 1 §17.9.3 ilvl (Numbering Level Reference)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Numbering.isLglAppliesAllLevels",
+      "kind": "behavior",
+      "subject": "w:isLgl",
+      "value": {
+        "scope": "when isLgl is set, Word forces Arabic-style display on every numbering level, including the current one, not only ancestor levels"
+      },
+      "viewer_relevance": "Apply isLgl across the whole level stack, not only to levels above the current ilvl.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.278 Part 1 §17.9.4 isLgl (Display All Levels Using Arabic Numerals)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Numbering.isLglHonorsNoneFormat",
+      "kind": "behavior",
+      "subject": "w:isLgl",
+      "value": {
+        "none_format": "if a level uses the none numbering format, Word keeps none display for that level even when isLgl is present"
+      },
+      "viewer_relevance": "Do not override a none numFmt with decimal display when isLgl is true.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.278 Part 1 §17.9.4 isLgl (Display All Levels Using Arabic Numerals)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Numbering.lvlDefinitionIlvlRange",
+      "kind": "value-space",
+      "subject": "w:lvl",
+      "value": {
+        "ilvl_bounds": "Word rejects numbering level definitions whose ilvl is below 0 or above 8"
+      },
+      "viewer_relevance": "Allow at most nine definition levels (ilvl 0..8); refuse or ignore definitions outside that band.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.280 Part 1 §17.9.6 lvl (Numbering Level Definition)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Numbering.lvlTentativeShownInUi",
+      "kind": "behavior",
+      "subject": "w:lvl",
+      "value": {
+        "tentative_levels": "Word still lists tentative numbering levels in the multilevel list picker even though the standard hides them from UI"
+      },
+      "viewer_relevance": "A viewer need not hide tentative levels to match Word UI behaviour, but Word users can pick them.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.280 Part 1 §17.9.6 lvl (Numbering Level Definition)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Numbering.lvlJcSupportedValues",
+      "kind": "value-space",
+      "subject": "w:lvlJc",
+      "value": {
+        "allowed_values": "Word only honours start, center, and end for lvlJc; other enumeration values are not supported"
+      },
+      "viewer_relevance": "Map unknown lvlJc tokens to Word behaviour by treating only start, center, and end as effective.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.281 Part 1 §17.9.7 lvlJc (Justification)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Numbering.lvlRestartValueRange",
+      "kind": "value-space",
+      "subject": "w:lvlRestart",
+      "value": {
+        "val_range": "lvlRestart val must fall between 0 and 7 inclusive in Word"
+      },
+      "viewer_relevance": "Ignore or clamp lvlRestart targets outside 0..7 when emulating Word counters.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.282 Part 1 §17.9.10 lvlRestart (Restart Numbering Level Symbol)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Numbering.lvlRestartIgnoredOnOverride",
+      "kind": "behavior",
+      "subject": "w:lvlRestart",
+      "value": {
+        "override_context": "lvlRestart under a numbering level override is ignored and does not affect counter restarts"
+      },
+      "viewer_relevance": "Apply lvlRestart only on abstract definition levels, not on override lvl nodes.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.282 Part 1 §17.9.10 lvlRestart (Restart Numbering Level Symbol)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Numbering.lvlRestartOnHigherLevels",
+      "kind": "behavior",
+      "subject": "w:lvlRestart",
+      "value": {
+        "restart_trigger": "Word restarts a level when the referenced level appears or when any shallower (higher-numbered) level is used",
+        "omitted_default": "when lvlRestart is omitted, Word uses the same rule as if it pointed at the previous level: restart on that level or any higher level"
+      },
+      "viewer_relevance": "Drive counter resets from both the named restart level and any more-prominent level in the outline.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.282 Part 1 §17.9.10 lvlRestart (Restart Numbering Level Symbol)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Numbering.lvlTextEscapeAndLengthLimits",
+      "kind": "value-space",
+      "subject": "w:lvlText",
+      "value": {
+        "percent_placeholders": "at most nine placeholders matching %[1-9] are allowed in lvlText val",
+        "expanded_length": "after expanding placeholders to their display text, val must be no longer than 31 characters"
+      },
+      "viewer_relevance": "Cap placeholder count at nine and enforce a 31-character displayed length after substitution.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.283 Part 1 §17.9.11 lvlText (Numbering Level Text)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Numbering.lvlTextForwardLevelIgnored",
+      "kind": "behavior",
+      "subject": "w:lvlText",
+      "value": {
+        "forward_reference": "if val contains a percent digit greater than the current level index, Word discards the entire lvlText pattern"
+      },
+      "viewer_relevance": "Invalidate the whole level text when a placeholder references a deeper level than the current ilvl.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.283 Part 1 §17.9.11 lvlText (Numbering Level Text)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Numbering.lvlTextMissingValNeedsNull",
+      "kind": "behavior",
+      "subject": "w:lvlText",
+      "value": {
+        "omitted_val": "Word requires the null attribute to be on when lvlText val is omitted"
+      },
+      "viewer_relevance": "Treat absent val without null=on as invalid for Word; empty numbering glyph needs an explicit null flag.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.283 Part 1 §17.9.11 lvlText (Numbering Level Text)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Numbering.linkedStyleIdLength",
+      "kind": "value-space",
+      "subject": [
+        "w:name",
+        "w:numStyleLink",
+        "w:pStyle",
+        "w:styleLink"
+      ],
+      "value": {
+        "val_max_length": "Word truncates or rejects numbering name and style-link val strings longer than 253 characters"
+      },
+      "viewer_relevance": "Apply the same 253-character cap to abstract numbering names and paragraph or numbering style links.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.284 Part 1 §17.9.13 name (Abstract Numbering Definition Name)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.288 Part 1 §17.9.21 numStyleLink (Numbering Style Reference)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.290 Part 1 §17.9.23 pStyle (Paragraph Style's Associated Numbering Level)"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.293 Part 1 §17.9.27 styleLink (Numbering Style Definition)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Numbering.numIdDecimalLength",
+      "kind": "value-space",
+      "subject": "w:num",
+      "value": {
+        "num_id_digits": "Word limits numId to a decimal representation of at most 32 characters"
+      },
+      "viewer_relevance": "Reject numbering instances whose numId decimal string exceeds 32 characters when targeting Word.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.285 Part 1 §17.9.15 num (Numbering Definition Instance)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Numbering.numFmtBulletUsesLiteralLvlText",
+      "kind": "behavior",
+      "subject": "w:numFmt",
+      "value": {
+        "bullet_with_lvlText": "when numFmt is bullet, Word prints lvlText literally and does not interpret percent placeholders in lvlText"
+      },
+      "viewer_relevance": "Skip placeholder expansion for bullet levels; show lvlText as fixed characters.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.286 Part 1 §17.9.17 numFmt (Numbering Format)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Numbering.numFmtFormatOnlyForCustom",
+      "kind": "behavior",
+      "subject": "w:numFmt",
+      "value": {
+        "format_attribute": "Word reads the format attribute only when val equals custom; otherwise format is ignored"
+      },
+      "viewer_relevance": "Honor numFmt format solely on custom numbering formats, not on built-in val tokens.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.286 Part 1 §17.9.17 numFmt (Numbering Format)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Numbering.numIdRefMinZero",
+      "kind": "value-space",
+      "subject": "w:numId",
+      "value": {
+        "val_minimum": "numId val on paragraphs must be zero or greater in Word"
+      },
+      "viewer_relevance": "Treat negative paragraph numId references as out of range for Word numbering resolution.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.287 Part 1 §17.9.18 numId (Numbering Definition Instance Reference)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Numbering.numLvlPPrChildren",
+      "kind": "behavior",
+      "subject": "w:pPr",
+      "value": {
+        "dropped_children": "under numbering level pPr, Word rejects cnfStyle, divId, pPrChange, rPr, and sectPr as children",
+        "allowed_children": "in a numbering definition instance level pPr, Word only accepts jc, ind, and tabs"
+      },
+      "viewer_relevance": "Strip disallowed paragraph properties from numbering level bags and keep only alignment, indent, and tab stops.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.289 Part 1 §17.9.22 pPr (Numbering Level Associated Paragraph Properties)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Numbering.numLvlRPrDroppedChildren",
+      "kind": "behavior",
+      "subject": "w:rPr",
+      "value": {
+        "dropped_children": "under numbering symbol rPr, Word does not allow highlight, oMath, rPrChange, or rStyle"
+      },
+      "viewer_relevance": "Drop those run properties from numbering glyph rPr when rendering Word lists.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.291 Part 1 §17.9.24 rPr (Numbering Symbol Run Properties)"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "wml.oi29500Numbering.startMinZeroAndOverrideIgnored",
+      "kind": "behavior",
+      "subject": "w:start",
+      "value": {
+        "val_minimum": "start val must be zero or greater in Word",
+        "override_context": "start under a numbering level override is ignored"
+      },
+      "viewer_relevance": "Enforce non-negative start values on definition levels only; ignore start on override lvl nodes.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.292 Part 1 §17.9.25 start (Starting Value)"
+        }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

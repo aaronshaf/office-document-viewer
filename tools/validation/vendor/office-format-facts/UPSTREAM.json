@@ -1,7 +1,7 @@
 {
   "repository": "https://github.com/aaronshaf/office-format-facts",
   "license": "Apache-2.0",
-  "commit": "cf6d7509920df3705125479146dc6b80629b60b4",
+  "commit": "5e6ad438c1938f646cc06dd0e2a02d2580be0380",
   "excludedSuites": [
     "formula-semantics.json",
     "spreadsheet-cells.json",
@@ -357,6 +357,8 @@
     "wml-modern-sdt-conflicts-settings.json",
     "wml-numbering.json",
     "wml-oi29500-custom-xml-smart-tags.json",
+    "wml-oi29500-headers-footers-notes.json",
+    "wml-oi29500-numbering.json",
     "wml-oi29500-paragraph-properties.json",
     "wml-oi29500-run-content.json",
     "wml-oi29500-run-properties.json",
@@ -779,6 +781,8 @@
     "facts/wml-modern-sdt-conflicts-settings.json": "c8936fcad927f2dc4afbc8c94f7bc7fbe613ae5e661939b9ea223a985cbc21d3",
     "facts/wml-numbering.json": "3dc9237850af9370d4ab76f76271e81044c7f72f05c172ea11d708c24d146f69",
     "facts/wml-oi29500-custom-xml-smart-tags.json": "61df636801805e0d73eb551ec03d0791f152c123b04976de518fb26b87121543",
+    "facts/wml-oi29500-headers-footers-notes.json": "9f1bf3f820b202eb13f8cf7e880ca4b6e57a944ead0819ad43ea340d0ffe9fa8",
+    "facts/wml-oi29500-numbering.json": "fc7737347156e1258236f9306a1c46fd626018b20cc5c5ee697c732c28701584",
     "facts/wml-oi29500-paragraph-properties.json": "5127176a1daca4886219295d90d6f673baaacba8a74f86bdf6a42a7f896ba045",
     "facts/wml-oi29500-run-content.json": "0bcbd3dd3ef2efe85eca7b749c44ce31e4ca4c54649a1723ed235a905b403a33",
     "facts/wml-oi29500-run-properties.json": "f5419a8fe3129f7601ab3a0991c985032ea08500297fa96932f34d474ebf6fe1",
