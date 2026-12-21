@@ -1531,6 +1531,14 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     notes:
       'shared simple types (ST_OnOff, units), bibliography parts and docProps variant types are parsed in units.ts and bibliography.ts (docProps variant types live in the document-level metadata code); variant-type edge cases and Office value-space deviations are not all enforced (17 facts).',
   },
+  'vml-oi29500-excel-client-data.json': {
+    ownerFiles: [`${CORE}/detect.ts`],
+    verificationKind: 'safe-ignore',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'unimplemented',
+    notes:
+      'Excel x:ClientData children (anchors, row/column, locking, comment visibility) on legacy VML shapes in SpreadsheetML parts: spreadsheets are out of scope (detect.ts supports only WordprocessingML/PresentationML), so they never apply to a rendered document (24 facts).',
+  },
   // @scaffold-ledger — `bun tools/validation/src/facts/syncFacts.ts --scaffold-ledger --write` inserts stub rows for new fact sets above this line. Keep it last.
 };
 

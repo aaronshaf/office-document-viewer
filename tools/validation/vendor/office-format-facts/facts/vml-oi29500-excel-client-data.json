@@ -1,0 +1,356 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "vml-oi29500-excel-client-data",
+  "facts": [
+    {
+      "id": "vml.oi29500ExcelClientData.keyboardAccelerators",
+      "kind": "value-space",
+      "subject": ["x:ClientData/x:Accel", "x:ClientData/x:Accel2"],
+      "value": {
+        "accel": "primary accelerator key code typed as xsd:unsignedByte (0..255) rather than unbounded integer",
+        "accel2": "secondary accelerator key code typed as xsd:unsignedByte (0..255) rather than unbounded integer"
+      },
+      "viewer_relevance": "Validate primary and secondary Excel control accelerator codes as bytes between 0 and 255.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1855 Part 4 §19.4.2.1 Accel" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1856 Part 4 §19.4.2.2 Accel2" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "vml.oi29500ExcelClientData.anchorCoordinatesAndTuple",
+      "kind": "value-space",
+      "subject": "x:ClientData/x:Anchor",
+      "value": {
+        "row_indices": "TopRow and BottomRow index zero-based worksheet rows with 0 at the top edge, not columns",
+        "bottom_offset": "BottomOffset measures downward from the top border of the bottom anchor row to the shape bottom edge",
+        "tuple_syntax": "comma-delimited text containing exactly eight non-negative integers"
+      },
+      "viewer_relevance": "Decode all eight non-negative anchor fields as row-indexed coordinates and measure BottomOffset from the bottom row's top edge.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1857 Part 4 §19.4.2.3 Anchor" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "vml.oi29500ExcelClientData.autoFillAndAutoLine",
+      "kind": "behavior",
+      "subject": ["x:ClientData/x:AutoFill", "x:ClientData/x:AutoLine"],
+      "value": {
+        "autofill": "marks host-supplied automatic fill styling with no custom color or fill-style override",
+        "autoline": "marks host-supplied automatic outline styling with no custom stroke color, dash style, or weight override"
+      },
+      "viewer_relevance": "Treat AutoFill and AutoLine as flags for application-default interior and border styling rather than object-kind identifiers.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1858 Part 4 §19.4.2.4 AutoFill" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1859 Part 4 §19.4.2.5 AutoLine" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "vml.oi29500ExcelClientData.autoScaleDropped",
+      "kind": "behavior",
+      "subject": "x:ClientData/x:AutoScale",
+      "value": {
+        "handling": "disregarded on attached text during load and omitted whenever workbooks are saved"
+      },
+      "viewer_relevance": "Ignore AutoScale when laying out attached text and do not expect it to survive round-tripping.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1860 Part 4 §19.4.2.7 AutoScale" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "vml.oi29500ExcelClientData.cameraLivePicture",
+      "kind": "behavior",
+      "subject": ["x:ClientData/x:Camera", "x:ClientData/x:FmlaPict", "x:ClientData/@ObjectType"],
+      "value": {
+        "rendering": "paints a rectangular VML shape with a live, formatted view of a same-workbook cell region",
+        "source_range": "mandatory x:FmlaPict (§19.4.2.28) supplies the cell region",
+        "scaling": "stretches both axes so the captured region exactly matches the rectangle bounds",
+        "empty_default": "empty Camera element means true",
+        "object_type_gate": "honored solely when ObjectType equals Pict; ignored on every other object kind"
+      },
+      "viewer_relevance": "Render Camera objects only on rectangular Pict shapes backed by FmlaPict, scaling the referenced range to fill the shape box.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1861 Part 4 §19.4.2.8 Camera" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "vml.oi29500ExcelClientData.clipboardFormatPictOnly",
+      "kind": "behavior",
+      "subject": ["x:ClientData/x:CF", "x:ClientData/@ObjectType"],
+      "value": {
+        "object_type_gate": "honored solely when ObjectType equals Pict; disregarded on all other object kinds"
+      },
+      "viewer_relevance": "Apply clipboard-format metadata only for Pict hosts and skip it for non-picture objects.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1862 Part 4 §19.4.2.10 CF" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "vml.oi29500ExcelClientData.clientDataUnsupportedObjectTypes",
+      "kind": "value-space",
+      "subject": "x:ClientData/@ObjectType",
+      "value": {
+        "unsupported": "Movie, LineA, and RectA are unsupported tokens in Excel",
+        "omitted_on_save": "LineA and RectA are never emitted when saving workbooks"
+      },
+      "viewer_relevance": "Treat Movie, LineA, and RectA as unsupported Excel ObjectType values and never write LineA or RectA.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1863 Part 4 §19.4.2.12 ClientData" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "vml.oi29500ExcelClientData.commentRowAndColHiddenIndicators",
+      "kind": "behavior",
+      "subject": ["x:ClientData/x:ColHidden", "x:ClientData/x:RowHidden"],
+      "value": {
+        "col_hidden": "read-only flag reflecting whether the comment target's column is hidden; does not hide a column",
+        "row_hidden": "read-only flag reflecting whether the comment target's row is hidden; does not hide a row",
+        "authoritative_flags": "actual worksheet hiding comes from SpreadsheetML col/@hidden and row/@hidden (Part 1 §18.3.1.73)"
+      },
+      "viewer_relevance": "Do not hide sheet columns or rows from ColHidden or RowHidden; consult worksheet col and row hidden flags instead.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1864 Part 4 §19.4.2.13 ColHidden" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1885 Part 4 §19.4.2.51 RowHidden" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "vml.oi29500ExcelClientData.coloredDropdownArrow",
+      "kind": "behavior",
+      "subject": "x:ClientData/x:Colored",
+      "value": {
+        "scope": "tints only the downward arrow glyph on a dropdown button rather than coloring the whole widget"
+      },
+      "viewer_relevance": "Apply dropdown tinting solely to the button arrow indicator instead of the full control background.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1865 Part 4 §19.4.2.14 Colored" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "vml.oi29500ExcelClientData.ddeEmbeddedOnly",
+      "kind": "behavior",
+      "subject": "x:ClientData/x:DDE",
+      "value": {
+        "scope": "honored exclusively on embedded objects rather than arbitrary ObjectType hosts"
+      },
+      "viewer_relevance": "Ignore DDE flags on non-embedded VML objects.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1866 Part 4 §19.4.2.16 DDE" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "vml.oi29500ExcelClientData.defaultSizeIgnoredOnLoad",
+      "kind": "producer-behavior",
+      "subject": "x:ClientData/x:DefaultSize",
+      "value": {
+        "save": "emitted when Excel initially inserts an object at default dimensions",
+        "load": "disregarded when opening saved workbooks"
+      },
+      "viewer_relevance": "Do not resize objects from DefaultSize on load; rely on the shape geometry and anchor instead.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1867 Part 4 §19.4.2.18 DefaultSize" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "vml.oi29500ExcelClientData.dropdownLinesStyleAndMinWidth",
+      "kind": "value-space",
+      "subject": ["x:ClientData/x:DropLines", "x:ClientData/x:DropStyle", "x:ClientData/x:WidthMin"],
+      "value": {
+        "drop_lines": "bounded to integers 0..30000 inclusive",
+        "drop_style": "Office schema validation allows arbitrary xsd:string rather than narrowing the schema type to prose tokens",
+        "width_min": "applies exclusively to dropdown controls and not to list boxes"
+      },
+      "viewer_relevance": "Clamp DropLines to 0..30000, accept any string for DropStyle at schema level, and apply WidthMin only to dropdowns.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1868 Part 4 §19.4.2.21 DropLines" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1869 Part 4 §19.4.2.22 DropStyle" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1891 Part 4 §19.4.2.68 WidthMin" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "vml.oi29500ExcelClientData.dxScrollBarWidthHosts",
+      "kind": "behavior",
+      "subject": "x:ClientData/x:Dx",
+      "value": {
+        "hosts": "sets scroll-track width on combo-box and list-box scroll bars in addition to standalone scroll bars and spinners"
+      },
+      "viewer_relevance": "Honor Dx width on embedded combo-box and list-box scroll tracks as well as standalone scroll controls.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1870 Part 4 §19.4.2.23 Dx" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "vml.oi29500ExcelClientData.fmlaGroupRadioMigration",
+      "kind": "producer-behavior",
+      "subject": ["x:ClientData/x:FmlaGroup", "x:ClientData/x:FmlaLink"],
+      "value": {
+        "save_rewrite": "FmlaGroup is stripped on save and its cell reference moves to FmlaLink on the group's first radio button",
+        "empty_group": "reference is discarded when the group contains no radio buttons"
+      },
+      "viewer_relevance": "Expect saved group links on the first radio button's FmlaLink rather than on a group box FmlaGroup.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1871 Part 4 §19.4.2.25 FmlaGroup" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "vml.oi29500ExcelClientData.fmlaMacroScopeAndType",
+      "kind": "value-space",
+      "subject": "x:ClientData/x:FmlaMacro",
+      "value": {
+        "hosts": "supported on every ST_ObjectType except LineA, Note, and RectA",
+        "type": "typed as ST_Macro (§3.9.2) rather than unconstrained xsd:string"
+      },
+      "viewer_relevance": "Reject macro links on LineA, Note, and RectA objects and validate target text as ST_Macro.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1872 Part 4 §19.4.2.27 FmlaMacro" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "vml.oi29500ExcelClientData.listAndDropdownSourcePrecedence",
+      "kind": "behavior",
+      "subject": ["x:ClientData/x:FmlaRange", "x:ClientData/x:LCT", "x:ClientData/x:ListItem"],
+      "value": {
+        "shared_hosts": "FmlaRange and callback type LCT apply to dropdowns as well as list boxes",
+        "precedence": "static ListItem entries are skipped whenever FmlaRange is present"
+      },
+      "viewer_relevance": "Populate dropdowns from FmlaRange with LCT metadata and discard static ListItem rows when FmlaRange exists.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1873 Part 4 §19.4.2.29 FmlaRange" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1877 Part 4 §19.4.2.35 LCT" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1878 Part 4 §19.4.2.36 ListItem" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "vml.oi29500ExcelClientData.fmlaTxbxFirstCellRef",
+      "kind": "behavior",
+      "subject": "x:ClientData/x:FmlaTxbx",
+      "value": {
+        "syntax": "SpreadsheetML cell or range reference using Part 1 §18.17.2.3 notation",
+        "range_rule": "when a multi-cell range is supplied, only its first cell provides the text"
+      },
+      "viewer_relevance": "Parse FmlaTxbx with workbook cell-reference grammar and resolve ranges to their top-left cell.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1874 Part 4 §19.4.2.30 FmlaTxbx" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "vml.oi29500ExcelClientData.scrollAndSpinnerControlFlags",
+      "kind": "behavior",
+      "subject": ["x:ClientData/x:Horiz", "x:ClientData/x:NoThreeD"],
+      "value": {
+        "horiz": "applies solely to scroll bars and excludes spinners",
+        "no_three_d": "enables flat 2D rendering for spinners in addition to scroll bars, group boxes, radio buttons, and checkboxes"
+      },
+      "viewer_relevance": "Ignore Horiz orientation flags on spinners, but allow NoThreeD flat styling on them.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1875 Part 4 §19.4.2.32 Horiz" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1882 Part 4 §19.4.2.45 NoThreeD" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "vml.oi29500ExcelClientData.scrollBarRangeAndStepCaps",
+      "kind": "value-space",
+      "subject": ["x:ClientData/x:Inc", "x:ClientData/x:Max", "x:ClientData/x:Min", "x:ClientData/x:Page"],
+      "value": {
+        "inc": "small step increment capped to integers 0..30000 inclusive",
+        "max": "upper range limit capped to integers 0..30000 inclusive",
+        "min": "lower range limit capped to integers 0..30000 inclusive",
+        "page": "large page step capped to integers 0..30000 inclusive"
+      },
+      "viewer_relevance": "Clamp scroll-bar and spinner Min, Max, Inc, and Page integers to 0..30000.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1876 Part 4 §19.4.2.33 Inc" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1879 Part 4 §19.4.2.40 Max" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1880 Part 4 §19.4.2.41 Min" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1883 Part 4 §19.4.2.47 Page" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "vml.oi29500ExcelClientData.valPositionBoundsAndHosts",
+      "kind": "value-space",
+      "subject": "x:ClientData/x:Val",
+      "value": {
+        "range": "thumb position bounded to integers 0..30000 inclusive",
+        "hosts": "applies to combo-box and list-box scroll bars in addition to standalone scroll bars and spinners"
+      },
+      "viewer_relevance": "Clamp Val to 0..30000 and apply it to embedded combo-box and list-box scroll bars too.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1889 Part 4 §19.4.2.63 Val" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "vml.oi29500ExcelClientData.moveAndSizeWithCellsInvertedBooleans",
+      "kind": "behavior",
+      "subject": ["x:ClientData/x:MoveWithCells", "x:ClientData/x:SizeWithCells"],
+      "value": {
+        "move_with_cells": "true and false polarity is flipped compared with Part 4 prose",
+        "size_with_cells": "true and false polarity is flipped compared with Part 4 prose"
+      },
+      "viewer_relevance": "Invert the nominal true/false sense when interpreting MoveWithCells and SizeWithCells flags.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1881 Part 4 §19.4.2.42 MoveWithCells" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1886 Part 4 §19.4.2.59 SizeWithCells" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "vml.oi29500ExcelClientData.recalcAlwaysAndValidIdsStripped",
+      "kind": "behavior",
+      "subject": ["x:ClientData/x:RecalcAlways", "x:ClientData/x:ValidIds"],
+      "value": {
+        "recalc_always": "forced-recalculation flag is unimplemented and stripped on save",
+        "valid_ids": "ignored during load and stripped on save"
+      },
+      "viewer_relevance": "Skip RecalcAlways and ValidIds behavior and do not expect either tag to persist after saving.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1884 Part 4 §19.4.2.49 RecalcAlways" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1890 Part 4 §19.4.2.64 ValidIds" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "vml.oi29500ExcelClientData.textVAlignVerticalAxis",
+      "kind": "behavior",
+      "subject": "x:ClientData/x:TextVAlign",
+      "value": {
+        "axis": "aligns attached text vertically, not along the horizontal axis cited in Part 4 prose"
+      },
+      "viewer_relevance": "Treat TextVAlign as vertical text alignment inside attached object shapes.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1887 Part 4 §19.4.2.61 TextVAlign" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "vml.oi29500ExcelClientData.uiObjNonInteractiveGraphic",
+      "kind": "behavior",
+      "subject": "x:ClientData/x:UIObj",
+      "value": {
+        "semantics": "marks a graphic shape as non-interactive UI chrome that users cannot select or manipulate directly"
+      },
+      "viewer_relevance": "Disable pointer interaction and editing controls for shapes flagged with UIObj.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1888 Part 4 §19.4.2.62 UIObj" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}
