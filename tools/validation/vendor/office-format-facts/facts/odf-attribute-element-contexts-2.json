@@ -1,0 +1,336 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "odf-attribute-element-contexts-2",
+  "facts": [
+    {
+      "id": "odf.svgX.general",
+      "kind": "attribute",
+      "subject": "svg:x",
+      "value": "Part 3 defines svg:x per host: the same attribute name can be a chart offset, image-map corner, 3D viewport edge, shape bounding-box origin, glue-point offset, annotation position, or page-relative placeholder coordinate depending on the parent element.",
+      "viewer_relevance": "Never assume one global coordinate frame for svg:x; read the host element before positioning or hit-testing.",
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.577 svg:x" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.svgX.charts",
+      "kind": "attributes",
+      "subject": ["chart:coordinate-region", "chart:data-label"],
+      "value": {
+        "datatype": "coordinate (§18.3.10)",
+        "chart:coordinate-region": "horizontal offset of the region's upper-left corner from the chart element's upper-left corner (§11.3)",
+        "chart:data-label": "same chart-anchored horizontal offset as other positioned chart children such as legend, plot-area, title, subtitle, footer, and equation (§11.15)"
+      },
+      "viewer_relevance": "Lay out chart sub-regions and free-floating chart annotations from offsets measured against the enclosing chart:chart box, not the page or plot-area alone.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.577.1 svg:x chart:coordinate-region" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.577.2 svg:x chart:data-label" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.svgX.imageMapAreas",
+      "kind": "attributes",
+      "subject": ["draw:area-polygon", "draw:area-rectangle"],
+      "value": {
+        "datatype": "coordinate (§18.3.10)",
+        "draw:area-polygon": "x-axis coordinate of the polygonal image-map hotspot bounding box (§10.4.13.5)",
+        "draw:area-rectangle": "x-axis coordinate of the rectangular image-map area (§10.4.13.3)"
+      },
+      "viewer_relevance": "Build image-map geometry from hotspot-local bounding boxes; polygon and rectangle hosts share coordinate typing but differ in how the active region is derived from points versus width.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.577.3 svg:x draw:area-polygon" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.577.4 svg:x draw:area-rectangle" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.svgX.sceneViewport",
+      "kind": "attribute",
+      "subject": ["svg:x", "dr3d:scene"],
+      "value": {
+        "datatype": "coordinate (§18.3.10)",
+        "role": "left coordinate of the 3D scene viewport box; combined with the y, width and height siblings on the top-level scene it fixes the rectangle into which the projection is rendered"
+      },
+      "viewer_relevance": "Only the outermost dr3d:scene evaluates svg:x as a viewport edge; nested scenes do not reuse the same positioning rule.",
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.577.5 svg:x dr3d:scene" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.svgX.captionAndAnnotation",
+      "kind": "attributes",
+      "subject": ["draw:caption", "office:annotation"],
+      "value": {
+        "datatype": "coordinate (§18.3.10)",
+        "draw:caption": "horizontal position of the caption bounding box; for non-rectangular drawing shapes the coordinate refers to the shape bounding box (§10.3.11)",
+        "office:annotation": "horizontal annotation position with the same meaning as on draw:caption (§14.1)"
+      },
+      "viewer_relevance": "Place comment callouts and captions using bounding-box horizontal origin; annotation layout can follow caption rules rather than generic frame logic.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.577.6 svg:x draw:caption" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.577.8 svg:x office:annotation" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.svgX.gluePoint",
+      "kind": "attribute",
+      "subject": ["svg:x", "draw:glue-point"],
+      "value": {
+        "allowed": "distance (§18.3.15) or percent (§18.3.24)",
+        "without_align": "percent measured horizontally from the drawing shape center",
+        "with_draw_align": "absolute distance from the edge indicated by draw:align (§19.111)"
+      },
+      "viewer_relevance": "Resolve connector attachment points by combining svg:x with draw:align: percent-from-center when align is absent, edge-relative distance when align is present.",
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.577.7 svg:x draw:glue-point" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.svgX.presentationPlaceholder",
+      "kind": "attribute",
+      "subject": ["svg:x", "presentation:placeholder"],
+      "value": {
+        "allowed": "coordinate (§18.3.10) or percent (§18.3.24)",
+        "bounding_box": "follows the draw-shape svg:x rule (§19.577.6)",
+        "percent_basis": "percentage values are relative to the drawing-page height, not width"
+      },
+      "viewer_relevance": "Size and position slide placeholders with the same bounding-box rule as drawing shapes, but interpret percent svg:x against page height when percent is used.",
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.577.9 svg:x presentation:placeholder" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.tableName.general",
+      "kind": "attribute",
+      "subject": "table:name",
+      "value": "Part 3 uses table:name as a string label whose role is entirely host-defined: sheet title, validation id, pivot metadata, database range key, formula name, detective opcode, external source handle, or template id.",
+      "viewer_relevance": "Index table:name in separate namespaces per element kind; do not assume one flat registry covers tables, rules, pivots, and trace operations.",
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.677.1 table:name General" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.tableName.spreadsheetObjects",
+      "kind": "attributes",
+      "subject": [
+        "table:cell-range-source",
+        "table:content-validation",
+        "table:database-range",
+        "table:named-expression",
+        "table:named-range",
+        "table:source-cell-range",
+        "table:source-service",
+        "table:table",
+        "table:table-template"
+      ],
+      "value": {
+        "datatype": "string (§18.2)",
+        "table:cell-range-source": "source database range or named range name (§9.3.1)",
+        "table:content-validation": "validation rule id referenced from cells via table:content-validation-name (§9.4.5)",
+        "table:database-range": "database range id; at most one unnamed range per document may exist for consumer-managed filter/sort (§9.4.15)",
+        "table:named-expression": "stored expression name (§9.4.13)",
+        "table:named-range": "named range id with the same unnamed-range constraint as database-range (§9.4.12)",
+        "table:source-cell-range": "must match the table:name of a table:named-range element for the source block (§9.6.5)",
+        "table:source-service": "implementation-dependent external service name (§9.6.6)",
+        "table:table": "worksheet or table object name (§9.1.2)",
+        "table:table-template": "table style template name (§16.20)"
+      },
+      "viewer_relevance": "Wire validation and pivot sources through the correct name kind; reject source-cell-range names that do not resolve to a named-range definition.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.677.2 table:name table:cell-range-source" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.677.3 table:name table:content-validation" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.677.8 table:name table:database-range" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.677.9 table:name table:named-expression" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.677.10 table:name table:named-range" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.677.12 table:name table:source-cell-range" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.677.13 table:name table:source-service" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.677.14 table:name table:table" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.677.15 table:name table:table-template" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.tableName.dataPilotAndMembers",
+      "kind": "attributes",
+      "subject": [
+        "table:data-pilot-group",
+        "table:data-pilot-group-member",
+        "table:data-pilot-member",
+        "table:data-pilot-table"
+      ],
+      "value": {
+        "datatype": "string (§18.2)",
+        "table:data-pilot-group": "group label inside a pivot field (§9.6.18)",
+        "table:data-pilot-group-member": "member label within that group (§9.6.19)",
+        "table:data-pilot-member": "source value whose display metadata is being overridden (§9.6.12)",
+        "table:data-pilot-table": "data pilot table instance name (§9.6.3)"
+      },
+      "viewer_relevance": "Keep pivot table, group, member, and display-override names distinct when rebuilding field hierarchies or custom member labels.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.677.4 table:name table:data-pilot-group" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.677.5 table:name table:data-pilot-group-member" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.677.6 table:name table:data-pilot-member" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.677.7 table:name table:data-pilot-table" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.tableName.detectiveOperation",
+      "kind": "value-space",
+      "subject": ["table:name", "table:operation"],
+      "value": {
+        "datatype": "enumerated operation token on table:operation only (§9.3.3)",
+        "trace-dependents": "highlight cells whose formulas consume the current cell value",
+        "remove-dependents": "clear that dependent highlighting",
+        "trace-precedents": "highlight cells referenced by the current cell formula",
+        "remove-precedents": "clear precedent highlighting",
+        "trace-errors": "highlight cells implicated in the current cell error",
+        "highlighting": "how cells are emphasized is implementation-dependent"
+      },
+      "viewer_relevance": "Parse table:operation nodes as ordered detective steps using only the five defined table:name tokens, not arbitrary strings.",
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.677.11 table:name table:operation" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.tableStyleName.general",
+      "kind": "attribute",
+      "subject": "table:style-name",
+      "value": {
+        "datatype": "styleNameRef (§18.3.33)",
+        "role": "names an automatic or common style; the required style:family of the referenced style:style depends on the host element (§19.730.1)"
+      },
+      "viewer_relevance": "Resolve table:style-name against office:styles using the host-specific style family, not a single table-cell default for every element.",
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.730.1 table:style-name General" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.tableStyleName.templateBands",
+      "kind": "attributes",
+      "subject": [
+        "table:background",
+        "table:body",
+        "table:covered-table-cell",
+        "table:even-columns",
+        "table:even-rows",
+        "table:first-column",
+        "table:first-row",
+        "table:last-column",
+        "table:last-row",
+        "table:odd-columns",
+        "table:odd-rows"
+      ],
+      "value": {
+        "table:background": "style:style with style:family table for the table shell (§16.22)",
+        "band_and_corner_hosts": "table:body, first/last row/column, even/odd rows/columns each reference a table-cell family style for that template zone (§16.21)",
+        "table:covered-table-cell": "table-cell style on merge cover cells; if absent, fall back through row default-cell-style-name, then column default, then document default table-cell style (§9.1.5)"
+      },
+      "viewer_relevance": "Apply table templates by mapping each band element to a table-cell style while the background slot uses a table-family style.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.730.2 table:style-name table:background" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.730.3 table:style-name table:body" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.730.4 table:style-name table:covered-table-cell" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.730.5 table:style-name table:even-columns" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.730.6 table:style-name table:even-rows" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.730.7 table:style-name table:first-column" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.730.8 table:style-name table:first-row" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.730.9 table:style-name table:last-column" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.730.10 table:style-name table:last-row" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.730.11 table:style-name table:odd-columns" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.730.12 table:style-name table:odd-rows" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.tableStyleName.cellsRowsColumnsTable",
+      "kind": "attributes",
+      "subject": ["table:table-cell", "table:table-column", "table:table-row", "table:table"],
+      "value": {
+        "table:table-cell": "table-cell family style with the same default chain as covered cells when omitted (§9.1.4)",
+        "table:table-column": "table-column family style (§9.1.6)",
+        "table:table-row": "table-row family style (§9.1.3)",
+        "table:table": "table family style for the whole sheet object (§9.1.2)"
+      },
+      "viewer_relevance": "Cascade cell formatting from explicit table:table-cell styles down through row and column defaults before applying table-, row-, and column-level shells.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.730.13 table:style-name table:table-cell" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.730.14 table:style-name table:table-column" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.730.15 table:style-name table:table-row" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.730.16 table:style-name table:table" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.textId.general",
+      "kind": "attribute",
+      "subject": "text:id",
+      "value": "Part 3 assigns text:id per host as either a structural NCName, a pairwise mark label, a note handle, or a deprecated duplicate of xml:id whose interpretation depends on the enclosing text or draw element.",
+      "viewer_relevance": "Classify text:id by parent before linking: marks pair by string id, notes expose reference targets, legacy paragraph or heading ids defer to xml:id when both appear.",
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.815.1 text:id General" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.textId.indexMarkPairs",
+      "kind": "attributes",
+      "subject": [
+        "text:alphabetical-index-mark-start",
+        "text:alphabetical-index-mark-end",
+        "text:toc-mark-start",
+        "text:toc-mark-end",
+        "text:user-index-mark-start",
+        "text:user-index-mark-end"
+      ],
+      "value": {
+        "datatype": "string (§18.2) on mark start/end elements",
+        "pairing": "start and end elements share a text:id value; that value must be unique in the document except for the one matching partner element",
+        "scope": "start and end must live in the same paragraph with start first in document order; mark attributes ride on the start element"
+      },
+      "viewer_relevance": "Collect index and TOC entries by pairing start/end text:id within a paragraph and treat overlapping marks as independent ranges.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.815.3 text:id text:alphabetical-index-mark-end" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.815.4 text:id text:alphabetical-index-mark-start" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.815.9 text:id text:toc-mark-end" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.815.10 text:id text:toc-mark-start" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.815.11 text:id text:user-index-mark-end" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.815.12 text:id text:user-index-mark-start" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.textId.legacyIdsAndNotes",
+      "kind": "attributes",
+      "subject": ["draw:text-box", "text:changed-region", "text:h", "text:note", "text:p"],
+      "value": {
+        "draw:text-box": "deprecated NCName id for the text box; ignore when xml:id is present and keep values equal when both are written (§10.4.3)",
+        "text:changed-region": "deprecated NCName bound through text:change-id IDREFs; ignored when xml:id is present (§5.5.3)",
+        "text:h": "deprecated heading NCName; ignored when xml:id is present (§5.1.2)",
+        "text:p": "deprecated paragraph NCName; ignored when xml:id is present, otherwise treat like xml:id; paragraph must not carry text:id without xml:id (§5.1.3)",
+        "text:note": "string name referenced by text:note-ref elements (§6.3.2)"
+      },
+      "viewer_relevance": "Prefer xml:id for paragraph, heading, change-region, and text-box anchors; resolve footnote and endnote links through text:note text:id strings.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.815.2 text:id draw:text-box" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.815.5 text:id text:changed-region" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.815.6 text:id text:h" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.815.7 text:id text:note" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.815.8 text:id text:p" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.attrContexts2.viewer",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "resolve svg:x per host coordinate frame (chart box, hotspot box, viewport, bounding box, glue point, page-percent placeholder)",
+        "partition table:name registries by element kind including enumerated detective operations",
+        "apply table:style-name with the host style family and band template defaults for covered cells",
+        "pair index mark text:id values inside paragraphs and prefer xml:id over deprecated text:id on paragraphs and headings"
+      ],
+      "viewer_relevance": "End-to-end checklist for svg:x, table:name, table:style-name, and text:id host-specific meanings in Part 3 §19.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.577 svg:x" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.677 table:name" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.730 table:style-name" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.815 text:id" }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}
