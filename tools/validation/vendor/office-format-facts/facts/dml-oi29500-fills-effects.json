@@ -1,0 +1,396 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "dml-oi29500-fills-effects",
+  "facts": [
+    {
+      "id": "dml.oi29500FillsEffects.alphaInvColorOverride",
+      "kind": "behavior",
+      "subject": "alphaInv",
+      "value": {
+        "with_color_child": "inverts every alpha value and replaces all RGB color channels across the effect with that constant color",
+        "without_color_child": "inverts only the alpha channel and leaves existing RGB color values intact"
+      },
+      "viewer_relevance": "Check whether alphaInv carries an optional color child before replacing RGB channels alongside alpha inversion.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1285 Part 1 §20.1.8.4, alphaInv" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500FillsEffects.alphaModUsesReferencedEffect",
+      "kind": "behavior",
+      "subject": "alphaMod",
+      "value": {
+        "multiplier_source": "alpha output of another effect, rather than a constant percentage"
+      },
+      "viewer_relevance": "Multiply target alpha by the evaluated alpha channel from the referenced sub-effect instead of treating alphaMod as a fixed-percentage scale.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1286 Part 1 §20.1.8.5, alphaMod" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500FillsEffects.alphaModFixWrapsModulo100",
+      "kind": "behavior",
+      "subject": "alphaModFix/@amt",
+      "value": {
+        "out_of_range_handling": "wraps percentage values modulo 100 instead of clamping below 0% or above 100%"
+      },
+      "viewer_relevance": "Reduce alphaModFix percentage values modulo 100 rather than saturating them to [0%, 100%].",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1287 Part 1 §20.1.8.6, alphaModFix" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500FillsEffects.blipFillAnyObject",
+      "kind": "behavior",
+      "subject": "blipFill",
+      "value": {
+        "scope": "defines an image fill for any drawable object, not solely pic elements"
+      },
+      "viewer_relevance": "Support blipFill on shapes, backgrounds, and other fill-bearing objects in addition to pictures.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1288 Part 1 §20.1.8.14, blipFill" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500FillsEffects.blurBlipFillClampedToBounds",
+      "kind": "behavior",
+      "subject": ["blur/@grow", "blipFill/blip"],
+      "value": {
+        "in_blipFill": "fill bounds clip the blur so it never spills outside the object rectangle, even when grow is true"
+      },
+      "viewer_relevance": "Clip blur output to the object boundary when blurring a blip inside blipFill regardless of the grow flag.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1289 Part 1 §20.1.8.15, blur (a)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500FillsEffects.blurRadiusUnits",
+      "kind": "behavior",
+      "subject": "blur/@rad",
+      "value": {
+        "blip_in_blipFill": "measured in destination (output) pixels rather than source image pixels",
+        "other_contexts": "evaluated in device-independent units"
+      },
+      "viewer_relevance": "Convert blur radius using destination pixel density for blipFill blurs and device-independent coordinates elsewhere.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1289 Part 1 §20.1.8.15, blur (b)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500FillsEffects.clrChangeAlphaMatchingAndReplacement",
+      "kind": "behavior",
+      "subject": ["clrChange/@useA", "clrChange/clrFrom", "clrChange/clrTo"],
+      "value": {
+        "when_useA_true": "alpha participates when matching pixels against clrFrom, and matched pixels take the alpha of clrTo",
+        "when_useA_false": "alpha is ignored during matching and existing pixel alpha values stay unaltered"
+      },
+      "viewer_relevance": "Gate both alpha comparison and alpha replacement on useA when applying clrChange.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1290 Part 1 §20.1.8.16, clrChange" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500FillsEffects.contUniqueNameInTopLevel",
+      "kind": "invariant",
+      "subject": "cont/@name",
+      "value": {
+        "role": "optional identifier allowing an effect element inside the same root effect container to target this container",
+        "uniqueness": "every named container must have a distinct name across its enclosing top-level effect container"
+      },
+      "viewer_relevance": "Index named cont nodes per root effect DAG and reject or disambiguate duplicate names within the same root container.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1291 Part 1 §20.1.8.20, cont" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500FillsEffects.dsPositiveDashAndSpace",
+      "kind": "invariant",
+      "subject": ["ds/@d", "ds/@sp"],
+      "value": {
+        "dash_length": "must be strictly greater than zero",
+        "space_length": "must be strictly greater than zero"
+      },
+      "viewer_relevance": "Validate that both dash and gap percentages on custom dash stops are strictly positive before stroking.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1292 Part 1 §20.1.8.22, ds (a, b)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500FillsEffects.duotoneLuminanceInterpolation",
+      "kind": "behavior",
+      "subject": "duotone",
+      "value": {
+        "interpolation_key": "per-pixel luminance drives linear blending between the two duotone colors"
+      },
+      "viewer_relevance": "Compute pixel luminance first and blend between the two duotone stops using that luminance weight.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1293 Part 1 §20.1.8.23, duotone" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500FillsEffects.effectRefTargetRequirement",
+      "kind": "invariant",
+      "subject": "effect/@ref",
+      "value": {
+        "allowed_targets": "either the name of an in-scope effect container or one of the four built-in special references"
+      },
+      "viewer_relevance": "Resolve effect/@ref strictly against named containers in the enclosing DAG and the four predefined special inputs.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1294 Part 1 §20.1.8.24, effect" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500FillsEffects.effectDagSiblingConflict",
+      "kind": "invariant",
+      "subject": ["effectDag", "spPr"],
+      "value": {
+        "conflicting_siblings": ["blipFill", "gradFill", "grpFill", "noFill", "pattFill", "solidFill", "effectLst"],
+        "behavior_when_combined": "undefined if effectDag coexists with any of those sibling elements under spPr"
+      },
+      "viewer_relevance": "Do not combine effectDag with fill elements or effectLst as siblings under spPr; flag or avoid relying on a deterministic outcome.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1295 Part 1 §20.1.8.25, effectDag" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500FillsEffects.fillToRectInscribedInShapeBounds",
+      "kind": "behavior",
+      "subject": "fillToRect",
+      "value": {
+        "center_shade_region": "fills the gradient path inscribed within fillToRect rather than the whole tile excluding margins",
+        "coordinate_basis": "offsets are relative to the shape's bounding box, not the tile rectangle"
+      },
+      "viewer_relevance": "Anchor fillToRect against the shape box and inscribe the path gradient inside that target rectangle.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1296 Part 1 §20.1.8.31, fillToRect (a, b)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500FillsEffects.gradFillFlipAlwaysXy",
+      "kind": "behavior",
+      "subject": "gradFill/@flip",
+      "value": {
+        "attribute_handling": "ignored; tiling always mirrors along both horizontal and vertical axes (xy)"
+      },
+      "viewer_relevance": "Always tile gradFill with xy mirroring regardless of what the flip attribute specifies.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1297 Part 1 §20.1.8.33, gradFill (a)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500FillsEffects.gradFillArrowheadBoundsGrowth",
+      "kind": "behavior",
+      "subject": ["gradFill", "ln/headEnd", "ln/tailEnd"],
+      "value": {
+        "bounds_expansion": "connectors or stroked shapes with arrowheads expand the gradient's bounding box at each endpoint by a disk of radius (lineWidth / 2) * radiusScale",
+        "radius_scale_by_head_type": {
+          "none": "constant factor 1.0 across all cap sizes",
+          "triangle": "1.8 times the hypotenuse of half capWidth and capHeight",
+          "stealth": "1.8 times the hypotenuse of full capWidth and capHeight",
+          "diamond": "twice the larger of capWidth and capHeight",
+          "oval": "the larger of capWidth and capHeight",
+          "arrow": "hypotenuse of half capWidth and (capHeight + capInset), plus 4.6 times capInset, where capInset varies across the 3x3 small/medium/large cap width and height grid"
+        }
+      },
+      "viewer_relevance": "Grow gradient bounds around arrowed endpoints using the per-arrowhead radiusScale model before mapping gradient coordinates.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1297 Part 1 §20.1.8.33, gradFill (b)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500FillsEffects.grpFillInTextIsNoFill",
+      "kind": "behavior",
+      "subject": ["grpFill", "defRPr", "endParaRPr", "rPr"],
+      "value": {
+        "in_text_run_properties": "interpreted identically to noFill when placed inside defRPr, endParaRPr, or rPr"
+      },
+      "viewer_relevance": "Treat grpFill inside text run properties as noFill instead of inheriting a group fill.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1298 Part 1 §20.1.8.35, grpFill" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500FillsEffects.hslRelativeModulation",
+      "kind": "behavior",
+      "subject": ["hsl/@hue", "hsl/@sat", "hsl/@lum"],
+      "value": {
+        "hue_sat_lum_behavior": "shifts and modulates hue, saturation, and luminance by the supplied attribute amounts and percentages"
+      },
+      "viewer_relevance": "Apply hsl hue, sat, and lum percentages as active relative modulations on those three channels.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1299 Part 1 §20.1.8.39, hsl (a, b)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500FillsEffects.innerShdwDirClockwiseFromLeft",
+      "kind": "behavior",
+      "subject": "innerShdw/@dir",
+      "value": {
+        "angle_origin_and_sense": "0 degrees points left, increasing clockwise"
+      },
+      "viewer_relevance": "Measure innerShdw dir angles clockwise starting from the left edge rather than from top or right.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1300 Part 1 §20.1.8.40, innerShdw" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500FillsEffects.lumBrightnessAndContrastDirection",
+      "kind": "behavior",
+      "subject": ["lum/@bright", "lum/@contrast"],
+      "value": {
+        "brightness": "positive values shift colors linearly toward white; negative values shift toward black",
+        "contrast": "positive values widen separation between colors; negative values compress colors closer together"
+      },
+      "viewer_relevance": "Apply positive contrast as expansion and negative contrast as compression, with positive brightness pushing toward white and negative toward black.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1301 Part 1 §20.1.8.42, lum" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500FillsEffects.miterLimitCornerDistance",
+      "kind": "behavior",
+      "subject": "miter/@lim",
+      "value": {
+        "definition": "maximum permitted distance between the inner and outer corner vertices, measured as a percentage of stroke width"
+      },
+      "viewer_relevance": "Clip miter joins when the inner-to-outer corner span exceeds the lim percentage of line width.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1302 Part 1 §20.1.8.43, miter" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500FillsEffects.outerShdwScaleRequiresGrpSpPr",
+      "kind": "invariant",
+      "subject": ["outerShdw/@sx", "outerShdw/@sy", "effectLst"],
+      "value": {
+        "under_spPr": "shadow renders only when both sx and sy equal 100%",
+        "non_unit_scaling": "values other than 100% require effectLst to sit under grpSpPr"
+      },
+      "viewer_relevance": "Skip rendering outerShdw when its enclosing effectLst is directly inside spPr and either sx or sy differs from 100%.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1303 Part 1 §20.1.8.45, outerShdw" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500FillsEffects.reflectionAttributesAndSwappedDirs",
+      "kind": "behavior",
+      "subject": ["reflection/@algn", "reflection/@dist", "reflection/@dir", "reflection/@fadeDir"],
+      "value": {
+        "algn_and_dist": "govern the reflection itself rather than shadow geometry",
+        "dir": "sets the reflection offset direction",
+        "fadeDir": "sets the alpha fade gradient direction relative to the shape (swapped relative to base specification text)"
+      },
+      "viewer_relevance": "Use dir for reflection offset, fadeDir for the alpha ramp direction, and algn/dist for reflection alignment and distance.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1304 Part 1 §20.1.8.50, reflection (a, b)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500FillsEffects.roundForcedMiterPresetShapes",
+      "kind": "behavior",
+      "subject": ["round", "prstGeom/@prst"],
+      "value": {
+        "override": "forces mitered line joins even when round is specified on these 31 preset geometries",
+        "forced_miter_shapes": [
+          "bentUpArrow",
+          "chevron",
+          "cube",
+          "downArrow",
+          "ellipseRibbon",
+          "ellipseRibbon2",
+          "leftArrowCallout",
+          "leftRightArrowCallout",
+          "leftUpArrow",
+          "mathEqual",
+          "mathMinus",
+          "mathMultiply",
+          "mathNotEqual",
+          "mathPlus",
+          "moon",
+          "notchedRightArrow",
+          "plus",
+          "quadArrowCallout",
+          "rightArrow",
+          "star4",
+          "star5",
+          "star8",
+          "star10",
+          "star12",
+          "star16",
+          "star24",
+          "star32",
+          "stripedRightArrow",
+          "upArrow",
+          "upDownArrow",
+          "upDownArrowCallout"
+        ]
+      },
+      "viewer_relevance": "Override round joins to miter joins whenever rendering any of the 31 listed preset shapes.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1305 Part 1 §20.1.8.52, round" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500FillsEffects.softEdgeInsetPerimeterBlur",
+      "kind": "behavior",
+      "subject": "softEdge/@rad",
+      "value": {
+        "region_affected": "only the band between the shape's outer boundary and an inward inset of distance rad; the interior fill remains unblurred"
+      },
+      "viewer_relevance": "Apply softEdge blurring strictly within the perimeter ring defined by insetting the shape outline by rad.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1306 Part 1 §20.1.8.53, softEdge" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500FillsEffects.srcRectNegativeOutsetUntiledOnly",
+      "kind": "behavior",
+      "subject": ["srcRect", "blipFill/tile"],
+      "value": {
+        "negative_values": "act as an outward margin (outset) only when the blip fill is not tiled"
+      },
+      "viewer_relevance": "Honor negative srcRect percentages as outsets for stretched or untiled fills, and do not outset tiled fills.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1307 Part 1 §20.1.8.55, srcRect" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500FillsEffects.tileRectIgnoredInGroupFill",
+      "kind": "behavior",
+      "subject": ["tileRect", "grpFill"],
+      "value": {
+        "group_fill_handling": "tileRect is disregarded when the gradient serves as a group fill"
+      },
+      "viewer_relevance": "Ignore tileRect when evaluating a gradient inherited via group fill.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1308 Part 1 §20.1.8.59, tileRect" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

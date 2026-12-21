@@ -1475,6 +1475,14 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     notes:
       'chart.ts parses trendlines, errBars, dispBlanksAs, legendPos and autoTitleDeleted; manualLayout mode rewrites, view3D/walls/floor, 3D error-bar skipping, print settings and protection are not read (24 facts).',
   },
+  'dml-oi29500-fills-effects.json': {
+    ownerFiles: [`${OOXML}/dmlEffects.ts`, `${OOXML}/theme.ts`, `${OOXML}/connectorsLines.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'dmlEffects.ts/theme.ts implement duotone, blur, glow, soft edge, reflection, shadows, gradient fills and line ends; effect-container rules, reflection dir/fadeDir swap, round-to-miter preset list, tileRect and arrowhead bounds are not all enforced (26 facts).',
+  },
   // @scaffold-ledger — `bun tools/validation/src/facts/syncFacts.ts --scaffold-ledger --write` inserts stub rows for new fact sets above this line. Keep it last.
 };
 
