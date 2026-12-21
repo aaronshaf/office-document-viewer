@@ -1,0 +1,327 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "ooxml-oi29500-part-notes",
+  "facts": [
+    {
+      "id": "oi29500.parts.smlPartSummaryAndRoots",
+      "kind": "packaging",
+      "subject": ["Attachedtoolbars", "Worksheet Sort Map", "Comment", "Custom Property", "Dialogsheet", "External Workbook References", "Query Table"],
+      "value": {
+        "office_only_parts": [
+          "Attachedtoolbars for user-created custom toolbars",
+          "Worksheet Sort Map for reconciling concurrent sorts in shared workbooks"
+        ],
+        "target_constraints": {
+          "Comment": "rejected as a relationship target of Chartsheet and Dialogsheet",
+          "Custom Property": "must attach to Worksheet rather than Workbook",
+          "Single Cell Table Definitions": "disallowed as a target of Dialogsheet",
+          "Table Definition": "disallowed as a target of Dialogsheet, and permitted to target Query Table"
+        },
+        "root_elements": {
+          "Dialogsheet": "dialogsheet (lowercase s, not dialogSheet)",
+          "External Workbook References": "externalLink (not externalReference)"
+        }
+      },
+      "viewer_relevance": "Expect Attachedtoolbars and Worksheet Sort Map parts, resolve Custom Property from worksheets rather than the workbook, and match lowercase dialogsheet and externalLink roots.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.6 Part 1 Section 12.3, Part Summary" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "oi29500.parts.smlChartsheetVmlAndImages",
+      "kind": "packaging",
+      "subject": ["Chartsheet Part", "VML Drawing", "Images"],
+      "value": {
+        "explicit_targets_added": ["VML Drawing", "Images"]
+      },
+      "viewer_relevance": "Follow explicit VML Drawing and Images relationships outgoing from a Chartsheet part rather than rejecting them as out-of-spec.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.7 Part 1 Section 12.3.2, Chartsheet Part" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "oi29500.parts.smlCustomXmlMappingsRoot",
+      "kind": "packaging",
+      "subject": ["Custom XML Mappings Part", "MapInfo"],
+      "value": {
+        "required_root": "MapInfo",
+        "standard_root": "mapInfo"
+      },
+      "viewer_relevance": "Match the capitalized MapInfo root element when loading SpreadsheetML Custom XML Mappings.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.8 Part 1 Section 12.3.6, Custom XML Mappings Part" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "oi29500.parts.smlDialogsheetRelationships",
+      "kind": "packaging",
+      "subject": ["Dialogsheet Part", "Embedded Control Persistence", "VML Drawing"],
+      "value": {
+        "disallowed_explicit": ["Embedded Control Persistence"],
+        "allowed_explicit": ["VML Drawing"]
+      },
+      "viewer_relevance": "Resolve explicit VML Drawing links on dialogsheets while treating explicit Embedded Control Persistence links there as invalid.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.9 Part 1 Section 12.3.7, Dialogsheet Part" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "oi29500.parts.smlSingleCellTableRoot",
+      "kind": "packaging",
+      "subject": ["Single Cell Table Definitions Part", "singleXmlCells"],
+      "value": {
+        "required_root": "singleXmlCells",
+        "standard_root": "singleCells"
+      },
+      "viewer_relevance": "Expect singleXmlCells rather than singleCells as the root element of Single Cell Table Definitions parts.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.10 Part 1 Section 12.3.19, Single Cell Table Definitions Part" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "oi29500.parts.smlStylesPartNamespaceQuirk",
+      "kind": "namespace",
+      "subject": ["Styles Part", "Root Namespace"],
+      "value": {
+        "host": "schemas.openxmlformats.org",
+        "office_note_path": "spreadhseetml/2006/main",
+        "standard_typo_path": "spreadsheetml/2006/mains",
+        "note": "MS-OI29500 records a transposed-letter path variant in its root namespace override compared to the trailing-s typo in the base text."
+      },
+      "viewer_relevance": "Keep strict root-namespace matching tolerant of the SpreadsheetML Styles part note discrepancy when validating against MS-OI29500.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.11 Part 1 Section 12.3.20, Styles Part" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "oi29500.parts.smlWorksheetRelationships",
+      "kind": "packaging",
+      "subject": ["Worksheet Part", "Worksheet Sort Map", "Query Table", "Custom Property"],
+      "value": {
+        "implicit_targets_added": ["Worksheet Sort Map", "Query Table"],
+        "explicit_targets_added": ["Custom Property"]
+      },
+      "viewer_relevance": "Scan Worksheet relationships for implicit Sort Map and Query Table parts and explicit Custom Property parts.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.12 Part 1 Section 12.3.24, Worksheet Part" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "oi29500.parts.pmlLegacyBinaryParts",
+      "kind": "packaging",
+      "subject": ["Legacy Diagram Text Info", "Legacy Diagram Text", "SmartTags"],
+      "value": {
+        "office_binary_parts": [
+          "Legacy Diagram Text Info binary part for legacy diagram text metadata",
+          "Legacy Diagram Text binary part for legacy diagram text payloads",
+          "SmartTags binary part for smart tag storage"
+        ]
+      },
+      "viewer_relevance": "Recognize these three legacy binary PresentationML parts as valid Office package components rather than unknown attachments.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.14 Part 1 Section 13.3, Part Summary" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "oi29500.parts.pmlMastersAndNotesOverrides",
+      "kind": "packaging",
+      "subject": ["Handout Master Part", "Notes Master Part", "Notes Slide Part"],
+      "value": {
+        "disallowed_explicit": {
+          "targets": ["Embedded Control Persistence"],
+          "owners": ["Handout Master", "Notes Master", "Notes Slide"]
+        },
+        "handout_master_custom_xml": "Custom XML Data Storage relationship must be explicit, not implicit",
+        "notes_slide_implicit_slide": "Notes Slide permits an implicit relationship to Slide in addition to explicit"
+      },
+      "viewer_relevance": "Do not expect Embedded Control Persistence on handout/notes masters or notes slides, and allow implicit Notes Slide -> Slide links.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.15 Part 1 Section 13.3.3, Handout Master Part" },
+        { "spec": "MS-OI29500", "ref": "§2.1.16 Part 1 Section 13.3.4, Notes Master Part" },
+        { "spec": "MS-OI29500", "ref": "§2.1.17 Part 1 Section 13.3.5, Notes Slide Part" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "oi29500.parts.pmlSlideHierarchyRelReversals",
+      "kind": "packaging",
+      "subject": ["Handout Master Part", "Notes Master Part", "Notes Slide Part", "Slide Part", "Slide Layout Part", "Slide Master Part"],
+      "value": {
+        "all_six_parts": {
+          "Thumbnail": "implicit relationship disallowed",
+          "VML Drawing": "implicit relationship only; explicit disallowed",
+          "Additional Characteristics": "explicit relationship only; implicit disallowed",
+          "Bibliography": "explicit relationship only; implicit disallowed",
+          "Slide": "explicit relationship permitted"
+        },
+        "tag_collection_part": "tag-collection targets may be linked explicitly from the master and layout family of slide parts, plus notes pages and handouts",
+        "Slide Master -> Slide Layout": "explicit relationship only; implicit disallowed"
+      },
+      "viewer_relevance": "Apply Office's explicit-vs-implicit reversals across PresentationML slides, layouts, and masters so VML, bibliography, and layout links resolve reliably.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.15 Part 1 Section 13.3.3, Handout Master Part" },
+        { "spec": "MS-OI29500", "ref": "§2.1.16 Part 1 Section 13.3.4, Notes Master Part" },
+        { "spec": "MS-OI29500", "ref": "§2.1.17 Part 1 Section 13.3.5, Notes Slide Part" },
+        { "spec": "MS-OI29500", "ref": "§2.1.20 Part 1 Section 13.3.8, Slide Part" },
+        { "spec": "MS-OI29500", "ref": "§2.1.21 Part 1 Section 13.3.9, Slide Layout Part" },
+        { "spec": "MS-OI29500", "ref": "§2.1.22 Part 1 Section 13.3.10, Slide Master Part" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "oi29500.parts.pmlPresentationAndPropsRels",
+      "kind": "packaging",
+      "subject": ["Presentation Part", "Presentation Properties Part", "Comment Authors", "HTML Publish"],
+      "value": {
+        "Presentation": {
+          "Comment Authors": "implicit relationship replaces standard implicit Comments target",
+          "Slide Layout": "explicit relationship disallowed",
+          "Font": "explicit relationship only; implicit disallowed",
+          "Thumbnail": "implicit relationship disallowed",
+          "explicit_also_allowed": ["Custom XML Data Storage", "Additional Characteristics", "Bibliography"]
+        },
+        "Presentation Properties": {
+          "HTML Publish": "explicit relationship permitted despite base standard listing no relationships"
+        }
+      },
+      "viewer_relevance": "Resolve Comment Authors implicitly from Presentation, expect Font links there to be explicit, and allow HTML Publish on Presentation Properties.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.18 Part 1 Section 13.3.6, Presentation Part" },
+        { "spec": "MS-OI29500", "ref": "§2.1.19 Part 1 Section 13.3.7, Presentation Properties Part" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "oi29500.parts.dmlChartAndChartDrawingRels",
+      "kind": "packaging",
+      "subject": ["Chart Part", "Chart Drawing Part", "Theme Override", "Image"],
+      "value": {
+        "Chart": "permits an explicit relationship to a Theme Override part",
+        "Chart Drawing": "permits an explicit relationship to an Image part"
+      },
+      "viewer_relevance": "Resolve Theme Override parts referenced from Chart parts and Image parts referenced from Chart Drawing parts.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.23 Part 1 Section 14.2.1, Chart Part" },
+        { "spec": "MS-OI29500", "ref": "§2.1.24 Part 1 Section 14.2.2, Chart Drawing Part" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "oi29500.parts.dmlDiagramColorsAndDataRels",
+      "kind": "packaging",
+      "subject": ["Diagram Colors Part", "Diagram Data Part", "Hyperlinks"],
+      "value": {
+        "color_transform_part": "color-transform parts may additionally be reached by explicit links from the master, layout, notes and handout parts",
+        "diagram_data_part": "permits explicit relationships to Hyperlinks in addition to Image parts"
+      },
+      "viewer_relevance": "Allow Diagram Colors on any PresentationML master or notes part, and resolve hyperlink relationships attached to Diagram Data.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.25 Part 1 Section 14.2.3, Diagram Colors Part" },
+        { "spec": "MS-OI29500", "ref": "§2.1.26 Part 1 Section 14.2.4, Diagram Data Part" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "oi29500.parts.sharedUiAndControlParts",
+      "kind": "packaging",
+      "subject": ["Embedded Control Persistence Binary Data", "Quick Access Toolbar Customizations", "Ribbon Extensibility", "Context Menu", "Backstage", "Embedded Control Persistence Part"],
+      "value": {
+        "additional_shared_parts": [
+          "Embedded Control Persistence Binary Data",
+          "Quick Access Toolbar Customizations",
+          "Ribbon Extensibility (CustomUI)",
+          "Context Menu",
+          "Backstage"
+        ],
+        "activex_content_type": "application/vnd.ms-office.activeX+xml for ActiveX data in Embedded Control Persistence"
+      },
+      "viewer_relevance": "Recognize Office's UI customization and binary control parts as valid shared package parts, and identify XML ActiveX persistence via its vendor content type.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.27 Part 1 Section 15.2, Part Summary" },
+        { "spec": "MS-OI29500", "ref": "§2.1.29 Part 1 Section 15.2.9, Embedded Control Persistence Part" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "oi29500.parts.sharedCustomXmlReservedNamespaces",
+      "kind": "namespace",
+      "subject": ["Custom XML Data Storage Part", "Content Type Schemas", "document properties"],
+      "value": {
+        "host": "schemas.microsoft.com",
+        "reserved_paths": [
+          "office/2006/customDocumentInformationPanel",
+          "office/2006/metadata/customXsn",
+          "office/2006/metadata/contentType",
+          "office/2006/coverPageProps",
+          "office/2006/metadata/longProperties"
+        ],
+        "other_reserved_root_namespace": "office.server.policy",
+        "metadata_properties_path": "office/2006/metadata/properties",
+        "metadata_properties_model": "defined by xsd:schema children of Content Type Schemas, where the schema carrying ma:root describes the root element and sibling schemas define referenced namespaces"
+      },
+      "viewer_relevance": "Dispatch Custom XML Data Storage parts carrying these reserved Office property namespaces to metadata handlers rather than arbitrary user XML stores.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.28 Part 1 Section 15.2.5, Custom XML Data Storage Part" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "oi29500.parts.sharedCoreAndCustomProperties",
+      "kind": "packaging",
+      "subject": ["Core File Properties Part", "Custom File Properties Part"],
+      "value": {
+        "core_properties_rel": {
+          "host": "schemas.openxmlformats.org",
+          "office_path": "package/2006/relationships/metadata/core-properties",
+          "standard_path": "officedocument/2006/relationships/metadata/core-properties"
+        },
+        "custom_properties_reserved": "Office reserves specific Custom File Properties names with application semantics despite the base standard defining none"
+      },
+      "viewer_relevance": "Look up Core File Properties via the OPC package relationship path rather than the officedocument path, and watch for reserved Office custom property names.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.30 Part 1 Section 15.2.12.1, Core File Properties Part" },
+        { "spec": "MS-OI29500", "ref": "§2.1.31 Part 1 Section 15.2.12.2, Custom File Properties Part" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "oi29500.parts.sharedFontPartContentTypes",
+      "kind": "packaging",
+      "subject": ["Font Part", "application/x-font-ttf", "application/x-fontdata", "application/vnd.openxmlformats-officedocument.obfuscatedFont"],
+      "value": {
+        "x_font_ttf": "ignored by PowerPoint; Word reads it only when fontKey equals 00000000-0000-0000-0000-000000000000",
+        "x_fontdata": "PowerPoint stores TrueType/OpenType (EOT or MTX) fonts here instead of bitmap glyphs; Word neither reads nor writes it",
+        "obfuscated_font": "Word 2010 reads ISO/IEC 14496-22 fonts obfuscated via the Part 1 §17.8.1 algorithm"
+      },
+      "viewer_relevance": "Select embedded font decoders by both content type and application host: PowerPoint embeds OpenType/EOT in x-fontdata, while Word uses zero-key x-font-ttf or obfuscatedFont.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.32 Part 1 Section 15.2.13, Font Part" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "oi29500.parts.sharedImageAndPrinterSettings",
+      "kind": "packaging",
+      "subject": ["Image Part", "Printer Settings Part", "DEVMODE"],
+      "value": {
+        "image_extra_media_types": ["image/emf", "image/emf+", "image/wmf"],
+        "printer_settings_payload": "binary Windows DEVMODE structure with driver-specific data written in machine byte order into the target part",
+        "devmode_doc_ref": "msdn2.microsoft.com/en-us/library/ms535771.aspx"
+      },
+      "viewer_relevance": "Support EMF, EMF+, and WMF image media types, and treat Printer Settings parts as host-endian binary DEVMODE blobs rather than XML.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.33 Part 1 Section 15.2.14, Image Part" },
+        { "spec": "MS-OI29500", "ref": "§2.1.34 Part 1 Section 15.2.15, Printer Settings Part" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 {
   "repository": "https://github.com/aaronshaf/office-format-facts",
   "license": "Apache-2.0",
-  "commit": "5e194e7fca67f5d487c6013414bc2a5a55c48fc5",
+  "commit": "f4684607487d75a8508d57a2fc54c09c16876c8a",
   "excludedSuites": [
     "formula-semantics.json",
     "spreadsheet-cells.json",
@@ -283,6 +283,8 @@
     "ooxml-oe376-app-parts-formulas.json",
     "ooxml-oe376-customxml-signatures-math.json",
     "ooxml-oe376-normative-variations-part1.json",
+    "ooxml-oi29500-part-notes.json",
+    "ooxml-oi29500-shared-types-notes.json",
     "opc-abstract-package-vocabulary.json",
     "opc-digital-signature-markup.json",
     "opc-pack-iri-resolution.json",
@@ -736,6 +738,8 @@
     "facts/ooxml-oe376-app-parts-formulas.json": "0832d9ad8485fd10dda5eec49e6f29e01f9b2dbde558414fc142dc950f5ebbe9",
     "facts/ooxml-oe376-customxml-signatures-math.json": "167df401cb51fec3ad0779864a21f9b17c29f1b3f7dfc7310cd1cadaddcf30b6",
     "facts/ooxml-oe376-normative-variations-part1.json": "1fed85b81beafc17ffbbeeae6f1301c75b5e1b4938a420bbbca4f119f974115b",
+    "facts/ooxml-oi29500-part-notes.json": "42e01a9d7720e890ef0703306ff73e9dc25a819b8f432133f30389150e049542",
+    "facts/ooxml-oi29500-shared-types-notes.json": "31f75ee1684c5efea01b88ade830bfe96e3645d7e35c747a8b6ee76e8a43b30c",
     "facts/opc-abstract-package-vocabulary.json": "522c3239fd9e41f6498a0ff27e2ca0a570f97ab7986c03bf1300ca90409b8591",
     "facts/opc-digital-signature-markup.json": "97d04d45cb63ccc1a753868ed6661c3109336dcab047ba72e13f7849e3ec4d5d",
     "facts/opc-pack-iri-resolution.json": "2a70c812202925edb0d4364f9401e197a9a2943fb202060925d749a2b75bbead",

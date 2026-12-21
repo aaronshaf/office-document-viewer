@@ -1,0 +1,249 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "ooxml-oi29500-shared-types-notes",
+  "facts": [
+    {
+      "id": "oi29500.sharedTypes.arrayBoundsListSyntax",
+      "kind": "value-space",
+      "subject": ["array/@lbound", "array/@ubound"],
+      "value": {
+        "standard_type": "single XML Schema int",
+        "office_syntax": "comma-separated list of optionally signed integers formatted as #, #, ... #"
+      },
+      "viewer_relevance": "Parse variant array lbound and ubound attributes as comma-delimited integer vectors rather than failing on multi-dimensional bounds.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1725 Part 1 Section 22.4.2.1, array" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "oi29500.sharedTypes.clsidNoOuterWhitespace",
+      "kind": "value-space",
+      "subject": "clsid",
+      "value": {
+        "whitespace": "leading and trailing whitespace is rejected even though the base pattern permits it"
+      },
+      "viewer_relevance": "Trim or reject outer whitespace around variant clsid GUIDs when validating Office compatibility.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1726 Part 1 Section 22.4.2.5, clsid" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "oi29500.sharedTypes.dateAndFiletimeIso8601",
+      "kind": "value-space",
+      "subject": ["date", "filetime"],
+      "value": {
+        "format": "ISO 8601 XML Schema dateTime rather than RFC 3339"
+      },
+      "viewer_relevance": "Parse and serialize variant date and filetime elements using XML Schema xsd:dateTime rules.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1727 Part 1 Section 22.4.2.7, date" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1728 Part 1 Section 22.4.2.11, filetime" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "oi29500.sharedTypes.nullWhitespaceTags",
+      "kind": "content-model",
+      "subject": "null",
+      "value": {
+        "serialization": "written as paired start and end tags containing whitespace instead of an empty-element tag"
+      },
+      "viewer_relevance": "Accept whitespace inside paired <vt:null> </vt:null> tags as an empty null variant value.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1729 Part 1 Section 22.4.2.19, null" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "oi29500.sharedTypes.storageAndOstorageCfb",
+      "kind": "content-model",
+      "subject": ["ostorage", "storage"],
+      "value": {
+        "payload": "base64Binary content must decode to a Compound File Binary document conforming to MS-CFB"
+      },
+      "viewer_relevance": "Pass decoded ostorage and storage payloads directly to a Compound File Binary reader.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1730 Part 1 Section 22.4.2.21, ostorage" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1731 Part 1 Section 22.4.2.25, storage" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "oi29500.sharedTypes.vstreamVersionRequired",
+      "kind": "attribute",
+      "subject": "vstream/@version",
+      "value": {
+        "requirement": "mandatory in Office even though the standard presents it as optional"
+      },
+      "viewer_relevance": "Always emit and expect a version attribute on variant vstream elements.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1732 Part 1 Section 22.4.2.34, vstream" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "oi29500.sharedTypes.stErrorHexAndWhitespace",
+      "kind": "value-space",
+      "subject": "ST_Error",
+      "value": {
+        "hex_digits": "only letters A through F are accepted rather than A through Z",
+        "whitespace": "whitespace characters are disallowed"
+      },
+      "viewer_relevance": "Reject non-hex letters beyond F and any whitespace when validating ST_Error status codes.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1733 Part 1 Section 22.4.3.3, ST_Error" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "oi29500.sharedTypes.bibliographySingleChildInstances",
+      "kind": "content-model",
+      "subject": ["Author", "Person", "Source"],
+      "value": {
+        "Author": "Word accepts only the first occurrence in document order of each child element, and present children must match schema order",
+        "Person": "Word reads only the first occurrence of each child element",
+        "Source": "Word accepts only the first occurrence in document order of each child element"
+      },
+      "viewer_relevance": "Take only the first instance of each child inside Author, Person, and Source and emit Author children in schema order.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1734 Part 1 Section 22.6.2.4, Author" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1737 Part 1 Section 22.6.2.50, Person" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1738 Part 1 Section 22.6.2.59, Source" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "oi29500.sharedTypes.bibliographyGuidDeduplication",
+      "kind": "behavior",
+      "subject": ["Guid", "Tag", "Source"],
+      "value": {
+        "copy_check": "when copying a source entry across documents, Word looks up any destination entry with the same Tag and compares Guid values, and also checks whether any destination entry already carries the copied Guid",
+        "duplicate_action": "if either check matches, Word assumes the source is already present and skips inserting a new entry"
+      },
+      "viewer_relevance": "Treat matching Tag-plus-Guid or matching Guid alone as an existing bibliography source during merge or copy operations.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1735 Part 1 Section 22.6.2.30, Guid" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "oi29500.sharedTypes.bibliographyLcidFormatting",
+      "kind": "behavior",
+      "subject": "LCID",
+      "value": {
+        "usage": "Word formats the bibliography entry in the locale named by LCID whenever the active citation style varies by language"
+      },
+      "viewer_relevance": "Apply bibliography LCID to localized citation punctuation, labels, and date formatting when rendering a bibliography.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1736 Part 1 Section 22.6.2.39, LCID" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "oi29500.sharedTypes.bibliographyTagAndYearAccessed",
+      "kind": "value-space",
+      "subject": ["Tag", "YearAccessed"],
+      "value": {
+        "Tag_length": "Word narrows Tag length from 0..255 characters to 1..32 characters",
+        "YearAccessed_meaning": "Office interprets YearAccessed as the access year rather than the month stated in the standard"
+      },
+      "viewer_relevance": "Keep bibliography Tag values within 1..32 characters and display YearAccessed as the year of access.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1739 Part 1 Section 22.6.2.65, Tag" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1740 Part 1 Section 22.6.2.76, YearAccessed" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "oi29500.sharedTypes.stCalendarTypeFolding",
+      "kind": "behavior",
+      "subject": "ST_CalendarType",
+      "value": {
+        "word_folding": "gregorianUs, gregorianMeFrench, and gregorianArabic are mapped to gregorian",
+        "excel_folding": "saka is mapped to none"
+      },
+      "viewer_relevance": "Fold gregorianUs, gregorianMeFrench, and gregorianArabic into Gregorian in Word contexts, and treat saka as none in Excel.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1742 Part 1 Section 22.9.2.1, ST_CalendarType" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "oi29500.sharedTypes.stLangConstraintsAndTable",
+      "kind": "value-space",
+      "subject": "ST_Lang",
+      "value": {
+        "max_length": 84,
+        "hex_codes": "Word rejects hexadecimal language identifiers",
+        "format": "ISO 639-1 code, hyphen, and ISO 3166-1 alpha-2 code (plus script- or region-subtagged entries in the supported table), interpreted from parent element context",
+        "allowlist": "Word ignores any BCP 47 tag absent from its enumerated locale table (covering tags from af-ZA to zu-ZA, script tags such as az-Cyrl-AZ and sr-Latn-CS, UN M.49 regions en-029/es-419/fr-015/fr-029, and bare tags la, mni, tmz, yi)"
+      },
+      "viewer_relevance": "Cap ST_Lang at 84 characters, disallow hex codes, and match tags against Office's supported BCP 47 table before applying Word language behavior.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1743 Part 1 Section 22.9.2.6, ST_Lang" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "oi29500.sharedTypes.stOnOffElementDefault",
+      "kind": "default",
+      "subject": "ST_OnOff",
+      "value": {
+        "resolution": "Word uses the parent element's declared default value when present instead of universally defaulting ST_OnOff to 1 or true"
+      },
+      "viewer_relevance": "Check each element's schema-defined default before falling back to true/1 on omitted ST_OnOff attributes.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1744 Part 1 Section 22.9.2.7, ST_OnOff" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "oi29500.sharedTypes.stTwipsAndUnsignedIntBounds",
+      "kind": "value-space",
+      "subject": ["ST_TwipsMeasure", "ST_UnsignedDecimalNumber"],
+      "value": {
+        "ST_TwipsMeasure_math_max": 31680,
+        "ST_UnsignedDecimalNumber_base": "restricted to XML Schema unsignedInt instead of unsignedLong"
+      },
+      "viewer_relevance": "Clamp ST_TwipsMeasure in Math markup to 31680 and parse ST_UnsignedDecimalNumber as a 32-bit unsigned integer.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1745 Part 1 Section 22.9.2.14, ST_TwipsMeasure" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1746 Part 1 Section 22.9.2.16, ST_UnsignedDecimalNumber" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "oi29500.sharedTypes.stXstringEscapeRules",
+      "kind": "behavior",
+      "subject": "ST_Xstring",
+      "value": {
+        "cr_000d": "carriage return (U+000D) is always escaped",
+        "lf_and_tab": "line feed (U+000A) and tab (U+0009) are escaped only inside attributes and are disallowed as escapes in element text",
+        "underscore_005f": "underscore is escaped as _x005f_ only to protect a leading underscore in a literal _xHHHH_ pattern; Excel strictly forbids _x005f_ elsewhere"
+      },
+      "viewer_relevance": "Encode and decode _xHHHH_ escapes differently for attributes versus element text, and restrict _x005f_ to escaping literal _xHHHH_ prefixes.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1747 Part 1 Section 22.9.2.19, ST_Xstring" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "oi29500.sharedTypes.customXmlSchemaElementLimits",
+      "kind": "behavior",
+      "subject": ["schema", "schemaLibrary", "schema/@uri", "schema/@manifestLocation", "schema/@schemaLocation", "schema/@schemaLanguage"],
+      "value": {
+        "uri_max_length": 255,
+        "location_max_length": 2083,
+        "round_trip": "Word may drop schema and schemaLibrary elements during validation or security checks",
+        "schemaLanguage": "ignored by Word"
+      },
+      "viewer_relevance": "Cap custom XML schema uri at 255 and manifest/schema locations at 2083 characters, ignore schemaLanguage, and do not rely on schemaLibrary surviving round-trips.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1748 Part 1 Section 23.2.1, schema" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

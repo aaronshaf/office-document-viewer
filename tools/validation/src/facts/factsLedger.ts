@@ -1515,6 +1515,22 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     notes:
       'pptx text.ts reads paragraph and run properties and bodyPr; Office-specific run, paragraph and border deviations are not all enforced (17 facts).',
   },
+  'ooxml-oi29500-part-notes.json': {
+    ownerFiles: [`${CORE}/archive/opc.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'opc.ts resolves parts, relationships and content types; Word/Office-specific part-relationship and content rules from §12-§15 are not all enforced (18 facts).',
+  },
+  'ooxml-oi29500-shared-types-notes.json': {
+    ownerFiles: [`${CORE}/archive/opc.ts`, `${OOXML}/units.ts`, `${DOCX}/bibliography.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'shared simple types (ST_OnOff, units), bibliography parts and docProps variant types are parsed in units.ts and bibliography.ts (docProps variant types live in the document-level metadata code); variant-type edge cases and Office value-space deviations are not all enforced (17 facts).',
+  },
   // @scaffold-ledger — `bun tools/validation/src/facts/syncFacts.ts --scaffold-ledger --write` inserts stub rows for new fact sets above this line. Keep it last.
 };
 
