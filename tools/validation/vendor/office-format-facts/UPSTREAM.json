@@ -1,7 +1,7 @@
 {
   "repository": "https://github.com/aaronshaf/office-format-facts",
   "license": "Apache-2.0",
-  "commit": "225142a3dbf39764d6d5ab715f0dacc7f665020c",
+  "commit": "f580803ca75771599656ce4b4f6e5db4db223eed",
   "excludedSuites": [
     "formula-semantics.json",
     "spreadsheet-cells.json",
@@ -259,6 +259,7 @@
     "odf-forms-controls.json",
     "odf-frames-images.json",
     "odf-index-marks.json",
+    "odf-index-template-entries.json",
     "odf-indexes-toc-bib.json",
     "odf-links-notes.json",
     "odf-master-docs-linked-sections.json",
@@ -720,6 +721,7 @@
     "facts/odf-forms-controls.json": "9c6c6e0120bad64cba877aaa3f5c74b3c5478ce4508edc0a335a344e349b688e",
     "facts/odf-frames-images.json": "9887a1db81b641511d3be9dff065263d94c3844be512c8975fa0f59836317a97",
     "facts/odf-index-marks.json": "642faa3d8146765eb5aa9c1cf67dce6c45eaab8c92d8b0d95740afee7204b6c2",
+    "facts/odf-index-template-entries.json": "e3fdd13e1e72b581ae9c3de768d5f2887c4022699d11d03156a72d8cc5d97061",
     "facts/odf-indexes-toc-bib.json": "7342ebbdf2cd76fa573f4ecb2fdf6b42ef1278e8d93da98ce5be9788ab200693",
     "facts/odf-links-notes.json": "03e3a38b4e475ea12d3aa4f167ea3d2deed56ca009bc449844161b2c9398f9c2",
     "facts/odf-master-docs-linked-sections.json": "0fc677ed44743717dac8cd1c0b61ada52861377376afde84158230068a11761b",

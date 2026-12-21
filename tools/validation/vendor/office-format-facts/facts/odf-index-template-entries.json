@@ -1,0 +1,324 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "odf-index-template-entries",
+  "facts": [
+    {
+      "id": "odf.indexTemplateEntries.roleAndComposition",
+      "kind": "behavior",
+      "subject": [
+        "text:index-entry-chapter",
+        "text:index-entry-text",
+        "text:index-entry-page-number",
+        "text:index-entry-span",
+        "text:index-entry-bibliography",
+        "text:index-entry-tab-stop",
+        "text:index-entry-link-start",
+        "text:index-entry-link-end"
+      ],
+      "value": {
+        "role": "eight placeholder tokens that sit inside index entry templates and describe how a generated index row is assembled",
+        "home": "they appear only under the seven *-entry-template elements of table of contents, illustration, table, object, user, alphabetical, and bibliography indexes",
+        "generation_vs_display": "templates are the recipe a producer uses when rebuilding an index; the visible rows live later in the stored index body",
+        "shared_style": "every token may carry text:style-name naming a text-family style applied to that slice of the generated row"
+      },
+      "viewer_relevance": "Treat these elements as regeneration metadata. Paint the already-materialized paragraphs in text:index-body instead of walking the template tokens to rebuild rows.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §8.13 Index Template Entries" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §8.3.3 table-of-content-entry-template" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §8.9.3 bibliography-entry-template" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.indexTemplateEntries.chapterElement",
+      "kind": "element-type",
+      "subject": "text:index-entry-chapter",
+      "value": {
+        "attributes": [ "text:display", "text:outline-level", "text:style-name" ],
+        "child_elements": "none",
+        "role": "slot for the chapter heading number or title of the location that produced the index row"
+      },
+      "viewer_relevance": "Empty placeholder; do not look inside it for glyphs. Chapter text appears only after a generator fills the matching slice of a stored index paragraph.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §8.13.1 text:index-entry-chapter" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.indexTemplateEntries.textElement",
+      "kind": "element-type",
+      "subject": "text:index-entry-text",
+      "value": {
+        "attributes": [ "text:style-name" ],
+        "child_elements": "none",
+        "role": "slot for the harvested entry wording (caption, heading, mark string, and similar source text)"
+      },
+      "viewer_relevance": "Empty placeholder; the wording a reader sees is the generated run in text:index-body, not this token.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §8.13.2 text:index-entry-text" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.indexTemplateEntries.pageNumberElement",
+      "kind": "element-type",
+      "subject": "text:index-entry-page-number",
+      "value": {
+        "attributes": [ "text:style-name" ],
+        "child_elements": "none",
+        "role": "slot for the page of the indexed location",
+        "spec_defect": "the prose under this heading talks about a chapter number, matching the chapter token; the element itself is the page-number token"
+      },
+      "viewer_relevance": "Empty placeholder. Page digits belong in the cached index paragraph, not in this element.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §8.13.3 text:index-entry-page-number" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.indexTemplateEntries.spanElement",
+      "kind": "element-type",
+      "subject": "text:index-entry-span",
+      "value": {
+        "attributes": [ "text:style-name" ],
+        "child_elements": "none",
+        "character_data": "yes; the element's own text is a constant fragment copied into every generated row (separators, punctuation, labels)",
+        "role": "literal filler between dynamic slots"
+      },
+      "viewer_relevance": "The only template token that holds characters. Those characters are still a generation recipe; readers should show the copy already written into the index body.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §8.13.4 text:index-entry-span" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.indexTemplateEntries.bibliographyElement",
+      "kind": "element-type",
+      "subject": "text:index-entry-bibliography",
+      "value": {
+        "attributes": [ "text:bibliography-data-field", "text:style-name" ],
+        "child_elements": "none",
+        "role": "bibliography-only slot that picks one bibliographic property to emit in the generated row",
+        "text:bibliography-data-field_values": [
+          "address",
+          "annote",
+          "author",
+          "bibliography-type",
+          "booktitle",
+          "chapter",
+          "custom1",
+          "custom2",
+          "custom3",
+          "custom4",
+          "custom5",
+          "edition",
+          "editor",
+          "howpublished",
+          "identifier",
+          "institution",
+          "isbn",
+          "issn",
+          "journal",
+          "month",
+          "note",
+          "number",
+          "organizations",
+          "pages",
+          "publisher",
+          "report-type",
+          "school",
+          "series",
+          "title",
+          "url",
+          "volume",
+          "year"
+        ]
+      },
+      "viewer_relevance": "Empty placeholder used only while rebuilding a bibliography. Display the already-formatted bibliography paragraphs, not this field picker.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §8.13.5 text:index-entry-bibliography" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.762 text:bibliography-data-field" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.indexTemplateEntries.tabStopElement",
+      "kind": "element-type",
+      "subject": "text:index-entry-tab-stop",
+      "value": {
+        "attributes": [ "style:leader-char", "style:position", "style:type", "text:style-name" ],
+        "child_elements": "none",
+        "role": "inserts a tab between neighboring slots of a generated index row"
+      },
+      "viewer_relevance": "Empty placeholder. Tab geometry is realized in the stored index paragraph, not by interpreting this token at paint time.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §8.13.6 text:index-entry-tab-stop" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.indexTemplateEntries.linkStartEndElements",
+      "kind": "element-type",
+      "subject": [
+        "text:index-entry-link-start",
+        "text:index-entry-link-end"
+      ],
+      "value": {
+        "text:index-entry-link-start": {
+          "attributes": [ "text:style-name" ],
+          "child_elements": "none",
+          "role": "opens a hyperlink around a stretch of generated index content"
+        },
+        "text:index-entry-link-end": {
+          "attributes": [ "text:style-name" ],
+          "child_elements": "none",
+          "role": "closes that hyperlink stretch"
+        },
+        "materialization": "a generator typically turns the bracketed slice into a text:a run inside the stored index body"
+      },
+      "viewer_relevance": "Empty brackets. Follow hyperlinks that already exist in the cached index paragraphs rather than synthesizing them from these tokens.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §8.13.7 text:index-entry-link-start" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §8.13.8 text:index-entry-link-end" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.indexTemplateEntries.parentMembership",
+      "kind": "content-model",
+      "subject": [
+        "text:index-entry-chapter",
+        "text:index-entry-text",
+        "text:index-entry-page-number",
+        "text:index-entry-span",
+        "text:index-entry-bibliography",
+        "text:index-entry-tab-stop",
+        "text:index-entry-link-start",
+        "text:index-entry-link-end"
+      ],
+      "value": {
+        "core_six_parents": [
+          "text:alphabetical-index-entry-template (§8.8.4)",
+          "text:illustration-index-entry-template (§8.4.3)",
+          "text:object-index-entry-template (§8.6.3)",
+          "text:table-index-entry-template (§8.5.3)",
+          "text:table-of-content-entry-template",
+          "text:user-index-entry-template (§8.7.3)"
+        ],
+        "chapter_text_page": "text:index-entry-chapter, text:index-entry-text, and text:index-entry-page-number accept only the core six parents; they never appear in a bibliography template",
+        "span_and_tab": "text:index-entry-span and text:index-entry-tab-stop accept the core six plus text:bibliography-entry-template (§8.9.3)",
+        "bibliography_only": "text:index-entry-bibliography is allowed solely inside text:bibliography-entry-template",
+        "link_only": "text:index-entry-link-start and text:index-entry-link-end are allowed in illustration, object, table, table-of-content, and user templates; they are absent from alphabetical templates and from bibliography templates"
+      },
+      "viewer_relevance": "When scanning source templates, expect link brackets only on TOC-like families, and expect the bibliography field token only under a bibliography template.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §8.13.1 through §8.13.8 usable-within lists" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §8.3.3 / §8.4.3 / §8.5.3 / §8.6.3 / §8.7.3 / §8.8.4 / §8.9.3 child lists" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.indexTemplateEntries.childAndCharacterDataModel",
+      "kind": "content-model",
+      "subject": [
+        "text:index-entry-chapter",
+        "text:index-entry-text",
+        "text:index-entry-page-number",
+        "text:index-entry-span",
+        "text:index-entry-bibliography",
+        "text:index-entry-tab-stop",
+        "text:index-entry-link-start",
+        "text:index-entry-link-end"
+      ],
+      "value": {
+        "child_elements": "none of the eight tokens may nest further elements",
+        "character_data": "only text:index-entry-span may hold character data; the other seven are empty"
+      },
+      "viewer_relevance": "Do not descend looking for nested markup. The sole in-template text is the constant string on a span token.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §8.13.1 through §8.13.8 child element rules" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.indexTemplateEntries.chapterDisplayAndOutline",
+      "kind": "value-space",
+      "subject": "text:index-entry-chapter",
+      "value": {
+        "text:display": {
+          "values": [
+            "name",
+            "number",
+            "number-and-name",
+            "plain-number",
+            "plain-number-and-name"
+          ],
+          "default": "number",
+          "name": "chapter title only",
+          "number": "chapter number including outline prefix and suffix",
+          "number-and-name": "number together with title",
+          "plain-number": "chapter number with outline prefix and suffix stripped",
+          "plain-number-and-name": "title plus the stripped number"
+        },
+        "text:outline-level": {
+          "datatype": "positiveInteger",
+          "role": "which outline depth supplies the chapter slot"
+        }
+      },
+      "viewer_relevance": "These attributes configure regeneration only. A static viewer should not recompute chapter labels from them.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.802.5 text:display on index-entry-chapter" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.850.5 text:outline-level on index-entry-chapter" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.indexTemplateEntries.tabStopAttributes",
+      "kind": "value-space",
+      "subject": "text:index-entry-tab-stop",
+      "value": {
+        "style:type": {
+          "values": [ "left", "right" ],
+          "left": "align the following text to a left tab",
+          "right": "align the following text to a right tab"
+        },
+        "style:position": {
+          "datatype": "length",
+          "presence": "required when style:type is left; must be omitted when style:type is right",
+          "origin": "measured from the left indent or the left margin according to text:relative-tab-stop-position on the enclosing index source"
+        },
+        "style:leader-char": {
+          "datatype": "character",
+          "role": "fill character drawn across the tab gap; this attribute is defined only for the index-entry tab token"
+        },
+        "text:style-name": "text-family style applied to the tab slice"
+      },
+      "viewer_relevance": "Ignore these attributes unless regenerating. Cached index paragraphs already contain the resulting tab and leader.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.519.2 style:type on index-entry-tab-stop" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.512.4 style:position on index-entry-tab-stop" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.487 style:leader-char" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.880.16 text:style-name on index-entry-tab-stop" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.indexTemplateEntries.viewerGuidance",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "do not rebuild index rows from template tokens during ordinary display; paint the stored text:index-body instead",
+        "template tokens except text:index-entry-span are empty; span text is a constant copied into generated rows, not live body content",
+        "text:index-entry-bibliography exists only on bibliography templates; skip it elsewhere",
+        "link-start and link-end never appear on alphabetical or bibliography templates; hyperlinks a reader follows live in the cached paragraphs",
+        "chapter display, outline level, tab type, tab position, and bibliography-data-field are generation knobs, not paint-time formatting of the body"
+      ],
+      "viewer_relevance": "Consolidated read-only rendering rules for ODF 1.4 Part 3 §8.13 index template entries.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §8.13 Index Template Entries" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §8.13.1 through §8.13.8" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}
