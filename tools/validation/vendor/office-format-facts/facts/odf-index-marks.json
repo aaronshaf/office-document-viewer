@@ -1,0 +1,365 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "odf-index-marks",
+  "facts": [
+    {
+      "id": "odf.indexMarks.familiesAndPairing",
+      "kind": "behavior",
+      "subject": [
+        "text:toc-mark-start",
+        "text:toc-mark-end",
+        "text:toc-mark",
+        "text:user-index-mark-start",
+        "text:user-index-mark-end",
+        "text:user-index-mark",
+        "text:alphabetical-index-mark-start",
+        "text:alphabetical-index-mark-end",
+        "text:alphabetical-index-mark"
+      ],
+      "value": {
+        "families": "three index mark families feed three index kinds: table of contents, user-defined, and alphabetical",
+        "shapes": "each family offers a range form (a start element and an end element) and a point form (one self-contained element)",
+        "pairing": "start and end elements of one range are joined by an identical text:id value; that value must be unique across the document apart from its matching end element",
+        "range_placement": "both halves of one range are placed inside a single paragraph, and the start half precedes the end half in reading order",
+        "attribute_home": "descriptive attributes live on the start element of a range; the end element carries only text:id",
+        "entry_text": "character content found between a start element and its matching end element forms the text of the index entry",
+        "overlap": "index ranges may overlap one another"
+      },
+      "viewer_relevance": "Pair range marks by text:id within each paragraph before rendering, and treat the content between them as ordinary text rather than as part of the mark.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §8.1.1 Index Marks General" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.815.3 text:id on alphabetical-index-mark-end" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.815.10 text:id on toc-mark-start" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.indexMarks.tocRangeElements",
+      "kind": "element-type",
+      "subject": [
+        "text:toc-mark-start",
+        "text:toc-mark-end"
+      ],
+      "value": {
+        "toc-mark-start": {
+          "attributes": [ "text:id", "text:outline-level" ],
+          "child_elements": "none"
+        },
+        "toc-mark-end": {
+          "attributes": [ "text:id" ],
+          "child_elements": "none"
+        },
+        "role": "bracket a table of contents entry; the start element supplies the outline level"
+      },
+      "viewer_relevance": "Both elements are empty markers; a viewer should skip their bodies entirely and only keep the surrounding text.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §8.1.2 text:toc-mark-start" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §8.1.3 text:toc-mark-end" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.indexMarks.tocPointElement",
+      "kind": "element-type",
+      "subject": "text:toc-mark",
+      "value": {
+        "attributes": [ "text:outline-level", "text:string-value" ],
+        "child_elements": "none",
+        "shape": "non-enclosing point mark; it has no matching end element"
+      },
+      "viewer_relevance": "Treat as a zero-width anchor; it occupies no visible space even when it carries a display string.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §8.1.4 text:toc-mark" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.877 text:string-value" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.indexMarks.userRangeElements",
+      "kind": "element-type",
+      "subject": [
+        "text:user-index-mark-start",
+        "text:user-index-mark-end"
+      ],
+      "value": {
+        "text:user-index-mark-start": {
+          "attributes": [ "text:id", "text:index-name", "text:outline-level" ],
+          "child_elements": "none"
+        },
+        "text:user-index-mark-end": {
+          "attributes": [ "text:id" ],
+          "child_elements": "none"
+        },
+        "role": "bracket an entry belonging to a named user-defined index"
+      },
+      "viewer_relevance": "Both are empty markers; keep any enclosed text and drop the marker tags themselves.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §8.1.5 text:user-index-mark-start" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §8.1.6 text:user-index-mark-end" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.indexMarks.userPointElement",
+      "kind": "element-type",
+      "subject": "text:user-index-mark",
+      "value": {
+        "attributes": [ "text:index-name", "text:outline-level", "text:string-value" ],
+        "child_elements": "none",
+        "shape": "non-enclosing point mark for a named user-defined index"
+      },
+      "viewer_relevance": "Zero-width anchor; keep the position, render nothing.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §8.1.7 text:user-index-mark" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.indexMarks.alphabeticalRangeElements",
+      "kind": "element-type",
+      "subject": [
+        "text:alphabetical-index-mark-start",
+        "text:alphabetical-index-mark-end"
+      ],
+      "value": {
+        "text:alphabetical-index-mark-start": {
+          "attributes": [
+            "text:id",
+            "text:key1",
+            "text:key1-phonetic",
+            "text:key2",
+            "text:key2-phonetic",
+            "text:main-entry",
+            "text:string-value-phonetic"
+          ],
+          "child_elements": "none"
+        },
+        "text:alphabetical-index-mark-end": {
+          "attributes": [ "text:id" ],
+          "child_elements": "none"
+        },
+        "role": "bracket an alphabetical index entry; sort keys live on the start element"
+      },
+      "viewer_relevance": "Both are empty markers; keys and phonetic hints are sorting data for index generation, not visible content.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §8.1.8 text:alphabetical-index-mark-start" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §8.1.9 text:alphabetical-index-mark-end" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.indexMarks.alphabeticalPointElement",
+      "kind": "element-type",
+      "subject": "text:alphabetical-index-mark",
+      "value": {
+        "attributes": [
+          "text:key1",
+          "text:key1-phonetic",
+          "text:key2",
+          "text:key2-phonetic",
+          "text:main-entry",
+          "text:string-value",
+          "text:string-value-phonetic"
+        ],
+        "child_elements": "none",
+        "shape": "non-enclosing point mark carrying its own keys and an optional display string",
+        "spec_defect": "the section heading text for this element in the spec describes a user-defined mark; the element described is the alphabetical point mark"
+      },
+      "viewer_relevance": "Zero-width anchor; do not render text:string-value here, since it only feeds the generated alphabetical index.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §8.1.10 text:alphabetical-index-mark" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.877.2 text:string-value on alphabetical-index-mark" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.indexMarks.sharedParentContexts",
+      "kind": "content-model",
+      "subject": [
+        "text:toc-mark-start",
+        "text:toc-mark-end",
+        "text:toc-mark",
+        "text:user-index-mark-start",
+        "text:user-index-mark-end",
+        "text:user-index-mark",
+        "text:alphabetical-index-mark-start",
+        "text:alphabetical-index-mark-end",
+        "text:alphabetical-index-mark"
+      ],
+      "value": {
+        "allowed_parents": [
+          "text:a (§6.1.8)",
+          "text:h (§5.1.2)",
+          "text:meta (§6.1.9)",
+          "text:meta-field (§7.5.19)",
+          "text:p (§5.1.3)",
+          "text:ruby-base (§6.4.2)",
+          "text:span (§6.1.7)"
+        ],
+        "uniformity": "all nine index mark elements accept the same seven inline parents"
+      },
+      "viewer_relevance": "Inline walkers must recognize every index mark tag inside paragraphs, headings, spans, hyperlinks, metadata wrappers, meta-fields, and ruby bases.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §8.1.2 through §8.1.10 usable-within lists" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.indexMarks.childAndCharacterDataModel",
+      "kind": "content-model",
+      "subject": [
+        "text:toc-mark-start",
+        "text:toc-mark-end",
+        "text:toc-mark",
+        "text:user-index-mark-start",
+        "text:user-index-mark-end",
+        "text:user-index-mark",
+        "text:alphabetical-index-mark-start",
+        "text:alphabetical-index-mark-end",
+        "text:alphabetical-index-mark"
+      ],
+      "value": {
+        "child_elements": "none of the nine elements may contain child elements",
+        "character_data": "the marks themselves hold no character data; entry text is the sibling text placed between a range start and its end"
+      },
+      "viewer_relevance": "Do not descend into index mark elements looking for text; read entry text from the siblings between start and end markers.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §8.1.2 through §8.1.10 child element rules" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §8.1.1 entry text rule" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.indexMarks.outlineLevelAttribute",
+      "kind": "value-space",
+      "subject": [
+        "text:toc-mark-start",
+        "text:toc-mark",
+        "text:user-index-mark-start",
+        "text:user-index-mark"
+      ],
+      "value": {
+        "attribute": "text:outline-level",
+        "usable_on": "the two table of contents mark forms and the two user-defined mark forms",
+        "datatype_note": "the general definition of text:outline-level in the spec gives a level-number meaning; the index-mark subsections do not restate a datatype for these four elements",
+        "alphabetical_contrast": "alphabetical marks do not list text:outline-level among their attributes; the key-count to level mapping is defined only for alphabetical entry templates"
+      },
+      "viewer_relevance": "Read the level as an optional hint for generated indexes; it does not affect rendering of the mark itself.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.850 text:outline-level" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §8.1.2 text:toc-mark-start" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §8.1.5 text:user-index-mark-start" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.indexMarks.userIndexNameLinking",
+      "kind": "value-space",
+      "subject": [
+        "text:user-index-mark-start",
+        "text:user-index-mark",
+        "text:user-index-source"
+      ],
+      "value": {
+        "attribute": "text:index-name",
+        "datatype": "string",
+        "linking_rule": "a user-defined index source selects the marks whose text:index-name matches its own text:index-name, which allows several user indexes to coexist in one document",
+        "range_end": "text:user-index-mark-end carries no index-name; it is matched through text:id alone"
+      },
+      "viewer_relevance": "Group user marks by their index-name when assembling output for a user index; marks with other names belong to a different index.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.817 text:index-name" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §8.7.2 text:user-index-source" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.indexMarks.alphabeticalKeysAndPhonetics",
+      "kind": "value-space",
+      "subject": [
+        "text:alphabetical-index-mark-start",
+        "text:alphabetical-index-mark"
+      ],
+      "value": {
+        "text:key1": "string; the first sort key, and the only key when a single key is used",
+        "text:key2": "string; an additional second-level sort key",
+        "text:key1-phonetic": "string; phonetic form of key1 used for sorting",
+        "text:key2-phonetic": "string; phonetic form of key2 used for sorting",
+        "text:string-value-phonetic": "string; phonetic description of the indexed word",
+        "text:string-value": "string; display text used in the alphabetical index, present only on the point form"
+      },
+      "viewer_relevance": "None of these attributes produce visible glyphs in the document body; they feed index generation only.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.827 text:key1" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.828 text:key2" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.829 text:key1-phonetic" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.830 text:key2-phonetic" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.876 text:string-value-phonetic" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.877.2 text:string-value" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.indexMarks.mainEntryFlag",
+      "kind": "default",
+      "subject": [
+        "text:alphabetical-index-mark-start",
+        "text:alphabetical-index-mark"
+      ],
+      "value": {
+        "attribute": "text:main-entry",
+        "datatype": "boolean",
+        "default": "false",
+        "true_meaning": "this mark is the designated main entry among several marks that point to the same index entry",
+        "false_meaning": "no mark among the group is designated as the main entry"
+      },
+      "viewer_relevance": "Ignore for body rendering; generators may use it to emphasize the primary page reference for an entry.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.837 text:main-entry" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.indexMarks.idValueSpace",
+      "kind": "value-space",
+      "subject": [
+        "text:toc-mark-start",
+        "text:toc-mark-end",
+        "text:user-index-mark-start",
+        "text:user-index-mark-end",
+        "text:alphabetical-index-mark-start",
+        "text:alphabetical-index-mark-end"
+      ],
+      "value": {
+        "attribute": "text:id",
+        "datatype": "string",
+        "scope": "the value joins a range's start element to its end element; the spec gives the string datatype for these marks even though the general text:id definition names NCName"
+      },
+      "viewer_relevance": "Match start and end markers by exact string equality within the paragraph.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.815.4 text:id on alphabetical-index-mark-start" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.815.10 text:id on toc-mark-start" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.815.12 text:id on user-index-mark-start" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.indexMarks.viewerGuidance",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "render no glyphs, spacing, or boxes for any of the nine index mark elements; keep the layout position they occupy so line breaks and offsets remain stable",
+        "keep the text located between a range start and its matching end, since it is ordinary body text",
+        "pair range markers by text:id within a single paragraph, and drop unmatched halves silently instead of failing",
+        "never read text:string-value or text:string-value-phonetic as body text for alphabetical or user marks",
+        "carry index-name, outline-level, and key attributes through to any index generator, without interpreting them as visible formatting"
+      ],
+      "viewer_relevance": "Consolidated read-only rendering rules for ODF 1.4 Part 3 §8.1 index marks.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §8.1.1 Index Marks General" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §8.1.2 through §8.1.10" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

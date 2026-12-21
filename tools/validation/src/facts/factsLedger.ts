@@ -1571,6 +1571,14 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     notes:
       'Mail-merge style database fields (text:database-display/next/row-select/row-number, form:connection-resource, table-type, condition) need a live database connection, which a read-only viewer never opens; the cached display text of each field is rendered as ordinary content, so ignoring the query semantics is safe (17 facts).',
   },
+  'odf-index-marks.json': {
+    ownerFiles: [`${ODF}/indexes.ts`, `${ODF}/odt.ts`],
+    verificationKind: 'safe-ignore',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'unimplemented',
+    notes:
+      'Index marks (toc-mark, alphabetical/user/lexical index marks) only feed index regeneration and are invisible in the document body; indexes.ts renders each index from its cached text:index-body, and odt.ts already reads bibliography marks, so the mark elements themselves are ignored safely (15 facts).',
+  },
   // @scaffold-ledger — `bun tools/validation/src/facts/syncFacts.ts --scaffold-ledger --write` inserts stub rows for new fact sets above this line. Keep it last.
 };
 
