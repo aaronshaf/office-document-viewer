@@ -1,0 +1,343 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "dml-oi29500-geometry-3d-media",
+  "facts": [
+    {
+      "id": "dml.oi29500Geometry3dMedia.mediaFileContentTypeIgnoredNotPersisted",
+      "kind": "behavior",
+      "subject": ["audioFile/@contentType", "videoFile/@contentType"],
+      "value": {
+        "on_load": "ignored",
+        "on_save": "dropped rather than round-tripped"
+      },
+      "viewer_relevance": "Determine linked audio and video MIME types from package part or relationship metadata rather than @contentType, which Office ignores and strips on save.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1244 Part 1 §20.1.3.2, audioFile (a)" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1247 Part 1 §20.1.3.6, videoFile (a)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500Geometry3dMedia.cdAudioStartEndTrackAndTimeSeconds",
+      "kind": "unit",
+      "subject": ["st/@track", "st/@time", "end/@track", "end/@time"],
+      "value": {
+        "track": "1-based CD audio track number where playback starts (st) or stops (end)",
+        "time_unit": "seconds within that CD track"
+      },
+      "viewer_relevance": "Interpret @track as the CD track index and @time in seconds on both st and end elements.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1245 Part 1 §20.1.3.3, end (a)" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1246 Part 1 §20.1.3.5, st" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500Geometry3dMedia.backdropAnchorOffsetsPlanarEffectsInFrustum",
+      "kind": "behavior",
+      "subject": "backdrop/anchor",
+      "value": {
+        "role": "3D offset positioning the backdrop plane's origin",
+        "effect_on_rendering": "translates and with plane vectors reorients projected shadows, glows, and reflections away from the default XY-parallel plane while visible inside the camera frustum"
+      },
+      "viewer_relevance": "Project 3D shadows, glows, and reflections onto the backdrop plane anchored at anchor whenever that plane lies within the camera frustum.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1266 Part 1 §20.1.5.1, anchor (a)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500Geometry3dMedia.backdropUpAndNormNonCollinear",
+      "kind": "invariant",
+      "subject": ["backdrop", "backdrop/norm", "backdrop/up"],
+      "value": {
+        "collinearity_allowed": false
+      },
+      "viewer_relevance": "Require backdrop up and norm vectors to be linearly independent (non-collinear) when constructing the backdrop basis.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1267 Part 1 §20.1.5.2, backdrop (a)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500Geometry3dMedia.backdropNormAndUpNonZeroLength",
+      "kind": "invariant",
+      "subject": ["backdrop/norm", "backdrop/up"],
+      "value": {
+        "norm_magnitude": "must be strictly non-zero",
+        "up_magnitude": "must be strictly non-zero"
+      },
+      "viewer_relevance": "Reject zero-length norm or up vectors on backdrop elements.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1275 Part 1 §20.1.5.10, norm (a)" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1277 Part 1 §20.1.5.13, up (a)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500Geometry3dMedia.bevelHeightReferencePlanes",
+      "kind": "behavior",
+      "subject": ["bevelB/@h", "bevelT/@h"],
+      "value": {
+        "bevelB_origin": "shape bottom face, or extrusion base when extrusion height > 0",
+        "bevelT_origin": "shape top face, or extrusion top when extrusion height > 0"
+      },
+      "viewer_relevance": "Measure bevelT height from the front/top extrusion face and bevelB height from the back/base extrusion face.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1268 Part 1 §20.1.5.3, bevelB (a)" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1269 Part 1 §20.1.5.4, bevelT (a)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500Geometry3dMedia.cameraFovIgnoredOnOrthographicPresets",
+      "kind": "behavior",
+      "subject": "camera/@fov",
+      "value": {
+        "perspective_cameras": "applied",
+        "non_perspective_cameras": "ignored"
+      },
+      "viewer_relevance": "Disregard camera/@fov whenever the active camera preset uses parallel/orthographic projection.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1270 Part 1 §20.1.5.5, camera (a)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500Geometry3dMedia.contourZeroWidthAndExtrusionEdgeStroke",
+      "kind": "behavior",
+      "subject": ["contourClr", "sp3d/@contourW"],
+      "value": {
+        "when_contourW_zero": "no contour is drawn and contourClr is ignored",
+        "when_contourW_positive": "solid stroke along the shape perimeter plus any extrusion silhouette edges"
+      },
+      "viewer_relevance": "Skip contour rendering when contourW is 0; otherwise stroke both the face boundary and extrusion silhouette edges with a solid line.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1271 Part 1 §20.1.5.6, contourClr (a, b)" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1276 Part 1 §20.1.5.12, sp3d (b)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500Geometry3dMedia.sp3dDefaultContourAndExtrusionColors",
+      "kind": "default",
+      "subject": ["sp3d/contourClr", "sp3d/extrusionClr", "sp3d/@extrusionH"],
+      "value": {
+        "contourClr_when_omitted": "black",
+        "extrusionClr_when_omitted": "front face color",
+        "extrusionClr_when_extrusionH_zero": "ignored"
+      },
+      "viewer_relevance": "Default omitted sp3d contourClr to black and omitted extrusionClr to the front-face fill, ignoring extrusionClr when extrusionH is 0.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1272 Part 1 §20.1.5.7, extrusionClr (a)" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1276 Part 1 §20.1.5.12, sp3d (a)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500Geometry3dMedia.flatTxRotatedGroupScopeAndBillboardPlane",
+      "kind": "behavior",
+      "subject": "flatTx",
+      "value": {
+        "active_only_when": "the text or containing shape belongs to a 3D-rotated group",
+        "orientation": "bypasses 3D camera rotation so glyphs lie flat, perpendicular to the camera view vector"
+      },
+      "viewer_relevance": "Apply flatTx only inside 3D-rotated groups, keeping the text unrotated on a view-perpendicular plane.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1273 Part 1 §20.1.5.8, flatTx (a, b)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500Geometry3dMedia.lightRigGeneralSceneScopeAndRotPrecedence",
+      "kind": "behavior",
+      "subject": ["lightRig", "lightRig/@dir", "lightRig/rot"],
+      "value": {
+        "scene_scope": "configures lighting for any 3D scene, not exclusively tables",
+        "rot_vs_dir": "a child rot element supersedes @dir"
+      },
+      "viewer_relevance": "Honor lightRig across all 3D scenes and let an explicit rot child override @dir.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1274 Part 1 §20.1.5.9, lightRig (a, b)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500Geometry3dMedia.lightRigPresetVectorToSceneMatrix",
+      "kind": "behavior",
+      "subject": "lightRig/@rig",
+      "value": {
+        "preset_to_scene_matrix": [[0, -1, 0], [-1, 0, 0], [0, 0, 1]],
+        "coordinate_mapping": "[x, y, z] -> [-y, -x, z]"
+      },
+      "viewer_relevance": "Transform tabulated preset lightRig direction vectors into 3D-scene coordinates by mapping [x, y, z] to [-y, -x, z].",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1274 Part 1 §20.1.5.9, lightRig (c)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500Geometry3dMedia.groupChildBoxTransformCenterAndScaleFactor",
+      "kind": "behavior",
+      "subject": ["xfrm/chExt", "xfrm/chOff", "xfrm/ext"],
+      "value": {
+        "pivot_center": "child rectangle (chOff + chExt) supplies the pivot for scale, rotate, and flip transforms",
+        "scale_when_chExt_nonzero": "ext / chExt",
+        "scale_when_chExt_zero_or_omitted": "none (unit scaling)",
+        "cx_cy_axes": "cx = horizontal width, cy = vertical height (Part 1 §21.3.2.10(a))"
+      },
+      "viewer_relevance": "Pivot group transforms around the chOff+chExt rectangle and scale children by ext/chExt only when chExt is non-zero.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1278 Part 1 §20.1.7.1, chExt (a)" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1279 Part 1 §20.1.7.2, chOff (a)" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1282 Part 1 §20.1.7.5, xfrm (b)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500Geometry3dMedia.offsetYAxisCorrectionAndExtBoxOrigin",
+      "kind": "behavior",
+      "subject": ["chOff/@y", "off/@y", "off"],
+      "value": {
+        "y_attribute_axis": "vertical y-axis coordinate (correcting the base text's x-axis typo)",
+        "off_box_definition": "places the object rectangle whose dimensions come from sibling ext"
+      },
+      "viewer_relevance": "Read @y on chOff and off along the vertical y-axis and pair off with ext to form the object's bounding rectangle.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1279 Part 1 §20.1.7.2, chOff (b)" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1281 Part 1 §20.1.7.4, off (a)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500Geometry3dMedia.extGeometrySizingAndFallbackPivot",
+      "kind": "behavior",
+      "subject": "ext",
+      "value": {
+        "extent_dependent_geometries": "sets rendered dimensions and transform pivot (cx = width, cy = height; Part 1 §21.3.2.10(a))",
+        "extent_independent_geometries": "supplies solely the rotation/flip pivot"
+      },
+      "viewer_relevance": "Use ext to size and center standard shape geometries, and retain its midpoint as the rotation/flip pivot when geometry coordinates ignore ext.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1280 Part 1 §20.1.7.3, ext (a)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500Geometry3dMedia.groupXfrmRotationUnitSixtyThousandths",
+      "kind": "unit",
+      "subject": "grpSpPr/xfrm/@rot",
+      "value": {
+        "spec_prose_unit": "1/64000 degree",
+        "office_and_schema_unit": "1/60000 degree clockwise"
+      },
+      "viewer_relevance": "Convert grouped-object xfrm/@rot in 1/60000-degree clockwise increments rather than 1/64000-degree.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1282 Part 1 §20.1.7.5, xfrm (a)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500Geometry3dMedia.individualXfrmShapeRotAndGraphicFrameIgnore",
+      "kind": "behavior",
+      "subject": ["xfrm/@rot", "xfrm/@flipH", "xfrm/@flipV", "graphicFrame/xfrm"],
+      "value": {
+        "on_shapes": "rot applies clockwise shape rotation",
+        "on_graphicFrame": ["flipH", "flipV", "rot"],
+        "graphicFrame_handling": "all three transform attributes are disregarded"
+      },
+      "viewer_relevance": "Apply xfrm/@rot clockwise on shapes, and ignore flipH, flipV, and rot when xfrm sits on a graphicFrame.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1283 Part 1 §20.1.7.6, xfrm (a, b)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500Geometry3dMedia.adjustHandleOmittedBoundPairDefaultsZero",
+      "kind": "default",
+      "subject": ["ahPolar", "ahXY"],
+      "value": {
+        "when_both_bounds_in_pair_omitted": 0,
+        "example_pairs": [["minAng", "maxAng"], ["minR", "maxR"], ["minX", "maxX"], ["minY", "maxY"]]
+      },
+      "viewer_relevance": "When an ahPolar or ahXY adjust handle omits both min and max attributes of a bound pair, default those bounds to 0.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1309 Part 1 §20.1.9.2, ahPolar (a)" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1310 Part 1 §20.1.9.3, ahXY (a)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500Geometry3dMedia.shapeGuideModAndSqrtAbsEvaluation",
+      "kind": "behavior",
+      "subject": "gd/@fmla",
+      "value": {
+        "mod_x_y_z": "Euclidean 3-vector norm: square root of summed squares of x, y, and z",
+        "sqrt_x": "sqrt(abs(x))"
+      },
+      "viewer_relevance": "Evaluate guide operator 'mod x y z' as the 3D Euclidean norm and wrap 'sqrt x' inputs in abs(x) so negative arguments do not fail.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1311 Part 1 §20.1.9.11, gd (a, b)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500Geometry3dMedia.shapeGuideTrigAngleUnitsAndAt2Origin",
+      "kind": "behavior",
+      "subject": "gd/@fmla",
+      "value": {
+        "trig_angle_unit": "1/60000 degree (PowerPoint)",
+        "at2_x_y": "atan2(y, x)",
+        "at2_when_x_0_and_y_0": 0
+      },
+      "viewer_relevance": "Feed/return 1/60000-degree angles in guide trig formulas and evaluate 'at2 x y' as two-argument atan2(y, x) returning 0 at (0, 0).",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1311 Part 1 §20.1.9.11, gd (c, d)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500Geometry3dMedia.pathExtrusionOkOmittedDefaultsTrue",
+      "kind": "default",
+      "subject": "path/@extrusionOk",
+      "value": {
+        "spec_prose_default": false,
+        "office_and_schema_default": true
+      },
+      "viewer_relevance": "Default omitted path/@extrusionOk to true so 3D extrusion remains enabled unless explicitly set false.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1312 Part 1 §20.1.9.15, path (a)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500Geometry3dMedia.posAndPtAbsoluteEmuCoordinates",
+      "kind": "unit",
+      "subject": ["pos/@x", "pos/@y", "pt/@x", "pt/@y"],
+      "value": {
+        "spec_prose_meaning": "path-relative coordinates",
+        "office_meaning": "absolute EMU coordinates"
+      },
+      "viewer_relevance": "Interpret x and y on pos and pt in absolute EMUs rather than as relative deltas along the path.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1313 Part 1 §20.1.9.17, pos (a)" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1314 Part 1 §20.1.9.20, pt" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500Geometry3dMedia.shapeTextRectRequiresXfrm",
+      "kind": "behavior",
+      "subject": ["rect", "xfrm"],
+      "value": {
+        "with_xfrm": "2D transform scales/positions the shape text rectangle",
+        "without_xfrm": "shape text rectangle is ignored"
+      },
+      "viewer_relevance": "Ignore custom-geometry shape text rectangles whenever the shape lacks a 2D transform (xfrm).",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1315 Part 1 §20.1.9.22, Rect" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

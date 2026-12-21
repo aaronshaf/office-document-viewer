@@ -1,0 +1,581 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "dml-oi29500-simple-types",
+  "facts": [
+    {
+      "id": "dml.oi29500SimpleTypes.bevelPresetCoordinateSpaceAndAxisScaling",
+      "kind": "behavior",
+      "subject": "ST_BevelPresetType",
+      "value": {
+        "profile_domain": [0, 1],
+        "origin_0_0": "face outer perimeter",
+        "extension_model": "protrudes outward perpendicular from the flat face instead of carving inward",
+        "x_axis_height": "perpendicular to face; stretched so each profile's max x spans full bevelHeight (including curves ending below 1, like coolSlant at 0.583589 or cross at 0.6)",
+        "y_axis_width": "directed inward across the face; maps [0, 1] linearly onto [0, bevelWidth] without stretching curves whose end y is below 1"
+      },
+      "viewer_relevance": "Normalize each bevel profile's x span to fill bevelHeight while scaling y linearly by bevelWidth from the face edge inward.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1316 Part 1 §20.1.10.9, ST_BevelPresetType (a)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500SimpleTypes.bevelPresetProfileCurves",
+      "kind": "mapping",
+      "subject": "ST_BevelPresetType",
+      "value": {
+        "start_point": [0, 0],
+        "segment_opcodes": {
+          "L": "line segment",
+          "Q": "quadratic Bezier",
+          "C": "cubic Bezier"
+        },
+        "profiles": {
+          "angle": [
+            ["L", [1, 1]]
+          ],
+          "artDeco": [
+            ["C", [0, 0.184095], [0.149238, 0.333333], [0.333333, 0.333333]],
+            ["C", [0.333333, 0.701523], [0.63181, 1], [1, 1]]
+          ],
+          "circle": [
+            ["C", [0, 0.55627], [0.44373, 1], [1, 1]]
+          ],
+          "convex": [
+            ["C", [0, 0.07082], [0.0297458, 0.1], [0.101416, 0.1]],
+            ["C", [0.501416, 0.1], [0.9, 0.7], [0.901416, 0.899999]],
+            ["C", [0.9, 0.97167], [0.93343, 1], [1, 1]]
+          ],
+          "coolSlant": [
+            ["C", [0, 0.138122], [0, 0.2], [0.271356, 0.775535]],
+            ["C", [0.377654, 1], [0.519455, 1], [0.583589, 1]]
+          ],
+          "cross": [
+            ["C", [0, 0.05563], [0.04437, 0.1], [0.1, 0.1]],
+            ["L", [0.4, 0.1]],
+            ["C", [0.45563, 0.1], [0.5, 0.14437], [0.5, 0.2]],
+            ["L", [0.5, 0.9]],
+            ["C", [0.5, 0.95563], [0.54437, 1], [0.6, 1]]
+          ],
+          "divot": [
+            ["C", [0, 0.236604], [0.119276, 0.607024], [0.263046, 0.760235]],
+            ["C", [0.361098, 0.864726], [0.457934, 0.909567], [0.537806, 0.925082]],
+            ["C", [0.559245, 0.929246], [0.567625, 0.89793], [0.542066, 0.845567]],
+            ["C", [0.484073, 0.726757], [0.477103, 0.393693], [0.551651, 0.393693]],
+            ["L", [0.899894, 0.393693]],
+            ["C", [0.99148, 0.393693], [0.958466, 0.746659], [0.907348, 0.779629]],
+            ["L", [0.879394, 0.797658]],
+            ["C", [0.845545, 0.819489], [0.848775, 0.954172], [0.874334, 0.971627]],
+            ["Q", [0.915883, 1], [1, 1]]
+          ],
+          "hardEdge": [
+            ["Q", [0, 0.092437], [0.042353, 0.305322]],
+            ["L", [0.170124, 0.947558]],
+            ["C", [0.177203, 0.983142], [0.2, 1], [0.268235, 0.998599]],
+            ["L", [0.614118, 0.998599]],
+            ["C", [0.647059, 0.998599], [0.656471, 0.987395], [0.663529, 0.969188]],
+            ["C", [0.687006, 0.908633], [0.802353, 0.822129], [1, 0.822129]]
+          ],
+          "relaxedInset": [
+            ["C", [0, 0.367], [0.124605, 0.82], [0.507899, 1]],
+            ["C", [0.724115, 0.737], [0.790455, 0.64], [1, 0.64]]
+          ],
+          "riblet": [
+            ["C", [0, 0.238519], [0.132047, 0.500741], [0.357567, 0.731852]],
+            ["C", [0.513167, 0.891311], [0.563798, 0.912593], [0.735905, 0.912593]],
+            ["L", [0.873887, 0.912593]],
+            ["C", [0.956973, 0.912593], [0.878338, 1], [1, 1]]
+          ],
+          "slope": [
+            ["Q", [0, 0.125], [0.025, 0.25]],
+            ["L", [0.125, 0.75]],
+            ["C", [0.175, 1], [0.25, 1], [0.375, 1]],
+            ["L", [0.5, 1]],
+            ["C", [0.625, 1], [0.7, 1], [0.75, 0.75]],
+            ["L", [0.875, 0.125]],
+            ["C", [0.9, 0.01], [0.98, 0.01], [1, 0.01]]
+          ],
+          "softRound": [
+            ["C", [0, 0.4775], [0.0968736, 1], [0.156301, 1]],
+            ["C", [0.264179, 1], [0.376919, 0.33333], [1, 0.33333]]
+          ]
+        }
+      },
+      "viewer_relevance": "Tessellate 3D bevel meshes from these 12 unit-square Bezier and line profiles starting at [0, 0].",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1316 Part 1 §20.1.10.9, ST_BevelPresetType (a)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500SimpleTypes.blipCompressionHqprintUnsupported",
+      "kind": "value-space",
+      "subject": "ST_BlipCompression",
+      "value": {
+        "unimplemented_token": "hqprint"
+      },
+      "viewer_relevance": "Do not rely on distinct hqprint image-compression handling; Office leaves that mode unimplemented.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1317 Part 1 §20.1.10.12, ST_BlipCompression (a)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500SimpleTypes.compoundLineApplicableTargets",
+      "kind": "behavior",
+      "subject": "ST_CompoundLine",
+      "value": {
+        "targets": ["lined text", "text glyph outlines", "text underlines", "shape outlines"]
+      },
+      "viewer_relevance": "Support ST_CompoundLine double and triple stroke styles on shape outlines, glyph outlines, and text underlines alike.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1318 Part 1 §20.1.10.15, ST_CompoundLine (a)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500SimpleTypes.coordinateSigned32BoundsWordPowerPoint",
+      "kind": "value-space",
+      "subject": ["ST_Coordinate", "ST_PositiveCoordinate"],
+      "value": {
+        "applications": ["Word", "PowerPoint"],
+        "ST_Coordinate_range_emu": [-2147483648, 2147483647],
+        "ST_PositiveCoordinate_max_emu": 2147483647,
+        "spec_nominal_bounds_emu": [-27273042329600, 27273042316900]
+      },
+      "viewer_relevance": "Keep EMU coordinates within 32-bit signed integer bounds when targeting Word or PowerPoint compatibility.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1319 Part 1 §20.1.10.16, ST_Coordinate (a)" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1330 Part 1 §20.1.10.42, ST_PositiveCoordinate (a)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500SimpleTypes.coordinateReadUnitsWriteBareEmu",
+      "kind": "value-space",
+      "subject": ["ST_Coordinate", "ST_Coordinate32"],
+      "value": {
+        "accepted_on_read": ["numeric measurement with unit suffix", "unitless integer in EMUs"],
+        "emitted_on_write": "unitless integer in EMUs only"
+      },
+      "viewer_relevance": "Parse both unit-suffixed lengths and bare EMU integers for ST_Coordinate and ST_Coordinate32, and serialize bare EMU integers.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1319 Part 1 §20.1.10.16, ST_Coordinate (b)" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1320 Part 1 §20.1.10.17, ST_Coordinate32 (a)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500SimpleTypes.drawingElementIdSigned32",
+      "kind": "value-space",
+      "subject": "ST_DrawingElementId",
+      "value": {
+        "spec_datatype": "uint32",
+        "office_datatype": "int32"
+      },
+      "viewer_relevance": "Treat ST_DrawingElementId values above 2147483647 as outside Office's signed 32-bit ID domain.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1321 Part 1 §20.1.10.21, ST_DrawingElementId (a)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500SimpleTypes.percentageSimpleTypesThousandthsSerialization",
+      "kind": "value-space",
+      "subject": [
+        "ST_FixedPercentage",
+        "ST_Percentage",
+        "ST_PositiveFixedPercentage",
+        "ST_PositivePercentage",
+        "ST_TextFontScalePercentOrPercentString",
+        "ST_TextSpacingPercentOrPercentString"
+      ],
+      "value": {
+        "accepted_on_read": ["decimal or integer value with '%' suffix", "bare integer in 0.001% units"],
+        "emitted_on_write": "bare integer in 0.001% units",
+        "related_text_body_fact": "dml.oi29500TextBody.percentLiteralReadBothWriteThousandths"
+      },
+      "viewer_relevance": "Accept both '%'-suffixed literals and bare 1/1000-percent integers across DrawingML percentage simple types, while emitting bare integers.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1322 Part 1 §20.1.10.24, ST_FixedPercentage (a)" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1329 Part 1 §20.1.10.40, ST_Percentage (a)" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1331 Part 1 §20.1.10.45, ST_PositiveFixedPercentage (a)" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1332 Part 1 §20.1.10.46, ST_PositivePercentage (a)" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1340 Part 1 §20.1.10.67, ST_TextFontScalePercentOrPercentString (a)" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1344 Part 1 §20.1.10.77, ST_TextSpacingPercentOrPercentString (a)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500SimpleTypes.lightRigDirectionPreviewSetup",
+      "kind": "behavior",
+      "subject": "ST_LightRigDirection",
+      "value": {
+        "spec_stated_preview_pair": {
+          "rig": "threePt",
+          "camera": "orthographicFront"
+        },
+        "office_preview_pair": {
+          "rig": "flood",
+          "camera": "perspectiveContrastingRightFacing"
+        }
+      },
+      "viewer_relevance": "Match Office direction-picker thumbnails using the flood light rig paired with perspectiveContrastingRightFacing camera.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1323 Part 1 §20.1.10.29, ST_LightRigDirection (a)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500SimpleTypes.lightRigTypeLegacyRigParameters",
+      "kind": "mapping",
+      "subject": "ST_LightRigType",
+      "value": {
+        "channel_contributions": {
+          "key_light": ["diffuse", "specular"],
+          "fill_light": ["diffuse"]
+        },
+        "directions_by_index": {
+          "1": { "key": [0, 0, -0.2], "fill": [0, 0, -0.2] },
+          "2": { "key": [-1, -1, -0.2], "fill": [0, 1, -0.2] },
+          "3": { "key": [0, -1, -0.2], "fill": [0, 1, -0.2] },
+          "4": { "key": [1, -1, -0.2], "fill": [0, 1, -0.2] }
+        },
+        "intensity_families": {
+          "legacyFlat": {
+            "key_rgba": [0.58, 0.58, 0.58, 1],
+            "fill_rgba": [0.58, 0.58, 0.58, 1],
+            "ambient_rgba": [0.305, 0.305, 0.305, 1],
+            "key_scale": 1,
+            "key_offset": 0,
+            "fill_scale": 0.5,
+            "fill_offset": 0.5
+          },
+          "legacyNormal": {
+            "key_rgba": [0.671, 0.671, 0.671, 1],
+            "fill_rgba": [0.366, 0.366, 0.366, 1],
+            "ambient_rgba": [0.153, 0.153, 0.153, 1],
+            "key_scale": 1,
+            "key_offset": 0,
+            "fill_scale": 0.5,
+            "fill_offset": 0.5
+          },
+          "legacyHarsh": {
+            "key_rgba": [0.793, 0.793, 0.793, 1],
+            "fill_rgba": [0.214, 0.214, 0.214, 1],
+            "ambient_rgba": [0.061, 0.061, 0.061, 1],
+            "key_scale": 1,
+            "key_offset": 0,
+            "fill_scale": 1,
+            "fill_offset": 0
+          }
+        }
+      },
+      "viewer_relevance": "Evaluate legacyFlat1..4, legacyNormal1..4, and legacyHarsh1..4 light rigs from these key, fill, and ambient parameters, omitting specular lighting on fill lights.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1324 Part 1 §20.1.10.30, ST_LightRigType (a)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500SimpleTypes.lineEndLengthDistinctSizes",
+      "kind": "behavior",
+      "subject": "ST_LineEndLength",
+      "value": {
+        "ordered_tokens": ["sm", "med", "lg"],
+        "distinct_geometry": "sm, med, and lg render at progressively longer arrowhead lengths despite duplicated spec artwork for sm and med"
+      },
+      "viewer_relevance": "Render sm, med, and lg line-end decorations at three distinct lengths rather than collapsing sm and med.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1325 Part 1 §20.1.10.32, ST_LineEndLength (a)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500SimpleTypes.lineWidthZeroDeviceHairline",
+      "kind": "behavior",
+      "subject": "ST_LineWidth",
+      "value": {
+        "when_zero": "renders as the narrowest stroke supported by the output device (1 device pixel or printer dot)"
+      },
+      "viewer_relevance": "Draw zero-width ST_LineWidth strokes as a 1-device-unit hairline rather than suppressing the stroke.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1326 Part 1 §20.1.10.35, ST_LineWidth (a)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500SimpleTypes.pathFillModeBlendFactors",
+      "kind": "mapping",
+      "subject": "ST_PathFillMode",
+      "value": {
+        "darken": { "target": "black", "weight": 0.4 },
+        "darkenLess": { "target": "black", "weight_exact": "50/255", "weight_approx": 0.196 },
+        "lighten": { "target": "white", "weight": 0.4 },
+        "lightenLess": { "target": "white", "weight_exact": "50/255", "weight_approx": 0.196 }
+      },
+      "viewer_relevance": "Blend path fills toward black or white using 0.4 for darken/lighten and 50/255 (~0.1960, not 0.2) for darkenLess/lightenLess.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1327 Part 1 §20.1.10.37, ST_PathFillMode (a)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500SimpleTypes.penAlignmentObjectScope",
+      "kind": "behavior",
+      "subject": "ST_PenAlignment",
+      "value": {
+        "applies_to": ["text strokes", "shape outlines", "other drawable graphic objects"]
+      },
+      "viewer_relevance": "Apply ST_PenAlignment stroke alignment (ctr vs in) across shapes and graphic objects, not just inside text bodies.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1328 Part 1 §20.1.10.39, ST_PenAlignment (a)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500SimpleTypes.presetColorTransparentWhiteRgb",
+      "kind": "value-space",
+      "subject": "ST_PresetColorVal",
+      "value": {
+        "extra_token": "transparent",
+        "rgb": [255, 255, 255],
+        "persisted_on_save": true
+      },
+      "viewer_relevance": "Accept the extra preset color token 'transparent', map its RGB channels to (255, 255, 255), and preserve it on round-trip save.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1333 Part 1 §20.1.10.48, ST_PresetColorVal (a)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500SimpleTypes.presetMaterialLegacyMatteFresnelZero",
+      "kind": "value-space",
+      "subject": "ST_PresetMaterialType",
+      "value": {
+        "token": "legacyMatte",
+        "spec_diffuse_fresnel": -4,
+        "office_diffuse_fresnel": 0
+      },
+      "viewer_relevance": "Use 0 rather than -4 for the diffuse Fresnel term on legacyMatte 3D surfaces.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1334 Part 1 §20.1.10.50, ST_PresetMaterialType (a)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500SimpleTypes.presetMaterialShadingParameters",
+      "kind": "mapping",
+      "subject": "ST_PresetMaterialType",
+      "value": {
+        "color_constants": {
+          "Black": [0, 0, 0, 1],
+          "White": [1, 1, 1, 1],
+          "Shape": "user-selected base RGBA"
+        },
+        "color_helpers": {
+          "Lerp(c0, c1, t)": "RGBA channel blend c0*(1-t) + c1*t",
+          "Brighten(c, f)": "RGB c*(1-f) + f when f > 0, else RGB c*(1+f); alpha unchanged"
+        },
+        "field_order": ["specular", "diffuse", "ambient", "emissive", "specular_power", "blinn_highlight", "diffuse_fresnel", "alpha_fresnel", "metal"],
+        "materials": {
+          "legacyMatte": ["Black", "Shape", "Shape", "Black", 0, true, 0, 0, false],
+          "legacyPlastic": ["White", "Shape", "Shape", "Black", 32, true, 0, 0, false],
+          "legacyMetal": ["Shape", "Lerp(Shape, Black, 1/3)", "Lerp(Shape, Black, 1/3)", "Black", 32, true, 0, 0, true],
+          "matte": ["Black", "Shape", "Shape", "Black", 0, false, 0, 0, false],
+          "plastic": [[0.6, 0.6, 0.6, 1], "Shape", "Shape", "Black", 12, false, 0, 0, false],
+          "metal": ["Brighten(Lerp(Shape, White, 0.2), 1.4)", "Shape", "Shape", "Black", 12, false, 4, 0, true],
+          "warmMatte": [[0.3, 0.3, 0.3, 1], "Shape", "Shape", "Black", 8, false, 0, 0, false],
+          "translucentPowder": [[0.3, 0.3, 0.3, 1], "(Shape.rgb, 0.7)", "(Shape.rgb, 0.7)", "Black", 10, true, 2, -1, false],
+          "powder": [[0.3, 0.3, 0.3, 1], "Lerp(Shape, White, 0.5)", "Lerp(Shape, White, 0.5)", "Black", 10, true, 2, 0, false],
+          "dkEdge": ["White", "Shape", "Shape", "Black", 35, false, -2, 0, false],
+          "softEdge": ["White", "Shape", "Shape", "Black", 35, false, 4, -10, false],
+          "clear": [[0.6, 0.6, 0.6, 1], "(Shape.rgb, 0.1)", "(Shape.rgb, 1.0)", "Black", 20, false, -8, 1, false],
+          "flat": [[0.8, 0.8, 0.8, 1], "(0, 0, 0, Shape.a)", "Black", "Shape", 50, false, -4, 0, false],
+          "softMetal": ["Lerp(Shape, White, 0.5)", "Shape", "Shape", "Black", 8, false, 0, 0, true]
+        }
+      },
+      "viewer_relevance": "Drive 3D surface shading from Office's per-material RGBA coefficients, specular powers, Blinn flags, Fresnel terms, and metal flags.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1334 Part 1 §20.1.10.50, ST_PresetMaterialType (b)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500SimpleTypes.shapeIdMaxLengthAndLexicalPattern",
+      "kind": "value-space",
+      "subject": "ST_ShapeID",
+      "value": {
+        "max_characters": 255,
+        "pattern": "_x0000_[c]<num>",
+        "type_codes": {
+          "t_or_m": "shapetype template",
+          "s": "shape (floating or Word inline)",
+          "i": "Word inline shape alternative"
+        },
+        "num_bounds": [1, 268435456],
+        "ncr_markup_allowed": false
+      },
+      "viewer_relevance": "Cap ST_ShapeID strings at 255 characters, disallow NCR markup, and parse the _x0000_[c]<num> prefix and numeric range 1..268435456.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1335 Part 1 §20.1.10.55, ST_ShapeID (a, b)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500SimpleTypes.shapeIdClusterAllocationAndPersistence",
+      "kind": "behavior",
+      "subject": "ST_ShapeID",
+      "value": {
+        "shape_min_id": 1025,
+        "cluster_size": 1024,
+        "first_cluster_range": [1025, 2048],
+        "single_cluster_host_scopes": ["one Excel worksheet", "one PowerPoint slide", "one Word main document", "Word header story"],
+        "round_trip_guaranteed": false
+      },
+      "viewer_relevance": "Start shape IDs at 1025 in 1024-ID clusters scoped to a single worksheet, slide, document body, or Word header, without assuming saved files retain loaded IDs.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1335 Part 1 §20.1.10.55, ST_ShapeID (b)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500SimpleTypes.presetGuidesWd3AndHd3OneThird",
+      "kind": "mapping",
+      "subject": ["ST_ShapeType", "ST_TextShapeType"],
+      "value": {
+        "wd3": "shape width / 3",
+        "hd3": "shape height / 3"
+      },
+      "viewer_relevance": "Bind preset geometry guide constants wd3 and hd3 to one-third of shape width and one-third of shape height.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1336 Part 1 §20.1.10.56, ST_ShapeType (a)" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1343 Part 1 §20.1.10.76, ST_TextShapeType (b)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500SimpleTypes.textAnchoringDistAndJustRejected",
+      "kind": "value-space",
+      "subject": "ST_TextAnchoringType",
+      "value": {
+        "disallowed_tokens": ["dist", "just"]
+      },
+      "viewer_relevance": "Avoid emitting dist or just on ST_TextAnchoringType; Office forbids both tokens.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1337 Part 1 §20.1.10.60, ST_TextAnchoringType (a, b)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500SimpleTypes.textAutonumberChineseTypeAAndTypeC",
+      "kind": "mapping",
+      "subject": "ST_TextAutonumberScheme",
+      "value": {
+        "affected_schemes": ["ea1ChsPlain", "ea1ChtPlain"],
+        "TypeA": {
+          "rule": "positional tens notation using U+5341 (十) for 10",
+          "examples": { "20": "二十", "99": "九十九" }
+        },
+        "TypeC": {
+          "rule": "digit-by-digit decimal spelling using U+3007 (〇) for zero",
+          "examples": { "20": "二〇", "99": "九九", "102": "一〇二" }
+        }
+      },
+      "viewer_relevance": "Format ea1ChsPlain and ea1ChtPlain bullets with positional 十 under TypeA and per-digit numerals with 〇 for zero under TypeC.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1338 Part 1 §20.1.10.61, ST_TextAutonumberScheme" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500SimpleTypes.textCapsDisplayTransformSemantics",
+      "kind": "behavior",
+      "subject": "ST_TextCapsType",
+      "value": {
+        "small": "draws lowercase characters as reduced-size uppercase glyphs without mutating stored text or stored point size",
+        "all": "draws characters in uppercase while leaving stored text unaltered",
+        "none": "disables capitalization effects at render time and overrides inherited style capitalization"
+      },
+      "viewer_relevance": "Implement small, all, and none as non-destructive display-time casing transforms, with small rendering small-caps rather than lowercase.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1339 Part 1 §20.1.10.64, ST_TextCapsType (a, b, c)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500SimpleTypes.textPointTypesHundredthPointMeasure",
+      "kind": "unit",
+      "subject": ["ST_TextNonNegativePoint", "ST_TextPoint", "ST_TextSpacingPoint"],
+      "value": {
+        "unit": "0.01 pt (1/100 point)",
+        "ST_TextNonNegativePoint": "general non-negative measurement, not restricted to font size",
+        "ST_TextPoint": "general signed measurement, not restricted to font size",
+        "ST_TextSpacingPoint": "text spacing distance in 0.01-point increments rather than whole font points"
+      },
+      "viewer_relevance": "Scale ST_TextNonNegativePoint, ST_TextPoint, and ST_TextSpacingPoint integers by 1/100 pt across all spacing and layout uses.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1341 Part 1 §20.1.10.73, ST_TextNonNegativePoint (a)" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1342 Part 1 §20.1.10.74, ST_TextPoint (a)" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1345 Part 1 §20.1.10.78, ST_TextSpacingPoint (a)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500SimpleTypes.textPointReadUnitsWriteBareHundredths",
+      "kind": "value-space",
+      "subject": "ST_TextPoint",
+      "value": {
+        "accepted_on_read": ["numeric measurement with unit suffix", "unitless integer in 0.01-point increments"],
+        "emitted_on_write": "unitless integer in 0.01-point increments only"
+      },
+      "viewer_relevance": "Accept unit-suffixed lengths as well as bare 0.01-point integers when reading ST_TextPoint, and write only bare integers.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1342 Part 1 §20.1.10.74, ST_TextPoint (b)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500SimpleTypes.textShapeCircleAndDeflateTopNormative",
+      "kind": "value-space",
+      "subject": "ST_TextShapeType",
+      "value": {
+        "illustrated_tokens": ["textCircle", "textDeflateTop"],
+        "status": "supported normative warp presets whose reference artwork was omitted from the base table"
+      },
+      "viewer_relevance": "Support textCircle (circular warp) and textDeflateTop (top-edge downward arch warp) as valid normative text-warp presets.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1343 Part 1 §20.1.10.76, ST_TextShapeType (a)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500SimpleTypes.textUnderlineWordsFallbackToSingle",
+      "kind": "behavior",
+      "subject": "ST_TextUnderlineType",
+      "value": {
+        "unsupported_token": "words",
+        "rendered_as": "sng (continuous single underline across words and spaces)"
+      },
+      "viewer_relevance": "Render ST_TextUnderlineType='words' as a continuous single underline instead of skipping inter-word spaces.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1346 Part 1 §20.1.10.82, ST_TextUnderlineType (a)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500SimpleTypes.textWrappingNoneWordContainerBound",
+      "kind": "behavior",
+      "subject": "ST_TextWrappingType",
+      "value": {
+        "token": "none",
+        "word_layout": "lines expand up to the width limit of the enclosing container holding the shape anchor (such as a column or page), after which any bounding boxes draw around the laid-out text"
+      },
+      "viewer_relevance": "In Word, bound wrap='none' shape text at the anchor's parent container width and size surrounding boxes around the resulting text.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1347 Part 1 §20.1.10.85, ST_TextWrappingType" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

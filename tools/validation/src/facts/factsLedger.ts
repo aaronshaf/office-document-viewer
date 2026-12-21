@@ -1483,6 +1483,22 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     notes:
       'dmlEffects.ts/theme.ts implement duotone, blur, glow, soft edge, reflection, shadows, gradient fills and line ends; effect-container rules, reflection dir/fadeDir swap, round-to-miter preset list, tileRect and arrowhead bounds are not all enforced (26 facts).',
   },
+  'dml-oi29500-geometry-3d-media.json': {
+    ownerFiles: [`${PPTX}/shapes.ts`, `${OOXML}/dmlGuides.ts`, `${OOXML}/model3dAndSketchy.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'prstGeom/custGeom paths, guides and arcTo are rendered; scene3d/sp3d bevel, lightRig and camera specifics, and audio/video media-file elements (nothing in the code mentions audioFile/videoFile) are not enforced (23 facts).',
+  },
+  'dml-oi29500-simple-types.json': {
+    ownerFiles: [`${OOXML}/units.ts`, `${OOXML}/theme.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'DrawingML ST_* values (angles, percentages, colour/effect enums, units) are parsed in units.ts/theme.ts; range clamps and Office-specific value-space deviations are not all enforced (28 facts).',
+  },
   // @scaffold-ledger — `bun tools/validation/src/facts/syncFacts.ts --scaffold-ledger --write` inserts stub rows for new fact sets above this line. Keep it last.
 };
 
