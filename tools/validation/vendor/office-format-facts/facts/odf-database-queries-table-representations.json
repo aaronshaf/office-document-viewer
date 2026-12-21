@@ -1,0 +1,409 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "odf-database-queries-table-representations",
+  "facts": [
+    {
+      "id": "odf.dbQueries.formsAndReportsGeneral",
+      "kind": "content-model",
+      "subject": [
+        "db:forms",
+        "db:reports"
+      ],
+      "value": {
+        "role": "attribute-free lists of form documents and report documents stored as database subdocuments",
+        "inclusion_modes": [
+          "xlink locators on db:component pointing at a separate form or report document",
+          "inline payload as a child office:document or math:math of db:component"
+        ],
+        "db:forms": {
+          "parent": "office:database",
+          "child_elements": ["db:component", "db:component-collection"]
+        },
+        "db:reports": {
+          "parent": "office:database",
+          "child_elements": ["db:component", "db:component-collection"]
+        }
+      },
+      "viewer_relevance": "Render linked or nested form and report ODF subdocuments with the ordinary text or spreadsheet pipeline; never treat the lists as live database queries.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §12.25.1 Forms and Reports General" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §12.25.2 db:forms" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §12.25.3 db:reports" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dbQueries.componentAndCollection",
+      "kind": "element-type",
+      "subject": [
+        "db:component-collection",
+        "db:component"
+      ],
+      "value": {
+        "db:component-collection": {
+          "role": "named folder that may nest further collections and components",
+          "parents": ["db:forms", "db:reports", "db:component-collection"],
+          "attributes": {
+            "db:name": "string naming the folder",
+            "db:title": "human-readable title",
+            "db:description": "human-readable description"
+          },
+          "child_elements": ["db:component", "db:component-collection"]
+        },
+        "db:component": {
+          "role": "one form or report entry",
+          "parents": ["db:forms", "db:reports", "db:component-collection"],
+          "attributes": {
+            "db:name": "string naming the component",
+            "db:title": "human-readable title",
+            "db:description": "human-readable description",
+            "db:as-template": "boolean: true means the document is a template for a table structure created inside the database",
+            "xlink:href": "IRI locating the form or report document when the payload is not inline",
+            "xlink:type": "always the token simple in OpenDocument instances",
+            "xlink:actuate": "token onRequest when the attribute is present",
+            "xlink:show": "optional XLink show token"
+          },
+          "child_elements": ["office:document", "math:math"]
+        }
+      },
+      "viewer_relevance": "Walk nested collections to find components, then either open the packaged subdocument or render an inline office:document; do not follow xlink:href as a live network fetch in a sandbox.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §12.25.4 db:component-collection" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §12.25.5 db:component" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.34 db:as-template" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.48 db:description" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.70.4 db:name db:component" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.70.5 db:name db:component-collection" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.84 db:title" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.915 xlink:actuate" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.916.5 xlink:href db:component" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.919 xlink:type" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dbQueries.queriesAndCollections",
+      "kind": "content-model",
+      "subject": [
+        "db:queries",
+        "db:query-collection"
+      ],
+      "value": {
+        "db:queries": {
+          "parent": "office:database",
+          "attributes": "none",
+          "child_elements": ["db:query", "db:query-collection"]
+        },
+        "db:query-collection": {
+          "role": "named folder that may nest further folders and stored queries",
+          "parents": ["db:queries", "db:query-collection"],
+          "attributes": {
+            "db:name": "string naming the folder",
+            "db:title": "human-readable title",
+            "db:description": "human-readable description"
+          },
+          "child_elements": ["db:query", "db:query-collection"]
+        }
+      },
+      "viewer_relevance": "Index query folders by db:name independently of table names; do not execute any stored query found in the tree.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §12.26 db:queries" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §12.27 db:query-collection" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.70.11 db:name db:query-collection" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dbQueries.queryElement",
+      "kind": "element-type",
+      "subject": "db:query",
+      "value": {
+        "role": "one saved database query",
+        "parents": ["db:queries", "db:query-collection"],
+        "attributes": {
+          "db:name": "string identifying the query",
+          "db:command": "string holding an SQL select clause used as part of a SELECT statement",
+          "db:escape-processing": {
+            "datatype": "boolean",
+            "default": true,
+            "meaning": "true lets the consumer interpret the statement before handing it to a driver; false passes the text through unchanged"
+          },
+          "db:title": "human-readable title",
+          "db:description": "human-readable description",
+          "db:style-name": "styleNameRef into the table style family",
+          "db:default-row-style-name": "styleNameRef applied to every row in the query grid"
+        },
+        "child_elements": [
+          "db:columns",
+          "db:filter-statement",
+          "db:order-statement",
+          "db:update-table"
+        ]
+      },
+      "viewer_relevance": "Show db:command and related flags as read-only query metadata; never interpret escape syntax or submit the statement to a driver.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §12.28 db:query" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.38 db:command" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.46 db:default-row-style-name" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.51 db:escape-processing" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.70.10 db:name db:query" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.80.3 db:style-name db:query" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dbQueries.orderAndFilterStatements",
+      "kind": "attributes",
+      "subject": [
+        "db:order-statement",
+        "db:filter-statement",
+        "db:apply-command",
+        "db:command"
+      ],
+      "value": {
+        "parents": ["db:query", "db:table-representation"],
+        "child_elements": "none",
+        "db:order-statement": "empty leaf whose db:command holds an ORDER BY fragment stacked on another result-producing statement",
+        "db:filter-statement": "empty leaf whose db:command holds a WHERE fragment stacked on another result-producing statement",
+        "db:apply-command": {
+          "datatype": "boolean",
+          "default": false,
+          "meaning": "true appends that fragment to the underlying statement; false leaves the fragment stored but unused"
+        }
+      },
+      "viewer_relevance": "Default omitted db:apply-command to false and never concatenate or run ORDER BY or WHERE fragments against a live engine.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §12.29 db:order-statement" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §12.30 db:filter-statement" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.33 db:apply-command" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.38 db:command" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dbQueries.updateTable",
+      "kind": "element-type",
+      "subject": "db:update-table",
+      "value": {
+        "role": "names the table that receives INSERT, UPDATE, or DELETE when a SELECT spans more than one table",
+        "placement": "empty leaf child of db:query",
+        "child_elements": "none",
+        "attributes": {
+          "db:name": "string naming the writable table",
+          "db:catalog-name": "optional catalog qualifier",
+          "db:schema-name": "optional schema qualifier"
+        }
+      },
+      "viewer_relevance": "Keep catalog, schema, and table names as inspection metadata; never issue INSERT, UPDATE, or DELETE from this element.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §12.31 db:update-table" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.37 db:catalog-name" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.70.14 db:name db:update-table" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.77 db:schema-name" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dbQueries.tableRepresentations",
+      "kind": "element-type",
+      "subject": [
+        "db:table-representations",
+        "db:table-representation"
+      ],
+      "value": {
+        "db:table-representations": {
+          "parent": "office:database",
+          "attributes": "none",
+          "child_elements": ["db:table-representation"]
+        },
+        "db:table-representation": {
+          "role": "describes how a consumer presents one table in a grid",
+          "attributes": {
+            "db:name": "string naming the table; catalog and schema may be required to fully identify it",
+            "db:catalog-name": "optional catalog qualifier",
+            "db:schema-name": "optional schema qualifier",
+            "db:title": "human-readable title",
+            "db:description": "human-readable description",
+            "db:style-name": "styleNameRef into the table style family",
+            "db:default-row-style-name": "styleNameRef applied to every row in the table grid"
+          },
+          "child_elements": [
+            "db:columns",
+            "db:filter-statement",
+            "db:order-statement"
+          ]
+        }
+      },
+      "viewer_relevance": "Qualify table lookups with catalog and schema when present, and apply stored styles only to a static grid preview if one is shown.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §12.32 db:table-representations" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §12.33 db:table-representation" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.37 db:catalog-name" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.46 db:default-row-style-name" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.70.13 db:name db:table-representation" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.77 db:schema-name" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.80.4 db:style-name db:table-representation" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dbQueries.columnsAndColumn",
+      "kind": "element-type",
+      "subject": [
+        "db:columns",
+        "db:column"
+      ],
+      "value": {
+        "db:columns": {
+          "parents": ["db:query", "db:table-representation"],
+          "attributes": "none",
+          "child_elements": ["db:column"]
+        },
+        "db:column": {
+          "role": "presentation settings for one column in a query or table grid",
+          "child_elements": "none",
+          "attributes": {
+            "db:name": "string naming the column",
+            "db:title": "human-readable title",
+            "db:description": "human-readable description",
+            "db:visible": {
+              "datatype": "boolean",
+              "default": true,
+              "meaning": "false hides the column from the table grid"
+            },
+            "db:style-name": "styleNameRef into the table-column style family",
+            "db:default-cell-style-name": "styleNameRef applied to every cell in the column"
+          }
+        }
+      },
+      "viewer_relevance": "Honor db:visible default true when previewing a grid, and skip hidden columns; do not treat this leaf as a schema-definition column type.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §12.34 db:columns" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §12.35 db:column" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.45 db:default-cell-style-name" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.70.2 db:name db:column" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.80.2 db:style-name db:column" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.91 db:visible" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dbQueries.columnDefaultValues",
+      "kind": "attributes",
+      "subject": [
+        "office:value-type",
+        "office:value",
+        "office:string-value",
+        "office:boolean-value",
+        "office:date-value",
+        "office:time-value",
+        "office:currency",
+        "db:column"
+      ],
+      "value": {
+        "role": "typed default for a grid column on db:column using the shared ODF value-attribute family",
+        "selector": "office:value-type names which companion payload attribute applies",
+        "payload_attributes": [
+          "office:boolean-value",
+          "office:currency",
+          "office:date-value",
+          "office:string-value",
+          "office:time-value",
+          "office:value"
+        ]
+      },
+      "viewer_relevance": "Treat these typed attributes as declared column defaults for a static grid, not as live cell values pulled from a database.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §12.35 db:column" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.371 office:boolean-value" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.373 office:currency" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.374 office:date-value" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.383 office:string-value" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.386 office:time-value" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.388 office:value" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.389 office:value-type" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dbQueries.styleNameRefs",
+      "kind": "attributes",
+      "subject": [
+        "db:style-name",
+        "db:default-row-style-name",
+        "db:default-cell-style-name"
+      ],
+      "value": {
+        "db:style-name": {
+          "on_db:query": "table family",
+          "on_db:table-representation": "table family",
+          "on_db:column": "table-column family"
+        },
+        "db:default-row-style-name": {
+          "on": ["db:query", "db:table-representation"],
+          "role": "row style applied across the whole grid"
+        },
+        "db:default-cell-style-name": {
+          "on": ["db:column"],
+          "role": "cell style applied across one column"
+        },
+        "datatype": "styleNameRef"
+      },
+      "viewer_relevance": "Resolve these names against document styles of the stated families; missing names simply leave default grid formatting in place.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.45 db:default-cell-style-name" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.46 db:default-row-style-name" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.80.2 db:style-name db:column" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.80.3 db:style-name db:query" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.80.4 db:style-name db:table-representation" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dbQueries.objectTitleDescription",
+      "kind": "attributes",
+      "subject": [
+        "db:title",
+        "db:description"
+      ],
+      "value": {
+        "db:title": "string giving a human-readable title",
+        "db:description": "string giving a longer description of a database object",
+        "shared_hosts": [
+          "db:column",
+          "db:component",
+          "db:component-collection",
+          "db:query",
+          "db:query-collection",
+          "db:table-representation"
+        ]
+      },
+      "viewer_relevance": "Prefer db:title over db:name when labeling objects in an inspector, and show db:description as optional caption text.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.48 db:description" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.84 db:title" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dbQueries.viewerGuidance",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "render db:forms and db:reports by opening packaged or inline form and report subdocuments without executing SQL",
+        "treat db:queries, db:query-collection, and db:query as a stored-query catalog; never run db:command or interpret escape-processing",
+        "default omitted db:escape-processing to true, db:apply-command to false, and db:visible to true",
+        "qualify db:table-representation and db:update-table by catalog and schema when those attributes appear",
+        "resolve db:style-name against table or table-column families as required by the host element, and treat office:* value attributes on db:column as declared defaults"
+      ],
+      "viewer_relevance": "Consolidated read-only safety and parsing contract for ODF 1.4 Part 3 §12.25–§12.35 forms, reports, queries, and table representations.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §12.25 Forms and Reports" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §12.28 db:query" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §12.33 db:table-representation" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §12.35 db:column" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 {
   "repository": "https://github.com/aaronshaf/office-format-facts",
   "license": "Apache-2.0",
-  "commit": "e7dc2123395d998228672258f7a7eaf104dc0eee",
+  "commit": "341f898ad5329e425138a7157627ccef08b5a6c2",
   "excludedSuites": [
     "formula-semantics.json",
     "spreadsheet-cells.json",
@@ -248,6 +248,8 @@
     "odf-charts.json",
     "odf-colors-gradients.json",
     "odf-columns-bidi-sections.json",
+    "odf-database-data-source-settings.json",
+    "odf-database-queries-table-representations.json",
     "odf-database-schema-definition.json",
     "odf-database-xforms.json",
     "odf-decorations-borders.json",
@@ -714,6 +716,8 @@
     "facts/odf-charts.json": "400f07aec36d82afd5ba6deecd89183479ceb1ceb58c024a9a069f38fa237375",
     "facts/odf-colors-gradients.json": "3edea1266c6b0fb357951971a3a84824b7b6ff4773c03fef0d626d19dda2885f",
     "facts/odf-columns-bidi-sections.json": "bdcf8a370f2e008f330edcf13da6200ce0bd8543e335d418d46ab2b9b440a5a4",
+    "facts/odf-database-data-source-settings.json": "970ee4632969967ac587ed95e9f0920c7983b07c09817f0899919413fd119b27",
+    "facts/odf-database-queries-table-representations.json": "4721ca91c92c13d2fb3f4922a084b911551767a66944e95d57c34f704fc5cc7e",
     "facts/odf-database-schema-definition.json": "5e81fec11d6416de4adf3d9eb04ca39e9a017b9e9012c520ef5a03dd11e29d9e",
     "facts/odf-database-xforms.json": "350c48feb97bd322b67da93b4e2a1f4362a398b62e50593a18fdd17e6d40e49f",
     "facts/odf-decorations-borders.json": "ffca335010ff4d724a1c353e4b544e721501aff16766021d2490f9318ac75921",

@@ -1,0 +1,444 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "odf-database-data-source-settings",
+  "facts": [
+    {
+      "id": "odf.dbDataSource.serverDatabase",
+      "kind": "element-type",
+      "subject": "db:server-database",
+      "value": {
+        "role": "empty leaf describing how to reach a networked database engine",
+        "placement": "child of db:database-description under db:connection-data",
+        "child_elements": "none",
+        "attributes": {
+          "db:type": "namespaced token naming the server engine kind",
+          "db:hostname": "string naming the host that accepts connections",
+          "db:port": "positive integer for the listening port; when omitted, consumers use the engine's usual port",
+          "db:database-name": "string selecting one logical database when the engine hosts several on the same server",
+          "db:local-socket": "string path for a local-domain socket; an empty present value means the engine's usual local socket"
+        }
+      },
+      "viewer_relevance": "Keep hostname, port, socket, and engine-kind tokens as inert connection metadata; never open a network or local-socket session from these attributes.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §12.6 db:server-database" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.43 db:database-name" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.54 db:hostname" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.67 db:local-socket" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.72 db:port" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.85.3 db:type db:server-database" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dbDataSource.connectionResource",
+      "kind": "element-type",
+      "subject": "db:connection-resource",
+      "value": {
+        "role": "empty leaf locating a database or encoding connection parameters as an IRI",
+        "placement": "child of db:connection-data",
+        "child_elements": "none",
+        "attributes": {
+          "xlink:href": "IRI identifying the database or carrying encoded connection data",
+          "xlink:type": "always the token simple in OpenDocument instances; omitted on this element defaults to simple",
+          "xlink:actuate": "fixed token onRequest when present; omitted on this element defaults to onRequest",
+          "xlink:show": "omitted on this element defaults to none"
+        }
+      },
+      "viewer_relevance": "Treat xlink:href as an unfollowed locator string; never resolve it, load a driver, or actuate onRequest traversal.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §12.7 db:connection-resource" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.915 xlink:actuate" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.916.6 xlink:href db:connection-resource" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.917 xlink:show" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.919 xlink:type" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dbDataSource.login",
+      "kind": "attributes",
+      "subject": [
+        "db:login",
+        "db:user-name",
+        "db:use-system-user",
+        "db:is-password-required",
+        "db:login-timeout"
+      ],
+      "value": {
+        "placement": "empty leaf child of db:connection-data",
+        "password_storage": "the schema provides no attribute that records a password",
+        "db:user-name": "string used as the authentication account",
+        "db:use-system-user": "boolean: true means authenticate as the client operating-system account",
+        "prompt_when_both_omitted": "if neither db:user-name nor db:use-system-user appears and the server demands an account, the consumer asks the user",
+        "db:is-password-required": {
+          "datatype": "boolean",
+          "default": false,
+          "meaning": "true means a password is always demanded before connecting"
+        },
+        "db:login-timeout": "positive integer seconds allowed while connecting; omitted means the server's own timeout applies"
+      },
+      "viewer_relevance": "Surface account names only as read-only labels; never prompt, never send credentials, and never start a timed connection attempt.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §12.8 db:login" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.61 db:login-timeout" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.63 db:is-password-required" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.89 db:use-system-user" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.90 db:user-name" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dbDataSource.driverSettings",
+      "kind": "element-type",
+      "subject": "db:driver-settings",
+      "value": {
+        "placement": "child of db:data-source",
+        "attributes": {
+          "db:system-driver-settings": "string of engine-specific connection options",
+          "db:base-dn": "string naming the LDAP search base distinguished name",
+          "db:parameter-name-substitution": {
+            "datatype": "boolean",
+            "default": true,
+            "meaning": "true forces named parameters to be rewritten as positional question-mark placeholders"
+          },
+          "db:is-first-row-header-line": {
+            "datatype": "boolean",
+            "default": true,
+            "meaning": "true treats the first row of a text-file table as column titles"
+          },
+          "db:show-deleted": {
+            "datatype": "boolean",
+            "default": false,
+            "meaning": "true keeps deleted rows inside result sets"
+          }
+        },
+        "child_elements": [
+          "db:auto-increment",
+          "db:character-set",
+          "db:delimiter",
+          "db:table-settings"
+        ]
+      },
+      "viewer_relevance": "Parse driver flags as descriptive metadata; do not rewrite SQL parameters, scan LDAP bases, or reopen deleted rows.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §12.9 db:driver-settings" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.35 db:base-dn" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.60 db:is-first-row-header-line" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.71 db:parameter-name-substitution" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.78 db:show-deleted" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.82 db:system-driver-settings" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dbDataSource.autoIncrement",
+      "kind": "attributes",
+      "subject": [
+        "db:auto-increment",
+        "db:additional-column-statement",
+        "db:row-retrieving-statement"
+      ],
+      "value": {
+        "placement": "empty leaf child of db:driver-settings",
+        "db:additional-column-statement": "string holding the engine-specific auto-number clause (keyword and optional start) used when a column is created",
+        "db:row-retrieving-statement": "string holding SQL that, after an insert, fetches values the engine just generated"
+      },
+      "viewer_relevance": "Leave both SQL strings unexecuted; they exist only for database front-ends that create columns or fetch generated keys.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §12.10 db:auto-increment" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.31 db:additional-column-statement" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.75 db:row-retrieving-statement" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dbDataSource.delimiter",
+      "kind": "attributes",
+      "subject": [
+        "db:delimiter",
+        "db:decimal",
+        "db:field",
+        "db:string",
+        "db:thousand"
+      ],
+      "value": {
+        "placement": "empty leaf under db:driver-settings or db:table-setting",
+        "db:decimal": {
+          "role": "character separating the integer and fractional parts of numbers",
+          "default": "."
+        },
+        "db:field": {
+          "role": "character separating adjacent columns in a text table",
+          "default": ";"
+        },
+        "db:string": {
+          "role": "character marking string boundaries",
+          "default": "."
+        },
+        "db:thousand": {
+          "role": "character grouping digits in large numbers",
+          "default": ","
+        }
+      },
+      "viewer_relevance": "Apply these separators only when inspecting stored text-table metadata; static layout never parses live delimited streams from them.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §12.11 db:delimiter" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.44 db:decimal" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.53 db:field" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.79 db:string" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.83 db:thousand" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dbDataSource.characterSet",
+      "kind": "attributes",
+      "subject": [
+        "db:character-set",
+        "db:encoding"
+      ],
+      "value": {
+        "placement": "empty leaf under db:driver-settings or db:table-setting",
+        "role": "names the encoding used to decode textual values coming from the database",
+        "db:encoding": {
+          "datatype": "textEncoding",
+          "default": "utf-8"
+        }
+      },
+      "viewer_relevance": "Record db:encoding as a declared charset label; do not transcode live driver payloads while viewing the package.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §12.12 db:character-set" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.50 db:encoding" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dbDataSource.tableSettings",
+      "kind": "content-model",
+      "subject": [
+        "db:table-settings",
+        "db:table-setting"
+      ],
+      "value": {
+        "db:table-settings": {
+          "placement": "attribute-free wrapper under db:driver-settings",
+          "child_elements": ["db:table-setting"]
+        },
+        "db:table-setting": {
+          "role": "per-table driver options for one file-backed table",
+          "attributes": {
+            "db:is-first-row-header-line": "boolean, default true, same meaning as on db:driver-settings",
+            "db:show-deleted": "boolean, default false, same meaning as on db:driver-settings"
+          },
+          "child_elements": [
+            "db:character-set",
+            "db:delimiter"
+          ]
+        }
+      },
+      "viewer_relevance": "Prefer per-table delimiter and encoding children over the driver-level copies when both exist in catalog tooling; layout engines skip the whole branch.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §12.13 db:table-settings" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §12.14 db:table-setting" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.60 db:is-first-row-header-line" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.78 db:show-deleted" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dbDataSource.applicationConnectionSettings",
+      "kind": "attributes",
+      "subject": "db:application-connection-settings",
+      "value": {
+        "placement": "child of db:data-source",
+        "role": "tells a front-end how to consume an already-described connection",
+        "attributes": {
+          "db:append-table-alias-name": {
+            "datatype": "boolean",
+            "default": true,
+            "meaning": "true attaches a table alias when the consumer builds a query"
+          },
+          "db:boolean-comparison-mode": {
+            "datatype": "four-token enumeration",
+            "default": "equal-integer",
+            "values": [
+              "equal-boolean",
+              "equal-integer",
+              "equal-use-only-zero",
+              "is-boolean"
+            ],
+            "token_roles": {
+              "equal-boolean": "compare against TRUE and FALSE literals",
+              "equal-integer": "compare against 1 and 0",
+              "equal-use-only-zero": "treat nonzero non-null as true and equality with 0 as false",
+              "is-boolean": "use IS TRUE and IS FALSE predicates"
+            }
+          },
+          "db:enable-sql92-check": {
+            "datatype": "boolean",
+            "default": false,
+            "meaning": "true forbids SQL feature F392 characters in newly written table, view, column, and query names"
+          },
+          "db:ignore-driver-privileges": {
+            "datatype": "boolean",
+            "default": true,
+            "meaning": "true discards privilege bits reported by the driver"
+          },
+          "db:is-table-name-length-limited": {
+            "datatype": "boolean",
+            "default": true,
+            "meaning": "true caps table names at eight characters"
+          },
+          "db:max-row-count": "integer ceiling on rows returned in a result set",
+          "db:suppress-version-columns": {
+            "datatype": "boolean",
+            "default": true,
+            "meaning": "true hides columns used only to version row content"
+          },
+          "db:use-catalog": {
+            "datatype": "boolean",
+            "default": false,
+            "meaning": "true qualifies table references with a catalog name in generated SQL"
+          }
+        },
+        "child_elements": [
+          "db:data-source-settings",
+          "db:table-filter",
+          "db:table-type-filter"
+        ]
+      },
+      "viewer_relevance": "Honor these flags only as documented front-end preferences; never emit SQL, hide live columns, or cap live result sets while rendering.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §12.15 db:application-connection-settings" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.32 db:append-table-alias-name" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.36 db:boolean-comparison-mode" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.49 db:enable-sql92-check" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.55 db:ignore-driver-privileges" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.66 db:is-table-name-length-limited" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.68 db:max-row-count" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.81 db:suppress-version-columns" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.88 db:use-catalog" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dbDataSource.tableFilterFamily",
+      "kind": "content-model",
+      "subject": [
+        "db:table-filter",
+        "db:table-include-filter",
+        "db:table-exclude-filter",
+        "db:table-filter-pattern"
+      ],
+      "value": {
+        "placement": "db:table-filter is an attribute-free child of db:application-connection-settings",
+        "visibility_rule": "a table name is offered when it matches at least one include pattern and none of the exclude patterns",
+        "db:table-include-filter": "attribute-free list of inclusion patterns",
+        "db:table-exclude-filter": "attribute-free list of exclusion patterns",
+        "db:table-filter-pattern": {
+          "child_elements": "none",
+          "content": "string pattern",
+          "wildcard": "percent sign U+0025 stands for any sequence of characters"
+        }
+      },
+      "viewer_relevance": "Do not query the engine for table names or apply include/exclude patterns; static viewers skip this catalog-filter tree.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §12.16 db:table-filter" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §12.17 db:table-include-filter" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §12.18 db:table-exclude-filter" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §12.19 db:table-filter-pattern" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dbDataSource.tableTypeFilter",
+      "kind": "content-model",
+      "subject": [
+        "db:table-type-filter",
+        "db:table-type"
+      ],
+      "value": {
+        "db:table-type-filter": {
+          "placement": "attribute-free child of db:application-connection-settings",
+          "role": "lists object-kind tokens the engine should keep when enumerating tables",
+          "child_elements": ["db:table-type"]
+        },
+        "db:table-type": {
+          "child_elements": "none",
+          "content": "string token whose vocabulary is engine-specific"
+        }
+      },
+      "viewer_relevance": "Treat db:table-type strings as opaque engine labels rather than a closed ODF enumeration.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §12.20 db:table-type-filter" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §12.21 db:table-type" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dbDataSource.dataSourceSettings",
+      "kind": "attributes",
+      "subject": [
+        "db:data-source-settings",
+        "db:data-source-setting",
+        "db:data-source-setting-value"
+      ],
+      "value": {
+        "db:data-source-settings": "attribute-free list under db:application-connection-settings",
+        "db:data-source-setting": {
+          "db:data-source-setting-name": "string identifying the setting",
+          "db:data-source-setting-is-list": {
+            "datatype": "boolean",
+            "meaning": "true means several db:data-source-setting-value children form a list; false means a single value"
+          },
+          "db:data-source-setting-type": {
+            "datatype": "closed six-token enumeration",
+            "values": [
+              "boolean",
+              "short",
+              "int",
+              "long",
+              "double",
+              "string"
+            ]
+          }
+        },
+        "db:data-source-setting-value": {
+          "child_elements": "none",
+          "content": "string payload interpreted according to db:data-source-setting-type"
+        }
+      },
+      "viewer_relevance": "Expose named settings only in inspection UIs; never feed typed payloads into a live driver.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §12.22 db:data-source-settings" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §12.23 db:data-source-setting" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §12.24 db:data-source-setting-value" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.39 db:data-source-setting-is-list" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.40 db:data-source-setting-name" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.41 db:data-source-setting-type" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dbDataSource.viewerGuidance",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "treat db:server-database, db:connection-resource, db:login, db:driver-settings, and db:application-connection-settings as inert connection metadata under db:data-source",
+        "never follow xlink:href, open host or socket endpoints, prompt for passwords, or load database drivers",
+        "never execute db:additional-column-statement, db:row-retrieving-statement, or any SQL implied by application-connection flags",
+        "default omitted db:is-password-required to false, db:parameter-name-substitution to true, db:is-first-row-header-line to true, db:show-deleted to false, db:encoding to utf-8, db:append-table-alias-name to true, db:boolean-comparison-mode to equal-integer, db:enable-sql92-check to false, db:ignore-driver-privileges to true, db:is-table-name-length-limited to true, db:suppress-version-columns to true, and db:use-catalog to false",
+        "skip table-name include/exclude filters and engine table-type tokens during static rendering"
+      ],
+      "viewer_relevance": "Consolidated read-only safety and parsing contract for ODF 1.4 Part 3 §12.6–§12.24 data-source settings.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §12.6 db:server-database" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §12.8 db:login" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §12.9 db:driver-settings" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §12.15 db:application-connection-settings" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §12.16 db:table-filter" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

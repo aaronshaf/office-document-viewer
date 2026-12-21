@@ -1619,6 +1619,22 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     notes:
       'styles.ts and sections.ts resolve parent-style-name chains and text/paragraph/ruby/section styles; the exact style:family value map, table-family quartet and chart data-point to series to plot-area inheritance are only partly modelled (the family attribute is matched structurally, not by literal name) (9 facts).',
   },
+  'odf-database-data-source-settings.json': {
+    ownerFiles: [`${ODF}/index.ts`],
+    verificationKind: 'safe-ignore',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'unimplemented',
+    notes:
+      'db:data-source and its connection/driver settings (ODF Base database documents): the viewer never opens database documents and nothing in the code mentions these elements, so they are ignored safely (13 facts).',
+  },
+  'odf-database-queries-table-representations.json': {
+    ownerFiles: [`${ODF}/index.ts`],
+    verificationKind: 'safe-ignore',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'unimplemented',
+    notes:
+      'db:query and db:table-representation definitions (ODF Base database documents): the viewer never opens database documents and nothing in the code mentions these elements, so they are ignored safely (12 facts).',
+  },
   // @scaffold-ledger — `bun tools/validation/src/facts/syncFacts.ts --scaffold-ledger --write` inserts stub rows for new fact sets above this line. Keep it last.
 };
 
