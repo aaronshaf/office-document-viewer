@@ -1,0 +1,119 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "dml-oi29500-wordprocessing-drawing",
+  "facts": [
+    {
+      "id": "dml.oi29500WordprocessingDrawing.anchorHiddenNotHonored",
+      "kind": "behavior",
+      "subject": "anchor/@hidden",
+      "value": {
+        "standard_meaning": "a true hidden flag on a floating object means the object is not displayed",
+        "word_behavior": "Word does not implement the flag, so the object is still displayed, and the value is dropped when the document is saved"
+      },
+      "viewer_relevance": "Do not suppress a floating anchor because of anchor/@hidden when rendering for Word, and do not expect the flag to survive a round trip.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1350 Part 1 §20.4.2.3, anchor" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500WordprocessingDrawing.docPrIdZeroRejected",
+      "kind": "invariant",
+      "subject": "docPr/@id",
+      "value": {
+        "zero_value": "the schema permits 0, but Word fails to load a file whose docPr/@id is 0"
+      },
+      "viewer_relevance": "Treat docPr/@id = 0 as a load-blocking error for Word-targeted output and avoid emitting it.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1351 Part 1 §20.4.2.5, docPr" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500WordprocessingDrawing.docPrIdUpperBound",
+      "kind": "value-space",
+      "subject": "docPr/@id",
+      "value": {
+        "type": "unsigned integer",
+        "word_upper_bound": "2147483646, one less than the largest signed 32-bit integer; larger values make Word fail to load the file"
+      },
+      "viewer_relevance": "Accept docPr/@id values from 1 through 2147483646 and treat anything larger as a load failure in Word.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1351 Part 1 §20.4.2.5, docPr" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500WordprocessingDrawing.effectExtentEdgeMapping",
+      "kind": "behavior",
+      "subject": ["effectExtent/@l", "effectExtent/@r", "effectExtent/@t"],
+      "value": {
+        "standard_wording": "the standard's text describes the extra lengths as extending the bottom edge",
+        "office_mapping": "Office applies l to the left edge, r to the right edge, and t to the top edge of the object"
+      },
+      "viewer_relevance": "Expand the left, right, and top bounds by l, r, and t respectively when computing the effective extent of a Word drawing.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1352 Part 1 §20.4.2.6, effectExtent" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500WordprocessingDrawing.wrapPolygonLineToCoordinateSpace",
+      "kind": "unit",
+      "subject": "wrapPolygon/lineTo",
+      "value": {
+        "standard_units": "x and y are described as EMUs",
+        "office_space": "Office reads x and y in a fixed 21600 by 21600 coordinate space"
+      },
+      "viewer_relevance": "Scale lineTo coordinates from the 21600 by 21600 wrapping space rather than treating them as EMU lengths.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1354 Part 1 §20.4.2.9, lineTo" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500WordprocessingDrawing.wrapPolygonStartCoordinateSpace",
+      "kind": "unit",
+      "subject": "wrapPolygon/start",
+      "value": {
+        "standard_units": "x and y are described as EMUs",
+        "office_space": "Office reads x and y in a fixed 21600 by 21600 coordinate space"
+      },
+      "viewer_relevance": "Interpret start coordinates in the 21600 by 21600 wrapping space, matching the handling of lineTo.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1357 Part 1 §20.4.2.14, start" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500WordprocessingDrawing.positionVParagraphRelativeFrom",
+      "kind": "value-space",
+      "subject": "positionV/@relativeFrom",
+      "value": {
+        "standard_allowed": "the value paragraph is listed as valid",
+        "word_allowed": "Word does not accept paragraph on this attribute"
+      },
+      "viewer_relevance": "Do not emit relativeFrom=\"paragraph\" on positionV for Word-targeted output.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1355 Part 1 §20.4.2.11, positionV" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500WordprocessingDrawing.crossReferencedPositioningNotes",
+      "kind": "mapping",
+      "subject": ["extent", "simplePos", "lineTo", "start"],
+      "value": {
+        "extent": "defers to the ext note in Part 1 §21.3.2.10(a)",
+        "simplePos": "defers to the chOff note in Part 1 §20.1.7.2(b)",
+        "lineTo_and_start": "defer to the chOff note in Part 1 §20.1.7.2(b) as well"
+      },
+      "viewer_relevance": "Consult the referenced ext and chOff notes when implementing extent, simplePos, lineTo, and start, since this note set does not restate them.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1353 Part 1 §20.4.2.7, extent" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1356 Part 1 §20.4.2.13, simplePos" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

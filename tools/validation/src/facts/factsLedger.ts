@@ -1443,6 +1443,22 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     notes:
       'drawing.ts/wordExtensions.ts handle o: extrusion and watermark-style shapes; text-box side strokes, callout preset ids, clippath, color menus, OLEObject, lock, skew and signatureline are not read (20 facts).',
   },
+  'dml-oi29500-spreadsheet-drawing.json': {
+    ownerFiles: [`${CORE}/detect.ts`],
+    verificationKind: 'safe-ignore',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'unimplemented',
+    notes:
+      'xdr spreadsheet drawing anchors (from/to caps, offsets, macro, textlink): spreadsheets are out of scope (detect.ts only supports WordprocessingML/PresentationML), so these never apply to a rendered document (17 facts).',
+  },
+  'dml-oi29500-wordprocessing-drawing.json': {
+    ownerFiles: [`${DOCX}/drawing.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'drawing.ts reads docPr, positionV and wrapPolygon; effectExtent edge mapping, hidden-anchor ignoring, the docPr id range check and the 21600x21600 wrap-polygon space are not all enforced (8 facts).',
+  },
   // @scaffold-ledger — `bun tools/validation/src/facts/syncFacts.ts --scaffold-ledger --write` inserts stub rows for new fact sets above this line. Keep it last.
 };
 

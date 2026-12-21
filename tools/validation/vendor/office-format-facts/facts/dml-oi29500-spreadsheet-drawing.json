@@ -1,0 +1,360 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "dml-oi29500-spreadsheet-drawing",
+  "facts": [
+    {
+      "id": "dml.oi29500SpreadsheetDrawing.crossReferencedFillAndExtentNotes",
+      "kind": "mapping",
+      "subject": [
+        "blipFill",
+        "ext",
+        "pos"
+      ],
+      "value": {
+        "blipFill": "defers to the blipFill note in Part 1 §21.3.2.2(a)",
+        "ext": "defers to the ext note in Part 1 §21.3.2.10(a)",
+        "pos": "defers to the chOff note in Part 1 §20.1.7.2(b)"
+      },
+      "viewer_relevance": "Consult the referenced spreadsheet-side blipFill and ext notes, which this set does not restate.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1358 Part 1 §20.5.2.2, blipFill"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1364 Part 1 §20.5.2.14, ext"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1369 Part 1 §20.5.2.26, pos"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500SpreadsheetDrawing.cNvPrHlinkHoverUnsupported",
+      "kind": "content-model",
+      "subject": "cNvPr/hlinkHover",
+      "value": {
+        "excel_behavior": "Excel does not support hlinkHover as a child of cNvPr"
+      },
+      "viewer_relevance": "Ignore or drop a hlinkHover child of cNvPr when reading or writing spreadsheet drawings.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1359 Part 1 §20.5.2.8, cNvPr"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500SpreadsheetDrawing.cNvSpPrDescribesAnyShape",
+      "kind": "behavior",
+      "subject": "cNvSpPr",
+      "value": {
+        "standard_implication": "the standard suggests cNvSpPr only describes connection shapes",
+        "office_behavior": "Office and the schema use cNvSpPr for the non-visual properties of any shape"
+      },
+      "viewer_relevance": "Read cNvSpPr as the non-visual shape descriptor for ordinary shapes, not only for connectors.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1360 Part 1 §20.5.2.9, cNvSpPr"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500SpreadsheetDrawing.colMaximumIndex",
+      "kind": "value-space",
+      "subject": "col",
+      "value": {
+        "standard_bound": "unbounded",
+        "excel_bound": "16383 columns maximum"
+      },
+      "viewer_relevance": "Clamp or reject drawing column anchors above the 16383-column Excel limit.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1361 Part 1 §20.5.2.10, col"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500SpreadsheetDrawing.rowMaximumCount",
+      "kind": "value-space",
+      "subject": "row",
+      "value": {
+        "standard_bound": "unbounded",
+        "office_bound": "1048575 rows maximum"
+      },
+      "viewer_relevance": "Cap drawing row anchors at 1048575 when reading spreadsheet drawings for Office.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1370 Part 1 §20.5.2.27, row"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500SpreadsheetDrawing.colOffRowOffDrawingCutoff",
+      "kind": "value-space",
+      "subject": [
+        "colOff",
+        "rowOff"
+      ],
+      "value": {
+        "schema_range": "values up to 27273042316900 are accepted by the standard",
+        "office_cutoff": "Office does not draw a shape when colOff or rowOff exceeds 20454781742437"
+      },
+      "viewer_relevance": "Accept offsets up to the schema limit when parsing, but skip rendering shapes whose colOff or rowOff exceeds 20454781742437.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1362 Part 1 §20.5.2.11, colOff"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1371 Part 1 §20.5.2.28, rowOff"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500SpreadsheetDrawing.macroAttributeNameReferenceGrammar",
+      "kind": "value-space",
+      "subject": [
+        "cxnSp/@macro",
+        "graphicFrame/@macro",
+        "pic/@macro",
+        "sp/@macro"
+      ],
+      "value": {
+        "standard_type": "plain XML Schema string",
+        "office_grammar": "must follow the name-reference grammar of the SpreadsheetML defined-name rules (Part 1 §18.17.2.5)",
+        "length": "0 through 256 characters"
+      },
+      "viewer_relevance": "Validate macro attributes on cxnSp, graphicFrame, pic, and sp against the name-reference grammar and a 256-character cap.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1363 Part 1 §20.5.2.13, cxnSp"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1366 Part 1 §20.5.2.16, graphicFrame"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1368 Part 1 §20.5.2.25, pic"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1372 Part 1 §20.5.2.29, sp"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500SpreadsheetDrawing.fromToCornerOrdering",
+      "kind": "invariant",
+      "subject": [
+        "from",
+        "to"
+      ],
+      "value": {
+        "standard_relation": "the standard places no ordering constraint between the corners",
+        "excel_requirement": "the from top and left values must not exceed the to bottom and right values; otherwise the shape is not rendered"
+      },
+      "viewer_relevance": "Treat a from/to pair with the start corner past the end corner as unrenderable in Excel and avoid producing one.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1365 Part 1 §20.5.2.15, from"
+        },
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1375 Part 1 §20.5.2.32, to"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500SpreadsheetDrawing.grpSpPrBwModeScope",
+      "kind": "behavior",
+      "subject": "grpSpPr/@bwMode",
+      "value": {
+        "excel_word_support": "Excel and Word do not support bwMode on grpSpPr",
+        "office_propagation": "bwMode set on a group is applied to its child shapes, although the standard does not say so",
+        "bwMode_meaning": "Office treats bwMode as describing how the group looks when the application shows it in black-and-white mode, not as forcing monochrome rendering at all times"
+      },
+      "viewer_relevance": "Ignore bwMode on grpSpPr as a rendering input in Excel, but when Office-compatible output is required, propagate a group-level bwMode to child shapes.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1367 Part 1 §20.5.2.18, grpSpPr"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500SpreadsheetDrawing.spPrBwModeUnsupported",
+      "kind": "behavior",
+      "subject": "spPr/@bwMode",
+      "value": {
+        "excel_word_support": "Excel and Word do not support bwMode on spPr",
+        "office_scope": "Office uses spPr for ordinary shapes, connector shapes, and pictures"
+      },
+      "viewer_relevance": "Do not apply bwMode from spPr in Excel, while still reading spPr for fill, line, and effect properties on shapes, connectors, and pictures.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1373 Part 1 §20.5.2.30, spPr"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500SpreadsheetDrawing.spTextlinkCellReference",
+      "kind": "value-space",
+      "subject": [
+        "sp/@textlink",
+        "sp/txBody"
+      ],
+      "value": {
+        "textlink_format": "must be a string that references a cell or a cell range",
+        "only_first_cell_used": "Office considers only the first cell of a range, so a single unique cell is the intended form",
+        "txBody_requirement": "when textlink is present, txBody becomes required in Excel even though the schema makes it optional"
+      },
+      "viewer_relevance": "Require sp/txBody whenever sp/@textlink is set, and resolve textlink against its first referenced cell.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1372 Part 1 §20.5.2.29, sp"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500SpreadsheetDrawing.styleShapePropertiesPrecedence",
+      "kind": "behavior",
+      "subject": "style",
+      "value": {
+        "overlap": "the standard allows the same formatting in both style and spPr",
+        "office_precedence": "properties on the parent spPr override the lnRef, effectRef, fillRef, and fontRef components of style"
+      },
+      "viewer_relevance": "When resolving a shape's line, effect, fill, or font reference, let the explicit spPr value win over the matching style component.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1374 Part 1 §20.5.2.31, style"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500SpreadsheetDrawing.txBodyOverridesFontRef",
+      "kind": "behavior",
+      "subject": [
+        "sp/style/fontRef",
+        "sp/txBody"
+      ],
+      "value": {
+        "overlap": "the standard allows text formatting on sp to be set by both style and txBody",
+        "office_precedence": "properties inside txBody override the similar properties supplied by the fontRef of style"
+      },
+      "viewer_relevance": "Apply txBody run and paragraph font settings after, and in preference to, the fontRef default on sp.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1374 Part 1 §20.5.2.31, style"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500SpreadsheetDrawing.fontRefAppliesToSpOnly",
+      "kind": "behavior",
+      "subject": [
+        "pic/style/fontRef",
+        "cxnSp/style/fontRef",
+        "sp/style/fontRef"
+      ],
+      "value": {
+        "standard_scope": "fontRef is described as applying to pic, cxnSp, and sp",
+        "office_scope": "Office ignores fontRef on pic and cxnSp and uses it only for sp"
+      },
+      "viewer_relevance": "Use style fontRef for text only on sp shapes; skip it for pictures and connectors.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1374 Part 1 §20.5.2.31, style"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500SpreadsheetDrawing.graphicFrameXfrmFlipRotUnsupported",
+      "kind": "behavior",
+      "subject": [
+        "graphicFrame/xfrm/@flipH",
+        "graphicFrame/xfrm/@flipV",
+        "graphicFrame/xfrm/@rot"
+      ],
+      "value": {
+        "excel_behavior": "Excel does not support flipH, flipV, or rot on a graphic frame transform",
+        "round_trip": "values loaded for these attributes are not written back on save"
+      },
+      "viewer_relevance": "Ignore flip and rotation on graphic-frame transforms in Excel and do not expect them to persist after a save.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1377 Part 1 §20.5.2.36, xfrm"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500SpreadsheetDrawing.graphicFrameXfrmExtOffOnlyInGroup",
+      "kind": "behavior",
+      "subject": [
+        "graphicFrame/xfrm/ext",
+        "graphicFrame/xfrm/off"
+      ],
+      "value": {
+        "inside_group": "Excel reads the child ext and off values only when the graphic frame sits inside a group",
+        "outside_group": "for a frame outside any group, Excel writes 0 for the attributes of both ext and off"
+      },
+      "viewer_relevance": "Honor xfrm ext and off on graphic frames only when they are nested in a group; emit zeros for top-level frames.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1377 Part 1 §20.5.2.36, xfrm"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500SpreadsheetDrawing.txBodyListStyleFallback",
+      "kind": "behavior",
+      "subject": [
+        "txBody/p",
+        "txBody/lstStyle"
+      ],
+      "value": {
+        "resolution_order": "a paragraph's own list style wins; otherwise the lstStyle definitions apply; with neither present, text falls back to the current text style"
+      },
+      "viewer_relevance": "Resolve list-level formatting in the order paragraph, then lstStyle, then the current text style when laying out text in a spreadsheet shape.",
+      "provenance": [
+        {
+          "spec": "MS-OI29500",
+          "ref": "§2.1.1376 Part 1 §20.5.2.34, txBody"
+        }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}
