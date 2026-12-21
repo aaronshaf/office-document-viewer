@@ -1,0 +1,192 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "odf-label-ranges-datapilot-field-reference",
+  "facts": [
+    {
+      "id": "odf.labelRangesDatapilotFieldRef.roleAndScope",
+      "kind": "behavior",
+      "subject": [
+        "table:label-ranges",
+        "table:label-range",
+        "table:data-pilot-field-reference"
+      ],
+      "value": {
+        "label_ranges": "Part 3 §9.4.9 and §9.4.10 define named row or column header associations so spreadsheet formulas can address data cells by label text",
+        "field_reference": "Part 3 §9.6.16 defines relative or normalized calculation rules on a DataPilot field relative to another category field or pivot totals",
+        "display_impact": "label range definitions act purely as a formula naming helper, while field-reference settings only govern pivot recalculation engines"
+      },
+      "viewer_relevance": "Display stored cell and pivot outputs directly; neither label ranges nor field-reference rules require recomputation in a read-only viewer.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §9.4.9 table:label-range" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §9.4.10 table:label-ranges" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §9.6.16 table:data-pilot-field-reference" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.labelRangesDatapilotFieldRef.labelRangesContainer",
+      "kind": "element-type",
+      "subject": "table:label-ranges",
+      "value": {
+        "role": "container grouping label-to-data range declarations across a document body",
+        "placement": [
+          "office:spreadsheet",
+          "office:text",
+          "office:drawing",
+          "office:presentation",
+          "office:chart"
+        ],
+        "attributes": "none",
+        "child_elements": [
+          "table:label-range"
+        ]
+      },
+      "viewer_relevance": "Ignore the table:label-ranges container during layout and rendering.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §9.4.10 table:label-ranges" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.labelRangesDatapilotFieldRef.labelRangeElement",
+      "kind": "element-type",
+      "subject": "table:label-range",
+      "value": {
+        "role": "binds one rectangular block of label cells to the matching rectangular block of data cells",
+        "placement": "child of table:label-ranges only",
+        "child_elements": "none",
+        "attributes": [
+          "table:label-cell-range-address",
+          "table:data-cell-range-address",
+          "table:orientation"
+        ]
+      },
+      "viewer_relevance": "Do not alter cell values or table structure from table:label-range elements; treat them as formula naming metadata.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §9.4.9 table:label-range" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.labelRangesDatapilotFieldRef.labelRangeAttributesAndGeometry",
+      "kind": "value-space",
+      "subject": [
+        "table:label-cell-range-address",
+        "table:data-cell-range-address",
+        "table:orientation",
+        "table:label-range"
+      ],
+      "value": {
+        "table:label-cell-range-address": "cellRangeAddress locating the cells that contain the header labels",
+        "table:data-cell-range-address": "cellRangeAddress locating the data cells addressed by those labels",
+        "table:orientation": "enum with values row or column, distinguishing row-label declarations from column-label declarations",
+        "alignment_rule": "for row orientation the label and data rectangles should align in vertical position and height; for column orientation they should align in horizontal position and width",
+        "formula_usage": "lets formulas reference target cells via label text as a naming convenience without changing stored cell results"
+      },
+      "viewer_relevance": "A viewer can safely skip label-range geometry and orientation checks unless implementing formula label resolution.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §9.4.9 table:label-range" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.labelRangesDatapilotFieldRef.fieldReferenceElement",
+      "kind": "element-type",
+      "subject": "table:data-pilot-field-reference",
+      "value": {
+        "role": "specifies how a DataPilot data field value is transformed relative to a referenced field member or pivot total",
+        "placement": "child of table:data-pilot-field only",
+        "child_elements": "none",
+        "attributes": [
+          "table:field-name",
+          "table:member-type",
+          "table:member-name",
+          "table:type"
+        ]
+      },
+      "viewer_relevance": "Read cached pivot output cells instead of applying table:data-pilot-field-reference transformations at view time.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §9.6.16 table:data-pilot-field-reference" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.labelRangesDatapilotFieldRef.fieldReferenceMemberSelection",
+      "kind": "attributes",
+      "subject": [
+        "table:field-name",
+        "table:member-type",
+        "table:member-name",
+        "table:data-pilot-field-reference"
+      ],
+      "value": {
+        "table:field-name": "string identifying the category column whose members govern the reference lookup",
+        "table:member-type": "enum with values named, previous, or next selecting which member supplies the comparison value",
+        "table:member-name": "string identifying the specific target member when table:member-type is named",
+        "named_behavior": "uses the member identified by table:member-name",
+        "relative_behavior": "previous and next look up the data field value at the preceding or following visible member in the referenced category column, skipping empty members"
+      },
+      "viewer_relevance": "Only pivot recalculation engines need to resolve table:field-name, table:member-type, and table:member-name.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §9.6.16 table:data-pilot-field-reference" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.labelRangesDatapilotFieldRef.fieldReferenceMemberComparisons",
+      "kind": "value-space",
+      "subject": [
+        "table:type",
+        "table:data-pilot-field-reference"
+      ],
+      "value": {
+        "none": "leaves the computed result unmodified",
+        "member-difference": "subtracts the chosen member's value from the current result",
+        "member-percentage": "divides the result by the chosen member's value; zero divisor produces an error, empty results render as 0, and boundary entries evaluate to 1 for the first visible item under previous or the last visible item under next",
+        "member-percentage-difference": "subtracts the chosen member's value from the result and then divides that difference by the chosen member's value",
+        "running-total": "adds the current result to the cumulative sum of preceding members following the referenced field's sort order"
+      },
+      "viewer_relevance": "Do not recompute differences, member percentages, or running totals in a viewer; render the precomputed pivot cell payloads.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §9.6.16 table:data-pilot-field-reference" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.labelRangesDatapilotFieldRef.fieldReferenceTotalAndIndexTypes",
+      "kind": "value-space",
+      "subject": [
+        "table:type",
+        "table:data-pilot-field-reference"
+      ],
+      "value": {
+        "row-percentage": "divides the result by the row total, using the specific data field's row total when multiple data fields exist; zero divisor yields an error",
+        "column-percentage": "divides the result by the column total, using the specific data field's column total when multiple data fields exist; zero divisor yields an error",
+        "total-percentage": "divides the result by the grand total of that data field; zero divisor yields an error",
+        "index": "computes result multiplied by grand total, divided by the product of row total and column total; zero divisor yields an error"
+      },
+      "viewer_relevance": "Display stored pivot cells as written; percentage and index calculations apply only during DataPilot recalculation.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §9.6.16 table:data-pilot-field-reference" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.labelRangesDatapilotFieldRef.viewerGuidance",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "display the cached cell values already stored in the DataPilot output table; never recompute pivot cells from table:data-pilot-field-reference",
+        "treat table:data-pilot-field-reference attributes and calculation types as metadata intended solely for recalculation engines",
+        "ignore table:label-ranges and table:label-range when rendering sheets; they only map label cells to data cells as a formula naming convenience"
+      ],
+      "viewer_relevance": "Consolidated read-only viewing rules for ODF 1.4 label ranges and DataPilot field references.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §9.4.9 table:label-range" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §9.4.10 table:label-ranges" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §9.6.16 table:data-pilot-field-reference" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

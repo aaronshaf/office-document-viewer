@@ -1595,6 +1595,14 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     notes:
       'table:cell-range-source (linked external data), table:detective, table:operation and table:highlighted-range are spreadsheet authoring/auditing features (Calc); the viewer renders each cell\'s cached value and does not support spreadsheet documents, so these are ignored safely (11 facts).',
   },
+  'odf-label-ranges-datapilot-field-reference.json': {
+    ownerFiles: [`${ODF}/index.ts`],
+    verificationKind: 'safe-ignore',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'unimplemented',
+    notes:
+      'table:label-range(s) and table:data-pilot-field-reference are Calc features (named label ranges, pivot-table field references); the viewer has no spreadsheet support and renders cached cell values, so nothing in the code mentions them and they are ignored safely (9 facts).',
+  },
   // @scaffold-ledger — `bun tools/validation/src/facts/syncFacts.ts --scaffold-ledger --write` inserts stub rows for new fact sets above this line. Keep it last.
 };
 
