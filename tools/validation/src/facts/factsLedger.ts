@@ -1555,6 +1555,14 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     notes:
       'frames.ts/odp.ts read svg:x and tables.ts/styles.ts resolve table and style names; per-host-element context rules for svg:x, table:name, table:style-name and text:id (nothing in the code mentions text:id) are not enforced (18 facts).',
   },
+  'odf-attribute-element-contexts-3.json': {
+    ownerFiles: [`${ODF}/odt.ts`, `${ODF}/chart.ts`, `${ODF}/forms.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'odt.ts/chart.ts read text:string-value and forms.ts handles form controls; host-context meanings for form:min-value, svg:cx/svg:cy and the db:* attributes (nothing in the code mentions them) are not enforced (18 facts).',
+  },
   // @scaffold-ledger — `bun tools/validation/src/facts/syncFacts.ts --scaffold-ledger --write` inserts stub rows for new fact sets above this line. Keep it last.
 };
 

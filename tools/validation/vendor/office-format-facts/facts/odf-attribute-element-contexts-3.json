@@ -1,0 +1,269 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "odf-attribute-element-contexts-3",
+  "facts": [
+    {
+      "id": "odf.textStringValue.general",
+      "kind": "attribute",
+      "subject": "text:string-value",
+      "value": "Part 3 types text:string-value as a display string, but the host element decides whether it is the sole entry label for an empty index mark or an optional override that falls back to inline element content.",
+      "viewer_relevance": "Never read text:string-value uniformly across text fields and marks: empty index marks depend on it directly, while hidden-text and page-continuation elements fall back to child text when it is absent.",
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.877.1 text:string-value General" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.textStringValue.indexMarks",
+      "kind": "attributes",
+      "subject": [
+        "text:alphabetical-index-mark",
+        "text:toc-mark",
+        "text:user-index-mark"
+      ],
+      "value": {
+        "datatype": "string (§18.2)",
+        "text:alphabetical-index-mark": "explicit entry text inserted into an alphabetical index for a point-mark (§8.1.10)",
+        "text:toc-mark": "explicit entry text inserted into a table of contents for a point-mark (§8.1.4)",
+        "text:user-index-mark": "explicit entry text inserted into a user-defined index for a point-mark (§8.1.7)"
+      },
+      "viewer_relevance": "Extract index and TOC entries on point-marks from text:string-value rather than surrounding paragraph spans, routing each entry to the corresponding index kind.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.877.2 text:string-value text:alphabetical-index-mark" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.877.5 text:string-value text:toc-mark" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.877.6 text:string-value text:user-index-mark" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.textStringValue.hiddenAndContinuation",
+      "kind": "attributes",
+      "subject": ["text:hidden-text", "text:page-continuation"],
+      "value": {
+        "datatype": "string (§18.2)",
+        "text:hidden-text": "replacement text shown only when text:condition evaluates to false; omitting the attribute causes the element's own text content to be rendered instead (§7.7.4)",
+        "text:page-continuation": "continuation label rendered on the page; omitting the attribute falls back to the element's own text content (§7.3.5)"
+      },
+      "viewer_relevance": "On text:hidden-text, gate display on text:condition=false before choosing text:string-value or child text; on text:page-continuation, prefer text:string-value and fall back to child text when omitted.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.877.3 text:string-value text:hidden-text" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.877.4 text:string-value text:page-continuation" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.formMinValue.general",
+      "kind": "attribute",
+      "subject": "form:min-value",
+      "value": "Part 3 uses form:min-value to enforce a lower bound on interactive form controls, but its schema datatype and comparison rules switch among calendar dates, clock times, floating-point doubles, and raw format-dependent strings depending on the host control.",
+      "viewer_relevance": "Dispatch form:min-value parsing by parent control element before clamping slider values or validating user input.",
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.290.1 form:min-value General" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.formMinValue.numericAndRange",
+      "kind": "attributes",
+      "subject": ["form:number", "form:value-range"],
+      "value": {
+        "datatype": "double (§18.2)",
+        "form:number": "minimum numeric entry allowed by a numeric input field (§13.5.7)",
+        "form:value-range": "minimum position value for a slider, scrollbar, or spin-button range control (§13.5.24)"
+      },
+      "viewer_relevance": "Parse form:min-value as an IEEE double on form:number and form:value-range to establish numeric validation floors and track minimum bounds.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.290.4 form:min-value form:number form:value-range" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.formMinValue.dateAndTime",
+      "kind": "attributes",
+      "subject": ["form:date", "form:time"],
+      "value": {
+        "form:date": "date (§18.2) specifying the earliest calendar date a user may enter in the date control (§13.5.8)",
+        "form:time": "time (§18.2) specifying the earliest clock time a user may enter in the time control (§13.5.9)"
+      },
+      "viewer_relevance": "Compare form:date and form:time bounds using ISO calendar-date and wall-clock time parsers rather than numeric or lexical string ordering.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.290.2 form:min-value form:date" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.290.5 form:min-value form:time" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.formMinValue.formattedText",
+      "kind": "attribute",
+      "subject": ["form:min-value", "form:formatted-text"],
+      "value": {
+        "datatype": "string (§18.2)",
+        "role": "lower input limit encoded as an unparsed string on form:formatted-text (§13.5.6) so it can match whatever number, date, time, or text mask the control uses"
+      },
+      "viewer_relevance": "Evaluate form:min-value on form:formatted-text using the control's linked data style or format pattern instead of assuming a fixed scalar datatype.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.290.3 form:min-value form:formatted-text" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dbType.general",
+      "kind": "attribute",
+      "subject": "db:type",
+      "value": "Part 3 reuses db:type across database front-end elements with three distinct value spaces: a closed three-token enum for relational keys, a namespace-qualified token for server engines, and an extensible string enum for catalog tables.",
+      "viewer_relevance": "Validate db:type strictly per parent db:* element; do not accept arbitrary strings on db:key or drop namespace prefixes on db:server-database.",
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.85.1 db:type General" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dbType.key",
+      "kind": "value-space",
+      "subject": ["db:type", "db:key"],
+      "value": {
+        "datatype": "closed enumeration on db:key (§12.42)",
+        "primary": "row-identifying key for the enclosing table",
+        "unique": "key enforcing uniqueness across non-null tuples while still permitting NULL entries",
+        "foreign": "key whose tuple values reference a key in another table"
+      },
+      "viewer_relevance": "Classify schema constraints and foreign-key links solely from the three allowed db:key tokens (primary, unique, foreign).",
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.85.2 db:type db:key" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dbType.serverDatabase",
+      "kind": "attribute",
+      "subject": ["db:type", "db:server-database"],
+      "value": {
+        "datatype": "namespacedToken (§18.3.20)",
+        "role": "names the server database product or driver kind for a server connection (§12.6) using a prefix-qualified XML QName-like token"
+      },
+      "viewer_relevance": "Preserve and resolve the XML namespace prefix of db:server-database db:type when selecting a database connector or dialect.",
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.85.3 db:type db:server-database" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dbType.tableDefinition",
+      "kind": "value-space",
+      "subject": ["db:type", "db:table-definition"],
+      "value": {
+        "datatype": "string (§18.2) combining standard tokens with implementation-defined values (§12.38)",
+        "table": "regular base table",
+        "view": "virtual table defined as a view over another table",
+        "system-table": "internal table maintained by the database engine for administration",
+        "extensions": "other implementation-defined string values are permitted"
+      },
+      "viewer_relevance": "Separate tables, views, and system tables in schema browsers using db:table-definition db:type while handling unrecognized provider strings gracefully.",
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.85.4 db:type db:table-definition" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dbStyleName.general",
+      "kind": "attribute",
+      "subject": "db:style-name",
+      "value": {
+        "datatype": "styleNameRef (§18.3.33)",
+        "role": "points to a style definition whose required style:family depends on the database front-end element carrying the attribute (§19.80.1)"
+      },
+      "viewer_relevance": "Resolve db:style-name against office:styles using the host-dictated style family (table-column for columns, table for queries and table representations).",
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.80.1 db:style-name General" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dbStyleName.column",
+      "kind": "attribute",
+      "subject": ["db:style-name", "db:column"],
+      "value": {
+        "datatype": "styleNameRef (§18.3.33)",
+        "style_family": "table-column",
+        "role": "selects a table-column family style for formatting a database column entry (§12.35)"
+      },
+      "viewer_relevance": "Filter style lookups for db:column db:style-name to style:family='table-column' when sizing or styling grid columns.",
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.80.2 db:style-name db:column" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dbStyleName.queryAndTable",
+      "kind": "attributes",
+      "subject": ["db:query", "db:table-representation"],
+      "value": {
+        "datatype": "styleNameRef (§18.3.33)",
+        "style_family": "table",
+        "db:query": "table-family style applied to the stored query grid presentation (§12.28)",
+        "db:table-representation": "table-family style applied to the visible table representation grid (§12.33)"
+      },
+      "viewer_relevance": "Look up db:query and db:table-representation db:style-name references in the style:family='table' namespace rather than table-column.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.80.3 db:style-name db:query" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.80.4 db:style-name db:table-representation" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.svgCxCy.general",
+      "kind": "attributes",
+      "subject": ["svg:cx", "svg:cy"],
+      "value": "Part 3 pairs svg:cx and svg:cy as horizontal and vertical center coordinates, but splits their allowed datatypes and defaults between geometric hosts (strictly coordinate lengths) and radial gradients (coordinate or percent, defaulting to 50%).",
+      "viewer_relevance": "Check whether the parent element is a radial gradient or a geometric circle/ellipse/hotspot before accepting percent units or applying the 50% default.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.528 svg:cx" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.529 svg:cy" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.svgCxCy.shapesAndHotspots",
+      "kind": "attributes",
+      "subject": ["draw:area-circle", "draw:circle", "draw:ellipse"],
+      "value": {
+        "datatype": "coordinate (§18.3.10)",
+        "draw:area-circle": "x and y center coordinates of a circular image-map hotspot (§10.4.13.4)",
+        "draw:circle": "circle center coordinates following SVG §9.3 geometry rules (§10.3.8)",
+        "draw:ellipse": "ellipse center coordinates following SVG §9.4 geometry rules (§10.3.9)"
+      },
+      "viewer_relevance": "Require length-typed coordinates on draw:area-circle, draw:circle, and draw:ellipse; do not treat missing center attributes on shapes or hotspots as 50%.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.528.1 svg:cx draw:area-circle" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.528.2 svg:cx draw:circle" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.528.3 svg:cx draw:ellipse" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.529.1 svg:cy draw:area-circle" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.529.2 svg:cy draw:circle" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.529.3 svg:cy draw:ellipse" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.svgCxCy.radialGradient",
+      "kind": "attributes",
+      "subject": ["svg:cx", "svg:cy", "svg:radialGradient"],
+      "value": {
+        "allowed": "coordinate (§18.3.10) or percent (§18.3.24)",
+        "default": "50% for both svg:cx and svg:cy",
+        "role": "center coordinates of the outermost radial-gradient circle per SVG §13.3.2 (§16.42.3)"
+      },
+      "viewer_relevance": "Default omitted svg:cx and svg:cy on svg:radialGradient to 50% and support percentage resolution against the gradient target box alongside explicit coordinates.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.528.4 svg:cx svg:radialGradient" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.529.4 svg:cy svg:radialGradient" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.attrContexts3.viewer",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "read text:string-value directly on index/TOC point-marks, and fall back to child text on text:hidden-text (when text:condition is false) and text:page-continuation",
+        "dispatch form:min-value parsing by control host: double on number/value-range, date/time on temporal controls, and format-driven string on form:formatted-text",
+        "treat db:type as a strict primary/unique/foreign enum on db:key, a namespacedToken on db:server-database, and an extensible table/view/system-table string on db:table-definition",
+        "resolve db:style-name to table-column styles on db:column and to table styles on db:query and db:table-representation",
+        "evaluate svg:cx and svg:cy as explicit coordinates on circle/ellipse shapes and hotspots, but allow percent values and default to 50% on svg:radialGradient"
+      ],
+      "viewer_relevance": "End-to-end checklist for text:string-value, form:min-value, db:type, db:style-name, and svg:cx/svg:cy host-specific meanings in Part 3 §19.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.877 text:string-value" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.290 form:min-value" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.85 db:type" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.80 db:style-name" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.528 svg:cx" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.529 svg:cy" }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}

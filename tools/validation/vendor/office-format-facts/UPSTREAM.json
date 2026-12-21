@@ -1,7 +1,7 @@
 {
   "repository": "https://github.com/aaronshaf/office-format-facts",
   "license": "Apache-2.0",
-  "commit": "9422016da4480169eba415a6b011ec3b1307f271",
+  "commit": "b06280b74332db3f61a41cd8790e97e7a7392178",
   "excludedSuites": [
     "formula-semantics.json",
     "spreadsheet-cells.json",
@@ -242,6 +242,7 @@
     "ms-oi29500-word-excel-extensions.json",
     "odf-14-normative-delta.json",
     "odf-attribute-element-contexts-2.json",
+    "odf-attribute-element-contexts-3.json",
     "odf-attribute-element-contexts.json",
     "odf-charts.json",
     "odf-colors-gradients.json",
@@ -700,6 +701,7 @@
     "facts/ms-oi29500-word-excel-extensions.json": "0d79f6f88982124484730a9958d778c0c5c216c7e88361c609138f5f7b038633",
     "facts/odf-14-normative-delta.json": "32d4b6a700342944071c9d898d45f7c97d135e923c5109a928d759875296df77",
     "facts/odf-attribute-element-contexts-2.json": "b3f69c6de2b88d7d7c17872ffe2ba4e1fb6af6b4e2e44de39a6ebc21d03898f2",
+    "facts/odf-attribute-element-contexts-3.json": "9f0f2899768ac54d3e1c4c85b1472ad92940b4127f121eb31677895103a57d43",
     "facts/odf-attribute-element-contexts.json": "13608b8da09780962567a3b8a960b0338f3024cdc30a65fc172a012981bc484a",
     "facts/odf-charts.json": "400f07aec36d82afd5ba6deecd89183479ceb1ceb58c024a9a069f38fa237375",
     "facts/odf-colors-gradients.json": "3edea1266c6b0fb357951971a3a84824b7b6ff4773c03fef0d626d19dda2885f",
