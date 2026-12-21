@@ -1,0 +1,248 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "odf-advanced-table-cells",
+  "facts": [
+    {
+      "id": "odf.advancedTableCells.roleAndComposition",
+      "kind": "behavior",
+      "subject": [
+        "table:cell-range-source",
+        "table:detective",
+        "table:operation",
+        "table:highlighted-range"
+      ],
+      "value": {
+        "section": "Part 3 §9.3 groups optional metadata that cells carry beyond ordinary table content",
+        "cell_range_source": "one element marks a rectangular block whose values are tied to a named or database range stored in a different document; only the anchor cell of that block holds the marker",
+        "detective": "a wrapper records which precedent, dependent, or error-tracing steps were active for the cell and which remote ranges were emphasized in the authoring UI",
+        "persistence": "detective and highlight data are editor presentation snapshots; they do not change the stored cell values themselves"
+      },
+      "viewer_relevance": "Treat §9.3 nodes as non-visual metadata layered on table:table-cell or table:covered-table-cell content.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §9.3 Advanced Table Cells" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.advancedTableCells.cellRangeSourceElement",
+      "kind": "element-type",
+      "subject": "table:cell-range-source",
+      "value": {
+        "role": "declares that a multi-cell area mirrors a database range or document-defined named range in an external spreadsheet file",
+        "placement": "allowed only inside table:table-cell or table:covered-table-cell; the top-left cell of the mirrored area hosts the single marker",
+        "child_elements": "none",
+        "attributes": [
+          "table:filter-name",
+          "table:filter-options",
+          "table:last-column-spanned",
+          "table:last-row-spanned",
+          "table:name",
+          "table:refresh-delay",
+          "xlink:actuate",
+          "xlink:href",
+          "xlink:type"
+        ]
+      },
+      "viewer_relevance": "Read cached cell payloads for the linked area; do not expand the grid from this marker and never retrieve the external target at view time.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §9.3.1 table:cell-range-source" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.advancedTableCells.cellRangeSourceFilterAttributes",
+      "kind": "value-space",
+      "subject": [
+        "table:filter-name",
+        "table:filter-options",
+        "table:cell-range-source"
+      ],
+      "value": {
+        "table:filter-name": "string naming the foreign file format filter the producer used when binding the range",
+        "filter_name_note": "the permitted filter identifiers are not standardized in the schema",
+        "table:filter-options": "string carrying opaque, filter-specific connection flags",
+        "filter_options_note": "option strings are likewise producer-defined"
+      },
+      "viewer_relevance": "Ignore both filter attributes when rendering; they only describe how the link was established.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.642 table:filter-name" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.643 table:filter-options" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.advancedTableCells.cellRangeSourceSpanCache",
+      "kind": "value-space",
+      "subject": [
+        "table:last-column-spanned",
+        "table:last-row-spanned",
+        "table:cell-range-source"
+      ],
+      "value": {
+        "pair_meaning": "the two attributes jointly record the last-known width and height of the linked rectangle counted in columns and rows",
+        "datatype": "each attribute is a positiveInteger",
+        "staleness": "values reflect the dimensions at link time; if the remote range later grows or shrinks, these counters may be wrong"
+      },
+      "viewer_relevance": "Never resize the local table mesh from stale span counters; layout must follow actual cell merge and repetition in the package.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.662 table:last-column-spanned" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.664 table:last-row-spanned" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.advancedTableCells.cellRangeSourceLinkAttributes",
+      "kind": "attributes",
+      "subject": [
+        "table:name",
+        "table:refresh-delay",
+        "xlink:actuate",
+        "xlink:href",
+        "xlink:type",
+        "table:cell-range-source"
+      ],
+      "value": {
+        "table:name": "string giving the remote database range or named range identifier to bind",
+        "table:refresh-delay": "duration controlling automatic re-import cadence when the producer schedules refresh",
+        "xlink_triplet": "standard XLink actuate, href, and type attributes locate the external document that owns the named range"
+      },
+      "viewer_relevance": "Treat the link triple as archival import metadata only; render inline cell values already stored in the ODF package.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.677.2 table:name table:cell-range-source" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.705 table:refresh-delay" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.915 xlink:actuate" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.916 xlink:href" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.919 xlink:type" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.advancedTableCells.detectiveContainer",
+      "kind": "element-type",
+      "subject": "table:detective",
+      "value": {
+        "role": "holds a frozen list of tracing operations and highlighted rectangles that the spreadsheet UI associated with the parent cell",
+        "placement": "usable within table:table-cell and table:covered-table-cell",
+        "attributes": "none",
+        "child_elements": [
+          "table:highlighted-range",
+          "table:operation"
+        ]
+      },
+      "viewer_relevance": "Skip the entire detective subtree for display; it does not add glyphs or alter cell values.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §9.3.2 table:detective" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.advancedTableCells.operationElement",
+      "kind": "element-type",
+      "subject": "table:operation",
+      "value": {
+        "role": "names one detective tracing step that was applied to the enclosing cell",
+        "placement": "child of table:detective only",
+        "attributes": [
+          "table:index",
+          "table:name"
+        ],
+        "child_elements": "none",
+        "multiplicity": "one cell may reference several sibling operation elements"
+      },
+      "viewer_relevance": "Ignore operation records; they explain UI history, not formula semantics.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §9.3.3 table:operation" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.655 table:index" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.advancedTableCells.operationOrderingAndNames",
+      "kind": "value-space",
+      "subject": [
+        "table:index",
+        "table:name",
+        "table:operation"
+      ],
+      "value": {
+        "table:index": "nonNegativeInteger ranking this operation among its detective siblings",
+        "table:name_on_operation": "names which dependency-tracing action produced the highlight; five known tokens cover tracing or clearing either dependents or precedents, plus tracing errors",
+        "table:name_on_source": "on table:cell-range-source the same attribute instead labels the external range name and is a plain string"
+      },
+      "viewer_relevance": "When parsing operations, honor the five defined name tokens and the index ordering; do not paint arrows from them.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.677.11 table:name table:operation" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.655 table:index" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.advancedTableCells.highlightedRangeElement",
+      "kind": "element-type",
+      "subject": "table:highlighted-range",
+      "value": {
+        "role": "records a rectangle that the authoring tool once emphasized because of tracing or validation",
+        "placement": "child of table:detective only",
+        "attributes": [
+          "table:cell-range-address",
+          "table:contains-error",
+          "table:direction",
+          "table:marked-invalid"
+        ],
+        "child_elements": "none",
+        "snapshot": "content reflects evaluation state when tracing or error marking ran and may no longer match live data"
+      },
+      "viewer_relevance": "Do not draw highlight overlays from these nodes; treat them as optional editor residue.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §9.3.4 table:highlighted-range" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.advancedTableCells.highlightedRangeAttributes",
+      "kind": "value-space",
+      "subject": [
+        "table:cell-range-address",
+        "table:contains-error",
+        "table:direction",
+        "table:marked-invalid",
+        "table:highlighted-range"
+      ],
+      "value": {
+        "table:cell-range-address": "cellRangeAddress naming the emphasized rectangle",
+        "table:contains-error": "boolean with default false; true means the range held an evaluation error when recorded",
+        "table:direction": "enum from-another-table, from-same-table, or to-another-table describing how the range relates to the parent cell",
+        "table:marked-invalid": "boolean flag that the current cell failed validation; when present it must be the sole attribute on the element",
+        "highlighting": "how emphasis would look on screen is not defined by the schema"
+      },
+      "viewer_relevance": "Never combine marked-invalid with other attributes when reading; ignore direction and error flags for layout.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.597 table:cell-range-address" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.603 table:contains-error" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.620 table:direction" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.668 table:marked-invalid" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.advancedTableCells.viewerGuidance",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "render ordinary cell values and merges; ignore table:detective, table:operation, and table:highlighted-range overlays entirely",
+        "treat table:cell-range-source as import bookkeeping: show inline stored values, never follow xlink:href to refresh at view time",
+        "do not grow or shrink the grid using table:last-column-spanned or table:last-row-spanned when they disagree with actual cell structure",
+        "skip table:filter-name and table:filter-options; they are producer-specific import settings",
+        "when table:marked-invalid appears on table:highlighted-range, expect it alone without companion attributes"
+      ],
+      "viewer_relevance": "Consolidated read-only rendering rules for ODF 1.4 Part 3 §9.3 advanced table cell metadata.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §9.3.1 table:cell-range-source" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §9.3.2 table:detective" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §9.3.3 table:operation" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §9.3.4 table:highlighted-range" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

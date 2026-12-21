@@ -1,7 +1,7 @@
 {
   "repository": "https://github.com/aaronshaf/office-format-facts",
   "license": "Apache-2.0",
-  "commit": "f580803ca75771599656ce4b4f6e5db4db223eed",
+  "commit": "a11344ab05d655425690fd8b021ba4e62f8e69ba",
   "excludedSuites": [
     "formula-semantics.json",
     "spreadsheet-cells.json",
@@ -241,6 +241,7 @@
     "ms-oi29500-office-metadata-signatures.json",
     "ms-oi29500-word-excel-extensions.json",
     "odf-14-normative-delta.json",
+    "odf-advanced-table-cells.json",
     "odf-attribute-element-contexts-2.json",
     "odf-attribute-element-contexts-3.json",
     "odf-attribute-element-contexts.json",
@@ -703,6 +704,7 @@
     "facts/ms-oi29500-office-metadata-signatures.json": "501e5850c4ac2d82b659183837217cce3b1135bd36da0f573eec324d9c233755",
     "facts/ms-oi29500-word-excel-extensions.json": "0d79f6f88982124484730a9958d778c0c5c216c7e88361c609138f5f7b038633",
     "facts/odf-14-normative-delta.json": "32d4b6a700342944071c9d898d45f7c97d135e923c5109a928d759875296df77",
+    "facts/odf-advanced-table-cells.json": "654153e5a11335a579b907ff323062d9ab4b13becec2a48dcbe31442171b7b87",
     "facts/odf-attribute-element-contexts-2.json": "b3f69c6de2b88d7d7c17872ffe2ba4e1fb6af6b4e2e44de39a6ebc21d03898f2",
     "facts/odf-attribute-element-contexts-3.json": "9f0f2899768ac54d3e1c4c85b1472ad92940b4127f121eb31677895103a57d43",
     "facts/odf-attribute-element-contexts.json": "13608b8da09780962567a3b8a960b0338f3024cdc30a65fc172a012981bc484a",

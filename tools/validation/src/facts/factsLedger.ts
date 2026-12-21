@@ -1587,6 +1587,14 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     notes:
       'indexes.ts reads index-title-template and index-source-style and odt.ts reads index-entry-* elements; the per-entry template semantics (entry ordering, tab-stop and chapter-info rules) are not applied because indexes are rendered from cached index bodies (13 facts).',
   },
+  'odf-advanced-table-cells.json': {
+    ownerFiles: [`${ODF}/index.ts`],
+    verificationKind: 'safe-ignore',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'unimplemented',
+    notes:
+      'table:cell-range-source (linked external data), table:detective, table:operation and table:highlighted-range are spreadsheet authoring/auditing features (Calc); the viewer renders each cell\'s cached value and does not support spreadsheet documents, so these are ignored safely (11 facts).',
+  },
   // @scaffold-ledger — `bun tools/validation/src/facts/syncFacts.ts --scaffold-ledger --write` inserts stub rows for new fact sets above this line. Keep it last.
 };
 
