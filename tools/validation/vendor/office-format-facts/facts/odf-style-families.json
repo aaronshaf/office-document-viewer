@@ -1,0 +1,205 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "odf-style-families",
+  "facts": [
+    {
+      "id": "odf.styleFam.familyAttributeMap",
+      "kind": "value-space",
+      "subject": ["style:style", "style:family"],
+      "value": {
+        "attribute": "style:family on style:style",
+        "families": {
+          "text": "character-level text formatting",
+          "paragraph": "paragraph formatting with optional text formatting",
+          "section": "section formatting",
+          "ruby": "ruby annotation formatting",
+          "table": "table formatting",
+          "table-column": "table column formatting",
+          "table-row": "table row formatting",
+          "table-cell": "table cell formatting with optional paragraph and text formatting",
+          "graphic": "drawing object formatting with optional paragraph and text formatting",
+          "presentation": "presentation object formatting with optional paragraph and text formatting",
+          "drawing-page": "drawing page formatting, including page background",
+          "chart": "chart element formatting with optional paragraph and text formatting"
+        }
+      },
+      "viewer_relevance": "Dispatch on the family value first; the family decides which property groups are meaningful and which inheritance search applies.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.2 <style:style>" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.30 Text Content Style Families" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.38 Table Styles" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.39 Graphic Styles" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.40 Presentation Styles" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.41 Drawing Page Style" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.45 Chart Styles" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.styleFam.textAndRuby",
+      "kind": "behavior",
+      "subject": ["text", "ruby"],
+      "value": {
+        "text": {
+          "element": "style:style with style:family text",
+          "applies_to": "character runs and inline spans",
+          "inheritance_anchor": "nearest enclosing text-family style, then the paragraph style of the containing paragraph"
+        },
+        "ruby": {
+          "element": "style:style with style:family ruby",
+          "applies_to": "ruby annotation text",
+          "property_group": "ruby properties child element is listed among the allowed children of style:style"
+        }
+      },
+      "viewer_relevance": "Resolve character formatting by walking outward from the run to the nearest text style, then to the paragraph style; ruby styles are a separate, narrow case.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.30.1 Text Styles" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.30.4 Ruby Styles" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.2 <style:style>" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.styleFam.paragraphAndSection",
+      "kind": "behavior",
+      "subject": ["paragraph", "section"],
+      "value": {
+        "paragraph": {
+          "element": "style:style with style:family paragraph",
+          "property_groups": ["paragraph properties", "text properties"],
+          "text_property_scope": "paragraph styles may also carry character formatting; a text style set on a nested span wins over it"
+        },
+        "section": {
+          "element": "style:style with style:family section",
+          "property_groups": ["section properties are a permitted child of style:style"],
+          "note": "the family-specific section text names only the family value; the set of section property children is taken from the general style:style child list"
+        }
+      },
+      "viewer_relevance": "Paragraph styles carry text formatting as a fallback for runs; a descendant text style always wins over the paragraph's text properties.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.30.2 Paragraph Styles" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.30.3 Section Styles" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.2 <style:style>" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.styleFam.tableFamilies",
+      "kind": "behavior",
+      "subject": ["table", "table-column", "table-row", "table-cell"],
+      "value": {
+        "table": "style:style with style:family table; covers whole table formatting",
+        "table-column": "style:style with style:family table-column",
+        "table-row": "style:style with style:family table-row",
+        "table-cell": {
+          "element": "style:style with style:family table-cell",
+          "property_groups": ["table cell properties", "paragraph properties", "text properties"],
+          "scope": "paragraph and text properties apply to paragraphs inside the cell unless the paragraph element names its own paragraph style"
+        }
+      },
+      "viewer_relevance": "For a cell, paragraph-level formatting is a default that an explicit paragraph style on the paragraph itself replaces.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.38.1 Table Styles" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.38.2 Table Column Styles" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.38.3 Table Row Styles" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.38.4 Table Cell Styles" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.styleFam.graphicAndPresentation",
+      "kind": "behavior",
+      "subject": ["graphic", "presentation"],
+      "value": {
+        "graphic": {
+          "element": "style:style with style:family graphic",
+          "property_groups": ["graphic properties", "paragraph properties", "text properties"]
+        },
+        "presentation": {
+          "element": "style:style with style:family presentation",
+          "property_groups": ["graphic properties", "paragraph properties", "text properties"]
+        },
+        "paragraph_and_text_scope": "apply to paragraphs inside drawing objects unless those paragraphs name their own paragraph style"
+      },
+      "viewer_relevance": "Graphic and presentation styles both feed text inside shapes; a shape's paragraphs fall back to the shape style only when no paragraph style is named on them.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.39 Graphic Styles" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.40 Presentation Styles" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.styleFam.drawingPageBackground",
+      "kind": "behavior",
+      "subject": "drawing-page",
+      "value": {
+        "element": "style:style with style:family drawing-page",
+        "purpose": "changes the page background",
+        "precedence": "a background set here replaces the background of the assigned master page",
+        "limit": "shapes placed on the master page are not replaced"
+      },
+      "viewer_relevance": "When painting a slide or drawing page, apply this background first, then draw master-page shapes on top of it.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.41 Drawing Page Style" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.styleFam.chartTwoInheritanceModels",
+      "kind": "behavior",
+      "subject": ["chart", "chart:data-point", "chart:series", "chart:plot-area"],
+      "value": {
+        "element": "style:style with style:family chart",
+        "models": [
+          "standard style:style parent chain",
+          "element hierarchy inside the chart: chart:data-point, then chart:series, then chart:plot-area"
+        ],
+        "element_fallback": {
+          "order": ["chart:data-point", "chart:series", "chart:plot-area"],
+          "rule": "an attribute missing from a data point's style is looked up on its series, then on the plot area"
+        },
+        "text_scope": "paragraph and character formatting may also live in a chart style, with a paragraph's own named style taking precedence"
+      },
+      "viewer_relevance": "Resolve a data point's formatting by walking data-point, then series, then plot-area, and only then fall back to the style parent chain; do not treat the two models as interchangeable.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.45 Chart Styles" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.2 <style:style>" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.styleFam.parentChainResolution",
+      "kind": "behavior",
+      "subject": ["style:style", "style:parent-style-name"],
+      "value": {
+        "step_1": "use the value from the style applied to the element if it is present there",
+        "step_2": "otherwise take the value from the style named by style:parent-style-name, and keep climbing parents",
+        "step_3": "stop at the first value found or at a style with no parent",
+        "step_4": "if no value is found, the fallback depends on the family and on the element the style is applied to"
+      },
+      "viewer_relevance": "Build the full parent chain before deciding a property is unset, and only apply family-specific defaults after the chain is exhausted.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.2 <style:style>" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.510 style:parent-style-name" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.styleFam.viewerGuidance",
+      "kind": "behavior",
+      "subject": "style:style",
+      "value": {
+        "dispatch": "branch on style:family before reading any property group",
+        "property_groups_are_optional": "a style carries only the property groups it needs; absence of a group is not an error",
+        "precedence_summary": "explicit style on the element, then parent chain, then family-specific containment rules (text inside text, paragraphs inside cells or shapes, chart element hierarchy)"
+      },
+      "viewer_relevance": "Implement one resolver keyed by family and reuse it across text, table, drawing, and chart code paths rather than hard-coding per-element defaults.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.2 <style:style>" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.30 Text Content Style Families" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.45 Chart Styles" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}
