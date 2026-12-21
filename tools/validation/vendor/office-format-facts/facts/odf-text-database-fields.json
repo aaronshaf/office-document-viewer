@@ -1,0 +1,387 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "odf-text-database-fields",
+  "facts": [
+    {
+      "id": "odf.dbFields.selectionAndCurrentRow",
+      "kind": "behavior",
+      "subject": [
+        "text:database-display",
+        "text:database-next",
+        "text:database-row-select",
+        "text:database-row-number",
+        "text:database-name"
+      ],
+      "value": {
+        "database_components": "databases may bundle raw data tables, subset-filtering queries, display forms (§12.25.2), and summary reports (§12.25.3); implementations with suitable drivers may reach SQL servers",
+        "current_selection": "row set coming from either one table or a query output determined by field data-source attributes, fetched a single time per document and data source no matter how many field nodes reference it",
+        "current_row": "the active record inside current_selection that database field elements display or reposition"
+      },
+      "viewer_relevance": "Static viewers must never initialize SQL drivers or pull live row sets; emit saved inline text and treat cursor fields strictly as remnants of merge-time state.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §7.6.1 Database Fields General" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dbFields.inlineParentContexts",
+      "kind": "content-model",
+      "subject": [
+        "text:database-display",
+        "text:database-next",
+        "text:database-row-select",
+        "text:database-row-number",
+        "text:database-name"
+      ],
+      "value": {
+        "allowed_parents": [
+          "text:a (§6.1.8)",
+          "text:h (§5.1.2)",
+          "text:meta (§6.1.9)",
+          "text:meta-field (§7.5.19)",
+          "text:p (§5.1.3)",
+          "text:ruby-base (§6.4.2)",
+          "text:span (§6.1.7)"
+        ],
+        "uniform_placement": "all five text:database-* elements share this identical seven-parent inline allow-list"
+      },
+      "viewer_relevance": "Inline walkers must recognize all five text:database-* tags inside paragraphs, headings, spans, hyperlinks, metadata wrappers, meta-fields, and ruby bases.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §7.6.3 text:database-display" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §7.6.4 text:database-next" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §7.6.5 text:database-row-select" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §7.6.6 text:database-row-number" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §7.6.7 text:database-name" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dbFields.childAndCharacterDataModel",
+      "kind": "content-model",
+      "subject": [
+        "form:connection-resource",
+        "text:database-display",
+        "text:database-next",
+        "text:database-row-select",
+        "text:database-row-number",
+        "text:database-name"
+      ],
+      "value": {
+        "field_child": "form:connection-resource (§7.6.2) is the sole permitted child element on every text:database-* field",
+        "connection_resource_body": "form:connection-resource permits neither child elements nor character data",
+        "with_character_data": [
+          "text:database-display",
+          "text:database-row-number",
+          "text:database-name"
+        ],
+        "without_character_data": [
+          "text:database-next",
+          "text:database-row-select"
+        ]
+      },
+      "viewer_relevance": "Pull cached text from the three output-producing fields while skipping any child form:connection-resource, and emit nothing for text:database-next or text:database-row-select.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §7.6.2 form:connection-resource" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §7.6.3 text:database-display" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §7.6.4 text:database-next" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §7.6.5 text:database-row-select" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §7.6.6 text:database-row-number" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §7.6.7 text:database-name" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dbFields.connectionResource",
+      "kind": "element-type",
+      "subject": [
+        "form:connection-resource",
+        "xlink:href"
+      ],
+      "value": {
+        "role": "identifies a source database for an enclosing form or text database field",
+        "attribute": "xlink:href (datatype anyIRI, §18.3.2), carrying a target database locator or IRI-encoded connection settings",
+        "parents": [
+          "form:form (§13.3)",
+          "text:database-display (§7.6.3)",
+          "text:database-next (§7.6.4)",
+          "text:database-row-select (§7.6.5)",
+          "text:database-row-number (§7.6.6)",
+          "text:database-name (§7.6.7)"
+        ],
+        "content": "empty (no child elements, no character data)"
+      },
+      "viewer_relevance": "Keep form:connection-resource and its xlink:href value inert in read-only viewers; never follow the locator or establish external database sessions.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §7.6.2 form:connection-resource" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.916.20 xlink:href form:connection-resource" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dbFields.databaseDisplay",
+      "kind": "element-type",
+      "subject": "text:database-display",
+      "value": {
+        "role": "outputs one column value pulled from the active record in current_selection",
+        "attributes": [
+          "style:data-style-name (§19.473.6)",
+          "text:column-name (§19.776)",
+          "text:database-name (§19.797)",
+          "text:table-name (§19.884)",
+          "text:table-type (§19.885)"
+        ],
+        "child": "form:connection-resource (§7.6.2)",
+        "character_data": true
+      },
+      "viewer_relevance": "Draw the inline character data already stored inside text:database-display using surrounding text formatting, without contacting any database.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §7.6.3 text:database-display" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dbFields.databaseNext",
+      "kind": "element-type",
+      "subject": "text:database-next",
+      "value": {
+        "role": "advances the active row cursor to the record immediately following what a text:database-display field currently shows",
+        "attributes": [
+          "text:condition (§19.782.3)",
+          "text:database-name (§19.797)",
+          "text:table-name (§19.884)",
+          "text:table-type (§19.885)"
+        ],
+        "child": "form:connection-resource (§7.6.2)",
+        "character_data": false
+      },
+      "viewer_relevance": "Render zero glyphs or spacing for text:database-next because persisted documents already bake resolved text into subsequent text:database-display nodes.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §7.6.4 text:database-next" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dbFields.databaseRowSelect",
+      "kind": "element-type",
+      "subject": "text:database-row-select",
+      "value": {
+        "role": "jumps the active row cursor to an explicit record index inside current_selection",
+        "attributes": [
+          "text:condition (§19.782.4)",
+          "text:database-name (§19.797)",
+          "text:row-number (§19.865)",
+          "text:table-name (§19.884)",
+          "text:table-type (§19.885)"
+        ],
+        "child": "form:connection-resource (§7.6.2)",
+        "character_data": false
+      },
+      "viewer_relevance": "Skip text:database-row-select during static layout with zero visual advance.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §7.6.5 text:database-row-select" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dbFields.databaseRowNumber",
+      "kind": "element-type",
+      "subject": "text:database-row-number",
+      "value": {
+        "role": "prints the active table row index maintained at the database level",
+        "attributes": [
+          "style:num-format (§19.504)",
+          "style:num-letter-sync (§19.505)",
+          "text:database-name (§19.797)",
+          "text:table-name (§19.884)",
+          "text:table-type (§19.885)",
+          "text:value (§19.906.3)"
+        ],
+        "child": "form:connection-resource (§7.6.2)",
+        "character_data": true
+      },
+      "viewer_relevance": "Show cached character data inside text:database-row-number; fall back to formatting text:value with style:num-format only when inline text is empty and output is not suppressed.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §7.6.6 text:database-row-number" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dbFields.rowNumberDatabaseVsSelection",
+      "kind": "invariant",
+      "subject": [
+        "text:database-row-number",
+        "text:database-row-select",
+        "text:row-number",
+        "text:value"
+      ],
+      "value": {
+        "datatype": "nonNegativeInteger (§18.2) for both text:value and text:row-number",
+        "displayed_number": "text:database-row-number (with text:value, refreshed as data is inserted) reports the underlying database row number",
+        "selection_index": "text:database-row-select text:row-number targets a position within current_selection once its condition passes; filtering or sorting lets these two numbers diverge"
+      },
+      "viewer_relevance": "Do not derive or replace text:database-row-number display text using a preceding text:database-row-select text:row-number attribute.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §7.6.5 text:database-row-select" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §7.6.6 text:database-row-number" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.865 text:row-number" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.906.3 text:value text:database-row-number" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dbFields.databaseNameElement",
+      "kind": "element-type",
+      "subject": "text:database-name",
+      "value": {
+        "role": "emits the database and table labels for the most recently referenced table",
+        "attributes": [
+          "text:database-name (§19.797)",
+          "text:table-name (§19.884)",
+          "text:table-type (§19.885)"
+        ],
+        "child": "form:connection-resource (§7.6.2)",
+        "character_data": true,
+        "qname_note": "shares the exact XML qualified name text:database-name with its own source-database attribute (§19.797)"
+      },
+      "viewer_relevance": "Render cached inline text from the text:database-name element while keeping element dispatch separate from the identically named attribute.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §7.6.7 text:database-name" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dbFields.dataSourceTargetAttrs",
+      "kind": "attributes",
+      "subject": [
+        "text:database-name",
+        "text:table-name"
+      ],
+      "value": {
+        "datatype": "string (§18.2) on all five text:database-* fields",
+        "text:database-name": "identifies the registered source database by name",
+        "text:table-name": "identifies the table, saved query, or SQL command string inside that source database depending on text:table-type (§19.885)"
+      },
+      "viewer_relevance": "Expose text:database-name and text:table-name solely as read-only inspection metadata; never probe host registrations or run text:table-name.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.797 text:database-name" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.884 text:table-name" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dbFields.tableTypeEnum",
+      "kind": "value-space",
+      "subject": "text:table-type",
+      "value": {
+        "applies_to": "all five text:database-* elements (§7.6.3–§7.6.7)",
+        "tokens": {
+          "table": "text:table-name names a base database table",
+          "query": "text:table-name names a stored query",
+          "command": "text:table-name holds raw SQL command text"
+        }
+      },
+      "viewer_relevance": "Treat text:table-name as untrusted plain text when text:table-type equals command; static viewers must never execute embedded SQL.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.885 text:table-type" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dbFields.columnNameAttr",
+      "kind": "attribute",
+      "subject": [
+        "text:column-name",
+        "text:database-display"
+      ],
+      "value": {
+        "datatype": "string (§18.2)",
+        "host": "text:database-display (§7.6.3) exclusively",
+        "constraint": "must match a column present in current_selection from the bound data source"
+      },
+      "viewer_relevance": "Display cached inline text inside text:database-display rather than substituting text:column-name, except in specialized field-name preview modes.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.776 text:column-name" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dbFields.conditionSyntaxAndSemantics",
+      "kind": "attribute",
+      "subject": [
+        "text:condition",
+        "text:database-next",
+        "text:database-row-select"
+      ],
+      "value": {
+        "datatype": "string (§18.2)",
+        "prefix_convention": "no single hardcoded grammar; values should open with a namespace prefix plus ':' (U+003A) and formula text so that bound namespace governs evaluation, defaulting when unprefixed to the ODF 1.2 OpenFormula (of) namespace",
+        "on_database_next": "advances to the following row when the evaluated expression is truthy; omitting text:condition moves unconditionally to the next available record (§19.782.3)",
+        "on_database_row_select": "activates the row named by text:row-number (§19.865) only when the expression evaluates true; clause §19.782.4 specifies that omitting text:condition picks the next row"
+      },
+      "viewer_relevance": "Static viewers can skip evaluating text:condition on database-next and database-row-select because neither tag produces visible output.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.782.1 text:condition General" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.782.3 text:condition text:database-next" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.782.4 text:condition text:database-row-select" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dbFields.displayDataStyleName",
+      "kind": "attribute",
+      "subject": [
+        "style:data-style-name",
+        "text:database-display"
+      ],
+      "value": {
+        "datatype": "styleNameRef (§18.3.33)",
+        "host": "text:database-display (§7.6.3)",
+        "role": "references a named data style used to format numeric values emitted by the field"
+      },
+      "viewer_relevance": "Merged documents save formatted output as inline character data inside text:database-display, letting static viewers render that text without re-applying style:data-style-name.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.473.1 style:data-style-name General" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.473.6 style:data-style-name text:database-display" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dbFields.rowNumberFormattingAttrs",
+      "kind": "attributes",
+      "subject": [
+        "style:num-format",
+        "style:num-letter-sync",
+        "text:database-row-number"
+      ],
+      "value": {
+        "style:num-format": "selects numbering style: '1' (decimal starting at 1), 'a'/'A' (lowercase/uppercase Latin letters), 'i'/'I' (lowercase/uppercase Roman numerals), another string (§18.2) pattern, or empty string ''; either '' or an omitted attribute suppresses sequence display",
+        "style:num-letter-sync": "boolean (§18.3.3) choosing multi-letter carry behavior for alphabetical runs: false yields positional carry (a..z, aa, ab, ..., az, ba) while true repeats synchronized letters (a..z, aa, bb, cc, ..., zz, aaa)"
+      },
+      "viewer_relevance": "Prefer cached inline text inside text:database-row-number; when falling back to text:value, respect empty or omitted style:num-format as suppressed output.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §7.6.6 text:database-row-number" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.504 style:num-format" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.505 style:num-letter-sync" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dbFields.viewerGuidance",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "emit cached inline character data from text:database-display, text:database-row-number, and text:database-name across all seven inline parents (text:a, text:h, text:meta, text:meta-field, text:p, text:ruby-base, text:span) while ignoring child form:connection-resource",
+        "render zero glyphs or spacing for cursor-control elements text:database-next and text:database-row-select",
+        "never connect to local or remote databases, load SQL/ODBC/JDBC drivers, follow form:connection-resource xlink:href IRIs, or run text:table-name SQL statements under text:table-type='command'",
+        "keep database-level text:database-row-number (text:value) separate from selection-level text:database-row-select (text:row-number), and separate the text:database-name element (§7.6.7) from its homonymous attribute (§19.797)"
+      ],
+      "viewer_relevance": "Consolidated read-only and sandboxed rendering contract for ODF 1.4 Part 3 §7.6 text database fields.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §7.6.1–§7.6.7 Database Fields" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.885 text:table-type" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.916.20 xlink:href form:connection-resource" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

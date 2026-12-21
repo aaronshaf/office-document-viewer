@@ -1563,6 +1563,14 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     notes:
       'odt.ts/chart.ts read text:string-value and forms.ts handles form controls; host-context meanings for form:min-value, svg:cx/svg:cy and the db:* attributes (nothing in the code mentions them) are not enforced (18 facts).',
   },
+  'odf-text-database-fields.json': {
+    ownerFiles: [`${ODF}/index.ts`],
+    verificationKind: 'safe-ignore',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'unimplemented',
+    notes:
+      'Mail-merge style database fields (text:database-display/next/row-select/row-number, form:connection-resource, table-type, condition) need a live database connection, which a read-only viewer never opens; the cached display text of each field is rendered as ordinary content, so ignoring the query semantics is safe (17 facts).',
+  },
   // @scaffold-ledger — `bun tools/validation/src/facts/syncFacts.ts --scaffold-ledger --write` inserts stub rows for new fact sets above this line. Keep it last.
 };
 
