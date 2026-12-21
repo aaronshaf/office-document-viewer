@@ -1539,6 +1539,14 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     notes:
       'Excel x:ClientData children (anchors, row/column, locking, comment visibility) on legacy VML shapes in SpreadsheetML parts: spreadsheets are out of scope (detect.ts supports only WordprocessingML/PresentationML), so they never apply to a rendered document (24 facts).',
   },
+  'odf-attribute-element-contexts.json': {
+    ownerFiles: [`${ODF}/styles.ts`, `${ODF}/odp.ts`, `${ODF}/chart.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'styles.ts reads draw:display-name, odp.ts reads number:style and svg:height, chart.ts reads cell-range-address; the format-source=fixed condition for number:style/textual, circle svg:height smaller-side rule and db:* attributes are not enforced (14 facts).',
+  },
   // @scaffold-ledger — `bun tools/validation/src/facts/syncFacts.ts --scaffold-ledger --write` inserts stub rows for new fact sets above this line. Keep it last.
 };
 

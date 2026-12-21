@@ -1,0 +1,352 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "odf-attribute-element-contexts",
+  "facts": [
+    {
+      "id": "odf.dbName.general",
+      "kind": "attribute",
+      "subject": "db:name",
+      "value": "Part 3 attaches db:name to database-front-end markup as a string identity token; the host element decides whether that string names a column, index, key, query, component, or table object.",
+      "viewer_relevance": "Do not treat db:name as a single global namespace: resolve the parent db:* element before indexing queries, schema objects, or form/report components.",
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.70.1 db:name General" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dbName.columnsIndexesKeys",
+      "kind": "attributes",
+      "subject": [
+        "db:column",
+        "db:column-definition",
+        "db:index",
+        "db:index-column",
+        "db:key",
+        "db:key-column"
+      ],
+      "value": {
+        "datatype": "string (§18.2)",
+        "db:column": "column identifier on a table representation column (§12.35)",
+        "db:column-definition": "column identifier on a schema column declaration (§12.40)",
+        "db:index": "index identifier (§12.46)",
+        "db:index-column": "column participating in that index (§12.48)",
+        "db:key": "key identifier (§12.42); a non-primary key must carry a populated db:name",
+        "db:key-column": "column participating in that key (§12.44)"
+      },
+      "viewer_relevance": "When reconstructing indexes and constraints, require db:name on every non-primary db:key and map index/key columns by their db:name strings.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.70.2 db:name db:column" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.70.3 db:name db:column-definition" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.70.6 db:name db:index" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.70.7 db:name db:index-column" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.70.8 db:name db:key" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.70.9 db:name db:key-column" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dbName.componentsQueriesTables",
+      "kind": "attributes",
+      "subject": [
+        "db:component",
+        "db:component-collection",
+        "db:query",
+        "db:query-collection",
+        "db:table-definition",
+        "db:table-representation",
+        "db:update-table"
+      ],
+      "value": {
+        "datatype": "string (§18.2)",
+        "db:component": "one form or report component (§12.25.5)",
+        "db:component-collection": "folder of db:component and nested db:component-collection nodes (§12.25.4)",
+        "db:query": "stored query identifier (§12.28)",
+        "db:query-collection": "folder of db:query and nested db:query-collection nodes (§12.27)",
+        "db:table-definition": "table as declared in the schema catalog (§12.38)",
+        "db:table-representation": "visible table identifier (§12.33); qualifying identity can also need db:catalog-name and db:schema-name",
+        "db:update-table": "writable target table for a query (§12.31)"
+      },
+      "viewer_relevance": "Qualify db:table-representation lookups with catalog and schema when present; keep query folders and form/report component folders keyed separately from table names.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.70.4 db:name db:component" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.70.5 db:name db:component-collection" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.70.10 db:name db:query" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.70.11 db:name db:query-collection" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.70.12 db:name db:table-definition" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.70.13 db:name db:table-representation" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.70.14 db:name db:update-table" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dbParameterNameSubstitution",
+      "kind": "default",
+      "subject": ["db:parameter-name-substitution", "db:driver-settings"],
+      "value": {
+        "datatype": "boolean (§18.3.3)",
+        "host": "db:driver-settings (§12.9)",
+        "true": "named SQL parameters are rewritten as a question-mark placeholder (U+003F)",
+        "false": "that rewrite is permitted but not required",
+        "default": true
+      },
+      "viewer_relevance": "When omitted, treat db:parameter-name-substitution as true and bind prepared-statement parameters positionally via '?' placeholders.",
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.71 db:parameter-name-substitution" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.drawDisplayName",
+      "kind": "attribute",
+      "subject": [
+        "draw:display-name",
+        "draw:fill-image",
+        "draw:gradient",
+        "draw:hatch",
+        "draw:marker",
+        "draw:opacity",
+        "draw:stroke-dash",
+        "svg:linearGradient",
+        "svg:radialGradient"
+      ],
+      "value": {
+        "datatype": "string (§18.2)",
+        "role": "UI-facing label for a named graphic style; when absent, the interface reuses the internal draw:name",
+        "hosts": {
+          "draw:fill-image": "fill bitmap label (§16.42.6)",
+          "draw:gradient": "gradient label (§16.42.1)",
+          "draw:hatch": "hatch-style label (§16.42.5)",
+          "draw:marker": "marker label (§16.42.8)",
+          "draw:opacity": "opacity-ramp label (§16.42.7)",
+          "draw:stroke-dash": "dash-style label (§16.42.9)",
+          "svg:linearGradient": "linear gradient label (§16.42.2)",
+          "svg:radialGradient": "radial gradient label (§16.42.3)"
+        }
+      },
+      "viewer_relevance": "Style pickers should show draw:display-name when present and fall back to draw:name; never use the display string as the office:styles lookup key.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.133.1 draw:display-name General" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.133.2 draw:display-name draw:fill-image" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.133.3 draw:display-name draw:gradient" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.133.4 draw:display-name draw:hatch" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.133.5 draw:display-name draw:marker" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.133.6 draw:display-name draw:opacity" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.133.7 draw:display-name draw:stroke-dash" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.133.8 draw:display-name svg:linearGradient" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.133.9 draw:display-name svg:radialGradient" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.numberStyle.general",
+      "kind": "attribute",
+      "subject": ["number:style", "number:format-source"],
+      "value": {
+        "tokens": ["short", "long"],
+        "scope": "date and time pattern children; interpretation is gated by number:format-source on the enclosing number:date-style or number:time-style",
+        "fixed": "when number:format-source is fixed (the style default), short vs long follow the per-element Part 3 rules",
+        "language": "when number:format-source is language, short vs long follow locale from number:language and number:country, or the consumer default locale if those are absent"
+      },
+      "viewer_relevance": "Ignore Part 3 digit/name tables for number:style unless the parent date/time style uses format-source=fixed; otherwise consult the style locale.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.362.1 number:style General" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.348 number:format-source" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.numberStyle.dateCalendarParts",
+      "kind": "attributes",
+      "subject": [
+        "number:day",
+        "number:day-of-week",
+        "number:era",
+        "number:month",
+        "number:quarter",
+        "number:year"
+      ],
+      "value": {
+        "applies_when": "number:format-source=fixed on the enclosing date style",
+        "number:day": { "short": "month-day as one or two digits", "long": "month-day as two digits" },
+        "number:day-of-week": { "short": "abbreviated weekday name", "long": "full weekday name" },
+        "number:era": { "short": "abbreviated era label", "long": "full era label" },
+        "number:month": { "short": "abbreviated month name, or month as one or two digits", "long": "full month name, or month as two digits" },
+        "number:quarter": { "short": "abbreviated quarter label", "long": "full quarter label" },
+        "number:year": { "short": "two-digit year", "long": "four-digit year" }
+      },
+      "viewer_relevance": "Dispatch number:style on calendar tokens per host: weekday/era/quarter are name-length choices, year is 2 vs 4 digits, and month mixes name vs numeric width with number:textual.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.362.2 number:style number:day" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.362.3 number:style number:day-of-week" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.362.4 number:style number:era" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.362.7 number:style number:month" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.362.8 number:style number:quarter" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.362.10 number:style number:year" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.numberStyle.clockParts",
+      "kind": "attributes",
+      "subject": ["number:hours", "number:minutes", "number:seconds"],
+      "value": {
+        "applies_when": "number:format-source=fixed on the enclosing time style",
+        "short": "emit the unit with a minimum of one digit",
+        "long": "emit the unit with a minimum of two digits"
+      },
+      "viewer_relevance": "Pad hours, minutes, and seconds to two digits only when number:style is long under a fixed format-source time style.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.362.5 number:style number:hours" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.362.6 number:style number:minutes" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.362.9 number:style number:seconds" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.numberTextual",
+      "kind": "default",
+      "subject": ["number:textual", "number:month"],
+      "value": {
+        "datatype": "boolean (§18.3.3)",
+        "host": "number:month only (§16.29.13)",
+        "false": "render the month as a number",
+        "true": "render the month as a name",
+        "calendar": "which name or number set to use comes from number:calendar on the same parent",
+        "default": false
+      },
+      "viewer_relevance": "Default number:textual to false so months print as numbers; combine with number:style and number:calendar when the flag is true.",
+      "provenance": [{ "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.363 number:textual" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.svgHeight.charts",
+      "kind": "attributes",
+      "subject": ["chart:chart", "chart:legend", "chart:coordinate-region", "chart:plot-area"],
+      "value": {
+        "datatype": "length (§18.3.19)",
+        "chart:chart": "overall chart height; omitting it sizes the chart from its display window (§11.1)",
+        "chart:legend": "legend box height (§11.4)",
+        "chart:coordinate-region": "height of the positioning rectangle (§11.3)",
+        "chart:plot-area": "plot-area height counted with axis labels included (§11.5)"
+      },
+      "viewer_relevance": "Lay out charts from svg:height on the chart, legend, coordinate-region, and plot-area independently; a missing chart-level height means fill the host window rather than inventing a default length.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.543.1 svg:height chart:chart" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.543.2 svg:height chart:legend" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.543.3 svg:height chart:coordinate-region" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.543.4 svg:height chart:plot-area" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.svgHeight.drawingAndPlaceholders",
+      "kind": "attributes",
+      "subject": [
+        "dr3d:scene",
+        "draw:area-polygon",
+        "draw:area-rectangle",
+        "draw:contour-polygon",
+        "draw:contour-path",
+        "draw:fill-image",
+        "draw:caption",
+        "draw:custom-shape",
+        "draw:circle",
+        "draw:control",
+        "draw:ellipse",
+        "draw:frame",
+        "draw:rect",
+        "draw:page-thumbnail",
+        "draw:path",
+        "draw:polygon",
+        "draw:polyline",
+        "draw:regular-polygon",
+        "office:annotation",
+        "presentation:placeholder"
+      ],
+      "value": {
+        "length_datatype": "length (§18.3.19) except presentation:placeholder which also accepts percent (§18.3.24)",
+        "dr3d:scene": "3D viewport height (§10.5.2)",
+        "image_map": "draw:area-polygon uses the polygonal hotspot bounding box; draw:area-rectangle uses the rectangular hotspot height",
+        "contours": "bounding-box height for draw:contour-polygon and draw:contour-path",
+        "draw:fill-image": "optional linked-image height hint; the image resource itself overrides it and the hint can estimate size before decoding pixels",
+        "shapes": "for non-rectangular drawing objects the length is the bounding-box height",
+        "draw:circle": "if svg:width and svg:height disagree, the radius comes from the smaller of the two and the circle is centered in that box",
+        "office:annotation": "annotation rectangle height, matching draw:caption",
+        "presentation:placeholder": "length or a percent of drawing-page height"
+      },
+      "viewer_relevance": "Use bounding-box height for irregular shapes, min(width,height) for circles, resource size over the fill-image hint, and page-relative percent for presentation:placeholder.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.543.5 svg:height dr3d:scene" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.543.6 svg:height draw:area-polygon" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.543.7 svg:height draw:area-rectangle" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.543.8 svg:height draw:contour-polygon draw:contour-path" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.543.9 svg:height draw:fill-image" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.543.10 svg:height drawing shapes" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.543.11 svg:height office:annotation" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.543.12 svg:height presentation:placeholder" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.cellRangeAddress.charts",
+      "kind": "attributes",
+      "subject": ["chart:categories", "chart:domain"],
+      "value": {
+        "datatype": "cellRangeAddressList (§18.3.6)",
+        "chart:categories": "cells supplying category labels; if the attribute or the whole element is missing, honor chart:data-source-has-labels on chart:plot-area instead",
+        "bubble": "when the parent chart:series @chart:class is chart:bubble, the domain range supplies both X and Y coordinates",
+        "scatter": "when that class is chart:scatter, the domain range supplies X coordinates",
+        "surface": "for a parent series with class chart:surface whose values range is a 2-D block (both axes longer than a single cell), domain[0] supplies Y and domain[1] supplies X",
+        "removed": "chart:plot-area no longer carries table:cell-range-address (§19.597.6)"
+      },
+      "viewer_relevance": "Bind chart category labels and bubble/scatter/surface domain axes from table:cell-range-address on chart:categories and ordered chart:domain children, not from a plot-area range attribute.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.597.1 table:cell-range-address General" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.597.2 table:cell-range-address chart:categories" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.597.3 table:cell-range-address chart:domain bubble" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.597.4 table:cell-range-address chart:domain scatter" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.597.5 table:cell-range-address chart:domain surface" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.597.6 table:cell-range-address chart:plot-area removed" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.cellRangeAddress.tables",
+      "kind": "attributes",
+      "subject": ["table:highlighted-range", "table:named-range", "table:source-cell-range"],
+      "value": {
+        "datatype": "cellRangeAddress (§18.3.5)",
+        "table:highlighted-range": "single highlighted block (§9.3.4)",
+        "table:named-range": "named-range address, absolute or relative; a relative address requires table:base-cell-address on the same element, and the relative token is an offset equal to the delta between that relative cell and the base cell, applied at the use site",
+        "table:source-cell-range": "source data block; must be an absolute address that includes a table name (dollar-sign absolute markers U+0024 may be dropped). If table:name on the same element points at a named range, the cell-range-address must match that named range"
+      },
+      "viewer_relevance": "Reject relative table:named-range addresses without table:base-cell-address; require a sheet-qualified absolute range on table:source-cell-range even when '$' markers are omitted.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.597.7 table:cell-range-address table:highlighted-range" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.597.8 table:cell-range-address table:named-range" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.597.9 table:cell-range-address table:source-cell-range" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.attrContexts.viewer",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "key db:name by host element; require it on non-primary db:key; qualify table-representation with catalog/schema when present",
+        "default db:parameter-name-substitution to true and rewrite named parameters to '?'",
+        "show draw:display-name in UI, resolve styles by draw:name",
+        "apply number:style short/long tables only under format-source=fixed; default number:textual to false",
+        "interpret svg:height per host (window-sized charts, min-side circles, page-percent placeholders)",
+        "resolve table:cell-range-address as category/domain lists on charts and as single ranges on named, highlighted, and source-cell ranges"
+      ],
+      "viewer_relevance": "End-to-end checklist for Part 3 attributes whose meaning changes with the host element.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.70 db:name" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.71 db:parameter-name-substitution" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.133 draw:display-name" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.362 number:style" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.363 number:textual" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.543 svg:height" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.597 table:cell-range-address" }
+      ],
+      "confidence": "inferred"
+    }
+  ]
+}
