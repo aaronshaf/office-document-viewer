@@ -1,0 +1,377 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "dml-oi29500-diagram-layout-colors",
+  "facts": [
+    {
+      "id": "dml.oi29500DiagramLayoutColors.adjIdxAndRotationVal",
+      "kind": "behavior",
+      "subject": ["adj/@idx", "adj/@val"],
+      "value": {
+        "idx": "selects a guide in the parent shape's avLst, taken from the preset-geometry annex",
+        "val_when_rotation_handle": "an angle in degrees"
+      },
+      "viewer_relevance": "Resolve adj idx against the parent shape's avLst, and treat val as degrees when the handle rotates.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1615 Part 1 §21.4.2.1, adj (a, b)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500DiagramLayoutColors.extLstRequiresChild",
+      "kind": "content-model",
+      "subject": "extLst",
+      "value": {
+        "min_children": 1
+      },
+      "viewer_relevance": "Reject a diagram extLst that has no child extensions.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1617 Part 1 §21.4.2.13, extLst (a)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500DiagramLayoutColors.forEachWalkAndName",
+      "kind": "behavior",
+      "subject": "forEach",
+      "value": {
+        "name": "identifies this walk, not a layout node",
+        "role": "a pattern for walking data-model elements",
+        "list_valued_attributes": ["axis", "cnt", "hideLastTrans", "ptType", "st", "step"],
+        "list_meaning": "a sequence on those attributes is a stack of walks, equivalent to nested forEach elements"
+      },
+      "viewer_relevance": "Treat forEach/@name as the walk's id, and expand list-valued axis attributes into nested iterations.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1618 Part 1 §21.4.2.14, forEach (a, b)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500DiagramLayoutColors.paramValOptional",
+      "kind": "attributes",
+      "subject": "param/@val",
+      "value": {
+        "required": false,
+        "when_omitted": "fill from the type token using the ST_ParameterId Office defaults"
+      },
+      "viewer_relevance": "Allow a param with no val and substitute the default listed for that type.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1619 Part 1 §21.4.2.20, param (a)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500DiagramLayoutColors.useDefReadsStyleData",
+      "kind": "behavior",
+      "subject": ["sampData/@useDef", "clrData/@useDef", "styleData/@useDef"],
+      "value": {
+        "points_at": "the data model inside styleData, not the model inside clrData"
+      },
+      "viewer_relevance": "When useDef is set on sampData, clrData, or styleData, load the styleData model rather than clrData.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1616 Part 1 §21.4.2.7, clrData" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1620 Part 1 §21.4.2.26, sampData (a)" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1622 Part 1 §21.4.2.29, styleData" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500DiagramLayoutColors.shapeLkTxEntryIgnored",
+      "kind": "behavior",
+      "subject": "shape/@lkTxEntry",
+      "value": {
+        "ignored": true
+      },
+      "viewer_relevance": "Do not lock diagram shape text from lkTxEntry.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1621 Part 1 §21.4.2.27, shape (a)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500DiagramLayoutColors.cxnSingleParentAndRequiredIds",
+      "kind": "invariant",
+      "subject": ["cxn/@destId", "cxn/@destOrd", "cxn/@parTransId", "cxn/@sibTransId", "cxn/@presId", "cxn/@type"],
+      "value": {
+        "parents_per_node": "at most one parOf or presParOf connection targeting a given destId",
+        "destOrd": "ignored",
+        "parTransId_and_sibTransId": "required when type is parOf; ignored otherwise",
+        "presId": "required when type is presOf; ignored otherwise"
+      },
+      "viewer_relevance": "Allow only one parent edge per node, skip destOrd, and demand parTransId/sibTransId on parOf and presId on presOf.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1623 Part 1 §21.4.3.2, cxn (a–d)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500DiagramLayoutColors.prSetRequiredNames",
+      "kind": "attributes",
+      "subject": ["prSet/@presAssocID", "prSet/@presName"],
+      "value": {
+        "presAssocID": "required",
+        "presName": "required on the root presentation point"
+      },
+      "viewer_relevance": "Reject a property set that omits presAssocID, and require presName on the presentation root.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1624 Part 1 §21.4.3.4, prSet (a, b)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500DiagramLayoutColors.ptCxnIdForTransitionPoints",
+      "kind": "attributes",
+      "subject": "pt/@cxnId",
+      "value": {
+        "required_when_type": ["parTrans", "sibTrans"],
+        "otherwise": "ignored"
+      },
+      "viewer_relevance": "Require cxnId on parent-transition and sibling-transition points; ignore it on other point types.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1625 Part 1 §21.4.3.5, pt (a)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500DiagramLayoutColors.diagramSpPrGrpFillInvisible",
+      "kind": "behavior",
+      "subject": "spPr/grpFill",
+      "value": {
+        "diagram_shape": "render an empty, invisible fill even when the parent group has a fill"
+      },
+      "viewer_relevance": "On a diagram shape, grpFill clears the fill instead of inheriting the group's paint.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1626 Part 1 §21.4.3.7, spPr (a)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500DiagramLayoutColors.diagramTextBodyAllowsRuns",
+      "kind": "content-model",
+      "subject": "t",
+      "value": {
+        "enforced_single_paragraph_no_runs": false
+      },
+      "viewer_relevance": "Accept multiple paragraphs and text runs inside a diagram point's t element.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1627 Part 1 §21.4.3.8, t (a)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500DiagramLayoutColors.colorsDefMinVer",
+      "kind": "value-space",
+      "subject": "colorsDef/@minVer",
+      "value": {
+        "required_literal": "12.0"
+      },
+      "viewer_relevance": "Accept only 12.0 as colorsDef minVer.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1628 Part 1 §21.4.4.3, colorsDef (a)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500DiagramLayoutColors.fillClrLstPresentationFills",
+      "kind": "behavior",
+      "subject": "fillClrLst",
+      "value": {
+        "applies_to": "fills of the diagram's associated presentation shapes, as a repeating color sequence"
+      },
+      "viewer_relevance": "Walk fillClrLst as the fill palette for presentation elements, not as node identity colors.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1630 Part 1 §21.4.4.8, fillClrLst (a)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500DiagramLayoutColors.hueDirIgnoredOnColorLists",
+      "kind": "behavior",
+      "subject": ["fillClrLst/@hueDir", "effectClrLst/@hueDir", "linClrLst/@hueDir", "txEffectClrLst/@hueDir", "txFillClrLst/@hueDir", "txLinClrLst/@hueDir"],
+      "value": {
+        "ignored": true
+      },
+      "viewer_relevance": "Skip hueDir on every diagram color list.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1629 Part 1 §21.4.4.7, effectClrLst" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1630 Part 1 §21.4.4.8, fillClrLst (b)" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1631 Part 1 §21.4.4.9, linClrLst" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1632 Part 1 §21.4.4.12, txEffectClrLst" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1633 Part 1 §21.4.4.13, txFillClrLst" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1634 Part 1 §21.4.4.14, txLinClrLst" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500DiagramLayoutColors.linClrLstPresentationLines",
+      "kind": "behavior",
+      "subject": "linClrLst",
+      "value": {
+        "applies_to": "strokes of the diagram's associated presentation shapes, as a repeating color sequence"
+      },
+      "viewer_relevance": "Walk linClrLst as the line palette for presentation elements, not as per-node outline identity.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1631 Part 1 §21.4.4.9, linClrLst (a)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500DiagramLayoutColors.sp3dIgnoredOnPresetStyleLbl",
+      "kind": "behavior",
+      "subject": ["sp3d", "styleLbl"],
+      "value": {
+        "when_parent_styleLbl_matches_preset": "all sp3d properties are skipped"
+      },
+      "viewer_relevance": "Drop sp3d on a style label that already matches a built-in preset in every other respect.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1635 Part 1 §21.4.5.6, sp3d (a)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500DiagramLayoutColors.styleLblNameMapsLayoutNodes",
+      "kind": "behavior",
+      "subject": "styleLbl/@name",
+      "value": {
+        "role": "key that binds the label to layout nodes"
+      },
+      "viewer_relevance": "Match styleLbl name to layout nodes rather than treating it as UI tooltip text.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1636 Part 1 §21.4.5.10, styleLbl (a)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500DiagramLayoutColors.animOneStrHasNoDefault",
+      "kind": "default",
+      "subject": "ST_AnimOneStr",
+      "value": {
+        "when_omitted": "no Office default; do not assume one"
+      },
+      "viewer_relevance": "Require an explicit ST_AnimOneStr token; do not fill in one.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1637 Part 1 §21.4.7.3, ST_AnimOneStr (a)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500DiagramLayoutColors.axisTypeReferencedByAxisTypes",
+      "kind": "behavior",
+      "subject": "ST_AxisType",
+      "value": {
+        "referenced_by": "ST_AxisTypes",
+        "not_self_referential": true
+      },
+      "viewer_relevance": "Treat ST_AxisType as an item type of ST_AxisTypes, not as a type that mentions itself.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1638 Part 1 §21.4.7.6, ST_AxisType (a)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500DiagramLayoutColors.parameterIdLayoutGeometryDefaults",
+      "kind": "mapping",
+      "subject": "ST_ParameterId",
+      "value": {
+        "alignTx": { "when_omitted": true, "value_space": "boolean" },
+        "ar": { "when_omitted": 0, "value_space": "double" },
+        "autoTxRot": { "when_omitted": "upr", "value_space": "ST_AutoTextRotation" },
+        "chAlign": { "when_omitted": "l", "value_space": "ST_ChildAlignment" },
+        "chDir": { "when_omitted": "horz", "value_space": "ST_ChildDirection" },
+        "ctrShpMap": { "when_omitted": "none", "value_space": "ST_CenterShapeMapping" },
+        "flowDir": { "when_omitted": "row", "value_space": "ST_FlowDirection" },
+        "grDir": { "when_omitted": "tL", "value_space": "ST_GrowDirection" },
+        "hierAlign": { "when_omitted": "tCtrCh", "value_space": "ST_HierarchyAlignment" },
+        "horzAlign": { "when_omitted": "ctr", "value_space": "ST_HorizontalAlignment" },
+        "linDir": { "when_omitted": "fromL", "value_space": "ST_LinearDirection" },
+        "nodeHorzAlign": { "when_omitted": "ctr", "value_space": "ST_NodeHorizontalAlignment" },
+        "nodeVertAlign": { "when_omitted": "mid", "value_space": "ST_NodeVerticalAlignment" },
+        "off": { "when_omitted": "off", "value_space": "ST_Offset" },
+        "rotPath": { "when_omitted": "none", "value_space": "ST_RotationPath" },
+        "secChAlign": { "when_omitted": "none", "value_space": "ST_SecondaryChildAlignment" },
+        "secLinDir": { "when_omitted": "none", "value_space": "ST_SecondaryLinearDirection" },
+        "spanAng": { "when_omitted": 360, "value_space": "double in [-360, 360]" },
+        "stAng": { "when_omitted": 0, "value_space": "double" },
+        "stElem": { "when_omitted": "node", "value_space": "ST_StartingElement" },
+        "vertAlign": { "when_omitted": "mid", "value_space": "ST_VerticalAlignment" }
+      },
+      "viewer_relevance": "Fill omitted layout-geometry parameters from this table, clamping spanAng to plus or minus 360 degrees.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1639 Part 1 §21.4.7.49, ST_ParameterId (a)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500DiagramLayoutColors.parameterIdConnectorSpacingDefaults",
+      "kind": "mapping",
+      "subject": "ST_ParameterId",
+      "value": {
+        "begPts": { "value_space": "string" },
+        "begSty": { "when_omitted": "noArr", "value_space": "ST_ArrowheadStyle" },
+        "bendPt": { "when_omitted": "def", "value_space": "ST_BendPoint" },
+        "bkPtFixedVal": { "when_omitted": 2, "value_space": "integer in [1, 32766]" },
+        "bkpt": { "when_omitted": "endCnv", "value_space": "ST_Breakpoint" },
+        "connRout": { "when_omitted": "stra", "value_space": "ST_ConnectorRouting" },
+        "contDir": { "when_omitted": "sameDir", "value_space": "ST_ContinueDirection" },
+        "dim": { "when_omitted": "2D", "value_space": "ST_ConnectorDimension" },
+        "dstNode": { "value_space": "string" },
+        "endPts": { "value_space": "string" },
+        "endSty": { "when_omitted": "arr", "value_space": "ST_ArrowheadStyle" },
+        "fallback": { "when_omitted": "1D", "value_space": "ST_FallbackDimension" },
+        "lnSpAfChP": { "when_omitted": 15, "value_space": "double in [0, 1000]" },
+        "lnSpAfParP": { "when_omitted": 35, "value_space": "double in [0, 1000]" },
+        "lnSpCh": { "when_omitted": 90, "value_space": "double in [0, 1000]" },
+        "lnSpPar": { "when_omitted": 90, "value_space": "double in [0, 1000]" },
+        "rtShortDist": { "when_omitted": true, "value_space": "boolean" },
+        "srcNode": { "value_space": "string" }
+      },
+      "viewer_relevance": "Fill omitted connector, breakpoint, and line-spacing parameters from this table; leave the string node and point lists without a fallback.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1639 Part 1 §21.4.7.49, ST_ParameterId (a)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500DiagramLayoutColors.parameterIdTextPyramidDefaults",
+      "kind": "mapping",
+      "subject": "ST_ParameterId",
+      "value": {
+        "parTxLTRAlign": { "when_omitted": "ctr", "value_space": "ST_TextAlignment" },
+        "parTxRTLAlign": { "when_omitted": "ctr", "value_space": "ST_TextAlignment" },
+        "pyraAcctBkgdNode": { "value_space": "string" },
+        "pyraAcctPos": { "when_omitted": "bef", "value_space": "ST_PyramidAccentPosition" },
+        "pyraAcctTxMar": { "when_omitted": "step", "value_space": "ST_PyramidAccentTextMargin" },
+        "pyraAcctTxNode": { "value_space": "string" },
+        "pyraLvlNode": { "value_space": "string" },
+        "shpTxLTRAlignCh": { "when_omitted": "l", "value_space": "ST_TextAlignment" },
+        "shpTxRTLAlignCh": { "when_omitted": "r", "value_space": "ST_TextAlignment" },
+        "stBulletLvl": { "when_omitted": 2, "value_space": "integer in [1, 2]" },
+        "txAnchorHorz": { "when_omitted": "none", "value_space": "ST_TextAnchorHorizontal" },
+        "txAnchorHorzCh": { "when_omitted": "none", "value_space": "ST_TextAnchorHorizontal" },
+        "txAnchorVert": { "when_omitted": "mid", "value_space": "ST_TextAnchorVertical" },
+        "txAnchorVertCh": { "when_omitted": "t", "value_space": "ST_TextAnchorVertical" },
+        "txBlDir": { "when_omitted": "horz", "value_space": "ST_TextBlockDirection" },
+        "txDir": { "when_omitted": "fromT", "value_space": "ST_TextDirection" }
+      },
+      "viewer_relevance": "Fill omitted text-anchor, alignment, and pyramid parameters from this table; leave the pyramid node name strings without a fallback.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1639 Part 1 §21.4.7.49, ST_ParameterId (a)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500DiagramLayoutColors.secondaryAlignAndLinearDirScope",
+      "kind": "behavior",
+      "subject": ["ST_SecondaryChildAlignment", "ST_SecondaryLinearDirection"],
+      "value": {
+        "ST_SecondaryChildAlignment": "secondary alignment choices consumed by a layout algorithm",
+        "ST_SecondaryLinearDirection": "secondary travel directions consumed by a layout algorithm"
+      },
+      "viewer_relevance": "Apply these tokens as extra alignment and direction inputs for any layout algorithm, not only both-hanging hierarchy.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1640 Part 1 §21.4.7.56, ST_SecondaryChildAlignment (a)" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1641 Part 1 §21.4.7.57, ST_SecondaryLinearDirection (a)" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

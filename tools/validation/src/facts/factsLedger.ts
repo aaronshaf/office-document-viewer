@@ -1499,6 +1499,22 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     notes:
       'DrawingML ST_* values (angles, percentages, colour/effect enums, units) are parsed in units.ts/theme.ts; range clamps and Office-specific value-space deviations are not all enforced (28 facts).',
   },
+  'dml-oi29500-diagram-layout-colors.json': {
+    ownerFiles: [`${OOXML}/smartArt.ts`, `${OOXML}/smartArtExtensions.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'smartArt.ts reads the data model (ptLst/cxnLst) and colour definitions; layoutDef/styleDef algorithms, constraints, presOf and forEach layout rules are not implemented (nothing in the code mentions layoutDef or presOf) (23 facts).',
+  },
+  'dml-oi29500-text-paragraph-runs.json': {
+    ownerFiles: [`${PPTX}/text.ts`, `${DOCX}/textbox.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'pptx text.ts reads paragraph and run properties and bodyPr; Office-specific run, paragraph and border deviations are not all enforced (17 facts).',
+  },
   // @scaffold-ledger — `bun tools/validation/src/facts/syncFacts.ts --scaffold-ledger --write` inserts stub rows for new fact sets above this line. Keep it last.
 };
 

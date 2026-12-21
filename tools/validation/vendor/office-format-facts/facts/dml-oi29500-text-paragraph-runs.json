@@ -1,0 +1,300 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "dml-oi29500-text-paragraph-runs",
+  "facts": [
+    {
+      "id": "dml.oi29500TextParagraphRuns.normAutofitOmissionByApp",
+      "kind": "behavior",
+      "subject": "normAutofit",
+      "value": {
+        "powerpoint_when_omitted": "autofit is off",
+        "word_and_excel_when_omitted": "walk the text-style hierarchy instead of treating omission as off"
+      },
+      "viewer_relevance": "In PowerPoint, missing normAutofit means no autofit; in Word and Excel, resolve autofit through the style chain.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1381 Part 1 §21.1.2.1.3, normAutofit (1)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500TextParagraphRuns.spcAftAnyAxisGap",
+      "kind": "behavior",
+      "subject": "spcAft",
+      "value": {
+        "office_reading": "whitespace after the paragraph, not limited to a vertical gap"
+      },
+      "viewer_relevance": "Apply spcAft as trailing paragraph spacing on the line-stacking axis, including when text runs vertically.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1389 Part 1 §21.1.2.2.9, spcAft (a)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500TextParagraphRuns.spcBefAnyAxisGap",
+      "kind": "behavior",
+      "subject": "spcBef",
+      "value": {
+        "office_reading": "whitespace before the paragraph, not limited to a vertical gap"
+      },
+      "viewer_relevance": "Apply spcBef as leading paragraph spacing on the line-stacking axis, including when text runs vertically.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1390 Part 1 §21.1.2.2.10, spcBef (a)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500TextParagraphRuns.endParaRPrDefRPrOfficeDefaults",
+      "kind": "default",
+      "subject": ["endParaRPr/@kern", "endParaRPr/@smtClean", "endParaRPr/@sz", "endParaRPr/@noProof", "endParaRPr/@cap", "endParaRPr/@baseline", "defRPr/@kern", "defRPr/@smtClean", "defRPr/@sz", "defRPr/@noProof", "defRPr/@cap", "defRPr/@baseline"],
+      "value": {
+        "kern_when_omitted": "no kerning",
+        "smtClean_when_omitted": true,
+        "sz_when_omitted": 1800,
+        "noProof_when_omitted": false,
+        "cap_when_omitted": "none",
+        "baseline_when_omitted": 0,
+        "baseline_sign": "negative for subscript, positive for superscript",
+        "sz_not_looked_up_from_defRPr": true
+      },
+      "viewer_relevance": "When endParaRPr or defRPr omits these attributes, use no kerning, smart-clean on, size 1800, proofing allowed, cap none, and baseline 0.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1384 Part 1 §21.1.2.2.3, endParaRPr" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1393 Part 1 §21.1.2.3.2, defRPr" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1399 Part 1 §21.1.2.3.9, rPr (a, b, d–g)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500TextParagraphRuns.endParaRPrDefRPrSkipLstStyleWalk",
+      "kind": "behavior",
+      "subject": ["endParaRPr", "defRPr"],
+      "value": {
+        "shared_rPr_notes": "a, b, d through g only",
+        "rPr_inheritance_note_c": "not applied through these elements"
+      },
+      "viewer_relevance": "Reuse rPr omitted-attribute defaults on endParaRPr and defRPr, but do not walk lstStyle or the slide master for them.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1384 Part 1 §21.1.2.2.3, endParaRPr" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1393 Part 1 §21.1.2.3.2, defRPr" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500TextParagraphRuns.scriptAndBulletFontPanoseIgnored",
+      "kind": "behavior",
+      "subject": ["cs/@panose", "ea/@panose", "sym/@panose", "buFont/@panose"],
+      "value": {
+        "panose": "not implemented; ignored on read and not written"
+      },
+      "viewer_relevance": "Drop panose on complex-script, East Asian, symbol, and bullet fonts.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1392 Part 1 §21.1.2.3.1, cs" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1394 Part 1 §21.1.2.3.3, ea" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1400 Part 1 §21.1.2.3.10, sym" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1403 Part 1 §21.1.2.4.6, buFont" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1397 Part 1 §21.1.2.3.7, latin (a)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500TextParagraphRuns.scriptAndBulletFontTypeface",
+      "kind": "behavior",
+      "subject": ["cs/@typeface", "ea/@typeface", "sym/@typeface", "buFont/@typeface"],
+      "value": {
+        "when_installed": "used for the run or bullet",
+        "when_missing": "substitution logic"
+      },
+      "viewer_relevance": "Honor typeface on cs, ea, sym, and buFont when that face is present; substitute only when it is not.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1392 Part 1 §21.1.2.3.1, cs" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1394 Part 1 §21.1.2.3.3, ea" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1400 Part 1 §21.1.2.3.10, sym" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1403 Part 1 §21.1.2.4.6, buFont" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1397 Part 1 §21.1.2.3.7, latin (d)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500TextParagraphRuns.scriptAndBulletFontCharsetHint",
+      "kind": "behavior",
+      "subject": ["cs/@charset", "ea/@charset", "sym/@charset", "buFont/@charset"],
+      "value": {
+        "role": "substitution hint naming the character set the face claims to support",
+        "stored_value_rule": "read from the installed font; left unchanged when the font is missing",
+        "byte_map": "same table as dml.oi29500TextBody.fontCharsetValues"
+      },
+      "viewer_relevance": "Use charset on these font elements as a substitution hint, keeping the stored byte when the face is absent.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1392 Part 1 §21.1.2.3.1, cs" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1394 Part 1 §21.1.2.3.3, ea" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1400 Part 1 §21.1.2.3.10, sym" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1403 Part 1 §21.1.2.4.6, buFont" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1397 Part 1 §21.1.2.3.7, latin (b)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500TextParagraphRuns.scriptAndBulletFontPitchFamilyHint",
+      "kind": "behavior",
+      "subject": ["cs/@pitchFamily", "ea/@pitchFamily", "sym/@pitchFamily", "buFont/@pitchFamily"],
+      "value": {
+        "layout": "high nibble is family, low nibble is pitch",
+        "stored_value_rule": "read from the installed font; left unchanged when the font is missing",
+        "nibble_map": "same table as dml.oi29500TextBody.fontPitchFamilyValues"
+      },
+      "viewer_relevance": "Split pitchFamily on these font elements into family and pitch nibbles when choosing a substitute.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1392 Part 1 §21.1.2.3.1, cs" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1394 Part 1 §21.1.2.3.3, ea" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1400 Part 1 §21.1.2.3.10, sym" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1403 Part 1 §21.1.2.4.6, buFont" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1397 Part 1 §21.1.2.3.7, latin (c)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500TextParagraphRuns.lvl3Through8OmittedDefaults",
+      "kind": "default",
+      "subject": ["lvl3pPr", "lvl4pPr", "lvl5pPr", "lvl6pPr", "lvl7pPr", "lvl8pPr"],
+      "value": {
+        "marL_when_omitted": 0,
+        "indent_when_omitted": 0,
+        "defTabSz_when_omitted": 914400,
+        "eaLnBrk_when_omitted": true,
+        "hangingPunct_when_omitted": true,
+        "latinLnBrk_when_omitted": false
+      },
+      "viewer_relevance": "For list levels 3 through 8, use zero margin and indent, a 914400 EMU default tab, East Asian breaking on, hanging punctuation on, and Latin breaking off.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1408 Part 1 §21.1.2.4.15, lvl3pPr" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1409 Part 1 §21.1.2.4.16, lvl4pPr" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1410 Part 1 §21.1.2.4.17, lvl5pPr" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1411 Part 1 §21.1.2.4.18, lvl6pPr" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1412 Part 1 §21.1.2.4.19, lvl7pPr" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1413 Part 1 §21.1.2.4.20, lvl8pPr" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1406 Part 1 §21.1.2.4.13, lvl1pPr (a, c–g)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500TextParagraphRuns.lvl3Through8LvlAttributeIgnored",
+      "kind": "behavior",
+      "subject": ["lvl3pPr/@lvl", "lvl4pPr/@lvl", "lvl5pPr/@lvl", "lvl6pPr/@lvl", "lvl7pPr/@lvl", "lvl8pPr/@lvl"],
+      "value": {
+        "ignored": true
+      },
+      "viewer_relevance": "Ignore lvl when it appears on lvl3pPr through lvl8pPr; the element name already selects the level.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1408 Part 1 §21.1.2.4.15, lvl3pPr" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1409 Part 1 §21.1.2.4.16, lvl4pPr" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1410 Part 1 §21.1.2.4.17, lvl5pPr" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1411 Part 1 §21.1.2.4.18, lvl6pPr" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1412 Part 1 §21.1.2.4.19, lvl7pPr" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1413 Part 1 §21.1.2.4.20, lvl8pPr" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1406 Part 1 §21.1.2.4.13, lvl1pPr (b)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500TextParagraphRuns.tableBorderAlignDefault",
+      "kind": "default",
+      "subject": ["lnB/@algn", "lnBlToTr/@algn", "lnL/@algn", "lnR/@algn", "lnT/@algn", "lnTlToBr/@algn"],
+      "value": {
+        "algn_when_omitted": "ctr"
+      },
+      "viewer_relevance": "Center an omitted algn on every DrawingML table-cell border, including the diagonals.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1417 Part 1 §21.1.3.5, lnB" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1418 Part 1 §21.1.3.6, lnBlToTr" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1419 Part 1 §21.1.3.7, lnL" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1420 Part 1 §21.1.3.8, lnR" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1421 Part 1 §21.1.3.9, lnT" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1422 Part 1 §21.1.3.10, lnTlToBr" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1212 Part 1 §20.1.2.2.24, ln (a)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500TextParagraphRuns.tableBorderCapDefault",
+      "kind": "default",
+      "subject": ["lnB/@cap", "lnBlToTr/@cap", "lnL/@cap", "lnR/@cap", "lnT/@cap", "lnTlToBr/@cap"],
+      "value": {
+        "cap_when_omitted": "flat"
+      },
+      "viewer_relevance": "Use flat caps when cap is omitted on a table-cell border, not square caps.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1417 Part 1 §21.1.3.5, lnB" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1418 Part 1 §21.1.3.6, lnBlToTr" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1419 Part 1 §21.1.3.7, lnL" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1420 Part 1 §21.1.3.8, lnR" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1421 Part 1 §21.1.3.9, lnT" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1422 Part 1 §21.1.3.10, lnTlToBr" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1212 Part 1 §20.1.2.2.24, ln (b)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500TextParagraphRuns.tableOuterBordersShareLnNotes",
+      "kind": "behavior",
+      "subject": ["lnB", "lnL", "lnR", "lnT"],
+      "value": {
+        "shared_ln_notes": "a and b only",
+        "not_applied": ["tailEnd/headEnd/cap ignore inside rPr", "chartex data-point outline swap", "zero-width hairline", "omitted fill as solidFill"]
+      },
+      "viewer_relevance": "On outer table-cell borders, apply only the outline algn and cap defaults; do not import the other ln notes.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1417 Part 1 §21.1.3.5, lnB" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1419 Part 1 §21.1.3.7, lnL" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1420 Part 1 §21.1.3.8, lnR" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1421 Part 1 §21.1.3.9, lnT" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500TextParagraphRuns.tableDiagonalBordersShareLnNotes",
+      "kind": "behavior",
+      "subject": ["lnBlToTr", "lnTlToBr"],
+      "value": {
+        "shared_ln_notes": "a and b only",
+        "not_applied": ["tailEnd/headEnd/cap ignore inside rPr", "chartex data-point outline swap", "zero-width hairline", "omitted fill as solidFill"]
+      },
+      "viewer_relevance": "On diagonal table-cell borders, apply only the outline algn and cap defaults.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1418 Part 1 §21.1.3.6, lnBlToTr" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1422 Part 1 §21.1.3.10, lnTlToBr" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500TextParagraphRuns.defRPrSzIsLiteral1800",
+      "kind": "default",
+      "subject": "defRPr/@sz",
+      "value": {
+        "when_omitted": 1800,
+        "not_a_second_lookup": "do not resolve a missing sz on defRPr by searching another defRPr"
+      },
+      "viewer_relevance": "Treat a missing sz on defRPr as 1800 hundredths of a point rather than chasing another default-run element.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1393 Part 1 §21.1.2.3.2, defRPr" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1399 Part 1 §21.1.2.3.9, rPr (e)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500TextParagraphRuns.endParaRPrBaselineSign",
+      "kind": "value-space",
+      "subject": "endParaRPr/@baseline",
+      "value": {
+        "negative": "subscript",
+        "positive": "superscript",
+        "when_omitted": 0
+      },
+      "viewer_relevance": "Read a negative endParaRPr baseline as subscript and a positive one as superscript; omit means 0.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1384 Part 1 §21.1.2.2.3, endParaRPr" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1399 Part 1 §21.1.2.3.9, rPr (d)" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}
