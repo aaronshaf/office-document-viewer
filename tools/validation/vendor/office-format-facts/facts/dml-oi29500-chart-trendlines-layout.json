@@ -1,0 +1,410 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "dml-oi29500-chart-trendlines-layout",
+  "facts": [
+    {
+      "id": "dml.oi29500ChartTrendlinesLayout.pictureApplyToFrontAndSides",
+      "kind": "behavior",
+      "subject": ["applyToFront", "applyToSides"],
+      "value": {
+        "applyToFront": "also paints the back wall; ignored on floor and sideWall",
+        "applyToSides": "also covers floor and sideWall; a 3-D backWall does not use it"
+      },
+      "viewer_relevance": "Route picture-on-front and picture-on-sides flags through 3D walls instead of only series faces.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1428 Part 1 §21.2.2.2, applyToFront" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1429 Part 1 §21.2.2.3, applyToSides" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500ChartTrendlinesLayout.autoTitleDeletedIfNoTitle",
+      "kind": "behavior",
+      "subject": "autoTitleDeleted",
+      "value": {
+        "applies_only_when": "the parent chart has no title child"
+      },
+      "viewer_relevance": "Honor autoTitleDeleted only on charts that omit title.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1431 Part 1 §21.2.2.7, autoTitleDeleted" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500ChartTrendlinesLayout.wallsFloor3DOnly",
+      "kind": "content-model",
+      "subject": ["backWall", "floor", "sideWall"],
+      "value": {
+        "required_3d_group": ["bar3DChart", "line3DChart", "area3DChart", "surface3DChart", "pie3DChart"]
+      },
+      "viewer_relevance": "Reject backWall, floor, and sideWall unless the chart hosts a 3D plot group.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1434 Part 1 §21.2.2.11, backWall" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1470 Part 1 §21.2.2.69, floor" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1552 Part 1 §21.2.2.191, sideWall" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500ChartTrendlinesLayout.forwardBackwardExtents",
+      "kind": "value-space",
+      "subject": ["backward/@val", "forward/@val"],
+      "value": {
+        "non_scatter_range": "any non-negative finite number, not only 0 or 0.5 (backward) or multiples of 0.5 (forward)",
+        "finite_positive": "greater than 0; positive infinity, negative infinity, and not-a-number are rejected",
+        "forward_units": "scatter and bubble use axis units; other charts use category counts"
+      },
+      "viewer_relevance": "Allow arbitrary positive finite trendline projections and interpret forward in units or categories by chart kind.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1435 Part 1 §21.2.2.12, backward" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1473 Part 1 §21.2.2.73, forward" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500ChartTrendlinesLayout.chartObjectAndDataIgnored",
+      "kind": "behavior",
+      "subject": ["chartObject", "data"],
+      "value": {
+        "chartObject": "ignored; the chart stays editable",
+        "data": "ignored; users may still change the chart’s data selection"
+      },
+      "viewer_relevance": "Do not treat chartObject or data as real edit locks.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1445 Part 1 §21.2.2.28, chartObject" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1449 Part 1 §21.2.2.37, data" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500ChartTrendlinesLayout.depthPercentPlotArea",
+      "kind": "behavior",
+      "subject": "depthPercent",
+      "value": {
+        "basis": "percent of the 3D plot-area width, not the overall chart width"
+      },
+      "viewer_relevance": "Scale 3D depth from plot-area width rather than chart-frame width.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1451 Part 1 §21.2.2.41, depthPercent" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500ChartTrendlinesLayout.dispBlanksAsByType",
+      "kind": "behavior",
+      "subject": "dispBlanksAs/@val",
+      "value": {
+        "support": "gap, span, and zero are not universally legal; each plot group and grouping combination has an allowed set and a default (commonly gap, or zero on stacked or 3D area)",
+        "unsupported_token": "fall back to that chart type’s default blank-display method"
+      },
+      "viewer_relevance": "Map blank-cell display through the Office per-type matrix and replace illegal tokens with the type default.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1452 Part 1 §21.2.2.42, dispBlanksAs" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500ChartTrendlinesLayout.dispEqRSqrAndTrendlineLbl",
+      "kind": "behavior",
+      "subject": ["dispEq", "dispRSqr", "trendlineLbl"],
+      "value": {
+        "dispEq_and_dispRSqr_ignored": "when trendlineLbl has a tx child, or trendlineType is movingAvg",
+        "trendlineLbl": "styles the annotation; default caption comes from dispEq and dispRSqr; tx replaces that generated text; hidden for movingAvg; stored only if dispEq or dispRSqr is true"
+      },
+      "viewer_relevance": "Skip equation and R² on moving averages or custom tx, and keep trendlineLbl only when those flags are on.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1453 Part 1 §21.2.2.43, dispEq" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1454 Part 1 §21.2.2.44, dispRSqr" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1563 Part 1 §21.2.2.212, trendlineLbl" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500ChartTrendlinesLayout.errBarsDirectionTypeCust",
+      "kind": "behavior",
+      "subject": ["errBars", "errBarType/@val", "errDir", "errValType/@val", "minus", "plus", "val"],
+      "value": {
+        "errBars": "ignored on 3D charts",
+        "errBarType_and_errValType": "val is required",
+        "errDir_default": "x on horizontal bar charts, otherwise y",
+        "errDir_round_trip": "loaded on any errBars parent but written only for line or scatter series",
+        "plus_minus": "written for cust, and also for stdErr if the bar was custom earlier in the session",
+        "val_ignored": "when errBarType is stdErr",
+        "st_errValType_stdDev": "per-point standard deviation multiplied by the error-bar value, not a single series-wide length"
+      },
+      "viewer_relevance": "Drop 3D error bars, default errDir by bar orientation, and keep custom plus/minus even after switching to stdErr.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1459 Part 1 §21.2.2.55, errBars" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1460 Part 1 §21.2.2.56, errBarType" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1461 Part 1 §21.2.2.57, errDir" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1462 Part 1 §21.2.2.58, errValType" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1500 Part 1 §21.2.2.113, minus" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1524 Part 1 §21.2.2.147, plus" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1569 Part 1 §21.2.2.225, val" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1584 Part 1 §21.2.3.14, ST_ErrValType" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500ChartTrendlinesLayout.headerFooterParity",
+      "kind": "behavior",
+      "subject": ["evenFooter", "evenHeader", "firstFooter", "firstHeader", "headerFooter", "oddFooter", "oddHeader"],
+      "value": {
+        "even_pair": "ignored unless sibling differentOddEven is true",
+        "first_pair": "ignored unless parent headerFooter differentOddEven is true",
+        "odd_pair": "used on every page when differentOddEven is false; skipped on the first page when differentFirst is true",
+        "xstring": "escape sequences in ST_XString are not decoded",
+        "alignWithMargins": "true lines up header/footer left and right with chart margins; false lets the application choose alignment"
+      },
+      "viewer_relevance": "Select odd/even/first header strings from the parity flags and leave ST_XString escapes unexpanded.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1463 Part 1 §21.2.2.59, evenFooter" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1464 Part 1 §21.2.2.60, evenHeader" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1468 Part 1 §21.2.2.66, firstFooter" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1469 Part 1 §21.2.2.67, firstHeader" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1478 Part 1 §21.2.2.79, headerFooter" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1505 Part 1 §21.2.2.124, oddFooter" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1506 Part 1 §21.2.2.125, oddHeader" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500ChartTrendlinesLayout.externalDataRelOnChartPart",
+      "kind": "invariant",
+      "subject": "externalData/@id",
+      "value": {
+        "relationship": "the id must resolve among relationships attached to the chart part"
+      },
+      "viewer_relevance": "Resolve externalData only against the chart part’s own relationships.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1466 Part 1 §21.2.2.63, externalData" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500ChartTrendlinesLayout.hPercentScaling",
+      "kind": "behavior",
+      "subject": "hPercent",
+      "value": {
+        "when_omitted": "automatic scaling: 3D height over width follows the plot-area height-to-width ratio",
+        "when_present": "height is a percent of 3D plot-area width and automatic height scaling is off",
+        "pie3DChart": "multiplies the application’s default pie thickness by the percent"
+      },
+      "viewer_relevance": "Treat missing hPercent as auto plot-area aspect, and on 3D pies as a thickness multiplier.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1481 Part 1 §21.2.2.83, hPercent" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500ChartTrendlinesLayout.layoutManualPresenceAndFit",
+      "kind": "behavior",
+      "subject": ["layout", "manualLayout", "h", "w", "layoutTarget"],
+      "value": {
+        "dLbl_or_trendlineLbl": "layout is omitted on save without a manualLayout child even if extLst is present",
+        "layoutTarget_forbidden_ancestors": ["dispUnitsLbl", "dLbl", "legend", "title", "trendlineLbl"],
+        "legend_or_plotArea": "if any of h, w, x, y is present, all four must be present",
+        "label_like": "if x or y is present under dispUnitsLbl, dLbl, title, or trendlineLbl, both x and y are required",
+        "h_and_w_on_labels": "ignored under dispUnitsLbl, dLbl, title, or trendline; size follows the text",
+        "h_or_w_out_of_unit_interval": "that element and its manualLayout parent are ignored; the layout host uses default size and position"
+      },
+      "viewer_relevance": "Require complete manualLayout tuples, drop empty layout wrappers on labels, and fit label boxes to text.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1477 Part 1 §21.2.2.78, h" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1485 Part 1 §21.2.2.88, layout" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1486 Part 1 §21.2.2.89, layoutTarget" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1494 Part 1 §21.2.2.104, manualLayout" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1573 Part 1 §21.2.2.229, w" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500ChartTrendlinesLayout.layoutModesAndBounds",
+      "kind": "behavior",
+      "subject": ["hMode", "wMode", "xMode", "yMode", "x", "y", "ST_LayoutMode"],
+      "value": {
+        "hMode_wMode": "Office writes factor only; edge is rewritten to factor and h or w is adjusted to keep the size",
+        "xMode_yMode": "Office writes edge only; factor is rewritten to edge and x or y is adjusted, which can later make manualLayout ignored if the converted offset is outside 0..1",
+        "x_y_ignored": "manualLayout is dropped when x/y > 1, when x/y < 0 in edge mode, or when x/y < -1 in factor mode",
+        "clamp_inside_chart": "if the requested box would leave the chart, place it at the nearest in-bounds origin while keeping the stated width or height",
+        "st_layoutMode_edge": "h/w are distances from the chart top/left to the element’s bottom/right; x/y are distances from the chart top/left to the element’s left/top, as fractions of chart size",
+        "st_layoutMode_factor": "h/w are the element’s height/width as fractions of chart size; x/y are offsets from the element’s default origin as fractions of chart size"
+      },
+      "viewer_relevance": "Rewrite edge/factor modes on save, reject out-of-range offsets, and clamp overflowing boxes into the chart.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1479 Part 1 §21.2.2.81, hMode" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1574 Part 1 §21.2.2.231, wMode" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1575 Part 1 §21.2.2.232, x" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1576 Part 1 §21.2.2.233, xMode" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1577 Part 1 §21.2.2.235, y" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1578 Part 1 §21.2.2.236, yMode" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1587 Part 1 §21.2.3.20, ST_LayoutMode" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500ChartTrendlinesLayout.legendPosManualOverride",
+      "kind": "behavior",
+      "subject": "legendPos",
+      "value": {
+        "with_manualLayout": "the layout sibling’s manualLayout child replaces legendPos placement"
+      },
+      "viewer_relevance": "Let manualLayout win over legendPos when both are present.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1488 Part 1 §21.2.2.95, legendPos" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500ChartTrendlinesLayout.pageMarginsSetupPrint",
+      "kind": "value-space",
+      "subject": ["pageMargins", "pageSetup", "printSettings"],
+      "value": {
+        "margin_range": "b, t, l, r, header, and footer each in [0, 49)",
+        "header_footer_swap": "on save, the object’s header margin is written to footer and the footer margin to header",
+        "firstPageNumber": "signed int rather than unsigned",
+        "paperSize_and_copies_cap": "at most 2147483647; paperSize 256 and above are printer-defined custom sizes",
+        "useFirstPageNumber": "ignored, so firstPageNumber is not applied when the flag is true",
+        "printSettings": "synthesizes pageMargins with application defaults if the child is missing"
+      },
+      "viewer_relevance": "Clamp chart print margins, swap header/footer on save, and ignore useFirstPageNumber.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1513 Part 1 §21.2.2.133, pageMargins" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1514 Part 1 §21.2.2.134, pageSetup" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1525 Part 1 §21.2.2.148, printSettings" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500ChartTrendlinesLayout.periodOrderAndIntercept",
+      "kind": "behavior",
+      "subject": ["order", "period/@val", "intercept/@val", "ST_Period"],
+      "value": {
+        "polynomial_order": "val is required; the element itself is required when trendlineType is poly",
+        "period": "val is required; the element is required exactly when trendlineType is movingAvg",
+        "period_upper": "effective max is category-count minus one; values above that but below 256 load and save yet the moving average is not drawn",
+        "st_period": "unsigned 32-bit with minimum 2 and no stated maximum, not unsignedByte 2..255",
+        "intercept": "non-finite doubles are rejected"
+      },
+      "viewer_relevance": "Require poly order and moving-average period, hide over-long periods, and reject non-finite intercepts.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1483 Part 1 §21.2.2.85, intercept" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1510 Part 1 §21.2.2.129, order" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1515 Part 1 §21.2.2.135, period" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1590 Part 1 §21.2.3.33, ST_Period" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500ChartTrendlinesLayout.view3DPerspectiveRAngAx",
+      "kind": "behavior",
+      "subject": ["view3D", "perspective", "rAngAx", "ST_Perspective"],
+      "value": {
+        "view3D_hosts": ["area3DChart", "bar3DChart", "line3DChart", "pie3DChart", "surface3DChart", "surfaceChart"],
+        "perspective_angle": "stored val times two degrees; val 0 means 0.1 degrees",
+        "rAngAx": "takes precedence over perspective when rendering field of view; default extrude from rotX/rotY is computed only when rAngAx is present",
+        "st_perspective": "integer 0 through 240 inclusive, in degrees, not a 0..100 percent"
+      },
+      "viewer_relevance": "Apply view3D only on 3D (and surface) plots, double perspective, and let rAngAx win.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1516 Part 1 §21.2.2.136, perspective" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1532 Part 1 §21.2.2.155, rAngAx" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1572 Part 1 §21.2.2.228, view3D" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1591 Part 1 §21.2.3.34, ST_Perspective" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500ChartTrendlinesLayout.pivotFmtAndSource",
+      "kind": "content-model",
+      "subject": ["pivotFmt", "pivotFmts", "pivotSource"],
+      "value": {
+        "pivotFmt": "txPr is not a legal child",
+        "pivotFmts": "holds formats for a PivotTable-backed chart, not surface-chart band formats",
+        "pivotSource_extLst": "at most one",
+        "pivotSource_fmtId": "at most 2147483647"
+      },
+      "viewer_relevance": "Treat pivotFmts as pivot styling, ban txPr under pivotFmt, and cap pivotSource children.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1520 Part 1 §21.2.2.142, pivotFmt" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1521 Part 1 §21.2.2.143, pivotFmts" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1522 Part 1 §21.2.2.144, pivotSource" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500ChartTrendlinesLayout.plotAreaAxisChoiceCap",
+      "kind": "content-model",
+      "subject": "plotArea",
+      "value": {
+        "axis_choice_max": "at most four of valAx, catAx, dateAx, and serAx combined"
+      },
+      "viewer_relevance": "Allow no more than four axes under plotArea.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1523 Part 1 §21.2.2.145, plotArea" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500ChartTrendlinesLayout.protectionAndUserInterface",
+      "kind": "behavior",
+      "subject": ["protection", "userInterface"],
+      "value": {
+        "protection_scope": "applies whether or not the sheet is protected",
+        "written_child": "only selection is saved; other protection children are not implemented",
+        "userInterface": "when present, UI protection is always on regardless of val; the element is not produced on save and is treated as ordinary protection on load"
+      },
+      "viewer_relevance": "Apply chart protection independently of sheet locks, persist only selection, and treat userInterface as always-on UI lock.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1526 Part 1 §21.2.2.149, protection" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1567 Part 1 §21.2.2.219, userInterface" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500ChartTrendlinesLayout.thicknessCapAndBasis",
+      "kind": "value-space",
+      "subject": "thickness/@val",
+      "value": {
+        "unsigned_cap": "at most 100",
+        "basis": "percent of the smaller of the 3D chart’s height and width, with height relative to width coming from hPercent"
+      },
+      "viewer_relevance": "Cap wall thickness at 100 and measure it against min(height, width) of the 3D chart.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1558 Part 1 §21.2.2.206, thickness" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500ChartTrendlinesLayout.titleDefaultCaption",
+      "kind": "default",
+      "subject": "title",
+      "value": {
+        "default_tx": "a localized string chosen from the parent kind, except a chart with one named series uses that series name",
+        "character_properties": "default or direct run properties are required"
+      },
+      "viewer_relevance": "Fill empty titles from the parent or the sole series name, and always attach run properties.",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1561 Part 1 §21.2.2.210, title" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.oi29500ChartTrendlinesLayout.trendlineParentsAndType",
+      "kind": "content-model",
+      "subject": ["trendline", "trendlineType/@val", "ST_TrendlineType"],
+      "value": {
+        "allowed_hosts": "areaChart or lineChart with standard grouping; barChart with clustered grouping; bubbleChart, scatterChart, or stockChart",
+        "trendlineType_val": "required",
+        "st_exp": "fits y = a * e^(b*x) rather than y = a * b^x"
+      },
+      "viewer_relevance": "Allow trendlines only on the listed 2D hosts, require trendlineType, and use the exponential form y = a e^(bx).",
+      "provenance": [
+        { "spec": "MS-OI29500", "ref": "§2.1.1562 Part 1 §21.2.2.211, trendline" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1564 Part 1 §21.2.2.213, trendlineType" },
+        { "spec": "MS-OI29500", "ref": "§2.1.1599 Part 1 §21.2.3.50, ST_TrendlineType" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

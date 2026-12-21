@@ -1459,6 +1459,22 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     notes:
       'drawing.ts reads docPr, positionV and wrapPolygon; effectExtent edge mapping, hidden-anchor ignoring, the docPr id range check and the 21600x21600 wrap-polygon space are not all enforced (8 facts).',
   },
+  'dml-oi29500-chart-series-labels.json': {
+    ownerFiles: [`${DOCX}/chart.ts`, `${REND}/chart.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'chart.ts parses series, dLbls, markers and caches; dLblPos token limits per chart group, leader lines, serLines, separators and cat-absent index fallbacks are not enforced (24 facts).',
+  },
+  'dml-oi29500-chart-trendlines-layout.json': {
+    ownerFiles: [`${DOCX}/chart.ts`, `${REND}/chart.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'chart.ts parses trendlines, errBars, dispBlanksAs, legendPos and autoTitleDeleted; manualLayout mode rewrites, view3D/walls/floor, 3D error-bar skipping, print settings and protection are not read (24 facts).',
+  },
   // @scaffold-ledger — `bun tools/validation/src/facts/syncFacts.ts --scaffold-ledger --write` inserts stub rows for new fact sets above this line. Keep it last.
 };
 
