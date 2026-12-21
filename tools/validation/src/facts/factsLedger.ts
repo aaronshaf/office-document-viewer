@@ -1603,6 +1603,14 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     notes:
       'table:label-range(s) and table:data-pilot-field-reference are Calc features (named label ranges, pivot-table field references); the viewer has no spreadsheet support and renders cached cell values, so nothing in the code mentions them and they are ignored safely (9 facts).',
   },
+  'odf-database-schema-definition.json': {
+    ownerFiles: [`${ODF}/index.ts`],
+    verificationKind: 'safe-ignore',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'unimplemented',
+    notes:
+      'db:schema-definition and its table/column/key/index definitions describe an ODF Base (.odb) database schema; the viewer renders text, spreadsheet-free documents and never opens database documents, and nothing in the code mentions these elements, so they are ignored safely (10 facts).',
+  },
   // @scaffold-ledger — `bun tools/validation/src/facts/syncFacts.ts --scaffold-ledger --write` inserts stub rows for new fact sets above this line. Keep it last.
 };
 

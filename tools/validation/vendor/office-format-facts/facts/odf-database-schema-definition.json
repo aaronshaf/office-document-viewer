@@ -1,0 +1,393 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "odf-database-schema-definition",
+  "facts": [
+    {
+      "id": "odf.dbSchemaDef.nestingHierarchy",
+      "kind": "content-model",
+      "subject": [
+        "db:schema-definition",
+        "db:table-definitions",
+        "db:table-definition",
+        "db:column-definitions",
+        "db:column-definition",
+        "db:keys",
+        "db:key",
+        "db:key-columns",
+        "db:key-column",
+        "db:indices",
+        "db:index",
+        "db:index-columns",
+        "db:index-column"
+      ],
+      "value": {
+        "root_parent": "office:database hosts db:schema-definition",
+        "tree": {
+          "db:schema-definition": "holds only db:table-definitions",
+          "db:table-definitions": "groups db:table-definition entries",
+          "db:table-definition": "contains db:column-definitions, db:keys, and db:indices",
+          "db:column-definitions": "groups db:column-definition leaves",
+          "db:keys": "groups db:key entries, each enclosing db:key-columns",
+          "db:key-columns": "groups db:key-column leaves",
+          "db:indices": "groups db:index entries, each enclosing db:index-columns",
+          "db:index-columns": "groups db:index-column leaves"
+        },
+        "attribute_free_wrappers": [
+          "db:schema-definition",
+          "db:table-definitions",
+          "db:column-definitions",
+          "db:keys",
+          "db:key-columns",
+          "db:indices",
+          "db:index-columns"
+        ],
+        "childless_leaves": [
+          "db:column-definition",
+          "db:key-column",
+          "db:index-column"
+        ]
+      },
+      "viewer_relevance": "Walk this subtree only when building a schema inspector for database packages; layout engines ignore the entire branch.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §12.1 office:database" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §12.36 db:schema-definition" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §12.37 db:table-definitions" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §12.39 db:column-definitions" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §12.41 db:keys" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §12.43 db:key-columns" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §12.45 db:indices" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §12.47 db:index-columns" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dbSchemaDef.tableDefinitionElement",
+      "kind": "element-type",
+      "subject": "db:table-definition",
+      "value": {
+        "role": "declares one relational table or view object inside db:table-definitions",
+        "attributes": {
+          "db:catalog-name": "string qualifying the owning catalog",
+          "db:schema-name": "string qualifying the owning schema namespace",
+          "db:name": "string naming the declared table or view object",
+          "db:type": "string identifying table or view kind, such as base table, view, or an engine-specific label"
+        },
+        "child_elements": [
+          "db:column-definitions",
+          "db:keys",
+          "db:indices"
+        ]
+      },
+      "viewer_relevance": "Treat catalog, schema, name, and table-type attributes strictly as descriptive metadata rather than live query targets.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §12.38 db:table-definition" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.37 db:catalog-name" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.70.12 db:name db:table-definition" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.77 db:schema-name" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.85.4 db:type db:table-definition" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dbSchemaDef.columnDefinitionElement",
+      "kind": "element-type",
+      "subject": "db:column-definition",
+      "value": {
+        "role": "describes one column belonging to the enclosing table definition",
+        "placement": "child of db:column-definitions",
+        "child_elements": "none",
+        "schema_attributes": [
+          "db:name",
+          "db:data-type",
+          "db:type-name",
+          "db:precision",
+          "db:scale",
+          "db:is-nullable",
+          "db:is-empty-allowed",
+          "db:is-autoincrement"
+        ],
+        "default_value_attributes": [
+          "office:value-type",
+          "office:value",
+          "office:string-value",
+          "office:boolean-value",
+          "office:date-value",
+          "office:time-value",
+          "office:currency"
+        ]
+      },
+      "viewer_relevance": "Parse db:column-definition as an empty leaf node; do not expect nested children or inline text content.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §12.39 db:column-definitions" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §12.40 db:column-definition" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.70.3 db:name db:column-definition" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dbSchemaDef.columnSqlDataTypeEnum",
+      "kind": "attributes",
+      "subject": [
+        "db:data-type",
+        "db:type-name",
+        "db:column-definition"
+      ],
+      "value": {
+        "db:data-type": {
+          "datatype": "closed 29-token SQL type enumeration",
+          "tokens": [
+            "bit",
+            "boolean",
+            "tinyint",
+            "smallint",
+            "integer",
+            "bigint",
+            "float",
+            "real",
+            "double",
+            "numeric",
+            "decimal",
+            "char",
+            "varchar",
+            "longvarchar",
+            "date",
+            "time",
+            "timestmp",
+            "binary",
+            "varbinary",
+            "longvarbinary",
+            "sqlnull",
+            "other",
+            "object",
+            "distinct",
+            "struct",
+            "array",
+            "blob",
+            "clob",
+            "ref"
+          ],
+          "spelling_note": "the timestamp token is spelled 'timestmp' without the letter 'a'"
+        },
+        "db:type-name": "string storing the native type label reported by the underlying database engine"
+      },
+      "viewer_relevance": "Match 'timestmp' verbatim during schema parsing and avoid rejecting unrecognized native strings in db:type-name.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §12.40 db:column-definition" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.42 db:data-type" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.86 db:type-name" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dbSchemaDef.columnConstraintsAndNumericBounds",
+      "kind": "attributes",
+      "subject": [
+        "db:precision",
+        "db:scale",
+        "db:is-nullable",
+        "db:is-empty-allowed",
+        "db:is-autoincrement",
+        "db:column-definition"
+      ],
+      "value": {
+        "db:precision": "positive integer counting overall decimal digits allowed for a numeric column",
+        "db:scale": "positive integer counting fractional digits placed after the decimal separator",
+        "db:is-nullable": {
+          "datatype": "two-token enumeration",
+          "values": [
+            "no-nulls",
+            "nullable"
+          ]
+        },
+        "db:is-empty-allowed": "boolean flag telling whether zero-length text values are permitted",
+        "db:is-autoincrement": "boolean flag showing that the database generates sequential values automatically"
+      },
+      "viewer_relevance": "Use these attributes purely as descriptive column metadata when presenting schema details; document viewers do not enforce constraints.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.57 db:is-autoincrement" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.59 db:is-empty-allowed" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.62 db:is-nullable" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.65 db:precision" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.76 db:scale" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dbSchemaDef.columnDefaultValueAttributes",
+      "kind": "attributes",
+      "subject": [
+        "office:value-type",
+        "office:value",
+        "office:string-value",
+        "office:boolean-value",
+        "office:date-value",
+        "office:time-value",
+        "office:currency",
+        "db:column-definition"
+      ],
+      "value": {
+        "role": "encodes a column's typed default value on db:column-definition using the standard ODF value-attribute family",
+        "selector": "office:value-type declares which companion payload attribute applies",
+        "payload_attributes": [
+          "office:boolean-value",
+          "office:currency",
+          "office:date-value",
+          "office:string-value",
+          "office:time-value",
+          "office:value"
+        ]
+      },
+      "viewer_relevance": "Treat these typed attributes as declarative column defaults rather than spreadsheet cell payloads.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §12.40 db:column-definition" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.371 office:boolean-value" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.373 office:currency" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.374 office:date-value" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.383 office:string-value" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.386 office:time-value" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.388 office:value" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.389 office:value-type" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dbSchemaDef.keyElementAndTypeEnum",
+      "kind": "attributes",
+      "subject": [
+        "db:keys",
+        "db:key",
+        "db:name",
+        "db:type",
+        "db:referenced-table-name"
+      ],
+      "value": {
+        "placement": "db:key lives inside db:keys and wraps db:key-columns",
+        "db:name": "string identifying the key constraint",
+        "db:type": {
+          "datatype": "three-token enumeration",
+          "values": [
+            "primary",
+            "unique",
+            "foreign"
+          ],
+          "null_note": "a unique key still permits null column entries"
+        },
+        "db:referenced-table-name": "string naming the parent table targeted by a foreign key; applies only when db:type equals foreign"
+      },
+      "viewer_relevance": "Expect db:referenced-table-name exclusively on foreign keys and distinguish nullable unique keys from primary keys.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §12.41 db:keys" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §12.42 db:key" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.70.8 db:name db:key" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.73 db:referenced-table-name" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.85.2 db:type db:key" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dbSchemaDef.foreignKeyRulesAndKeyColumns",
+      "kind": "attributes",
+      "subject": [
+        "db:delete-rule",
+        "db:update-rule",
+        "db:key-columns",
+        "db:key-column",
+        "db:related-column-name"
+      ],
+      "value": {
+        "referential_action_enum": [
+          "cascade",
+          "restrict",
+          "set-null",
+          "no-action",
+          "set-default"
+        ],
+        "db:delete-rule": "foreign-key-only rule on db:key stating what happens when a referenced row is deleted; defaults to no-action",
+        "db:update-rule": "foreign-key-only rule on db:key stating what happens when a referenced key value changes; defaults to no-action",
+        "db:key-column": {
+          "placement": "empty leaf element inside db:key-columns",
+          "db:name": "string naming a participating column in the owning table",
+          "db:related-column-name": "foreign-key-only string naming the corresponding column in the target table"
+        }
+      },
+      "viewer_relevance": "Default omitted delete and update rules to no-action for foreign keys, and skip referential-action and related-column attributes on primary or unique keys.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §12.42 db:key" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §12.43 db:key-columns" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §12.44 db:key-column" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.47 db:delete-rule" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.70.9 db:name db:key-column" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.74 db:related-column-name" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.87 db:update-rule" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dbSchemaDef.indicesAndIndexColumns",
+      "kind": "element-type",
+      "subject": [
+        "db:indices",
+        "db:index",
+        "db:index-columns",
+        "db:index-column"
+      ],
+      "value": {
+        "db:index": {
+          "placement": "child of db:indices",
+          "attributes": {
+            "db:name": "string naming the index",
+            "db:catalog-name": "string identifying the catalog holding the index",
+            "db:is-unique": "boolean marking whether duplicate indexed entries are forbidden",
+            "db:is-clustered": "boolean marking whether physical row order follows the index"
+          },
+          "child_elements": [
+            "db:index-columns"
+          ]
+        },
+        "db:index-column": {
+          "placement": "empty leaf element inside db:index-columns",
+          "attributes": {
+            "db:name": "string identifying an indexed column",
+            "db:is-ascending": "boolean selecting ascending order when true or descending order when false"
+          },
+          "child_elements": "none"
+        }
+      },
+      "viewer_relevance": "Surface index names and flags only in catalog tooling; static document renderers disregard db:indices entirely.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §12.45 db:indices" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §12.46 db:index" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §12.47 db:index-columns" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §12.48 db:index-column" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.37 db:catalog-name" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.56 db:is-ascending" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.58 db:is-clustered" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.64 db:is-unique" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.70.6 db:name db:index" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.70.7 db:name db:index-column" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dbSchemaDef.viewerGuidance",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "treat db:schema-definition solely as catalog metadata authored for database front-ends inside office:database",
+        "ignore the entire db:schema-definition subtree when rendering text, spreadsheet, or presentation documents",
+        "never execute SQL statements, enforce relational rules, or load database drivers while viewing a package",
+        "preserve the exact token spelling 'timestmp' when parsing db:data-type",
+        "scope db:referenced-table-name, db:delete-rule, db:update-rule, and db:related-column-name strictly to foreign keys, defaulting omitted referential rules to no-action"
+      ],
+      "viewer_relevance": "Consolidated read-only safety and parsing contract for ODF 1.4 Part 3 §12.36–§12.48 database schema definitions.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §12.36 db:schema-definition" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §12.38 db:table-definition" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §12.40 db:column-definition" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §12.42 db:key" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §12.46 db:index" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}
