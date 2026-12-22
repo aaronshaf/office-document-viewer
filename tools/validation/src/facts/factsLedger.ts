@@ -1755,6 +1755,22 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     notes:
       'enhancedGeometry.ts evaluates draw:formula and odp.ts reads draw:transform; draw:modifiers, glue points, handle-*, layer, z-index and text-path attributes (not mentioned in the code) are not enforced (12 facts).',
   },
+  'odf-fo-attributes.json': {
+    ownerFiles: [`${ODF}/styles.ts`, `${ODF}/odt.ts`, `${ODF}/odp.ts`, `${ODF}/frames.ts`, `${ODF}/sections.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'styles.ts/frames.ts/sections.ts/odt.ts/odp.ts read the common fo: attributes (margins, background, font properties); the full §19.232-19.246 value spaces and some border/shorthand rules (nothing in the code mentions fo:border) are not enforced (10 facts).',
+  },
+  'odf-meta-attributes.json': {
+    ownerFiles: [`${ODF}/metadata.ts`, `${ODF}/odf14Metadata.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'metadata.ts/odf14Metadata.ts read document metadata (meta: elements); the §19.321-19.339 attribute value spaces and some statistic/user-defined rules are not all enforced (9 facts).',
+  },
   // @scaffold-ledger — `bun tools/validation/src/facts/syncFacts.ts --scaffold-ledger --write` inserts stub rows for new fact sets above this line. Keep it last.
 };
 

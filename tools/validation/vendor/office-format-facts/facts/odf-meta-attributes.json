@@ -1,0 +1,235 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "odf-meta-attributes",
+  "facts": [
+    {
+      "id": "odf.metaAttributes.hostMap",
+      "kind": "behavior",
+      "subject": [
+        "meta:cell-count",
+        "meta:character-count",
+        "meta:draw-count",
+        "meta:frame-count",
+        "meta:image-count",
+        "meta:non-whitespace-character-count",
+        "meta:object-count",
+        "meta:ole-object-count",
+        "meta:page-count",
+        "meta:paragraph-count",
+        "meta:row-count",
+        "meta:sentence-count",
+        "meta:syllable-count",
+        "meta:table-count",
+        "meta:word-count",
+        "meta:date",
+        "meta:delay",
+        "meta:name",
+        "meta:value-type",
+        "meta:document-statistic",
+        "meta:template",
+        "meta:auto-reload",
+        "meta:user-defined"
+      ],
+      "value": {
+        "document_statistics": "fifteen counter attributes on meta:document-statistic",
+        "template_origin": "meta:date on meta:template",
+        "reload_timer": "meta:delay on meta:auto-reload",
+        "custom_properties": "meta:name and meta:value-type on meta:user-defined"
+      },
+      "viewer_relevance": "Route each meta: attribute by its host element; the counters, template timestamp, reload interval, and custom property fields are separate metadata records with different value types.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.321 meta:cell-count" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.323 meta:date" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.328 meta:name" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.metaAttributes.statisticsTabulatedCounts",
+      "kind": "attributes",
+      "subject": [
+        "meta:cell-count",
+        "meta:draw-count",
+        "meta:frame-count",
+        "meta:image-count",
+        "meta:paragraph-count",
+        "meta:table-count",
+        "meta:document-statistic"
+      ],
+      "value": {
+        "host": "meta:document-statistic only",
+        "datatype": "non-negative integer (§18.2) for each attribute",
+        "meta:cell-count": "table cells tallied by the producer",
+        "meta:draw-count": "drawing shapes tallied by the producer",
+        "meta:frame-count": "text boxes tallied by the producer",
+        "meta:image-count": "images tallied by the producer",
+        "meta:paragraph-count": "paragraphs tallied by the producer",
+        "meta:table-count": "table elements tallied by the producer"
+      },
+      "viewer_relevance": "Show these tallies as producer-reported statistics; they reflect what the writer counted and need not match a recount of the body content.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.321 meta:cell-count" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.325 meta:draw-count" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.326 meta:frame-count" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.327 meta:image-count" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.333 meta:paragraph-count" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.337 meta:table-count" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.metaAttributes.statisticsImplementationDependent",
+      "kind": "producer-behavior",
+      "subject": [
+        "meta:character-count",
+        "meta:non-whitespace-character-count",
+        "meta:page-count",
+        "meta:row-count",
+        "meta:sentence-count",
+        "meta:syllable-count",
+        "meta:word-count"
+      ],
+      "value": {
+        "datatype": "non-negative integer (§18.2) for each attribute",
+        "rule": "the numeric values are implementation-dependent, so the producer's tokenizer, pagination engine, or line model decides them",
+        "affected": {
+          "meta:character-count": "characters",
+          "meta:non-whitespace-character-count": "characters that are not white space",
+          "meta:page-count": "pages after the producer's layout",
+          "meta:row-count": "lines in the instance",
+          "meta:sentence-count": "sentences",
+          "meta:syllable-count": "syllables",
+          "meta:word-count": "words"
+        }
+      },
+      "viewer_relevance": "Do not treat these seven counters as exact or verify them against the content; display them as approximate, producer-specific values or omit them.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.322 meta:character-count" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.329 meta:non-whitespace-character-count" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.332 meta:page-count" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.334 meta:row-count" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.335 meta:sentence-count" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.336 meta:syllable-count" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.339 meta:word-count" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.metaAttributes.embeddedObjectCounts",
+      "kind": "behavior",
+      "subject": [
+        "meta:object-count",
+        "meta:ole-object-count",
+        "meta:document-statistic"
+      ],
+      "value": {
+        "datatype": "non-negative integer (§18.2) for each attribute",
+        "meta:object-count": "embedded objects stored in the OpenDocument format, as counted by the producer",
+        "meta:ole-object-count": "embedded objects stored in a format other than OpenDocument, as counted by the producer",
+        "split": "the two counters divide embedded objects by storage format rather than by object type"
+      },
+      "viewer_relevance": "When reporting embedded object totals, add the two counters together; when describing storage, read object-count as native OpenDocument objects and ole-object-count as foreign-format objects.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.330 meta:object-count" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.331 meta:ole-object-count" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.metaAttributes.templateDate",
+      "kind": "value-space",
+      "subject": [
+        "meta:date",
+        "meta:template"
+      ],
+      "value": {
+        "host": "meta:template only",
+        "datatype": "dateTime (§18.2)",
+        "meaning": "the moment the template was last modified before the current document was created from it"
+      },
+      "viewer_relevance": "Present meta:date as the template revision timestamp, distinct from the current document's own modification time, and compare the two only to explain template age.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.323 meta:date" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.metaAttributes.autoReloadDelay",
+      "kind": "value-space",
+      "subject": [
+        "meta:delay",
+        "meta:auto-reload"
+      ],
+      "value": {
+        "host": "meta:auto-reload only",
+        "datatype": "duration (§18.2)",
+        "meaning": "the reload delay applied by the auto-reload instruction"
+      },
+      "viewer_relevance": "Parse meta:delay as a duration and schedule the reload after that interval; an unparsable value should not trigger a reload.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.324 meta:delay" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.metaAttributes.userDefinedName",
+      "kind": "attributes",
+      "subject": [
+        "meta:name",
+        "meta:user-defined"
+      ],
+      "value": {
+        "host": "meta:user-defined only",
+        "datatype": "string (§18.2)",
+        "uniqueness": "the name must be unique among all user-defined metadata entries in the document"
+      },
+      "viewer_relevance": "Use meta:name as the lookup key for a custom property; two entries sharing a name make the document nonconforming, so flag the duplicate instead of silently overwriting one entry with the other.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.328 meta:name" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.metaAttributes.userDefinedValueType",
+      "kind": "value-space",
+      "subject": [
+        "meta:value-type",
+        "meta:user-defined"
+      ],
+      "value": {
+        "host": "meta:user-defined only",
+        "allowed": {
+          "boolean": "boolean (§18.3.3)",
+          "date": "date (§18.2)",
+          "float": "floating-point number (§18.2)",
+          "time": "time (§18.2)",
+          "string": "string (§18.2)"
+        },
+        "default": "string when meta:value-type is absent"
+      },
+      "viewer_relevance": "Interpret the text content of meta:user-defined according to meta:value-type, falling back to plain string when the attribute is missing.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.338 meta:value-type" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.metaAttributes.viewerGuidance",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "read the six tallied document statistics as producer-reported values, and add meta:object-count and meta:ole-object-count only for a total of embedded objects",
+        "treat meta:character-count, meta:non-whitespace-character-count, meta:page-count, meta:row-count, meta:sentence-count, meta:syllable-count, and meta:word-count as approximate and implementation-dependent",
+        "interpret meta:date as the template's last modification before document creation, not the current document's timestamp",
+        "schedule an auto-reload only from a parseable meta:delay duration",
+        "key custom properties by meta:name, which must be unique, and convert the content using meta:value-type with string as the fallback"
+      ],
+      "viewer_relevance": "Consolidated read-only rules for ODF 1.4 meta: attributes covering document statistics, template origin, reload timing, and user-defined properties.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.321 meta:cell-count" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.339 meta:word-count" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

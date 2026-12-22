@@ -1,0 +1,258 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "odf-fo-attributes",
+  "facts": [
+    {
+      "id": "odf.foAttributes.hostMap",
+      "kind": "behavior",
+      "subject": [
+        "fo:column-count",
+        "fo:column-gap",
+        "fo:start-indent",
+        "fo:end-indent",
+        "fo:space-before",
+        "fo:space-after",
+        "fo:language",
+        "fo:country",
+        "fo:script",
+        "fo:margin-left",
+        "fo:text-indent",
+        "fo:min-width",
+        "fo:min-height",
+        "fo:max-width",
+        "fo:max-height",
+        "style:columns",
+        "style:column",
+        "style:list-level-label-alignment",
+        "draw:text-box",
+        "text:alphabetical-index-source",
+        "text:bibliography-configuration"
+      ],
+      "value": {
+        "section_columns": "fo:column-count and fo:column-gap on style:columns",
+        "column_segments": "fo:start-indent, fo:end-indent, fo:space-before, and fo:space-after on style:column",
+        "list_label_alignment": "fo:margin-left and fo:text-indent on style:list-level-label-alignment",
+        "text_box_sizing": "fo:min-width, fo:min-height, fo:max-width, and fo:max-height on draw:text-box",
+        "index_sort_locale": "fo:language, fo:country, and fo:script on text:alphabetical-index-source and text:bibliography-configuration"
+      },
+      "viewer_relevance": "The fo: names reuse XSL property spellings but mean different things per host, so resolve the enclosing element before applying indent, size, or locale semantics.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.232 fo:column-count" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.246 fo:text-indent" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.foAttributes.columnCountAndGap",
+      "kind": "attributes",
+      "subject": [
+        "fo:column-count",
+        "fo:column-gap",
+        "style:columns"
+      ],
+      "value": {
+        "host": "style:columns only",
+        "fo:column-count": "positive integer (§18.2) giving how many columns a section is divided into",
+        "fo:column-gap": "length (§18.3.19) for the spacing between adjacent columns; it is consulted only when the style:columns element has no individual style:column children"
+      },
+      "viewer_relevance": "Lay out section columns from fo:column-count, and use fo:column-gap as the uniform gutter only when no per-column child styles exist; otherwise take spacing from each style:column.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.232 fo:column-count" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.233 fo:column-gap" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.foAttributes.columnSegmentIndents",
+      "kind": "attributes",
+      "subject": [
+        "fo:start-indent",
+        "fo:end-indent",
+        "fo:space-before",
+        "fo:space-after",
+        "style:column"
+      ],
+      "value": {
+        "host": "style:column only",
+        "fo:start-indent": "length (§18.3.19) of the space on the leading side of one column",
+        "fo:end-indent": "length (§18.3.19) of the space on the trailing side of one column",
+        "fo:space-before": "length (§18.3.19) of vertical space above the column",
+        "fo:space-after": "length (§18.3.19) of vertical space below the column",
+        "gap_rule": "the horizontal gap between a column and the next one is the trailing indent of the first plus the leading indent of the following column"
+      },
+      "viewer_relevance": "Measure the inter-column gap as end-indent plus the next column's start-indent, rather than reading fo:column-gap, whenever individual style:column children are present.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.235 fo:end-indent" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.243 fo:space-after" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.244 fo:space-before" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.245 fo:start-indent" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.foAttributes.columnSegmentDefaults",
+      "kind": "default",
+      "subject": [
+        "fo:start-indent",
+        "fo:end-indent",
+        "fo:space-before",
+        "fo:space-after"
+      ],
+      "value": {
+        "fo:start-indent": "0cm",
+        "fo:end-indent": "0cm",
+        "fo:space-before": "0cm",
+        "fo:space-after": "0cm"
+      },
+      "viewer_relevance": "When a style:column omits any of the four spacing attributes, treat that side as zero centimetres instead of inheriting from a neighbouring column.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.235 fo:end-indent" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.243 fo:space-after" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.244 fo:space-before" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.245 fo:start-indent" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.foAttributes.indexSortLocale",
+      "kind": "value-space",
+      "subject": [
+        "fo:language",
+        "fo:country",
+        "fo:script",
+        "text:alphabetical-index-source",
+        "text:bibliography-configuration"
+      ],
+      "value": {
+        "hosts": "text:alphabetical-index-source and text:bibliography-configuration only",
+        "fo:language": "language code (§18.3.18), with a value range wider than the XSL original because it admits additional parts of ISO 639",
+        "fo:country": "country code (§18.3.11)",
+        "fo:script": "script code (§18.3.30), to be written only when the language tag rules require one",
+        "pairing": "fo:language may be ignored unless fo:country accompanies it, and fo:script may be ignored unless fo:language accompanies it"
+      },
+      "viewer_relevance": "Use the language, country, and script triple to choose collation for an index or bibliography; fall back to the default collation when the pairing rules make a component ineffective.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.236 fo:language" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.234 fo:country" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.242 fo:script" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.foAttributes.listLabelIndent",
+      "kind": "behavior",
+      "subject": [
+        "fo:margin-left",
+        "fo:text-indent",
+        "style:list-level-label-alignment"
+      ],
+      "value": {
+        "host": "style:list-level-label-alignment only",
+        "fo:margin-left": "length (§18.3.19) for the left margin of wrapped text lines in a list item",
+        "fo:text-indent": "length (§18.3.19) added to the margin for the first line of a list item",
+        "first_line_position": "fo:text-indent plus fo:margin-left places the first line and also the label alignment point, and text:min-label-width is treated as zero for this alignment",
+        "precedence": "these values apply only to list paragraphs whose own paragraph style does not set fo:text-indent or fo:margin-left"
+      },
+      "viewer_relevance": "Position list labels at fo:text-indent plus fo:margin-left, and let a paragraph style's own indents override these list-level values.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.237 fo:margin-left" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.246 fo:text-indent" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.foAttributes.textBoxSizeOverrides",
+      "kind": "behavior",
+      "subject": [
+        "fo:min-width",
+        "fo:min-height",
+        "fo:max-width",
+        "fo:max-height",
+        "draw:text-box"
+      ],
+      "value": {
+        "host": "draw:text-box only",
+        "minimum": "fo:min-width and fo:min-height, when set, replace the width and height that the surrounding draw:frame gives through its svg:width and svg:height",
+        "maximum": "fo:max-width and fo:max-height cap growth of the box once a minimum has been set; the box stops enlarging when the cap is reached",
+        "unit_matching": "a maximum uses the same unit family as the minimum it pairs with"
+      },
+      "viewer_relevance": "Resolve the effective text box size as the frame size overridden by the minimum, then allow auto-growth only up to the matching maximum on each axis.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.238 fo:max-height" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.239 fo:max-width" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.240 fo:min-height" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.241 fo:min-width" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.foAttributes.textBoxValueSpaceAndPercentBase",
+      "kind": "value-space",
+      "subject": [
+        "fo:min-width",
+        "fo:min-height",
+        "fo:max-width",
+        "fo:max-height"
+      ],
+      "value": {
+        "datatype": "length (§18.3.19) or percent (§18.3.24)",
+        "percent_base_in_table_cell": "the size of the surrounding table cell (or table box for the minimum pair)",
+        "percent_base_in_text_box": "the size of the enclosing text box",
+        "percent_base_otherwise": "the viewport extent on whichever axis the property measures (horizontal for widths, vertical for heights)"
+      },
+      "viewer_relevance": "Convert percentage sizing against the anchor's nearest container: table cell, then enclosing text box, then page or window, always using the same axis as the attribute being resolved.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.238 fo:max-height" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.240 fo:min-height" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.foAttributes.xslCompatNamespaceLimits",
+      "kind": "invariant",
+      "subject": [
+        "fo:column-gap",
+        "fo:end-indent",
+        "fo:language",
+        "fo:script",
+        "fo:max-height",
+        "fo:max-width"
+      ],
+      "value": [
+        "in the ODF XSL-compatible namespace, fo:column-gap and fo:end-indent accept neither the inherit keyword nor percentage values",
+        "in the ODF XSL-compatible namespace, fo:language and fo:script accept neither inherit nor none",
+        "in the ODF XSL-compatible namespace, fo:max-height and fo:max-width do not accept none"
+      ],
+      "viewer_relevance": "Treat inherit, none, or percentage spellings for these names as unsupported in the XSL-compatible namespace instead of resolving them through the XSL cascade.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.233 fo:column-gap" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.235 fo:end-indent" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.236 fo:language" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.242 fo:script" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.238 fo:max-height" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.foAttributes.viewerGuidance",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "dispatch each fo: attribute by enclosing element before applying indent, column, size, or locale semantics",
+        "lay out section columns from fo:column-count and use fo:column-gap only when no style:column children exist",
+        "compute the gap between columns as the trailing indent of one column plus the leading indent of the next",
+        "default the four column spacing attributes to zero centimetres when omitted",
+        "use the language, country, and script triple for index and bibliography collation, honouring the pairing rules",
+        "place list labels at fo:text-indent plus fo:margin-left unless the paragraph style sets its own indent",
+        "apply text box minimum sizes over the frame size and stop growth at the matching maximum",
+        "resolve percentage sizes against the table cell, enclosing text box, or page or window in that order"
+      ],
+      "viewer_relevance": "Consolidated read-only rules for ODF 1.4 fo: attributes covering columns, list label indents, text box sizing, and index locale codes.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.232 fo:column-count" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.246 fo:text-indent" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}
