@@ -1,0 +1,503 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "odf-form-attributes",
+  "facts": [
+    {
+      "id": "odf.formAttributes.hostMap",
+      "kind": "behavior",
+      "subject": [
+        "office:forms",
+        "form:form",
+        "form:button",
+        "form:image",
+        "form:listbox",
+        "form:combobox",
+        "form:checkbox",
+        "form:value-range",
+        "form:allow-deletes",
+        "form:apply-design-mode",
+        "form:automatic-focus",
+        "form:button-type",
+        "form:command",
+        "form:command-type",
+        "form:datasource",
+        "form:list-source",
+        "form:linked-cell",
+        "form:min-value",
+        "form:max-value",
+        "form:tab-index",
+        "form:tab-cycle",
+        "form:id",
+        "grddl:transformation"
+      ],
+      "value": {
+        "office_forms_flags": "form:apply-design-mode and form:automatic-focus on office:forms",
+        "data_aware_form": "record mutation, filter, command, datasource, master/detail, method, enctype, navigation-mode, order, and tab-cycle on form:form",
+        "lists_and_cells": "list-source, list-source-type, bound-column, list-linkage-type, and source-cell-range on combo/list boxes; linked-cell on those plus other inputs",
+        "buttons_and_images": "button-type, default-button, toggle, focus-on-click, image-data, image-align, and image-position on buttons, image controls, checkboxes, and radios",
+        "numeric_limits": "min-value, max-value, value, current-value, step-size, and page-step-size, with the host element choosing the datatype",
+        "tab_and_focus": "tab-index, tab-stop, and disabled on controls; tab-cycle on form:form; automatic-focus on office:forms",
+        "identifiers_and_rdf": "deprecated form:id on controls; grddl:transformation on office:document and the split content, meta, settings, and styles parts",
+        "control_rendition": "form:control-implementation on forms and nearly every control; if the named drawing is unknown, ignore it and render the control locally"
+      },
+      "viewer_relevance": "Dispatch each form: name by its enclosing element before applying database, list, button, range, or focus rules; the same spelling can mean different things on form:form versus a control.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.247 form:allow-deletes" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.283 form:linked-cell" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.320 grddl:transformation" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.formAttributes.booleanFlags",
+      "kind": "attributes",
+      "subject": [
+        "form:allow-deletes",
+        "form:allow-inserts",
+        "form:allow-updates",
+        "form:apply-design-mode",
+        "form:apply-filter",
+        "form:auto-complete",
+        "form:automatic-focus",
+        "form:convert-empty-to-null",
+        "form:current-selected",
+        "form:default-button",
+        "form:disabled",
+        "form:dropdown",
+        "form:escape-processing",
+        "form:focus-on-click",
+        "form:ignore-result",
+        "form:is-tristate",
+        "form:multi-line",
+        "form:multiple",
+        "form:printable",
+        "form:readonly",
+        "form:repeat",
+        "form:selected",
+        "form:spin-button",
+        "form:tab-stop",
+        "form:toggle",
+        "form:validation"
+      ],
+      "value": {
+        "datatype": "boolean (§18.3.3) for each flag",
+        "data_aware_mutations": {
+          "hosts": "form:form only, and only when the form is data-aware",
+          "form:allow-deletes": "default true; whether the form may remove records",
+          "form:allow-inserts": "default true; whether the form may add records",
+          "form:allow-updates": "default true; whether the form may rewrite records"
+        },
+        "office_forms": {
+          "form:apply-design-mode": "default true; true presents forms as editable, false presents them as completed",
+          "form:automatic-focus": "default false; true moves load-time focus onto a control, false leaves it on the document view"
+        },
+        "query_toggles": {
+          "form:apply-filter": "default false; whether form:filter is attached to the result-set command",
+          "form:escape-processing": "default true; whether a command-type of command is rewritten before the driver sees it",
+          "form:ignore-result": "default false; true discards fetched rows so only inserts remain possible"
+        },
+        "control_interaction": {
+          "form:auto-complete": "on form:combobox; whether typed prefixes expand to a matching list item",
+          "form:convert-empty-to-null": "default false; whether a blank control value is stored as NULL",
+          "form:current-selected": "default false on form:option and form:radio; live selected flag",
+          "form:default-button": "default false on form:button; Return while an input is focused acts like clicking it; several trues make the choice implementation-dependent",
+          "form:disabled": "default false; a disabled control is skipped in tab traversal and cannot take focus",
+          "form:dropdown": "default false on combo and list boxes; false shows the list only after the drop control is used",
+          "form:focus-on-click": "on form:button; whether operating the button gives it focus",
+          "form:is-tristate": "default false on form:checkbox; true admits the unknown state",
+          "form:multi-line": "default false on form:fixed-text; whether the label wraps",
+          "form:multiple": "default false on form:listbox; whether several items may be chosen together",
+          "form:printable": "default true; whether the control appears in a print of the document",
+          "form:readonly": "default false; a read-only control still participates in tab traversal",
+          "form:repeat": "whether holding a continuous gesture retriggers the control action",
+          "form:selected": "default false on form:option and form:radio; the initial selected flag; in a same-name radio group only one may be true",
+          "form:spin-button": "default false on date, formatted-text, number, and time; whether increment widgets are shown",
+          "form:tab-stop": "default true; whether the control is a stop in tab traversal",
+          "form:toggle": "default false on form:button; true makes the button latch instead of firing once",
+          "form:validation": "default false on form:formatted-text; whether input is checked against the control format while typing"
+        }
+      },
+      "viewer_relevance": "Apply each flag only on its host; treat disabled controls as unfocusable and omitted from tab order, while read-only controls remain in that order; honour mutation flags only on data-aware forms.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.247 form:allow-deletes" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.250 form:apply-design-mode" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.268 form:disabled" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.301 form:readonly" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.311 form:tab-stop" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.formAttributes.enumeratedValues",
+      "kind": "value-space",
+      "subject": [
+        "form:button-type",
+        "form:command-type",
+        "form:current-state",
+        "form:state",
+        "form:image-align",
+        "form:image-position",
+        "form:list-linkage-type",
+        "form:list-source-type",
+        "form:method",
+        "form:navigation-mode",
+        "form:orientation",
+        "form:tab-cycle",
+        "form:visual-effect"
+      ],
+      "value": {
+        "form:button-type": {
+          "hosts": "form:button and form:image",
+          "allowed": ["push", "reset", "submit", "url"],
+          "default": "push",
+          "meanings": {
+            "push": "no built-in action; scripts may run",
+            "reset": "put all form controls back to their initial values",
+            "submit": "submit the form",
+            "url": "open the IRI stored in xlink:href"
+          }
+        },
+        "form:command-type": {
+          "host": "form:form",
+          "allowed": ["command", "query", "table"],
+          "default": "command",
+          "meanings": {
+            "command": "form:command holds an SQL statement that the form runs",
+            "query": "form:command names a stored query whose SQL is then run; useful only when form:datasource names a data source or a database front-end",
+            "table": "form:command names a table and the form reads all of its rows"
+          }
+        },
+        "checkbox_state": {
+          "hosts": "form:checkbox",
+          "allowed": ["unchecked", "checked", "unknown"],
+          "form:state": "initial state, default unchecked",
+          "form:current-state": "live state; checked values are submitted with the form",
+          "unknown": "permitted only when form:is-tristate is true"
+        },
+        "form:image-align": {
+          "hosts": "form:button, form:checkbox, form:radio",
+          "allowed": ["start", "center", "end"],
+          "default": "center"
+        },
+        "form:image-position": {
+          "hosts": "form:button, form:checkbox, form:radio",
+          "allowed": ["bottom", "center", "end", "start", "top"],
+          "default": "center"
+        },
+        "form:list-linkage-type": {
+          "host": "form:listbox",
+          "allowed": ["selection", "selection-indices"]
+        },
+        "form:list-source-type": {
+          "hosts": "form:combobox and form:listbox",
+          "allowed": ["table", "query", "sql", "sql-pass-through", "value-list", "table-fields"],
+          "value-list": "valid on list boxes only"
+        },
+        "form:method": {
+          "host": "form:form",
+          "allowed": "get, post, or any string; letter case is ignored",
+          "default": "get"
+        },
+        "form:navigation-mode": {
+          "host": "form:form",
+          "allowed": ["none", "current", "parent"]
+        },
+        "form:orientation": {
+          "host": "form:value-range",
+          "allowed": ["horizontal", "vertical"]
+        },
+        "form:tab-cycle": {
+          "host": "form:form",
+          "allowed": ["records", "current", "page"]
+        },
+        "form:visual-effect": {
+          "hosts": "form:checkbox and form:radio",
+          "allowed": ["flat", "3d"]
+        }
+      },
+      "viewer_relevance": "Reject or ignore tokens outside each attribute's allowed set; treat omitted button-type, command-type, image-align, image-position, method, and checkbox state as their listed defaults.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.255 form:button-type" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.257 form:command-type" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.286 form:list-source-type" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.291 form:method" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.309 form:tab-cycle" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.formAttributes.listAndDataBinding",
+      "kind": "behavior",
+      "subject": [
+        "form:datasource",
+        "form:command",
+        "form:command-type",
+        "form:list-source",
+        "form:list-source-type",
+        "form:bound-column",
+        "form:linked-cell",
+        "form:list-linkage-type",
+        "form:data-field",
+        "form:source-cell-range",
+        "form:xforms-list-source",
+        "form:master-fields",
+        "form:detail-fields",
+        "form:filter",
+        "form:apply-filter"
+      ],
+      "value": {
+        "form:datasource": "on form:form; a database-connection IRI, a data-source name, or an IRI of an OpenDocument database front-end; typed as anyIRI (§18.3.2) or string (§18.2); mapping a data-source name to a document is implementation-defined",
+        "form:command": "on form:form; string whose meaning follows form:command-type",
+        "form:bound-column": "on form:listbox; string naming the list-source result-set column that fills the bound data-field values",
+        "list_source_resolution": {
+          "value-list": "ignore form:list-source; fill from form:value on child form:option elements (list boxes only)",
+          "table-fields": "form:list-source names a table; driver-order column names become the entries",
+          "sql_and_sql-pass-through": "form:list-source is the SQL text",
+          "query": "form:list-source names a query object and that object's SQL is used",
+          "table": "form:list-source names a table and the form selects every row of it, escaping the table name if the driver requires it",
+          "pass_through": "for sql-pass-through, or for query when the referred query has db:escape-processing false, send the SQL to the driver without rewriting",
+          "result": "except table-fields, run the SQL and take the first column of the rectangular result as the entry list"
+        },
+        "form:linked-cell": "cellAddress (§18.3.4) or a named-range string; a multi-cell named range binds the top-left cell; if the spelling matches both a named range and a cell address, treat it as the named range",
+        "form:list-linkage-type": {
+          "selection": "copy the chosen label into the linked cell; typing in the cell selects the matching item or clears the choice",
+          "selection-indices": "copy a 1-based item index into the cell; a non-integer or out-of-range cell value clears the choice"
+        },
+        "form:data-field": "column name in a data-aware form's result set; the control loads that column when the row changes and writes edits back (a consumer may defer the write until focus leaves)",
+        "form:source-cell-range": "on combo and list boxes; a cellRangeAddress or named range whose cells stay in sync with the item list; extra columns beyond what the control can show are taken from the leftmost ones",
+        "form:xforms-list-source": "on form:listbox; string pointing at an xform:bind node-set, one list entry per node",
+        "nested_forms": {
+          "form:master-fields": "comma-separated parent-form column names; a parent row change re-queries the nested form",
+          "form:detail-fields": "comma-separated nested-form column names used as parameters against the parent"
+        },
+        "form:filter": "extra predicate joined with AND onto any WHERE already in the command; applied only while form:apply-filter is true, so the clause can be kept while toggled off"
+      },
+      "viewer_relevance": "Resolve list entries from list-source-type before showing a combo or list; keep linked-cell and the control equal at all times; on data-aware forms, drive each bound control from its data-field column of the current row.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.254 form:bound-column" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.264 form:datasource" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.283 form:linked-cell" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.285 form:list-source" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.286 form:list-source-type" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.formAttributes.numericRanges",
+      "kind": "value-space",
+      "subject": [
+        "form:min-value",
+        "form:max-value",
+        "form:value",
+        "form:current-value",
+        "form:step-size",
+        "form:page-step-size",
+        "form:max-length",
+        "form:size",
+        "form:delay-for-repeat",
+        "form:orientation"
+      ],
+      "value": {
+        "min_and_max": {
+          "form:date": "date (§18.2)",
+          "form:formatted-text": "string (§18.2)",
+          "form:number_and_form:value-range": "double (§18.2)",
+          "form:time": "time (§18.2)"
+        },
+        "form:value_default_by_host": {
+          "form:button": "boolean meaning, stored as string (§18.2)",
+          "form:date": "date (§18.2)",
+          "form:number_and_form:value-range": "number meaning, stored as double (§18.2)",
+          "string_hosts": "checkbox, combobox, file, formatted-text, hidden, image, option, password, radio, text, and textarea use string (§18.2)",
+          "form:time": "time (§18.2)"
+        },
+        "form:current-value": {
+          "rule": "when present, it overrides form:value as the live contents",
+          "by_host": {
+            "form:combobox": "string",
+            "form:date": "date",
+            "form:file": "string",
+            "form:formatted-text": "string",
+            "form:number": "double",
+            "form:text": "string",
+            "form:textarea": "string",
+            "form:time": "time"
+          },
+          "declared_datatype": "string (§18.2) on the attribute itself"
+        },
+        "value_range_steps": {
+          "form:step-size": "positiveInteger (§18.2) on form:value-range; preferred small increment; default 1",
+          "form:page-step-size": "positiveInteger (§18.2) on form:value-range; preferred large increment",
+          "form:orientation": "horizontal or vertical on form:value-range"
+        },
+        "length_and_rows": {
+          "form:max-length": "nonNegativeInteger (§18.2) cap on typed characters for combo, date, file, formatted-text, number, password, text, textarea, and time",
+          "form:size": "nonNegativeInteger (§18.2) count of visible rows in a combo or list"
+        },
+        "form:delay-for-repeat": "duration (§18.2) wait before a held pointer repeats; default PT0.050S; ignored unless form:repeat is true"
+      },
+      "viewer_relevance": "Parse min, max, value, and current-value with the host's type, not as a uniform string; clamp input to those bounds; use step-size and page-step-size only on value-range; prefer current-value over value when both exist.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.262 form:current-value" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.289 form:max-value" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.290 form:min-value" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.308 form:step-size" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.316 form:value" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.formAttributes.buttonAndImage",
+      "kind": "attributes",
+      "subject": [
+        "form:button-type",
+        "form:default-button",
+        "form:focus-on-click",
+        "form:toggle",
+        "form:xforms-submission",
+        "form:image-data",
+        "form:image-align",
+        "form:image-position",
+        "form:label",
+        "form:title",
+        "form:echo-char",
+        "form:for",
+        "form:visual-effect",
+        "form:repeat",
+        "form:delay-for-repeat"
+      ],
+      "value": {
+        "form:button-type": "on form:button and form:image; push, reset, submit, or url, default push",
+        "form:default-button": "boolean on form:button, default false; Return in an input fires the same action; several trues leave which button wins implementation-dependent",
+        "form:focus-on-click": "boolean on form:button; whether activating the button moves focus onto it",
+        "form:toggle": "boolean on form:button, default false; true latches pressed/unpressed instead of firing a one-shot action",
+        "form:xforms-submission": "string on form:button naming the id of an xforms:submission under xforms:model",
+        "form:image-data": "anyIRI (§18.3.2) locating image bytes for form:button, form:image, and form:image-frame",
+        "form:image-align": "start, center, or end; omitted means center",
+        "form:image-position": "bottom, center, end, start, or top; default center; places the image relative to the control text",
+        "form:label": "string caption on button, checkbox, column, fixed-text, frame, item, option, and radio",
+        "form:title": "string extra description on most controls; often shown as a short hover hint",
+        "form:echo-char": "character (§18.3.7) used to mask form:password input; default is asterisk (U+002A)",
+        "form:for": "comma-separated xml:id list of target controls, on form:fixed-text and form:frame",
+        "form:visual-effect": "flat or 3d on checkbox and radio",
+        "repeat_timing": "form:repeat plus form:delay-for-repeat (default PT0.050S) on button, date, formatted-text, number, time, and value-range"
+      },
+      "viewer_relevance": "On press, branch on button-type; paint image-data with image-align and image-position; mask password glyphs with echo-char; surface title as a hint; resolve form:for to xml:id targets.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.255 form:button-type" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.265 form:default-button" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.270 form:echo-char" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.279 form:image-data" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.314 form:toggle" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.formAttributes.tabFocusOrder",
+      "kind": "behavior",
+      "subject": [
+        "form:automatic-focus",
+        "form:tab-index",
+        "form:tab-stop",
+        "form:tab-cycle",
+        "form:navigation-mode",
+        "form:disabled",
+        "form:readonly",
+        "form:order",
+        "form:apply-design-mode"
+      ],
+      "value": {
+        "form:automatic-focus": "on office:forms, default false; false leaves focus on the document view so the user can edit body text; true focuses a control after load so the user can edit the control; which control is unspecified when several exist",
+        "form:tab-index": {
+          "datatype": "nonNegativeInteger (§18.2), default 0",
+          "hosts": "button, checkbox, combobox, date, file, formatted-text, grid, image, listbox, number, password, radio, text, textarea, time, value-range",
+          "walk_order": [
+            "omit any control whose form:disabled is true, whatever its index",
+            "equal indexes walk in document order",
+            "start at the smallest index that is not zero",
+            "then visit each larger index in turn",
+            "after the largest, visit controls that omit the attribute or set it to zero"
+          ]
+        },
+        "form:tab-stop": "boolean, default true; false keeps the control out of tab traversal even if it has an index",
+        "form:tab-cycle": {
+          "current": "from the last control, wrap to the first of the same form; a data-aware form does not change row",
+          "page": "from the last control, move to the first control of the next form",
+          "records": "from the last control, wrap to the first of the same form; a data-aware form advances to the next row"
+        },
+        "form:navigation-mode": {
+          "current": "show a navigator UI that moves within this form",
+          "none": "no navigator UI; Tab and Shift-Tab still move among controls",
+          "parent": "show a navigator UI that moves on the parent form"
+        },
+        "disabled_versus_readonly": "disabled controls are unfocusable and out of tab order; read-only controls stay in tab order",
+        "form:order": "string on form:form giving sort criteria for the command, not the tab sequence",
+        "form:apply-design-mode": "on office:forms, default true; true shows forms editable, false shows them completed"
+      },
+      "viewer_relevance": "Build the tab sequence from tab-index, tab-stop, and disabled before handling Tab; wrap according to tab-cycle; on load, honour automatic-focus; do not confuse form:order (result-set sort) with tab order.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.253 form:automatic-focus" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.296 form:order" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.309 form:tab-cycle" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.310 form:tab-index" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.311 form:tab-stop" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.formAttributes.deprecatedIdAndGrddl",
+      "kind": "attributes",
+      "subject": [
+        "form:id",
+        "xml:id",
+        "grddl:transformation",
+        "office:document",
+        "office:document-content",
+        "office:document-meta",
+        "office:document-settings",
+        "office:document-styles"
+      ],
+      "value": {
+        "form:id": {
+          "status": "deprecated; xml:id is the identifier to use",
+          "hosts": "button, checkbox, combobox, date, file, fixed-text, formatted-text, frame, generic-control, grid, hidden, image, image-frame, listbox, number, password, radio, text, textarea, time, value-range",
+          "consumer": "skip form:id when the same element already carries xml:id",
+          "producer": "may still emit form:id beside xml:id",
+          "equality": "when both appear, their values must match"
+        },
+        "grddl:transformation": {
+          "role": "names transforms that extract RDF from the instance, aimed at processors that do not understand OpenDocument markup",
+          "hosts": "office:document, office:document-content, office:document-meta, office:document-settings, office:document-styles",
+          "datatype": "space-delimited list of anyIRI (§18.3.2) values, including the empty list",
+          "expected_mapping": "should turn children of office:meta into RDF and also harvest RDFa triples from content and styles"
+        }
+      },
+      "viewer_relevance": "Identify controls with xml:id; if only the deprecated form:id is present, use that; never let a mismatched pair stand. Treat grddl:transformation as optional RDF extraction links, not as form-control behaviour.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.276 form:id" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.320 grddl:transformation" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.formAttributes.viewerGuidance",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "route every form: attribute by host element before applying database, list, button, range, or focus rules",
+        "honour allow-deletes, allow-inserts, and allow-updates only on a data-aware form, and attach form:filter only while apply-filter is true",
+        "resolve combo and list entries from list-source-type (and bound-column on list boxes); keep linked-cell equal to the control, using list-linkage-type on list boxes",
+        "parse min-value, max-value, value, and current-value with the host's type; prefer current-value over value; use step-size and page-step-size on value-range",
+        "branch button presses on button-type; paint image-data with image-align and image-position; mask passwords with echo-char",
+        "build tab order from tab-index, tab-stop, and disabled; wrap with tab-cycle; on load, honour automatic-focus; treat form:order as result-set sort, not tab order",
+        "prefer xml:id over the deprecated form:id, requiring equal values when both exist; treat grddl:transformation as RDF extraction links on the document roots"
+      ],
+      "viewer_relevance": "Consolidated read-only rules for ODF 1.4 form: attributes covering data-aware forms, list and cell binding, numeric limits, buttons and images, tab focus, deprecated identifiers, and GRDDL links.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.247 form:allow-deletes" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.320 grddl:transformation" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

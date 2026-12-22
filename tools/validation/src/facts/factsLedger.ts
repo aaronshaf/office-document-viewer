@@ -1771,6 +1771,14 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     notes:
       'metadata.ts/odf14Metadata.ts read document metadata (meta: elements); the §19.321-19.339 attribute value spaces and some statistic/user-defined rules are not all enforced (9 facts).',
   },
+  'odf-form-attributes.json': {
+    ownerFiles: [`${ODF}/forms.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'forms.ts reads form control elements and common attributes; the §19.247-19.320 form: attribute value spaces and grddl:transformation (nothing in the code mentions grddl) are not all enforced (9 facts).',
+  },
   // @scaffold-ledger — `bun tools/validation/src/facts/syncFacts.ts --scaffold-ledger --write` inserts stub rows for new fact sets above this line. Keep it last.
 };
 

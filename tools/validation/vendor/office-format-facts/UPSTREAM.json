@@ -1,7 +1,7 @@
 {
   "repository": "https://github.com/aaronshaf/office-format-facts",
   "license": "Apache-2.0",
-  "commit": "8497fcc571ee206178a397dc66ec7a5a448e1605",
+  "commit": "bedabf7cf82786e1827cc6221c56efb67d2d526a",
   "excludedSuites": [
     "formula-semantics.json",
     "spreadsheet-cells.json",
@@ -276,6 +276,7 @@
     "odf-fo-attributes.json",
     "odf-fonts-scripts.json",
     "odf-foreign-fallback.json",
+    "odf-form-attributes.json",
     "odf-form-model-properties.json",
     "odf-forms-controls.json",
     "odf-frames-images.json",
@@ -761,6 +762,7 @@
     "facts/odf-fo-attributes.json": "2b0be62a9adcc65b0f88ab1465a5e31e7a66def4fd6cfec76148a1eb5be10a13",
     "facts/odf-fonts-scripts.json": "90661b16e2785e47cd5311a58be91f2cc5a428403cca14523c244b5421c6c481",
     "facts/odf-foreign-fallback.json": "527b0fd1945349dabdbd37cbaf147fe60f2500bb3fd0ebc5464227b59e022e87",
+    "facts/odf-form-attributes.json": "3f5e7a6ab63d0a0d398d482e354ae7ab682515fd7f1282d62e8ff93d2895139b",
     "facts/odf-form-model-properties.json": "02bb3581df5255446671a854d882066609c31b3e8ee42a6fa6fc3920bd80350f",
     "facts/odf-forms-controls.json": "9c6c6e0120bad64cba877aaa3f5c74b3c5478ce4508edc0a335a344e349b688e",
     "facts/odf-frames-images.json": "9887a1db81b641511d3be9dff065263d94c3844be512c8975fa0f59836317a97",
