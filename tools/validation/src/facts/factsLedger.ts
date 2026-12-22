@@ -1883,6 +1883,14 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     notes:
       'styles.ts/odp.ts read the common draw: style properties (stroke, fill); the dr3d: 3D style properties are not drawn (nothing mentions dr3d, consistent with odf-dr3d-attributes) and draw:opacity, shadow, textarea, auto-grow, marker and gradient/luminance specifics are not all enforced (15 facts).',
   },
+  'odf-draw-fo-style-properties-b.json': {
+    ownerFiles: [`${ODF}/styles.ts`, `${ODF}/odp.ts`, `${ODF}/odt.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'styles.ts/odp.ts/odt.ts read draw:stroke, textarea, fo:break and fo:font properties; draw:opacity, shadow, visible-area, fo:clip, fo:color and fo:hyphenation properties (not mentioned in the code) are not enforced (17 facts).',
+  },
   // @scaffold-ledger — `bun tools/validation/src/facts/syncFacts.ts --scaffold-ledger --write` inserts stub rows for new fact sets above this line. Keep it last.
 };
 

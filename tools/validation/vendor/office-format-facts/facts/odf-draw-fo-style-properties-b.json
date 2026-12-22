@@ -1,0 +1,650 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "odf-draw-fo-style-properties-b",
+  "facts": [
+    {
+      "id": "odf.drawFoStyleProperties.hostMap",
+      "kind": "behavior",
+      "subject": [
+        "style:graphic-properties",
+        "style:drawing-page-properties",
+        "style:paragraph-properties",
+        "style:text-properties",
+        "style:list-level-properties"
+      ],
+      "value": {
+        "total_attributes": 54,
+        "section_span": "Part 3 §20.150–§20.199",
+        "numbering_note": "§20.183 is a group heading for the five fo:border* attributes (§20.183.2–§20.183.6); it carries no attribute of its own. Numbered sections 150–182 and 184–199 contain 49 attributes, plus the five border entries.",
+        "graphic_properties_only": {
+          "host": "style:graphic-properties (§17.21)",
+          "count": 29,
+          "attributes": "draw:measure-vertical-align, draw:ole-draw-aspect, draw:parallel, draw:placing, draw:red, draw:shadow, draw:shadow-color, draw:shadow-offset-x, draw:shadow-offset-y, draw:shadow-opacity, draw:show-unit, draw:start-guide, draw:start-line-spacing-horizontal, draw:start-line-spacing-vertical, draw:stroke, draw:stroke-dash, draw:stroke-dash-names, draw:stroke-linejoin, svg:stroke-linecap, draw:symbol-color, draw:textarea-horizontal-align, draw:textarea-vertical-align, draw:visible-area-height, draw:visible-area-left, draw:visible-area-top, draw:visible-area-width, draw:unit, draw:wrap-influence-on-position, fo:clip"
+        },
+        "drawing_page_and_graphic_properties": {
+          "hosts": ["style:drawing-page-properties (§17.25)", "style:graphic-properties (§17.21)"],
+          "count": 4,
+          "attributes": "draw:opacity, draw:opacity-name, draw:secondary-fill-color, draw:tile-repeat-offset"
+        },
+        "background_and_border_properties": {
+          "hosts": "graphic properties plus header/footer, page layout, paragraph, table-cell, and (for fo:background-color only) section, table, table-row, and text properties",
+          "count": 6,
+          "attributes": "fo:background-color (§20.182), fo:border, fo:border-bottom, fo:border-left, fo:border-right, fo:border-top (§20.183.2–§20.183.6)"
+        },
+        "text_properties_only": {
+          "host": "style:text-properties (§16.29.29)",
+          "count": 10,
+          "attributes": "fo:color, fo:country, fo:font-family, fo:font-size, fo:font-style, fo:font-variant, fo:font-weight, fo:hyphenate, fo:hyphenation-push-char-count, fo:hyphenation-remain-char-count"
+        },
+        "paragraph_and_table_properties": {
+          "hosts": "fo:break-after and fo:break-before: style:paragraph-properties, style:table-column-properties, style:table-properties, style:table-row-properties; fo:hyphenation-keep and fo:hyphenation-ladder-count: style:paragraph-properties only",
+          "count": 4
+        },
+        "list_level_properties_only": {
+          "host": "style:list-level-properties (§17.19)",
+          "count": 1,
+          "attributes": "fo:height (§20.194)"
+        }
+      },
+      "viewer_relevance": "Dispatch the 54 keys by host: 29 graphic-only keys, 4 keys shared with drawing-page properties, 6 background/border keys with several hosts, 10 text-only keys, 4 paragraph/table break and hyphenation keys, and 1 list-level key. Ignore a key that appears on a container it is not listed for.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.150 draw:measure-vertical-align" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.152 draw:opacity" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.182 fo:background-color" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.183.2 fo:border" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.187 fo:color" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.194 fo:height" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.drawFoStyleProperties.measureLabelAndGuides",
+      "kind": "attributes",
+      "subject": [
+        "style:graphic-properties",
+        "draw:measure-vertical-align",
+        "draw:parallel",
+        "draw:placing",
+        "draw:show-unit",
+        "draw:start-guide",
+        "draw:unit"
+      ],
+      "value": {
+        "host": "style:graphic-properties (§17.21)",
+        "draw:measure-vertical-align": {
+          "section": "§20.150",
+          "values": ["automatic", "above", "below", "center"],
+          "behavior": "positions the measure text relative to its measure line; automatic leaves placement to the consumer"
+        },
+        "draw:parallel": {
+          "section": "§20.154",
+          "datatype": "boolean (§18.3.3)",
+          "false": "measure text runs perpendicular to the measure line",
+          "true": "measure text runs parallel to the measure line"
+        },
+        "draw:placing": {
+          "section": "§20.155",
+          "values": ["above", "below"],
+          "behavior": "selects which side of the edge formed by the two reference points carries the measure line"
+        },
+        "draw:show-unit": {
+          "section": "§20.163",
+          "datatype": "boolean (§18.3.3)",
+          "behavior": "controls whether the unit label appears in the textual value of a measure shape"
+        },
+        "draw:start-guide": {
+          "section": "§20.164",
+          "datatype": "length (§18.3.19)",
+          "behavior": "extra length added to the start extension line, extending it toward the start reference point"
+        },
+        "draw:unit": {
+          "section": "§20.180",
+          "values": ["automatic", "mm", "cm", "m", "km", "pt", "pc", "inch", "ft", "mi"],
+          "behavior": "unit used in the textual measurement; automatic leaves the choice to the consumer"
+        }
+      },
+      "viewer_relevance": "Use draw:unit and draw:show-unit together when formatting a measure label, and position the label with draw:measure-vertical-align and draw:parallel; draw:placing and draw:start-guide control where the measure line and its start extension sit.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.150 draw:measure-vertical-align" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.154 draw:parallel" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.155 draw:placing" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.163 draw:show-unit" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.164 draw:start-guide" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.180 draw:unit" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.drawFoStyleProperties.opacityAndGradientOverride",
+      "kind": "attributes",
+      "subject": [
+        "style:drawing-page-properties",
+        "style:graphic-properties",
+        "draw:opacity",
+        "draw:opacity-name"
+      ],
+      "value": {
+        "hosts": ["style:drawing-page-properties (§17.25)", "style:graphic-properties (§17.21)"],
+        "draw:opacity": {
+          "section": "§20.152",
+          "datatype": "zeroToHundredPercent (§18.3.42)",
+          "range": "0% (fully transparent) to 100% (fully opaque), inclusive",
+          "behavior": "sets the opacity of the fill area and suppresses any separate transparency effect"
+        },
+        "draw:opacity-name": {
+          "section": "§20.153",
+          "datatype": "styleNameRef (§18.3.33)",
+          "behavior": "references an opacity gradient whose interpolation supplies per-position opacity; applied after the other fill styles",
+          "precedence": "when present, overrides draw:opacity"
+        }
+      },
+      "viewer_relevance": "Resolve draw:opacity-name first; only fall back to the flat draw:opacity percentage when no gradient name is present.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.152 draw:opacity" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.153 draw:opacity-name" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.drawFoStyleProperties.colorTilingAndSymbolExtras",
+      "kind": "attributes",
+      "subject": [
+        "style:drawing-page-properties",
+        "style:graphic-properties",
+        "draw:secondary-fill-color",
+        "draw:symbol-color",
+        "draw:tile-repeat-offset"
+      ],
+      "value": {
+        "hosts": ["style:drawing-page-properties (§17.25)", "style:graphic-properties (§17.21)"],
+        "draw:secondary-fill-color": {
+          "section": "§20.157",
+          "datatype": "color (§18.3.9)",
+          "behavior": "second fill color, intended for the fill of an extrusion"
+        },
+        "draw:symbol-color": {
+          "section": "§20.172",
+          "datatype": "color (§18.3.9)",
+          "host": "style:graphic-properties only",
+          "behavior": "color applied to symbols drawn on the object"
+        },
+        "draw:tile-repeat-offset": {
+          "section": "§20.175",
+          "datatype": "two whitespace-separated tokens: zeroToHundredPercent (§18.3.42), then horizontal or vertical",
+          "applies_only_when": "style:repeat (§20.341) is repeat",
+          "behavior": "shifts each tile relative to the previous one along the named axis by a percentage of the tile dimension"
+        }
+      },
+      "viewer_relevance": "Interpret draw:tile-repeat-offset only for repeated tiling, and draw:secondary-fill-color only as an extrusion fill color.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.157 draw:secondary-fill-color" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.172 draw:symbol-color" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.175 draw:tile-repeat-offset" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.drawFoStyleProperties.deprecatedOleDrawAspect",
+      "kind": "attribute",
+      "subject": ["style:graphic-properties", "draw:ole-draw-aspect"],
+      "value": {
+        "host": "style:graphic-properties (§17.21)",
+        "section": "§20.151",
+        "datatype": "nonNegativeInteger (§18.2)",
+        "status": "deprecated",
+        "replacement": "draw:draw-aspect (§20.114), covered by the set A fact for the same aspect selection",
+        "behavior": "selects how an embedded object is presented, per the external OLE aspect convention the spec references"
+      },
+      "viewer_relevance": "Read draw:draw-aspect in preference to this key when both are present; use this key only for legacy documents that do not carry the replacement.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.151 draw:ole-draw-aspect" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.114 draw:draw-aspect" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.drawFoStyleProperties.rasterRedChannelOffset",
+      "kind": "attribute",
+      "subject": ["style:graphic-properties", "draw:red"],
+      "value": {
+        "host": "style:graphic-properties (§17.21)",
+        "section": "§20.156",
+        "datatype": "signedZeroToHundredPercent (§18.3.31)",
+        "behavior": "offset for the red channel of a raster image, forming a non-destructive linear white-balance adjustment together with draw:green (§20.136) and draw:blue (§20.101)"
+      },
+      "viewer_relevance": "Apply the red offset with the green and blue offsets from the set A raster tone facts as one linear transform, clamped to the channel range.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.156 draw:red" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.101 draw:blue" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.136 draw:green" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.drawFoStyleProperties.shadowRendering",
+      "kind": "attributes",
+      "subject": [
+        "style:graphic-properties",
+        "draw:shadow",
+        "draw:shadow-color",
+        "draw:shadow-offset-x",
+        "draw:shadow-offset-y",
+        "draw:shadow-opacity"
+      ],
+      "value": {
+        "host": "style:graphic-properties (§17.21)",
+        "draw:shadow": {
+          "section": "§20.158",
+          "values": ["visible", "hidden"],
+          "behavior": "toggles whether the shadow is drawn"
+        },
+        "draw:shadow-color": {
+          "section": "§20.159",
+          "datatype": "color (§18.3.9)",
+          "behavior": "single color used for the whole shadow"
+        },
+        "draw:shadow-offset-x": {
+          "section": "§20.160",
+          "datatype": "length (§18.3.19)"
+        },
+        "draw:shadow-offset-y": {
+          "section": "§20.161",
+          "datatype": "length (§18.3.19)"
+        },
+        "draw:shadow-opacity": {
+          "section": "§20.162",
+          "datatype": "zeroToHundredPercent (§18.3.42)"
+        },
+        "render_model": "a copy of the shape is painted in the shadow color behind the shape; the copy is displaced from the shape by the x and y offsets, measured from the shape's top-left edge to the top-left edge of the copy's frame"
+      },
+      "viewer_relevance": "Skip the shadow pass entirely when draw:shadow is hidden; otherwise paint one offset copy in draw:shadow-color at draw:shadow-opacity behind the shape.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.158 draw:shadow" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.160 draw:shadow-offset-x" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.162 draw:shadow-opacity" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.drawFoStyleProperties.strokeStyleAndLineCaps",
+      "kind": "attributes",
+      "subject": [
+        "style:graphic-properties",
+        "draw:stroke",
+        "draw:stroke-dash",
+        "draw:stroke-dash-names",
+        "draw:stroke-linejoin",
+        "svg:stroke-linecap"
+      ],
+      "value": {
+        "host": "style:graphic-properties (§17.21)",
+        "draw:stroke": {
+          "section": "§20.167",
+          "values": ["none", "solid", "dash"],
+          "behavior": "dash draws the pattern referenced by draw:stroke-dash; none suppresses the stroke"
+        },
+        "draw:stroke-dash": {
+          "section": "§20.168",
+          "datatype": "styleNameRef (§18.3.33)"
+        },
+        "draw:stroke-dash-names": {
+          "section": "§20.169",
+          "datatype": "styleNameRefs (§18.3.34)",
+          "behavior": "each listed dash style is stroked on top of the base stroke, in addition to draw:stroke-dash"
+        },
+        "draw:stroke-linejoin": {
+          "section": "§20.170",
+          "values": ["miter", "round", "bevel", "middle", "none"],
+          "notes": "middle is deprecated; miter, round, and bevel follow the SVG join definitions cited by the spec"
+        },
+        "svg:stroke-linecap": {
+          "section": "§20.171",
+          "values": ["butt", "round", "square"],
+          "behavior": "cap shape at the open ends of subpaths; for dashed strokes the cap is applied to each dash",
+          "dash_geometry": "draw:dots1-length, draw:dots2-length, and draw:distance on the referenced dash style describe dashes without caps; the referenced dash style's draw:style is ignored when a cap applies"
+        }
+      },
+      "viewer_relevance": "Build the stroke from draw:stroke-dash plus any draw:stroke-dash-names layers; apply svg:stroke-linecap to each dash segment, not to the gaps.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.167 draw:stroke" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.169 draw:stroke-dash-names" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.170 draw:stroke-linejoin" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.171 svg:stroke-linecap" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.drawFoStyleProperties.connectorStartLineSpacing",
+      "kind": "attributes",
+      "subject": [
+        "style:graphic-properties",
+        "draw:start-line-spacing-horizontal",
+        "draw:start-line-spacing-vertical"
+      ],
+      "value": {
+        "host": "style:graphic-properties (§17.21)",
+        "draw:start-line-spacing-horizontal": {
+          "section": "§20.165",
+          "datatype": "distance (§18.3.15)"
+        },
+        "draw:start-line-spacing-vertical": {
+          "section": "§20.166",
+          "datatype": "distance (§18.3.15)"
+        },
+        "behavior_by_connector": {
+          "standard_connector": "increments the length of the segment leaving the start shape",
+          "line_connector": "sets the absolute length of the segment leaving the start shape",
+          "other_connector_types": "ignored"
+        }
+      },
+      "viewer_relevance": "Apply these spacings only to connectors at their start shape; mirror the set A end-spacing behavior at the target shape.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.165 draw:start-line-spacing-horizontal" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.166 draw:start-line-spacing-vertical" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.drawFoStyleProperties.textAreaAlignment",
+      "kind": "attributes",
+      "subject": [
+        "style:graphic-properties",
+        "draw:textarea-horizontal-align",
+        "draw:textarea-vertical-align"
+      ],
+      "value": {
+        "host": "style:graphic-properties (§17.21)",
+        "draw:textarea-horizontal-align": {
+          "section": "§20.173",
+          "values": ["left", "center", "right", "justify"],
+          "behavior": "horizontal placement of the text area inside the shape"
+        },
+        "draw:textarea-vertical-align": {
+          "section": "§20.174",
+          "values": ["top", "middle", "bottom", "justify"],
+          "behavior": "vertical placement of the text area inside the shape; top, middle, and bottom anchor to those edges, justify spreads the text area over the shape height"
+        }
+      },
+      "viewer_relevance": "Position the text area with both keys together; justify on either axis stretches the text area rather than anchoring it.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.173 draw:textarea-horizontal-align" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.174 draw:textarea-vertical-align" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.drawFoStyleProperties.wrapAndClipPlacement",
+      "kind": "attributes",
+      "subject": [
+        "style:graphic-properties",
+        "draw:wrap-influence-on-position",
+        "fo:clip"
+      ],
+      "value": {
+        "host": "style:graphic-properties (§17.21)",
+        "draw:wrap-influence-on-position": {
+          "section": "§20.181",
+          "values": ["iterative", "once-concurrent", "once-successive"],
+          "behavior": "chooses how two or more wrapped frames (style:wrap §20.400) push each other while the anchor is placed: iterative re-solves until all layout constraints hold; once-concurrent places them together in one pass; once-successive places them one after another in one pass"
+        },
+        "fo:clip": {
+          "section": "§20.186",
+          "values": ["auto", "clipShape (§18.3.8)"],
+          "notes": "in the ODF namespace the em and px units are not allowed in the clip value"
+        }
+      },
+      "viewer_relevance": "Run the placement pass with the iterative, concurrent, or successive mode only when wrapping is on, and apply fo:clip to the visible region of the object.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.181 draw:wrap-influence-on-position" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.186 fo:clip" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.400 style:wrap" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.drawFoStyleProperties.visibleAreaRectangle",
+      "kind": "attributes",
+      "subject": [
+        "style:graphic-properties",
+        "draw:visible-area-left",
+        "draw:visible-area-top",
+        "draw:visible-area-width",
+        "draw:visible-area-height"
+      ],
+      "value": {
+        "host": "style:graphic-properties (§17.21)",
+        "draw:visible-area-left": { "section": "§20.177", "datatype": "nonNegativeLength (§18.3.21)" },
+        "draw:visible-area-top": { "section": "§20.178", "datatype": "nonNegativeLength (§18.3.21)" },
+        "draw:visible-area-width": { "section": "§20.179", "datatype": "positiveLength (§18.3.27)" },
+        "draw:visible-area-height": { "section": "§20.176", "datatype": "positiveLength (§18.3.27)" },
+        "full_object_case": "when the whole object is shown, left and top are 0 and width and height equal the object size",
+        "scope": "automatic styles only",
+        "storage": "whether these four keys define the visible area or the producer stores the crop inside the object is implementation-defined"
+      },
+      "viewer_relevance": "Treat the four keys as one crop rectangle, but only on automatic styles; if the object does not store its own crop, honour this rectangle and otherwise show the full object.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.176 draw:visible-area-height" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.177 draw:visible-area-left" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.179 draw:visible-area-width" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.drawFoStyleProperties.backgroundColorAndBorders",
+      "kind": "attributes",
+      "subject": [
+        "style:graphic-properties",
+        "style:drawing-page-properties",
+        "fo:background-color",
+        "fo:border",
+        "fo:border-bottom",
+        "fo:border-left",
+        "fo:border-right",
+        "fo:border-top"
+      ],
+      "value": {
+        "fo:background-color": {
+          "section": "§20.182",
+          "datatype": "transparent or color (§18.3.9)",
+          "hosts": "graphic, header/footer, page layout, paragraph, section, table-cell, table, table-row, and text properties",
+          "behavior": "transparent switches off any background image; a draw:fill value in the same style switches off both the background image and this background color"
+        },
+        "border_keys": {
+          "sections": "§20.183.2–§20.183.6",
+          "keys": ["fo:border", "fo:border-top", "fo:border-bottom", "fo:border-left", "fo:border-right"],
+          "datatype": "string (§18.2) in XSL shorthand form, defined by the XSL border property (XSL §7.29)",
+          "hosts": "graphic, header/footer, page layout, paragraph, and table-cell properties"
+        }
+      },
+      "viewer_relevance": "Resolve the background as draw:fill first when it is present, then fo:background-color; parse border keys with the XSL border grammar and draw each side separately.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.182 fo:background-color" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.183.2 fo:border" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.183.6 fo:border-top" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.drawFoStyleProperties.paragraphBreaksAndHyphenationControls",
+      "kind": "attributes",
+      "subject": [
+        "style:paragraph-properties",
+        "style:table-properties",
+        "style:table-row-properties",
+        "style:table-column-properties",
+        "style:text-properties",
+        "fo:break-after",
+        "fo:break-before",
+        "fo:hyphenation-keep",
+        "fo:hyphenation-ladder-count",
+        "fo:hyphenate",
+        "fo:hyphenation-push-char-count",
+        "fo:hyphenation-remain-char-count"
+      ],
+      "value": {
+        "fo:break-after": {
+          "section": "§20.184",
+          "values": ["auto", "column", "page", "even-page", "odd-page"],
+          "hosts": ["style:paragraph-properties", "style:table-column-properties", "style:table-properties", "style:table-row-properties"],
+          "note": "inherit is not accepted in the ODF XSL-compatible namespace"
+        },
+        "fo:break-before": {
+          "section": "§20.185",
+          "values": ["auto", "column", "page", "even-page", "odd-page"],
+          "hosts": ["style:paragraph-properties", "style:table-column-properties", "style:table-properties", "style:table-row-properties"],
+          "note": "inherit is not accepted in the ODF XSL-compatible namespace"
+        },
+        "fo:hyphenation-keep": {
+          "section": "§20.196",
+          "values": ["auto", "page"],
+          "host": "style:paragraph-properties (§17.6)"
+        },
+        "fo:hyphenation-ladder-count": {
+          "section": "§20.197",
+          "values": ["no-limit", "positiveInteger (§18.2)"],
+          "host": "style:paragraph-properties (§17.6)",
+          "behavior": "caps how many consecutive lines may end in a hyphen"
+        },
+        "fo:hyphenate": {
+          "section": "§20.195",
+          "datatype": "boolean (§18.3.3)",
+          "host": "style:text-properties (§16.29.29)"
+        },
+        "fo:hyphenation-push-char-count": {
+          "section": "§20.198",
+          "datatype": "positiveInteger (§18.2)",
+          "host": "style:text-properties (§16.29.29)",
+          "behavior": "minimum characters that must move to the next line with a hyphenated word"
+        },
+        "fo:hyphenation-remain-char-count": {
+          "section": "§20.199",
+          "datatype": "positiveInteger (§18.2)",
+          "host": "style:text-properties (§16.29.29)",
+          "behavior": "minimum characters that must stay on the line before a hyphen"
+        }
+      },
+      "viewer_relevance": "Honour break-before and break-after on paragraphs and table rows/columns, then apply the hyphenation keep, ladder, push, and remain limits only when fo:hyphenate is true.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.184 fo:break-after" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.185 fo:break-before" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.195 fo:hyphenate" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.199 fo:hyphenation-remain-char-count" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.drawFoStyleProperties.textFontAttributes",
+      "kind": "attributes",
+      "subject": [
+        "style:text-properties",
+        "fo:color",
+        "fo:country",
+        "fo:font-family",
+        "fo:font-size",
+        "fo:font-style",
+        "fo:font-variant",
+        "fo:font-weight"
+      ],
+      "value": {
+        "host": "style:text-properties (§16.29.29)",
+        "fo:color": { "section": "§20.187", "datatype": "color (§18.3.9)", "note": "inherit is not accepted in the ODF XSL-compatible namespace" },
+        "fo:country": {
+          "section": "§20.188",
+          "datatype": "countryCode (§18.3.11)",
+          "script_scope": "Latin-script characters (§20.358)",
+          "dependency": "may be ignored unless fo:language (§20.202) is also present"
+        },
+        "fo:font-family": {
+          "section": "§20.189",
+          "datatype": "string (§18.2)",
+          "script_scope": "Latin-script characters (§20.358)",
+          "preferred": "style:font-name (§20.277) is the preferred way to name a font"
+        },
+        "fo:font-size": {
+          "section": "§20.190",
+          "datatype": "positiveLength (§18.3.27) or percent (§18.3.24)",
+          "percent_rule": "percent is allowed only in common styles and is resolved against the parent style's font height",
+          "script_scope": "Latin runs; Asian and complex runs defer to their own size keys (§20.284, §20.285)",
+          "note": "the absolute-size, relative-size, and inherit keywords are not accepted in the ODF namespace"
+        },
+        "fo:font-style": {
+          "section": "§20.191",
+          "values": ["normal", "italic", "oblique"],
+          "script_scope": "Latin-script characters",
+          "note": "backslant and inherit are not accepted in the ODF namespace"
+        },
+        "fo:font-variant": {
+          "section": "§20.192",
+          "values": ["normal", "small-caps"],
+          "note": "inherit is not accepted in the ODF namespace"
+        },
+        "fo:font-weight": {
+          "section": "§20.193",
+          "values": ["normal", "bold", "100", "200", "300", "400", "500", "600", "700", "800", "900"],
+          "script_scope": "Latin-script characters",
+          "note": "bolder, lighter, and inherit are not accepted in the ODF namespace"
+        }
+      },
+      "viewer_relevance": "Select the Latin font attributes only for Latin-script runs; route Asian and complex runs to their own size keys, and resolve percentage font sizes against the parent style.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.187 fo:color" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.190 fo:font-size" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.193 fo:font-weight" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.277 style:font-name" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.drawFoStyleProperties.listLevelBulletHeight",
+      "kind": "attribute",
+      "subject": ["style:list-level-properties", "fo:height"],
+      "value": {
+        "host": "style:list-level-properties (§17.19)",
+        "section": "§20.194",
+        "datatype": "positiveLength (§18.3.27)",
+        "pairing": "sizes a bullet image together with fo:width (§20.229)",
+        "note": "auto and percentage values are not accepted in the ODF namespace"
+      },
+      "viewer_relevance": "Only use fo:height on a list level whose bullet is an image; size the image from fo:width and fo:height together.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.194 fo:height" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.229 fo:width" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.drawFoStyleProperties.viewerGuidance",
+      "kind": "invariant",
+      "subject": [
+        "style:graphic-properties",
+        "style:drawing-page-properties",
+        "style:paragraph-properties",
+        "style:text-properties",
+        "style:list-level-properties"
+      ],
+      "value": {
+        "checklist": [
+          "route the 29 graphic-only keys solely from style:graphic-properties, and the 4 shared keys (draw:opacity, draw:opacity-name, draw:secondary-fill-color, draw:tile-repeat-offset) from either drawing-page or graphic properties",
+          "resolve fill background as draw:fill first, then fo:background-color; border keys come from the five fo:border* attributes, not from a single shorthand",
+          "treat draw:opacity-name as overriding draw:opacity when both are present",
+          "skip the shadow pass when draw:shadow is hidden; otherwise render one offset copy in draw:shadow-color",
+          "apply draw:tile-repeat-offset only when style:repeat is repeat",
+          "treat draw:ole-draw-aspect as legacy and prefer draw:draw-aspect when both are present",
+          "apply draw:start-line-spacing-* only to connectors at the start shape, with the standard, line, and other-type rules",
+          "use fo:break-before and fo:break-after only on paragraphs, table columns, tables, and table rows",
+          "apply fo:hyphenation-* limits only when fo:hyphenate is true, and apply the paragraph-only keys (fo:hyphenation-keep, fo:hyphenation-ladder-count) only to paragraphs",
+          "apply Latin font attributes only to Latin-script runs, and resolve percentage font sizes against the parent style",
+          "read visible-area keys only from automatic styles; if the object does not store its own crop, use this rectangle"
+        ]
+      },
+      "viewer_relevance": "Apply each key from the container and script or mode it is defined for, and skip keys that are not valid for the current host.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.150 draw:measure-vertical-align" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.182 fo:background-color" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.184 fo:break-after" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.190 fo:font-size" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}
