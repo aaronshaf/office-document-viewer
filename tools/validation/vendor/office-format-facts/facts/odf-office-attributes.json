@@ -1,0 +1,309 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "odf-office-attributes",
+  "facts": [
+    {
+      "id": "odf.officeAttributes.hostMap",
+      "kind": "behavior",
+      "subject": [
+        "office:automatic-update",
+        "office:boolean-value",
+        "office:conversion-mode",
+        "office:currency",
+        "office:date-value",
+        "office:dde-application",
+        "office:dde-item",
+        "office:dde-topic",
+        "office:display",
+        "office:mimetype",
+        "office:name",
+        "office:server-map",
+        "office:string-value",
+        "office:target-frame",
+        "office:target-frame-name",
+        "office:time-value",
+        "office:title",
+        "office:value",
+        "office:value-type",
+        "office:version"
+      ],
+      "value": {
+        "document_roots": "the format-revision stamp (office:version) sits on the flat root and on each of the four split parts (content, styles, meta, settings), while the declared media type (office:mimetype) belongs solely to the flat single-file root",
+        "dde_links": "office:automatic-update, office:dde-application, office:dde-item, office:dde-topic, and office:name on office:dde-source and text:dde-connection-decl; conversion-mode only on office:dde-source",
+        "typed_values": "office:value-type with matching payload attributes on table cells, text fields, form properties, and database columns",
+        "hyperlinks_and_forms": "office:target-frame-name and office:title on text and drawing anchors; office:target-frame on form containers and buttons; office:server-map on draw:a",
+        "annotations": "office:display and paired office:name on office:annotation and office:annotation-end",
+        "misc_names": "office:name also names hyperlinks, image-map areas, shapes, and DDE declarations per host rules in §19.380"
+      },
+      "viewer_relevance": "Dispatch each office: attribute by its element first; version and value-type handling apply at document roots and data carriers, while DDE, hyperlink, and annotation names are unrelated subsystems.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.370 office:automatic-update" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.389 office:value-type" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.390 office:version" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.officeAttributes.ddeAutomaticUpdate",
+      "kind": "attributes",
+      "subject": [
+        "office:automatic-update",
+        "office:dde-source",
+        "text:dde-connection-decl"
+      ],
+      "value": {
+        "datatype": "boolean (§18.3.3)",
+        "default": true,
+        "true": "refresh linked DDE data without waiting for an explicit user command",
+        "false": "refresh DDE links only when the user requests an update",
+        "hosts": "office:dde-source and text:dde-connection-decl"
+      },
+      "viewer_relevance": "Honor automatic-update on each DDE source or connection declaration when deciding whether to poll external data on open or on a timer versus only after user action.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.370 office:automatic-update" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.officeAttributes.ddeConnectionFields",
+      "kind": "attributes",
+      "subject": [
+        "office:dde-application",
+        "office:dde-item",
+        "office:dde-topic",
+        "office:name",
+        "office:dde-source",
+        "text:dde-connection-decl"
+      ],
+      "value": {
+        "office:dde-application": "string (§18.2) name of the external application that serves the link",
+        "office:dde-topic": "string conversation or document topic for the link",
+        "office:dde-item": "string selecting which data item the server returns",
+        "office:name": "string declaration name shared by dde-source and text:dde-connection-decl entries",
+        "triple": "application, topic, and item together identify the server endpoint for a DDE link"
+      },
+      "viewer_relevance": "Resolve DDE refreshes through the application/topic/item triple on each source or connection declaration; match fields that share the same office:name when pairing declarations with sources.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.375 office:dde-application" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.376 office:dde-item" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.377 office:dde-topic" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.380 office:name" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.officeAttributes.conversionMode",
+      "kind": "value-space",
+      "subject": [
+        "office:conversion-mode",
+        "office:dde-source"
+      ],
+      "value": {
+        "host": "office:dde-source only",
+        "allowed": [
+          "into-default-style-data-style",
+          "into-english-number",
+          "keep-text"
+        ],
+        "default": "into-default-style-data-style",
+        "into-default-style-data-style": "parse numeric DDE payloads with the document default data style",
+        "into-english-number": "parse numbers using English conventions",
+        "keep-text": "leave the payload as plain text without numeric conversion"
+      },
+      "viewer_relevance": "When ingesting DDE results, convert or not according to conversion-mode before binding numbers into cells or fields.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.372 office:conversion-mode" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.officeAttributes.typedValueCarriers",
+      "kind": "attributes",
+      "subject": [
+        "office:boolean-value",
+        "office:currency",
+        "office:date-value",
+        "office:string-value",
+        "office:time-value",
+        "office:value",
+        "table:table-cell",
+        "text:variable-set",
+        "form:property"
+      ],
+      "value": {
+        "shared_hosts": "table cells (including covered and change-track), text fields (expression, user-defined, user-field-decl, variable-set), form properties and list values, and database columns or column definitions",
+        "office:boolean-value": "boolean (§18.3.3); for text:user-defined only when meta:user-defined says boolean",
+        "office:date-value": "dateOrDateTime (§18.3.14); user-defined only when metadata type is date",
+        "office:time-value": "duration (§18.2); user-defined only when metadata type is time",
+        "office:string-value": "string (§18.2); user-defined defaults to string metadata type",
+        "office:value": "numeric payload for float, currency, or percentage interpretations via value-type",
+        "office:currency": "string (§18.2) currency code paired with office:value for currency cells"
+      },
+      "viewer_relevance": "Read the payload attribute that matches the declared office:value-type on each cell, field, or property; ignore boolean, date, time, or float payloads when the corresponding metadata type on user-defined fields disagrees.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.371 office:boolean-value" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.374 office:date-value" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.388 office:value" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.officeAttributes.valueTypeDispatch",
+      "kind": "mapping",
+      "subject": [
+        "office:value-type",
+        "office:boolean-value",
+        "office:currency",
+        "office:date-value",
+        "office:string-value",
+        "office:time-value",
+        "office:value"
+      ],
+      "value": {
+        "required": "value-type shall be present on every carrier listed in §19.389",
+        "allowed_types": ["boolean", "currency", "date", "error", "float", "percentage", "string", "time", "void"],
+        "pairings": {
+          "boolean": "office:boolean-value true or false",
+          "currency": "office:value numeric token plus office:currency code",
+          "date": "office:date-value date or date-time lexical form",
+          "error": "office:error string (error token)",
+          "float": "office:value numeric token",
+          "percentage": "office:value numeric token (stored fraction, not localized percent text)",
+          "string": "office:string-value or, when that attribute is absent, element text content",
+          "time": "office:time-value duration lexical form",
+          "void": "no payload attributes"
+        },
+        "content_mismatch": "when value-type is not string or element text differs from the logical value, the paired office: attributes must hold the authoritative value"
+      },
+      "viewer_relevance": "Select which office: payload to parse for display and recalculation from value-type; prefer attributes over inner XML when the type is not plain string or when text and value disagree.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.388 office:value" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.389 office:value-type" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.officeAttributes.documentVersionAndMimetype",
+      "kind": "invariant",
+      "subject": [
+        "office:version",
+        "office:mimetype",
+        "office:document",
+        "office:document-content",
+        "office:document-styles",
+        "office:document-meta",
+        "office:document-settings"
+      ],
+      "value": {
+        "office:version": {
+          "required_on": "every root part of an OpenDocument 1.4 package",
+          "only_value": "1.4",
+          "role": "labels which OpenDocument edition governs schema and interpretation for that XML part"
+        },
+        "office:mimetype": {
+          "host": "office:document in flat single-file representation",
+          "datatype": "string (§18.2)",
+          "role": "states the document class using the same MIME tokens as the packaged mimetype stream"
+        },
+        "historical_note": "version was optional before OpenDocument 1.2; 1.4 consumers should still accept older tokens on other producers"
+      },
+      "viewer_relevance": "Verify office:version on each top-level document part before applying 1.4-specific rules; read office:mimetype on flat files to choose the document handler when no ZIP mimetype part is present.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.379 office:mimetype" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.390 office:version" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.officeAttributes.hyperlinkFramesAndTitles",
+      "kind": "behavior",
+      "subject": [
+        "office:target-frame-name",
+        "office:target-frame",
+        "office:title",
+        "office:server-map",
+        "draw:a",
+        "text:a",
+        "form:form",
+        "form:button",
+        "form:image"
+      ],
+      "value": {
+        "office:target-frame-name": {
+          "hosts": "text:a, draw:a, draw area shapes, meta:hyperlink-behaviour",
+          "allowed": ["_blank", "_parent", "_self", "_top", "named frame"],
+          "xlink_pairing": "when present with xlink:show, _blank pairs with show=new and other targets pair with show=replace"
+        },
+        "office:target-frame": {
+          "hosts": "form:form, form:button, form:image",
+          "allowed": ["_blank", "_parent", "_self", "_top", "named frame"],
+          "default": "_blank"
+        },
+        "office:title": {
+          "hosts": "text:a and draw:a",
+          "datatype": "string (§18.2) short accessible description, often exposed as tooltip text"
+        },
+        "office:server-map": {
+          "host": "draw:a",
+          "datatype": "boolean (§18.3.3)",
+          "default": false,
+          "true": "append click coordinates to the link target so a server-side image map can choose a hotspot"
+        }
+      },
+      "viewer_relevance": "Open hyperlinks and form submissions in the requested frame; expose title as the accessible name; append pointer coordinates to server-map links before navigation.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.382 office:server-map" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.384 office:target-frame" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.385 office:target-frame-name" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.387 office:title" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.officeAttributes.annotationDisplayAndNames",
+      "kind": "attributes",
+      "subject": [
+        "office:display",
+        "office:name",
+        "office:annotation",
+        "office:annotation-end"
+      ],
+      "value": {
+        "office:display": {
+          "host": "office:annotation",
+          "datatype": "boolean (§18.3.3)",
+          "role": "whether the annotation chrome is shown"
+        },
+        "office:name_pairing": {
+          "annotation_start_end": "office:name on office:annotation must match the paired office:annotation-end name, unique within the document instance",
+          "other_hosts": "hyperlink, image-map, and shape names need not be globally unique except for annotation pairs"
+        }
+      },
+      "viewer_relevance": "Hide annotations whose display flag is false; connect annotation markers to their end markers via matching office:name values.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.378 office:display" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.380 office:name" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.officeAttributes.viewerGuidance",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "require office:version 1.4 on every document root part in a 1.4 package; read office:mimetype on flat office:document files",
+        "refresh DDE data per office:automatic-update; parse payloads using office:conversion-mode on office:dde-source",
+        "identify DDE endpoints with office:dde-application, office:dde-topic, and office:dde-item",
+        "read office:value-type first, then the paired boolean, date, time, string, value, or currency attributes on cells, fields, and properties",
+        "route office:target-frame-name, office:target-frame, office:title, and office:server-map only on their hyperlink or form hosts",
+        "pair office:annotation and office:annotation-end through matching office:name; respect office:display on annotations"
+      ],
+      "viewer_relevance": "Consolidated read-only rules for ODF 1.4 office: attributes covering document identity, DDE, typed values, hyperlinks, and annotations.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.370 office:automatic-update" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.390 office:version" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

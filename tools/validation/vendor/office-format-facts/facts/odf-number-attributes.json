@@ -1,0 +1,369 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "odf-number-attributes",
+  "facts": [
+    {
+      "id": "odf.numberAttributes.hostMap",
+      "kind": "behavior",
+      "subject": [
+        "number:automatic-order",
+        "number:calendar",
+        "number:country",
+        "number:decimal-places",
+        "number:decimal-replacement",
+        "number:denominator-value",
+        "number:display-factor",
+        "number:exponent-interval",
+        "number:format-source",
+        "number:forced-exponent-sign",
+        "number:grouping",
+        "number:language",
+        "number:max-denominator-value",
+        "number:min-denominator-digits",
+        "number:min-exponent-digits",
+        "number:min-integer-digits",
+        "number:min-decimal-places",
+        "number:min-numerator-digits",
+        "number:position",
+        "number:possessive-form",
+        "number:rfc-language-tag",
+        "number:script",
+        "number:style",
+        "number:textual",
+        "number:title",
+        "number:transliteration-country",
+        "number:transliteration-format",
+        "number:transliteration-language",
+        "number:transliteration-style",
+        "number:truncate-on-overflow",
+        "number:boolean-style",
+        "number:currency-style",
+        "number:currency-symbol",
+        "number:date-style",
+        "number:number-style",
+        "number:percentage-style",
+        "number:text-style",
+        "number:time-style",
+        "number:number",
+        "number:scientific-number",
+        "number:fraction",
+        "number:seconds",
+        "number:embedded-text",
+        "number:month",
+        "number:day",
+        "number:day-of-week",
+        "number:era",
+        "number:year",
+        "number:quarter",
+        "number:week-of-year",
+        "number:hours",
+        "number:minutes"
+      ],
+      "value": {
+        "style_locale_shell": "number:language, number:country, number:script, number:rfc-language-tag, number:title, and transliteration-* on boolean, currency, date, number, percentage, text, and time styles; number:country also on number:currency-symbol",
+        "currency_and_date_order": "number:automatic-order on currency-style and date-style; number:format-source on date-style and time-style",
+        "plain_number_parts": "decimal, grouping, display-factor, min-integer-digits, min-decimal-places, and decimal-replacement on number:number; overlapping digit controls on number:scientific-number and number:fraction",
+        "date_piece_calendar": "number:calendar on day, month, year, era, quarter, week-of-year, and day-of-week; number:textual and number:possessive-form on month",
+        "time_overflow": "number:truncate-on-overflow on time-style only",
+        "embedded_literal": "number:position on number:embedded-text"
+      },
+      "viewer_relevance": "Resolve each number: name by its enclosing style or format token before interpreting locale, digit width, calendar, or overflow rules; the same attribute on a style root versus a number:number child has different scope.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.340 number:automatic-order" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.351 number:language" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.369 number:truncate-on-overflow" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.numberAttributes.booleanFlags",
+      "kind": "attributes",
+      "subject": [
+        "number:automatic-order",
+        "number:forced-exponent-sign",
+        "number:grouping",
+        "number:possessive-form",
+        "number:textual",
+        "number:truncate-on-overflow"
+      ],
+      "value": {
+        "datatype": "boolean (§18.3.3) for each flag",
+        "number:automatic-order": {
+          "hosts": "number:currency-style and number:date-style",
+          "default": false,
+          "true": "field order follows the default for the style language and country",
+          "false": "field order is not forced to that locale default"
+        },
+        "number:grouping": {
+          "hosts": "number:number, number:fraction, and number:scientific-number",
+          "default": false,
+          "true": "integer digits use a locale-dependent group separator and group size",
+          "false": "integer digits are not grouped"
+        },
+        "number:forced-exponent-sign": {
+          "host": "number:scientific-number",
+          "default": true,
+          "true": "always show a plus or minus on the exponent",
+          "false": "show a sign only when the exponent is negative"
+        },
+        "number:textual": {
+          "host": "number:month",
+          "default": false,
+          "true": "show the month name from the calendar on the parent date part",
+          "false": "show the month number"
+        },
+        "number:possessive-form": {
+          "host": "number:month",
+          "applies_when": "number:textual is true",
+          "false": "month name in nominative form",
+          "true": "month name in possessive form"
+        },
+        "number:truncate-on-overflow": {
+          "host": "number:time-style",
+          "default": true,
+          "true": "hours, minutes, or seconds that exceed the usual 0–23 or 0–59 range are reduced modulo 24 or 60",
+          "false": "allow displaying values above 23 or 59 in the affected component"
+        }
+      },
+      "viewer_relevance": "Apply grouping and exponent-sign rules while formatting numbers; use automatic-order only when rendering currency or date styles; treat month textual and possessive flags together; modulo or extend time fields per truncate-on-overflow on time styles.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.340 number:automatic-order" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.349 number:forced-exponent-sign" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.350 number:grouping" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.363 number:textual" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.369 number:truncate-on-overflow" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.numberAttributes.localeLanguageCountryScript",
+      "kind": "attributes",
+      "subject": [
+        "number:language",
+        "number:country",
+        "number:script",
+        "number:rfc-language-tag",
+        "number:title",
+        "number:currency-symbol"
+      ],
+      "value": {
+        "shared_hosts": "boolean, currency, date, number, percentage, text, and time style roots, plus number:currency-symbol for language, country, script, and rfc-language-tag",
+        "number:language": "languageCode (§18.3.18); drives locale-dependent separators, names, and grouping; if omitted, system language or system settings apply per property",
+        "number:country": "countryCode (§18.3.11); on styles sets locale country; on currency-symbol picks which country's currency glyph to use; if omitted, system settings apply",
+        "number:script": "scriptCode (§18.3.30); use only when script must be distinguished under BCP 47 rules",
+        "number:rfc-language-tag": "language (§18.3.17) BCP 47 tag when language+script+country cannot express the locale; producers may mirror with the three simpler attributes for older consumers and must not contradict the tag",
+        "number:title": "string (§18.2) human title on each named data style root"
+      },
+      "viewer_relevance": "Pick separators, month names, and grouping from the style's locale tags before painting cells; prefer rfc-language-tag when present and consistent; fall back to language, country, and script for legacy files.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.342 number:country" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.351 number:language" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.360 number:rfc-language-tag" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.361 number:script" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.numberAttributes.transliteration",
+      "kind": "behavior",
+      "subject": [
+        "number:transliteration-country",
+        "number:transliteration-format",
+        "number:transliteration-language",
+        "number:transliteration-style"
+      ],
+      "value": {
+        "hosts": "boolean, currency, date, number, percentage, text, and time style roots",
+        "number:transliteration-language": "countryCode-typed language tag for the digit transliteration locale; defaults to the data style locale when omitted",
+        "number:transliteration-country": "countryCode for transliteration locale; defaults to the data style locale when omitted",
+        "number:transliteration-format": "string (§18.2) whose first character is a Unicode decimal digit one (Nd, numeric value 1); selects which digit glyphs to emit; default 1 uses ASCII Latin digits and ignores other transliteration attributes",
+        "number:transliteration-style": "short, medium, or long; semantics are locale- and implementation-dependent; default short"
+      },
+      "viewer_relevance": "When transliteration-format is not the default digit one, map displayed digits through the chosen glyph set and transliteration locale; otherwise render with ordinary locale formatting and skip transliteration-style.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.365 number:transliteration-country" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.366 number:transliteration-format" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.368 number:transliteration-style" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.numberAttributes.calendarsAndFormatSource",
+      "kind": "value-space",
+      "subject": [
+        "number:calendar",
+        "number:format-source"
+      ],
+      "value": {
+        "number:calendar": {
+          "hosts": "number:day, number:month, number:year, number:era, number:quarter, number:week-of-year, number:day-of-week",
+          "named": ["gregorian", "gengou", "ROC", "hanja_yoil", "hanja", "hijri", "jewish", "buddhist"],
+          "hanja_yoil": "legacy alias for hanja",
+          "custom": "any string selects a calendar system by name",
+          "default": "locale default calendar for the data style when omitted",
+          "notes": "gregorian dates before 1582-10-15 are implementation-defined; gengou consumers may limit to eras from 1868 onward"
+        },
+        "number:format-source": {
+          "hosts": "number:date-style and number:time-style",
+          "allowed": ["fixed", "language"],
+          "default": "fixed",
+          "fixed": "short and long tokens on child date/time parts follow this standard's tables",
+          "language": "short and long meanings come from the style's language and country, or the consumer default locale when those are absent"
+        }
+      },
+      "viewer_relevance": "Convert stored dates through the calendar on each date part before formatting; branch short versus long field widths using format-source on the parent date or time style.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.341 number:calendar" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.348 number:format-source" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.numberAttributes.shortLongStyle",
+      "kind": "value-space",
+      "subject": [
+        "number:style",
+        "number:format-source"
+      ],
+      "value": {
+        "allowed": ["short", "long"],
+        "meaning_depends_on": "number:format-source on the parent date-style or time-style",
+        "fixed_examples": {
+          "number:day": { "short": "one or two digit day of month", "long": "two digit day of month" },
+          "number:day-of-week": { "short": "abbreviated weekday name", "long": "full weekday name" },
+          "number:era": { "short": "abbreviated era", "long": "full era name" },
+          "number:hours": { "short": "at least one hour digit", "long": "at least two hour digits" }
+        },
+        "language_mode": "when format-source is language, short and long widths and names follow the active locale rather than the fixed tables"
+      },
+      "viewer_relevance": "Pad or abbreviate each date or time component according to number:style on that token, using fixed tables or locale rules from the parent style's format-source.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.348 number:format-source" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.362 number:style" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.numberAttributes.decimalGroupingAndScale",
+      "kind": "value-space",
+      "subject": [
+        "number:decimal-places",
+        "number:min-decimal-places",
+        "number:decimal-replacement",
+        "number:display-factor",
+        "number:min-integer-digits",
+        "number:position"
+      ],
+      "value": {
+        "number:decimal-places": {
+          "number:number_and_scientific": "integer (§18.2) fraction digits; on number:number falls back to default table cell style when omitted",
+          "number:seconds": "integer; default 0 and zero means do not show seconds"
+        },
+        "number:min-decimal-places": {
+          "cap": "shall not exceed number:decimal-places",
+          "trailing_zeros": "zeros after the minimum position may be hidden",
+          "number:number_defaults": "0 when decimal-replacement is empty; otherwise equals decimal-places",
+          "integer_display": "when decimal-replacement is set and the value is integral, show the replacement text instead of decimals",
+          "number:scientific-number": "defaults to decimal-places when omitted"
+        },
+        "number:decimal-replacement": "string (§18.2) filler when decimals are configured but the value is integral; supported glyphs are implementation-dependent",
+        "number:display-factor": "double (§18.2) divisor applied before display on number:number; default 1",
+        "number:min-integer-digits": "integer minimum width for integer portion on number, scientific-number, and fraction; absent on fraction means no integer part is shown",
+        "number:position": "integer index from the rightmost integer digit on embedded-text; 1-based; text inserts before that digit, or prepends when the index exceeds min-integer-digits and the digit count"
+      },
+      "viewer_relevance": "Scale values by display-factor, pad integer digits, round or pad fractional digits per decimal-places and min-decimal-places, substitute decimal-replacement for whole numbers when configured, and splice embedded-text at the declared position.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.343 number:decimal-places" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.346 number:display-factor" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.356 number:min-decimal-places" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.358 number:position" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.numberAttributes.fractionAndScientific",
+      "kind": "attributes",
+      "subject": [
+        "number:denominator-value",
+        "number:max-denominator-value",
+        "number:min-denominator-digits",
+        "number:min-numerator-digits",
+        "number:min-exponent-digits",
+        "number:exponent-interval",
+        "number:forced-exponent-sign",
+        "number:grouping"
+      ],
+      "value": {
+        "fraction": {
+          "hosts": "number:fraction",
+          "number:denominator-value": "fixed integer denominator; when absent the renderer picks a suitable denominator",
+          "number:max-denominator-value": "positiveInteger cap on an auto-chosen denominator; ignored when denominator-value is set; absent means no cap; 99 allows up to two-digit denominators, 999 up to three digits",
+          "number:min-denominator-digits": "integer minimum width for denominator digits",
+          "number:min-numerator-digits": "integer minimum width for numerator digits",
+          "number:min-integer-digits": "optional integer part width; omitted means suppress integer part",
+          "number:grouping": "boolean grouping on numerator or integer digits per locale"
+        },
+        "scientific": {
+          "host": "number:scientific-number",
+          "number:min-exponent-digits": "integer minimum exponent width",
+          "number:exponent-interval": "positiveInteger (§18.2) step for allowed exponents; default 1",
+          "number:forced-exponent-sign": "boolean default true",
+          "digit_controls": "decimal-places, min-decimal-places, min-integer-digits, and grouping mirror number:number rules"
+        }
+      },
+      "viewer_relevance": "Render vulgar fractions with the chosen or capped denominator and minimum digit pads; format scientific notation with exponent multiples of exponent-interval and the requested exponent width and sign display.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.345 number:denominator-value" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.347 number:exponent-interval" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.352 number:max-denominator-value" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.354 number:min-exponent-digits" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.numberAttributes.timeComponentOverflow",
+      "kind": "behavior",
+      "subject": [
+        "number:truncate-on-overflow",
+        "number:time-style",
+        "number:hours",
+        "number:minutes",
+        "number:seconds"
+      ],
+      "value": {
+        "scope": "number:truncate-on-overflow on number:time-style only",
+        "component_ranges": "hours normally 0–23; minutes and seconds 0–59",
+        "largest_component": "the time part whose single step spans the longest duration drives overflow handling",
+        "truncate_true_default": "display overflow using modulo 24 on hours or modulo 60 on minutes and seconds",
+        "truncate_false": "keep the full value even when it exceeds 23 or 59 in that field",
+        "interaction": "pairs with number:decimal-places on number:seconds to hide or show fractional seconds"
+      },
+      "viewer_relevance": "When painting durations or clock times, either wrap overflowing hour, minute, or second fields modulo their nominal range or widen the field, according to truncate-on-overflow on the parent time style.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.343 number:decimal-places" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.369 number:truncate-on-overflow" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.numberAttributes.viewerGuidance",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "route every number: attribute by host style element or child format token before applying locale or digit rules",
+        "derive separators, names, grouping, and automatic field order from language, country, script, and rfc-language-tag on the active data style",
+        "honour transliteration-format when not the default digit one; otherwise ignore transliteration-style",
+        "select calendar conversion per date part; interpret short versus long widths through format-source on date-style and time-style",
+        "apply display-factor before rounding; respect decimal-places, min-decimal-places, decimal-replacement, and min-integer-digits on number tokens",
+        "format fractions and scientific numbers with their dedicated denominator, exponent, and grouping attributes",
+        "modulo or extend time components per truncate-on-overflow on time-style"
+      ],
+      "viewer_relevance": "Consolidated read-only rules for ODF 1.4 number: data-style attributes that govern locale, digit layout, calendars, fractions, scientific notation, and time overflow.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.340 number:automatic-order" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.369 number:truncate-on-overflow" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

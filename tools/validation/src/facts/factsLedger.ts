@@ -1779,6 +1779,22 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     notes:
       'forms.ts reads form control elements and common attributes; the §19.247-19.320 form: attribute value spaces and grddl:transformation (nothing in the code mentions grddl) are not all enforced (9 facts).',
   },
+  'odf-number-attributes.json': {
+    ownerFiles: [`${ODF}/index.ts`],
+    verificationKind: 'safe-ignore',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'unimplemented',
+    notes:
+      'number: data-style attributes (format-source, decimal-places, min-integer-digits and friends) control how a numeric/date/time value is formatted when a field or cell is regenerated; the viewer shows the cached display text of each field or cell, and nothing in the ODF code reads these attributes (only odp.ts mentions number:), so ignoring them is safe (10 facts).',
+  },
+  'odf-office-attributes.json': {
+    ownerFiles: [`${ODF}/index.ts`, `${ODF}/odf14Metadata.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'index.ts/odf14Metadata.ts read office:version; the office:*-value and value-type attributes (nothing in the code mentions office:value-type or office:*-value) are not enforced (10 facts).',
+  },
   // @scaffold-ledger — `bun tools/validation/src/facts/syncFacts.ts --scaffold-ledger --write` inserts stub rows for new fact sets above this line. Keep it last.
 };
 
