@@ -1,0 +1,637 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "odf-dr3d-draw-style-properties-a",
+  "facts": [
+    {
+      "id": "odf.dr3dDrawStyleProperties.hostMap",
+      "kind": "behavior",
+      "subject": [
+        "style:graphic-properties",
+        "style:drawing-page-properties",
+        "draw:background-size",
+        "draw:fill",
+        "draw:gradient-step-count"
+      ],
+      "value": {
+        "total_attributes": 76,
+        "section_span": "Part 3 §20.74–§20.149",
+        "graphic_properties_only": {
+          "host": "style:graphic-properties (§17.21)",
+          "count": 63,
+          "dr3d_count": 24,
+          "draw_count": 39,
+          "groups": "all 24 dr3d:* material, mesh, lighting, and texture keys (§20.74–§20.97) plus 39 draw:* keys for text-box auto-sizing and stretching, callout captions, raster color and tone adjustments, embedded-object aspect, floating frames (4 automatic-style-only), connector exit spacing, dimension/measure guides, and stroke markers"
+        },
+        "drawing_page_properties_only": {
+          "host": "style:drawing-page-properties (§17.25)",
+          "count": 1,
+          "attributes": ["draw:background-size (§20.100)"]
+        },
+        "shared_page_and_graphic_properties": {
+          "hosts": ["style:drawing-page-properties (§17.25)", "style:graphic-properties (§17.21)"],
+          "count": 12,
+          "attributes": "area-fill controls draw:fill through draw:fill-image-width (§20.118–§20.128) plus draw:gradient-step-count (§20.137)"
+        }
+      },
+      "viewer_relevance": "Dispatch the 76 style keys between graphic-properties (63 exclusive), drawing-page-properties (draw:background-size only), and both containers (12 area-fill and gradient-band keys).",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.74 dr3d:ambient-color" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.100 draw:background-size" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.118 draw:fill" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.149 draw:measure-align" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dr3dDrawStyleProperties.dr3dMaterialColorsAndShadow",
+      "kind": "attributes",
+      "subject": [
+        "style:graphic-properties",
+        "dr3d:ambient-color",
+        "dr3d:diffuse-color",
+        "dr3d:emissive-color",
+        "dr3d:specular-color",
+        "dr3d:shininess",
+        "dr3d:shadow"
+      ],
+      "value": {
+        "host": "style:graphic-properties (§17.21)",
+        "material_color_channels": {
+          "datatype": "color (§18.3.9)",
+          "dr3d:ambient-color": "§20.74; cross-references §19.92 omnidirectional fill tint applied to the surface",
+          "dr3d:diffuse-color": "§20.80; base matte reflectance tint",
+          "dr3d:emissive-color": "§20.83; self-lit color emitted independently of scene lamps",
+          "dr3d:specular-color": "§20.91; color of mirror-like reflection highlights",
+          "grouping": "these four channels jointly parameterize a 3D surface material"
+        },
+        "dr3d:shininess": {
+          "datatype": "percent (§18.3.24)",
+          "role": "controls glossiness / specular highlight tightness on the material"
+        },
+        "dr3d:shadow": {
+          "values": ["visible", "hidden"],
+          "visible": "renders the object's 3D cast shadow",
+          "hidden": "suppresses the object's 3D cast shadow"
+        }
+      },
+      "viewer_relevance": "Combine all four color slots with dr3d:shininess in 3D surface shading, and skip cast-shadow geometry when dr3d:shadow is hidden.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.74 dr3d:ambient-color" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.80 dr3d:diffuse-color" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.83 dr3d:emissive-color" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.89 dr3d:shadow" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.90 dr3d:shininess" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.91 dr3d:specular-color" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dr3dDrawStyleProperties.dr3dExtrusionRotationAndSegments",
+      "kind": "attributes",
+      "subject": [
+        "style:graphic-properties",
+        "dr3d:back-scale",
+        "dr3d:close-back",
+        "dr3d:close-front",
+        "dr3d:depth",
+        "dr3d:edge-rounding",
+        "dr3d:edge-rounding-mode",
+        "dr3d:end-angle",
+        "dr3d:horizontal-segments",
+        "dr3d:vertical-segments"
+      ],
+      "value": {
+        "host": "style:graphic-properties (§17.21)",
+        "solid_shaping": {
+          "dr3d:depth": "length (§18.3.19); extrusion thickness on extruded 3D shapes",
+          "dr3d:back-scale": "percent (§18.3.24); scale ratio of the rear profile on extruded and lathe/rotated solids",
+          "dr3d:close-back": "boolean (§18.3.3); toggles rear cap generation on extrude/rotate shapes, gated on closed profile paths",
+          "dr3d:close-front": "boolean (§18.3.3); toggles front cap generation on extrude/rotate shapes, gated on closed profile paths",
+          "dr3d:end-angle": {
+            "datatype": "angle (§18.3.1)",
+            "default": "360deg (full closed sweep)",
+            "below_360": "yields an open partial-turn sector",
+            "above_360": "wraps past one revolution; visually differs from 360deg only if dr3d:back-scale != 100%"
+          }
+        },
+        "runtime_mesh_tessellation": {
+          "dr3d:horizontal-segments": "nonNegativeInteger (§18.2); longitudinal subdivision count for dynamically built meshes (typical viewers support 2–256)",
+          "dr3d:vertical-segments": "nonNegativeInteger (§18.2); latitudinal subdivision count for dynamically built meshes (typical viewers support 2–256)",
+          "dr3d:edge-rounding": "percent (§18.3.24); fraction of outline geometry allocated to bevel/rounding on dynamically built meshes",
+          "dr3d:edge-rounding-mode": {
+            "values": ["correct", "attractive"],
+            "context": "rounding pairs an inner outline loop with an outer outline loop",
+            "correct": "keeps the source polygon as the outer loop and scales the inner loop down linearly toward its centroid",
+            "attractive": "shifts inner-loop vertices along the resultant perpendicular of each vertex's two adjacent edges"
+          }
+        }
+      },
+      "viewer_relevance": "Ignore cap flags on open outlines, clamp or fall back gracefully on segment counts outside 2–256, and treat end-angle > 360deg as spiraled only when back-scale deviates from 100%.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.75 dr3d:back-scale" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.77 dr3d:close-back" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.78 dr3d:close-front" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.79 dr3d:depth" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.81 dr3d:edge-rounding" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.82 dr3d:edge-rounding-mode" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.84 dr3d:end-angle" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.85 dr3d:horizontal-segments" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.97 dr3d:vertical-segments" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dr3dDrawStyleProperties.dr3dCullingLightingAndNormals",
+      "kind": "attributes",
+      "subject": [
+        "style:graphic-properties",
+        "dr3d:backface-culling",
+        "dr3d:lighting-mode",
+        "dr3d:normals-direction",
+        "dr3d:normals-kind"
+      ],
+      "value": {
+        "host": "style:graphic-properties (§17.21)",
+        "dr3d:backface-culling": {
+          "values": ["enabled", "disabled"],
+          "role": "toggles skipping faces oriented away from the camera"
+        },
+        "dr3d:lighting-mode": {
+          "values": ["standard", "double-sided"],
+          "distinction": "separate from the boolean scene/chart dr3d:lighting-mode in §19.99",
+          "double-sided": "displays both front and rear faces whenever visible to the camera",
+          "standard": "displays exclusively the side chosen by dr3d:normals-direction and hides the reverse side even if camera-facing"
+        },
+        "dr3d:normals-direction": {
+          "values": ["normal", "inverse"],
+          "normal": "keeps front sides only (the side opposite the outward-pointing normal vector)",
+          "inverse": "keeps rear sides only",
+          "gating": "ignored whenever dr3d:lighting-mode equals double-sided"
+        },
+        "dr3d:normals-kind": {
+          "values": ["object", "flat", "sphere"],
+          "object": "uses intrinsic geometry normals",
+          "flat": "assigns a single uniform normal per planar facet",
+          "sphere": "computes normals as though projected from a sphere"
+        }
+      },
+      "viewer_relevance": "Do not confuse enum lighting-mode here with boolean §19.99; evaluate normals-direction only under standard mode, and generate shading normals according to normals-kind.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.76 dr3d:backface-culling" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.86 dr3d:lighting-mode" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.87 dr3d:normals-direction" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.88 dr3d:normals-kind" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dr3dDrawStyleProperties.dr3dTextureMapping",
+      "kind": "attributes",
+      "subject": [
+        "style:graphic-properties",
+        "dr3d:texture-filter",
+        "dr3d:texture-kind",
+        "dr3d:texture-mode",
+        "dr3d:texture-generation-mode-x",
+        "dr3d:texture-generation-mode-y"
+      ],
+      "value": {
+        "host": "style:graphic-properties (§17.21)",
+        "dr3d:texture-filter": {
+          "values": ["enabled", "disabled"],
+          "role": "turns texture filtering on or off"
+        },
+        "dr3d:texture-kind": {
+          "values": ["luminance", "intensity", "color"],
+          "role": "selects whether the mapped texture drives luminance, intensity, or full color channels"
+        },
+        "dr3d:texture-mode": {
+          "values": ["replace", "modulate", "blend"],
+          "replace": "substitutes the texture sample directly for the object surface color",
+          "modulate": "combines texture and object colors multiplicatively",
+          "blend": "mixes the object color with the texture blend color"
+        },
+        "uv_projection": {
+          "axes": ["dr3d:texture-generation-mode-x (§20.95)", "dr3d:texture-generation-mode-y (§20.96)"],
+          "values": ["object", "parallel", "sphere"],
+          "object": "standard intrinsic UV coordinates from the shape",
+          "parallel": "flat planar projection along that axis (X or Y)",
+          "sphere": "wraps coordinates spherically around X and/or Y"
+        }
+      },
+      "viewer_relevance": "Generate X and Y texture coordinates independently before applying texture-kind channel routing, texture-mode compositing, and optional texture filtering.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.92 dr3d:texture-filter" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.93 dr3d:texture-kind" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.94 dr3d:texture-mode" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.95 dr3d:texture-generation-mode-x" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.96 dr3d:texture-generation-mode-y" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dr3dDrawStyleProperties.textBoxAutoGrowAndFit",
+      "kind": "attributes",
+      "subject": [
+        "style:graphic-properties",
+        "draw:auto-grow-height",
+        "draw:auto-grow-width",
+        "draw:fit-to-contour",
+        "draw:fit-to-size"
+      ],
+      "value": {
+        "host": "style:graphic-properties (§17.21)",
+        "datatype": "boolean (§18.3.3)",
+        "auto_grow": {
+          "applies_only_to": "text boxes",
+          "draw:auto-grow-height": "expands box height as text grows when true; holds height fixed when false",
+          "draw:auto-grow-width": "expands box width as text grows when true; holds width fixed when false",
+          "dual_axis_priority": "when both flags are present, enlarge the major writing-flow axis first (width for horizontal writing, height for vertical writing), then grow the cross axis once that axis is saturated"
+        },
+        "text_stretching": {
+          "draw:fit-to-contour": "stretches shape text to occupy the object's outline contour when true",
+          "draw:fit-to-size": "stretches shape text to span the entire object box when true"
+        }
+      },
+      "viewer_relevance": "Restrict auto-grow expansion to text boxes, expand the primary writing direction first when both axes auto-grow, and scale text outlines or boxes for fit-to-contour / fit-to-size.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.98 draw:auto-grow-height" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.99 draw:auto-grow-width" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.129 draw:fit-to-contour" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.130 draw:fit-to-size" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dr3dDrawStyleProperties.pageBackgroundAndAreaFills",
+      "kind": "attributes",
+      "subject": [
+        "style:drawing-page-properties",
+        "style:graphic-properties",
+        "draw:background-size",
+        "draw:fill",
+        "draw:fill-color",
+        "draw:fill-gradient-name",
+        "draw:fill-hatch-name",
+        "draw:fill-hatch-solid",
+        "draw:gradient-step-count"
+      ],
+      "value": {
+        "draw:background-size": {
+          "host": "style:drawing-page-properties (§17.25) only",
+          "values": ["full", "border"],
+          "full": "paints background across the entire page area",
+          "border": "confines background painting inside page borders"
+        },
+        "shared_hosts": ["style:drawing-page-properties (§17.25)", "style:graphic-properties (§17.21)"],
+        "draw:fill": {
+          "values": ["none", "solid", "bitmap", "gradient", "hatch"],
+          "closed_shape_rule": "open geometries such as paths lacking a closepath command stay unfilled",
+          "dispatch": {
+            "none": "no interior fill",
+            "solid": "paint solid color from draw:fill-color (§20.119)",
+            "bitmap": "paint image style from draw:fill-image-name (§20.124)",
+            "gradient": "paint gradient style from draw:fill-gradient-name (§20.120)",
+            "hatch": "paint hatch style from draw:fill-hatch-name (§20.121)"
+          }
+        },
+        "draw:fill-color": "color (§18.3.9); active only for draw:fill values solid or hatch",
+        "draw:fill-gradient-name": "styleNameRef (§18.3.33); active only for draw:fill value gradient",
+        "draw:fill-hatch-name": "styleNameRef (§18.3.33); active only for draw:fill value hatch",
+        "draw:fill-hatch-solid": "boolean (§18.3.3); false leaves gaps between hatch strokes transparent, true fills that backdrop with draw:fill-color",
+        "draw:gradient-step-count": {
+          "datatype": "nonNegativeInteger (§18.2)",
+          "zero": "automatic step count derived from filled area size and rendering resolution",
+          "one_and_two": "forbidden values",
+          "three_or_more": "fixed interpolation band count; values above 256 are allowed"
+        }
+      },
+      "viewer_relevance": "Clip page backgrounds to borders when requested, leave open paths unfilled, consult fill-color/name only for the active draw:fill mode, and reject or ignore gradient step counts of 1 or 2.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.100 draw:background-size" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.118 draw:fill" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.119 draw:fill-color" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.120 draw:fill-gradient-name" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.121 draw:fill-hatch-name" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.122 draw:fill-hatch-solid" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.137 draw:gradient-step-count" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dr3dDrawStyleProperties.bitmapFillSizingAndAnchorOffsets",
+      "kind": "attributes",
+      "subject": [
+        "style:drawing-page-properties",
+        "style:graphic-properties",
+        "draw:fill-image-name",
+        "draw:fill-image-width",
+        "draw:fill-image-height",
+        "draw:fill-image-ref-point",
+        "draw:fill-image-ref-point-x",
+        "draw:fill-image-ref-point-y"
+      ],
+      "value": {
+        "shared_hosts": ["style:drawing-page-properties (§17.25)", "style:graphic-properties (§17.21)"],
+        "draw:fill-image-name": "styleNameRef (§18.3.33); names the bitmap resource; active only when draw:fill equals bitmap",
+        "tile_dimensions": {
+          "draw:fill-image-width": "length (§18.3.19) or percent (§18.3.24); overrides logical tile width",
+          "draw:fill-image-height": "length (§18.3.19) or percent (§18.3.24); overrides logical tile height",
+          "gating": "both dimensions are ignored if style:repeat (§20.341) equals stretch"
+        },
+        "tile_origin": {
+          "gating": "all three reference-point attributes are evaluated only if style:repeat (§20.341) equals repeat",
+          "ordering": "align by draw:fill-image-ref-point first, then shift by draw:fill-image-ref-point-x and draw:fill-image-ref-point-y",
+          "draw:fill-image-ref-point": ["top-left", "top", "top-right", "left", "center", "right", "bottom-left", "bottom", "bottom-right"],
+          "draw:fill-image-ref-point-x": "percent (§18.3.24); horizontal tile offset measured as a percentage of image width",
+          "draw:fill-image-ref-point-y": "percent (§18.3.24); vertical tile offset also stated in §20.127 as a percentage of image width"
+        }
+      },
+      "viewer_relevance": "Ignore custom fill-image dimensions under stretch mode, apply reference-point alignment before X/Y tile shifts under repeat mode, and note the spec phrasing tying Y offset percent to image width.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.123 draw:fill-image-height" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.124 draw:fill-image-name" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.125 draw:fill-image-ref-point" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.126 draw:fill-image-ref-point-x" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.127 draw:fill-image-ref-point-y" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.128 draw:fill-image-width" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dr3dDrawStyleProperties.captionCalloutGeometry",
+      "kind": "attributes",
+      "subject": [
+        "style:graphic-properties",
+        "draw:caption-type",
+        "draw:caption-angle-type",
+        "draw:caption-angle",
+        "draw:caption-escape-direction",
+        "draw:caption-escape",
+        "draw:caption-gap",
+        "draw:caption-fit-line-length",
+        "draw:caption-line-length"
+      ],
+      "value": {
+        "host": "style:graphic-properties (§17.21)",
+        "draw:caption-type": {
+          "values": ["straight-line", "angled-line", "angled-connector-line"],
+          "straight-line": "connects to the callout point perpendicularly to the departure direction",
+          "angled-line": "draws one direct segment toward the callout point",
+          "angled-connector-line": "emits a stub along the departure direction followed by a segment reaching the callout point"
+        },
+        "draw:caption-angle-type": {
+          "values": ["fixed", "free"],
+          "fixed": "uses the explicit departure angle from draw:caption-angle",
+          "free": "lets the viewer choose a suitable departure angle"
+        },
+        "draw:caption-angle": "angle (§18.3.1); evaluated only when draw:caption-angle-type is fixed",
+        "draw:caption-escape-direction": {
+          "values": ["horizontal", "vertical", "auto"],
+          "auto": "lets the viewer pick the departure axis"
+        },
+        "draw:caption-escape": "length (§18.3.19) or percent (§18.3.24); leader attachment offset from the text box top-left corner",
+        "draw:caption-gap": "distance (§18.3.15); clearance separating the text box from the leader origin",
+        "draw:caption-fit-line-length": {
+          "datatype": "boolean (§18.3.3)",
+          "true": "viewer computes the optimal leader length",
+          "false": "first segment length is fixed via draw:caption-line-length"
+        },
+        "draw:caption-line-length": "length (§18.3.19); length of the initial callout segment, evaluated only when draw:caption-fit-line-length is false"
+      },
+      "viewer_relevance": "Route callout leaders by caption-type, offset from the text-box top-left corner by caption-escape plus caption-gap, and ignore caption-angle or caption-line-length when free/auto-fit modes are active.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.102 draw:caption-angle" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.103 draw:caption-angle-type" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.104 draw:caption-escape" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.105 draw:caption-escape-direction" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.106 draw:caption-fit-line-length" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.107 draw:caption-gap" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.108 draw:caption-line-length" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.109 draw:caption-type" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dr3dDrawStyleProperties.bitmapColorChannelAndToneFilters",
+      "kind": "attributes",
+      "subject": [
+        "style:graphic-properties",
+        "draw:blue",
+        "draw:green",
+        "draw:color-inversion",
+        "draw:color-mode",
+        "draw:contrast",
+        "draw:gamma",
+        "draw:luminance",
+        "draw:image-opacity"
+      ],
+      "value": {
+        "host": "style:graphic-properties (§17.21)",
+        "channel_white_balance": {
+          "attributes": ["draw:blue (§20.101)", "draw:green (§20.136)"],
+          "companion": "draw:red (§20.156)",
+          "datatype": "signedZeroToHundredPercent (§18.3.31)",
+          "formula": "non-destructive render-time offset per pixel channel: map [-100%, +100%] linearly to [-2^bits, +2^bits] for channel bit depth bits (e.g., ±50% shifts an 8-bit sample by ±128), clamping below 0 to 0 and above channel max to max"
+        },
+        "draw:color-inversion": {
+          "datatype": "boolean (§18.3.3)",
+          "role": "when true, replaces each 8-bit RGB component c in a graphic shape with 255 - c"
+        },
+        "draw:color-mode": {
+          "values": ["standard", "greyscale", "mono", "watermark"],
+          "standard": "leaves raster colors untouched by color-mode",
+          "greyscale": "reduces output to intensity only",
+          "mono": "renders strictly black and white",
+          "watermark": "alters colors for a translucent watermark look"
+        },
+        "tone_and_alpha": {
+          "draw:contrast": "percent (§18.3.24); signed percentage adjustment of raster contrast",
+          "draw:gamma": "percent (§18.3.24); output gamma factor for raster graphics",
+          "draw:luminance": "signedZeroToHundredPercent (§18.3.31); signed percentage shift of raster brightness/luminance",
+          "draw:image-opacity": "zeroToHundredPercent (§18.3.42); image alpha opacity from 0% to 100%"
+        }
+      },
+      "viewer_relevance": "Apply RGB white-balance shifts non-destructively with clamping, invert RGB bytes when color-inversion is true, and chain color-mode, contrast, gamma, luminance, and image-opacity at render time.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.101 draw:blue" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.110 draw:color-inversion" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.111 draw:color-mode" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.112 draw:contrast" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.135 draw:gamma" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.136 draw:green" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.140 draw:image-opacity" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.142 draw:luminance" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dr3dDrawStyleProperties.embeddedAspectAndFloatingFrames",
+      "kind": "attributes",
+      "subject": [
+        "style:graphic-properties",
+        "draw:draw-aspect",
+        "draw:frame-display-border",
+        "draw:frame-display-scrollbar",
+        "draw:frame-margin-horizontal",
+        "draw:frame-margin-vertical"
+      ],
+      "value": {
+        "host": "style:graphic-properties (§17.21)",
+        "draw:draw-aspect": {
+          "values": ["content", "thumbnail", "icon", "print-view"],
+          "role": "selects which visual representation of an embedded object appears inside the host frame"
+        },
+        "floating_frame_chrome": {
+          "style_scope": "automatic styles only",
+          "draw:frame-display-border": "boolean (§18.3.3); toggles border drawing around a floating frame",
+          "draw:frame-display-scrollbar": "boolean (§18.3.3); toggles both horizontal and vertical scrollbars",
+          "draw:frame-margin-horizontal": "nonNegativePixelLength (§18.3.22); inner pixel padding between left/right border and framed content; falls back to viewer default when omitted",
+          "draw:frame-margin-vertical": "nonNegativePixelLength (§18.3.22); inner pixel padding between top/bottom border and framed content; falls back to viewer default when omitted"
+        }
+      },
+      "viewer_relevance": "Choose embedded-object rendering via draw:draw-aspect, and honor floating-frame border, scrollbar, and pixel margin properties only in automatic styles.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.114 draw:draw-aspect" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.131 draw:frame-display-border" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.132 draw:frame-margin-horizontal" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.133 draw:frame-display-scrollbar" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.134 draw:frame-margin-vertical" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dr3dDrawStyleProperties.connectorEndLineSpacing",
+      "kind": "attributes",
+      "subject": [
+        "style:graphic-properties",
+        "draw:end-line-spacing-horizontal",
+        "draw:end-line-spacing-vertical"
+      ],
+      "value": {
+        "host": "style:graphic-properties (§17.21)",
+        "datatype": "distance (§18.3.15)",
+        "attributes": [
+          "draw:end-line-spacing-horizontal (§20.116)",
+          "draw:end-line-spacing-vertical (§20.117)"
+        ],
+        "behavior": {
+          "standard_connectors": "adds to the length of the segment exiting the target/end shape",
+          "line_connectors": "sets the exact absolute exit-segment length from the target/end shape",
+          "other_connectors": "ignored"
+        }
+      },
+      "viewer_relevance": "Apply end-line-spacing deltas incrementally on standard connectors, as absolute lengths on line connectors, and skip them on other connector kinds.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.116 draw:end-line-spacing-horizontal" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.117 draw:end-line-spacing-vertical" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dr3dDrawStyleProperties.measureAndDimensionGuides",
+      "kind": "attributes",
+      "subject": [
+        "style:graphic-properties",
+        "draw:decimal-places",
+        "draw:line-distance",
+        "draw:guide-distance",
+        "draw:guide-overhang",
+        "draw:end-guide",
+        "draw:measure-align"
+      ],
+      "value": {
+        "host": "style:graphic-properties (§17.21)",
+        "geometry": {
+          "draw:line-distance": "distance (§18.3.15); offset separating the reference baseline (between reference points) from the dimension line",
+          "draw:guide-distance": "distance (§18.3.15); gap between each reference point and where its extension line begins; tweakable per side via draw:end-guide (§20.115) or draw:start-guide (§20.164)",
+          "draw:end-guide": "length (§18.3.19); extra length appended to the end extension line toward the end reference point",
+          "draw:guide-overhang": "length (§18.3.19); portion of each extension line projecting past the dimension line"
+        },
+        "label_formatting": {
+          "draw:decimal-places": "nonNegativeInteger (§18.2); fractional digit count rendered in dimension text",
+          "draw:measure-align": {
+            "values": ["automatic", "left-outside", "inside", "right-outside"],
+            "role": "horizontal placement of the dimension label relative to the dimension line; automatic delegates choice to the viewer"
+          }
+        }
+      },
+      "viewer_relevance": "Position dimension and witness lines from line-distance, guide-distance, end-guide, and guide-overhang, then format and place measure text via decimal-places and measure-align.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.113 draw:decimal-places" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.115 draw:end-guide" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.138 draw:guide-distance" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.139 draw:guide-overhang" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.141 draw:line-distance" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.149 draw:measure-align" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dr3dDrawStyleProperties.strokeStartAndEndMarkers",
+      "kind": "attributes",
+      "subject": [
+        "style:graphic-properties",
+        "draw:marker",
+        "draw:marker-start",
+        "draw:marker-start-width",
+        "draw:marker-start-center",
+        "draw:marker-end",
+        "draw:marker-end-width",
+        "draw:marker-end-center"
+      ],
+      "value": {
+        "host": "style:graphic-properties (§17.21)",
+        "marker_definition_ref": "<draw:marker> (§16.42.8)",
+        "start_marker": {
+          "draw:marker-start": "styleNameRef (§18.3.33); names the vector path rendered at the stroke start",
+          "draw:marker-start-width": "length (§18.3.19); target width used to scale the start marker while preserving aspect ratio",
+          "draw:marker-start-center": "boolean (§18.3.3); true pins the marker bounding-box center to the stroke start, false pins the top-edge midpoint"
+        },
+        "end_marker": {
+          "draw:marker-end": "styleNameRef (§18.3.33); names the vector path rendered at the stroke end",
+          "draw:marker-end-width": "length (§18.3.19); target width used to scale the end marker while preserving aspect ratio",
+          "draw:marker-end-center": "boolean (§18.3.3); default false; true pins the marker bounding-box center to the stroke end, false pins the top-edge midpoint"
+        }
+      },
+      "viewer_relevance": "Scale referenced <draw:marker> shapes proportionally to marker-*-width, and anchor either the top-edge midpoint (false) or bounding-box center (true) onto each stroke endpoint.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.143 draw:marker-end" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.144 draw:marker-end-center" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.145 draw:marker-end-width" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.146 draw:marker-start" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.147 draw:marker-start-center" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.148 draw:marker-start-width" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dr3dDrawStyleProperties.viewerGuidance",
+      "kind": "invariant",
+      "subject": [
+        "style:graphic-properties",
+        "style:drawing-page-properties"
+      ],
+      "value": {
+        "checklist": [
+          "route draw:background-size exclusively from style:drawing-page-properties, the 12 fill/gradient-band keys from either page or graphic properties, and the other 63 keys solely from style:graphic-properties",
+          "skip dr3d:close-back, dr3d:close-front, and draw:fill interiors whenever the target geometry is open",
+          "keep enum dr3d:lighting-mode (§20.86) distinct from boolean §19.99, and ignore dr3d:normals-direction under double-sided lighting",
+          "treat dr3d:end-angle values above 360deg as visually distinct from 360deg only when dr3d:back-scale differs from 100%",
+          "expand text boxes along the primary writing axis first when both draw:auto-grow-width and draw:auto-grow-height are enabled",
+          "interpret draw:gradient-step-count 0 as automatic, reject 1 and 2, and allow integers >= 3 including above 256",
+          "ignore fill-image width/height when style:repeat is stretch, and evaluate ref-point alignment before X/Y offsets only when style:repeat is repeat (noting §20.127 states Y percent relative to image width)",
+          "evaluate draw:caption-angle only for fixed angle type and draw:caption-line-length only when draw:caption-fit-line-length is false",
+          "apply white-balance offsets linearly across ±2^bits with clamping and honor floating-frame borders, scrollbars, and pixel margins only inside automatic styles",
+          "scale <draw:marker> shapes preserving aspect ratio to marker-*-width and anchor top-edge midpoint when marker-*-center is false (explicit default on end marker)"
+        ]
+      },
+      "viewer_relevance": "Consolidated read-only checklist covering ODF 1.4 Part 3 §20.74–§20.149.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.74 dr3d:ambient-color" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §20.149 draw:measure-align" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

@@ -1875,6 +1875,14 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     notes:
       'odf14Metadata.ts reads xlink:href and xforms metadata and links resolve through the ODF readers; the per-host xlink:href map, xml:id hosts, xhtml:* RDFa attributes, form:input-required and style:num-list-format-name (not mentioned in the code) are not enforced (13 facts).',
   },
+  'odf-dr3d-draw-style-properties-a.json': {
+    ownerFiles: [`${ODF}/styles.ts`, `${ODF}/odp.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'styles.ts/odp.ts read the common draw: style properties (stroke, fill); the dr3d: 3D style properties are not drawn (nothing mentions dr3d, consistent with odf-dr3d-attributes) and draw:opacity, shadow, textarea, auto-grow, marker and gradient/luminance specifics are not all enforced (15 facts).',
+  },
   // @scaffold-ledger — `bun tools/validation/src/facts/syncFacts.ts --scaffold-ledger --write` inserts stub rows for new fact sets above this line. Keep it last.
 };
 
