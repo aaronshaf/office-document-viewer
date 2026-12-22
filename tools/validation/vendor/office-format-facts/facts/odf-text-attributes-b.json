@@ -1,0 +1,646 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "odf-text-attributes-b",
+  "facts": [
+    {
+      "id": "odf.textAttributesB.hostMap",
+      "kind": "behavior",
+      "subject": [
+        "text:label-followed-by",
+        "text:name",
+        "text:outline-level",
+        "text:protected",
+        "text:reference-format",
+        "text:style-name",
+        "text:start-value",
+        "text:use-outline-level",
+        "text:value",
+        "text:year"
+      ],
+      "value": {
+        "lists": "text:label-followed-by, text:list-tab-stop-position, text:level, and deprecated text:list-id on numbered-paragraph",
+        "names": "text:name as bookmark, section, index, variable, and field identifiers with variableName on declarations",
+        "structure": "text:outline-level on headings, marks, templates, and toc sources; text:restart-numbering and start-value family on headings and list items",
+        "protection": "text:protected, text:protection-key, and digest algorithm on sections and generated indexes",
+        "references": "text:ref-name and text:reference-format on bookmark, note, sequence, and reference fields",
+        "styles": "text:style-name by style family on paragraphs, indexes, lists, ruby, and links",
+        "index_sources": "use-* booleans on table-of-content, object-index, and user-index sources",
+        "time_and_database": "text:table-name, text:table-type, text:time-value, and text:time-adjust on database and time fields"
+      },
+      "viewer_relevance": "Route each remaining text:* attribute by parent; text:name and text:outline-level change datatype or meaning with the host.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.833 text:label-followed-by" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.909 text:year" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.textAttributesB.listLabelAlignmentAndLevels",
+      "kind": "attributes",
+      "subject": [
+        "text:label-followed-by",
+        "text:list-tab-stop-position",
+        "text:level",
+        "text:list-id",
+        "style:list-level-label-alignment",
+        "text:list-level-style-bullet",
+        "text:list-level-style-number",
+        "text:outline-level-style",
+        "text:numbered-paragraph"
+      ],
+      "value": {
+        "text:label-followed-by": {
+          "host": "style:list-level-label-alignment",
+          "values": ["listtab", "space", "nothing"]
+        },
+        "text:list-tab-stop-position": {
+          "host": "style:list-level-label-alignment",
+          "datatype": "length (§18.3.19)",
+          "rule": "ignored unless label-followed-by is listtab; may defer to the next tab stop when placed before the label end or when another tab stop sits between label and position"
+        },
+        "text:level": {
+          "datatype": "positiveInteger (§18.2)",
+          "hosts": [
+            "number:num-list-label",
+            "text:list-level-style-bullet",
+            "text:list-level-style-image",
+            "text:list-level-style-number",
+            "text:numbered-paragraph",
+            "text:outline-level-style"
+          ],
+          "numbered_paragraph_default": "1"
+        },
+        "text:list-id": {
+          "status": "deprecated on text:numbered-paragraph only",
+          "datatype": "NCName (§18.2)",
+          "meaning": "groups numbered paragraphs into one counter domain"
+        }
+      },
+      "viewer_relevance": "Apply list-tab-stop-position only with label-followed-by listtab; expand numbered-paragraph lists using list-id or legacy style-matching rules when list-id is absent.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.833 text:label-followed-by" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.836 text:list-tab-stop-position" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.835 text:list-id (deprecated)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.textAttributesB.textNameByHost",
+      "kind": "value-space",
+      "subject": [
+        "text:name",
+        "text:bookmark",
+        "text:section",
+        "text:sequence-decl",
+        "text:variable-decl",
+        "text:user-field-decl",
+        "text:drop-down",
+        "text:execute-macro",
+        "text:alphabetical-index",
+        "text:table-of-content"
+      ],
+      "value": {
+        "string_names": {
+          "hosts": [
+            "text:alphabetical-index",
+            "text:bibliography",
+            "text:bookmark",
+            "text:bookmark-start",
+            "text:bookmark-end",
+            "text:drop-down",
+            "text:execute-macro",
+            "text:illustration-index",
+            "text:index-title",
+            "text:object-index",
+            "text:reference-mark",
+            "text:reference-mark-start",
+            "text:reference-mark-end",
+            "text:section",
+            "text:table-of-content",
+            "text:table-index",
+            "text:user-defined",
+            "text:user-index"
+          ],
+          "datatype": "string (§18.2)",
+          "pairing": "bookmark and reference start/end names must match uniquely"
+        },
+        "variableName": {
+          "hosts": [
+            "text:sequence",
+            "text:sequence-decl",
+            "text:user-field-decl",
+            "text:user-field-get",
+            "text:user-field-input",
+            "text:variable-decl",
+            "text:variable-get",
+            "text:variable-input",
+            "text:variable-set"
+          ],
+          "datatype": "variableName (§18.3.40)",
+          "rule": "get and input fields must reference an earlier declaration with the same name"
+        },
+        "text:user-defined": "text:name must match meta:user-defined meta:name"
+      },
+      "viewer_relevance": "Distinguish opaque string names from variableName tokens; enforce declare-before-use for sequences, variables, and user fields.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.841 text:name" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.textAttributesB.outlineLevelNumberingAndRestart",
+      "kind": "attributes",
+      "subject": [
+        "text:outline-level",
+        "text:h",
+        "text:restart-numbering",
+        "text:start-value",
+        "text:list-item",
+        "text:notes-configuration",
+        "text:alphabetical-index-entry-template",
+        "text:table-of-content-source"
+      ],
+      "value": {
+        "text:outline-level": {
+          "text:h": "positiveInteger, default level 1 when omitted",
+          "text:chapter": "nonNegativeInteger cap for displayed chapter depth",
+          "text:table-of-content-source": "positiveInteger limiting heading levels collected; all levels when omitted",
+          "alphabetical_template": "values 1, 2, 3, or separator for alphabetical-index-entry-template"
+        },
+        "text:restart-numbering": {
+          "host": "text:h",
+          "datatype": "boolean (§18.3.3)",
+          "default": "false"
+        },
+        "text:start-value": {
+          "text:h_and_list-item": "nonNegativeInteger restart",
+          "text:list-level-style-number": "nonNegativeInteger, default 1; zero allowed",
+          "text:outline-level-style": "positiveInteger, default 1; zero allowed",
+          "text:notes-configuration": "nonNegativeInteger first note number, default 1"
+        },
+        "text:start-numbering-at": {
+          "host": "text:notes-configuration",
+          "values": ["document", "chapter", "page"]
+        }
+      },
+      "viewer_relevance": "Treat missing heading outline-level as 1; apply start-value restarts on headings, list items, and note configurations independently.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.850 text:outline-level" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.863 text:restart-numbering" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.874 text:start-value" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.textAttributesB.lineNumberingNotesAndBibliographyDisplay",
+      "kind": "attributes",
+      "subject": [
+        "text:linenumbering-configuration",
+        "text:number-lines",
+        "text:number-position",
+        "text:offset",
+        "text:restart-on-page",
+        "text:note-class",
+        "text:prefix",
+        "text:suffix",
+        "text:numbered-entries",
+        "text:month",
+        "text:note",
+        "text:number",
+        "text:organizations",
+        "text:pages",
+        "text:publisher",
+        "text:report-type",
+        "text:school",
+        "text:series",
+        "text:title",
+        "text:url",
+        "text:volume",
+        "text:year"
+      ],
+      "value": {
+        "line_numbers": {
+          "text:number-lines": "boolean on linenumbering-configuration, default true",
+          "text:number-position": {
+            "values": ["left", "right", "inner", "outer"],
+            "default": "left"
+          },
+          "text:offset": "nonNegativeLength gap from margin",
+          "text:restart-on-page": "boolean, default false"
+        },
+        "notes": {
+          "text:note-class": {
+            "values": ["footnote", "endnote"],
+            "hosts": ["text:note", "text:note-ref", "text:notes-configuration"]
+          }
+        },
+        "bibliography_chrome": {
+          "text:numbered-entries": "boolean on bibliography-configuration, default false",
+          "text:prefix": "string before inline bibliography cites",
+          "text:suffix": "string after inline bibliography cites"
+        },
+        "remaining_mark_strings": "text:month through text:year on text:bibliography-mark are string (§18.2) bibliography metadata (text:url stores a document locator string)"
+      },
+      "viewer_relevance": "Reset line counts per page only when restart-on-page is true; choose note-class before applying notes-configuration placement rules.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.845 text:number-lines" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.843 text:note-class" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.909 text:year" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.textAttributesB.sectionProtectionAndKeys",
+      "kind": "attributes",
+      "subject": [
+        "text:protected",
+        "text:protection-key",
+        "text:protection-key-digest-algorithm",
+        "text:section",
+        "text:alphabetical-index",
+        "text:table-of-content",
+        "text:main-entry",
+        "text:alphabetical-index-mark",
+        "text:master-page-name"
+      ],
+      "value": {
+        "text:protected": {
+          "datatype": "boolean (§18.3.3)",
+          "hosts": [
+            "text:alphabetical-index",
+            "text:bibliography",
+            "text:illustration-index",
+            "text:index-title",
+            "text:object-index",
+            "text:section",
+            "text:table-index",
+            "text:table-of-content",
+            "text:user-index"
+          ],
+          "note": "UI-only edit lock for sections"
+        },
+        "text:protection-key": {
+          "datatype": "string (§18.2) digest material",
+          "password": "UTF-8 bytes",
+          "procedure": "named by text:protection-key-digest-algorithm"
+        },
+        "text:protection-key-digest-algorithm": {
+          "datatype": "anyIRI (§18.3.2)",
+          "default": "W3C XML-DSig SHA-1 identifier",
+          "required_support": ["W3C XML-DSig SHA-1", "W3C XML-DSig SHA-256"],
+          "producer_preference": "SHA-256 identifier",
+          "xmlenc_digests": "when the IRI names an XML Encryption message-digest, the key holds the UTF-8 password hash"
+        },
+        "text:master-page-name": {
+          "datatype": "styleNameRef (§18.3.33)",
+          "text:page": "master page formatting the sheet",
+          "text:notes-configuration": "master page for note pages"
+        }
+      },
+      "viewer_relevance": "Require the protection-key procedure to clear protected sections or indexes; default the digest identifier to XML-DSig SHA-1 and accept SHA-256.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.855 text:protected" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.857 text:protection-key-digest-algorithm" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.839 text:master-page-name" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.textAttributesB.referencesRefNameAndFormat",
+      "kind": "value-space",
+      "subject": [
+        "text:ref-name",
+        "text:reference-format",
+        "text:bookmark-ref",
+        "text:note-ref",
+        "text:reference-ref",
+        "text:sequence",
+        "text:sequence-ref"
+      ],
+      "value": {
+        "text:ref-name_targets": {
+          "text:bookmark-ref": "text:name on bookmark or bookmark-start",
+          "text:note-ref": "text:id on text:note",
+          "text:reference-ref": "text:name on reference-mark or reference-mark-start",
+          "text:sequence": "unique reference name for sequence targets",
+          "text:sequence-ref": "text:ref-name on a preceding text:sequence"
+        },
+        "text:reference-format": {
+          "common": ["page", "chapter", "direction", "text"],
+          "bookmark_and_reference": ["number", "number-all-superior", "number-no-superior"],
+          "sequence_ref": ["caption", "category-and-value", "value"],
+          "note_ref": "common set only",
+          "default": "page when omitted"
+        }
+      },
+      "viewer_relevance": "Resolve ref-name before formatting; list-label number formats apply only to bookmark and reference fields.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.859 text:ref-name" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.860 text:reference-format" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.textAttributesB.pageNumbersSequencesAndCaptions",
+      "kind": "attributes",
+      "subject": [
+        "text:page-number",
+        "text:page-adjust",
+        "text:select-page",
+        "text:page-continuation",
+        "text:separation-character",
+        "text:sequence-decl",
+        "text:placeholder-type",
+        "text:section-name",
+        "text:section-source",
+        "text:use-caption"
+      ],
+      "value": {
+        "text:page-adjust_on_number": {
+          "host": "text:page-number",
+          "datatype": "integer (§18.2)",
+          "meaning": "add to current page; hide the field when the resulting page does not exist"
+        },
+        "text:select-page": {
+          "text:page-number": ["current", "previous", "next"],
+          "text:page-continuation": ["previous", "next"]
+        },
+        "text:separation-character": {
+          "host": "text:sequence-decl",
+          "datatype": "character (§18.3.7)",
+          "default": "FULL STOP",
+          "omit_when": "display-outline-level is zero"
+        },
+        "text:placeholder-type": {
+          "host": "text:placeholder",
+          "values": ["text", "table", "text-box", "image", "object"]
+        },
+        "text:section-name": {
+          "host": "text:section-source",
+          "meaning": "linked section name in the same or external document; omitted links whole document unless xlink fragment narrows it"
+        },
+        "text:use-caption": {
+          "hosts": ["text:illustration-index-source", "text:table-index-source"],
+          "datatype": "boolean (§18.3.3)",
+          "default": "true"
+        }
+      },
+      "viewer_relevance": "Combine select-page and page-adjust to hide page numbers on boundary pages; only emit separation-character when chapter-prefixed sequences use a non-zero outline level.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.851 text:page-adjust" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.869 text:select-page" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.870 text:separation-character" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.textAttributesB.bibliographySortAndIndexTabStops",
+      "kind": "attributes",
+      "subject": [
+        "text:bibliography-configuration",
+        "text:sort-algorithm",
+        "text:sort-ascending",
+        "text:sort-by-position",
+        "text:sort-key",
+        "text:relative-tab-stop-position",
+        "text:alphabetical-index-source",
+        "text:table-of-content-source"
+      ],
+      "value": {
+        "text:sort-algorithm": {
+          "hosts": ["text:alphabetical-index-source", "text:bibliography-configuration"],
+          "datatype": "string (§18.2)",
+          "meaning": "locale-specific sort name"
+        },
+        "text:sort-ascending": {
+          "host": "text:sort-key",
+          "datatype": "boolean (§18.3.3)",
+          "default": "true"
+        },
+        "text:sort-by-position": {
+          "host": "text:bibliography-configuration",
+          "datatype": "boolean (§18.3.3)",
+          "default": "true",
+          "false": "keep bibliography entry order matching document positions",
+          "true": "sort by configured keys using fo language, country, script, style:rfc-language-tag, and sort-algorithm"
+        },
+        "text:relative-tab-stop-position": {
+          "datatype": "boolean (§18.3.3)",
+          "default": "true",
+          "true": "index tab stops measure from paragraph left indent",
+          "false": "tab stops measure from left margin",
+          "hosts": "alphabetical, illustration, object, table, toc, and user index sources"
+        }
+      },
+      "viewer_relevance": "Default bibliography sorts to field keys unless sort-by-position is false; honor relative tab stops when laying out index leaders.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.871 text:sort-algorithm" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.873 text:sort-by-position" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.861 text:relative-tab-stop-position" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.textAttributesB.stringValuesConditionalAndMarks",
+      "kind": "attributes",
+      "subject": [
+        "text:string-value",
+        "text:string-value-if-true",
+        "text:string-value-if-false",
+        "text:page-continuation",
+        "text:hidden-text",
+        "text:toc-mark",
+        "text:user-index-mark",
+        "text:alphabetical-index-mark",
+        "text:row-number",
+        "text:database-row-select"
+      ],
+      "value": {
+        "display_strings": {
+          "text:toc-mark": "table-of-contents line text",
+          "text:user-index-mark": "user-index line text",
+          "text:alphabetical-index-mark": "alphabetical-index line text",
+          "text:page-continuation": "continuation text; content used when omitted",
+          "text:hidden-text": "visible string when condition is false; content used when omitted"
+        },
+        "database_row_select": {
+          "text:row-number": "nonNegativeInteger row taken when condition is true"
+        },
+        "conditional_pair": {
+          "hosts": "text:conditional-text",
+          "text:string-value-if-true": "string (§18.2)",
+          "text:string-value-if-false": "string (§18.2)"
+        }
+      },
+      "viewer_relevance": "Fall back to element content for hidden-text, page-continuation, and note labels when string-value attributes are absent.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.877 text:string-value" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.878 text:string-value-if-false" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.865 text:row-number" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.textAttributesB.styleNameHyperlinksAndOverrides",
+      "kind": "attributes",
+      "subject": [
+        "text:style-name",
+        "text:visited-style-name",
+        "text:style-override",
+        "text:a",
+        "text:list",
+        "text:p",
+        "text:span",
+        "text:ruby",
+        "text:section",
+        "text:tab-ref",
+        "text:tab"
+      ],
+      "value": {
+        "text:style-name": {
+          "datatype": "styleNameRef (§18.3.33)",
+          "family_by_host": {
+            "paragraph": ["text:h", "text:p", "index entry templates", "text:index-source-style"],
+            "text": ["text:span", "text:ruby-text", "list level styles", "index entry spans"],
+            "section": ["text:section", "generated indexes", "text:index-title"],
+            "list": ["text:list", "text:numbered-paragraph"],
+            "ruby": ["text:ruby"],
+            "hyperlink_unvisited": ["text:a"]
+          },
+          "list_fallback": "inherit surrounding list style, paragraph style list, or implementation default",
+          "class_names_interaction": "text:style-name is applied before text:class-names; treat style-name as first class when both exist"
+        },
+        "text:visited-style-name": {
+          "host": "text:a",
+          "datatype": "styleNameRef (§18.3.33)"
+        },
+        "text:style-override": {
+          "host": "text:list-item",
+          "datatype": "styleNameRef (§18.3.33)",
+          "meaning": "per-item list style override"
+        },
+        "text:tab-ref": {
+          "host": "text:tab",
+          "datatype": "nonNegativeInteger (§18.2)",
+          "meaning": "hint linking tab to tab-stop index; layout engines should still use styles"
+        }
+      },
+      "viewer_relevance": "Pick style family from the host element before resolving text:style-name; preserve text:class-names stacks while editing.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.880 text:style-name" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.881 text:style-override" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.907 text:visited-style-name" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.textAttributesB.databaseTimeTrackAndIndexSources",
+      "kind": "attributes",
+      "subject": [
+        "text:table-name",
+        "text:table-type",
+        "text:time-adjust",
+        "text:time-value",
+        "text:track-changes",
+        "text:value",
+        "text:use-outline-level",
+        "text:use-index-marks",
+        "text:use-index-source-styles",
+        "text:use-chart-objects",
+        "text:use-draw-objects",
+        "text:use-math-objects",
+        "text:use-other-objects",
+        "text:use-spreadsheet-objects",
+        "text:use-floating-frames",
+        "text:use-graphics",
+        "text:use-objects",
+        "text:use-tables",
+        "text:use-soft-page-breaks",
+        "office:text",
+        "text:tracked-changes",
+        "text:database-row-number",
+        "text:label"
+      ],
+      "value": {
+        "database_fields": {
+          "text:table-name": "string table, query, or SQL command name on database field elements",
+          "text:table-type": ["table", "query", "command"],
+          "text:value_on_row_number": "nonNegativeInteger current row on text:database-row-number"
+        },
+        "time_fields": {
+          "text:time-value": "timeOrDateTime (§18.3.37); current time when omitted",
+          "text:time-adjust": "duration (§18.2) on text:time; truncated to whole minutes per number:truncate-on-overflow"
+        },
+        "text:track-changes": {
+          "host": "text:tracked-changes",
+          "datatype": "boolean (§18.3.3)",
+          "default": "true"
+        },
+        "toc_and_user_index": {
+          "text:use-outline-level": "boolean on table-of-content-source, default true",
+          "text:use-index-marks": "boolean; default false on user-index-source",
+          "text:use-index-source-styles": "boolean; default false on user-index-source"
+        },
+        "object_index_flags": {
+          "host": "text:object-index-source",
+          "flags": [
+            "text:use-chart-objects",
+            "text:use-draw-objects",
+            "text:use-math-objects",
+            "text:use-other-objects",
+            "text:use-spreadsheet-objects"
+          ],
+          "default": "false each"
+        },
+        "user_index_flags": {
+          "host": "text:user-index-source",
+          "flags": [
+            "text:use-floating-frames",
+            "text:use-graphics",
+            "text:use-objects",
+            "text:use-tables"
+          ],
+          "default": "false each"
+        },
+        "text:use-soft-page-breaks": {
+          "host": "office:text",
+          "datatype": "boolean (§18.3.3)",
+          "default": "false",
+          "true": "document stores text:soft-page-break elements from paginated layout"
+        },
+        "text:value_on_label": "string drop-down entry text on text:label"
+      },
+      "viewer_relevance": "Collect object-index members only when the matching use-* flag is true; strip or ignore soft page breaks when rewriting a file with use-soft-page-breaks false.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.885 text:table-type" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.889 text:track-changes" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.903 text:use-soft-page-breaks" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.906 text:value" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.textAttributesB.viewerGuidance",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "apply list-tab-stop-position only when label-followed-by is listtab",
+        "match bookmark, reference, and index mark pairs through text:name or text:id strings",
+        "default missing heading outline-level to 1 and notes-configuration start-value to 1",
+        "require protection-key authentication before clearing text:protected sections or indexes",
+        "default reference-format to page when omitted",
+        "combine select-page and page-adjust on page-number fields to skip nonexistent pages",
+        "resolve text:style-name against the host style family before rendering indexes or lists",
+        "honor sort-by-position false to keep bibliography order in document sequence",
+        "enable object and user index content only when the corresponding use-* flag is true",
+        "treat use-soft-page-breaks false as a signal that soft page break elements may be stale or removed"
+      ],
+      "viewer_relevance": "Consolidated read-only rules for ODF 1.4 text:* attributes in Part 3 §19.833–§19.909.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.833 text:label-followed-by" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.909 text:year" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

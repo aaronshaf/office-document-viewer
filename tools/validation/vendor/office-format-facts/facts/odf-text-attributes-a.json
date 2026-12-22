@@ -1,0 +1,576 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "odf-text-attributes-a",
+  "facts": [
+    {
+      "id": "odf.textAttributesA.hostMap",
+      "kind": "behavior",
+      "subject": [
+        "text:active",
+        "text:anchor-type",
+        "text:bibliography-type",
+        "text:condition",
+        "text:display",
+        "text:id",
+        "text:style-name",
+        "text:name",
+        "text:outline-level",
+        "text:formula",
+        "text:fixed",
+        "text:database-name"
+      ],
+      "value": {
+        "page_and_anchors": "text:active and text:page-adjust on page variables; text:anchor-type and text:anchor-page-number on drawing shapes in text documents",
+        "bibliography": "text:bibliography-type on marks and templates; string metadata attributes on text:bibliography-mark; text:bibliography-data-field on index-entry-bibliography",
+        "indexes": "boolean and scope flags on alphabetical-index-source; text:caption-sequence-* on illustration and table index sources; text:index-name on user-index marks",
+        "fields": "text:condition on conditional, hidden, database, and section elements; text:display with a different token set per host; text:fixed on metadata and sender fields",
+        "structure": "text:class-names and text:cond-style-name on headings and paragraphs; list continuation via text:continue-list and text:continue-numbering",
+        "identity": "text:change-id links change markers to changed-region; text:id pairs index marks, notes, and deprecated paragraph ids"
+      },
+      "viewer_relevance": "Resolve every text:* name by host before reading datatype, defaults, or allowed tokens; text:display and text:condition are especially host-sensitive.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.755 text:active" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.832 text:label" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.textAttributesA.pageVariablesAndShapeAnchors",
+      "kind": "attributes",
+      "subject": [
+        "text:active",
+        "text:page-adjust",
+        "text:anchor-type",
+        "text:anchor-page-number",
+        "text:page-variable-set",
+        "text:page-variable-get",
+        "draw:frame",
+        "office:annotation"
+      ],
+      "value": {
+        "text:active": {
+          "host": "text:page-variable-set",
+          "datatype": "boolean (§18.3.3)",
+          "default": "false",
+          "true": "the page variable increments on each page",
+          "false": "the variable is not incremented between pages; page-variable-get shows nothing on that page"
+        },
+        "text:page-adjust_on_set": {
+          "host": "text:page-variable-set",
+          "datatype": "integer (§18.2)",
+          "meaning": "active variable value is the current page number plus this adjustment immediately before the field in document order"
+        },
+        "text:anchor-page-number": {
+          "hosts": "drawing shapes and office:annotation in a text document",
+          "datatype": "positiveInteger (§18.2)",
+          "meaning": "physical page number when the shape is page-anchored"
+        },
+        "text:anchor-type": {
+          "values": ["as-char", "char", "frame", "page", "paragraph"],
+          "default": "paragraph when neither element attribute nor inherited graphic property is present",
+          "precedence": "element attribute wins over the homonymous graphic property (§20.418)",
+          "as_char": "shape flows like a character at its markup position",
+          "page": "anchors to the page whose physical number matches text:anchor-page-number, or the page behind the character when that attribute is absent"
+        }
+      },
+      "viewer_relevance": "Treat inactive page variables as absent on get fields; default missing anchor-type to paragraph and prefer the element attribute over graphic inheritance.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.755 text:active" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.758 text:anchor-page-number" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.759 text:anchor-type" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.textAttributesA.bibliographyMarksAndTemplates",
+      "kind": "value-space",
+      "subject": [
+        "text:bibliography-mark",
+        "text:bibliography-entry-template",
+        "text:bibliography-type",
+        "text:bibliography-data-field",
+        "text:sort-key",
+        "text:key"
+      ],
+      "value": {
+        "mark_strings": {
+          "hosts": "text:bibliography-mark only",
+          "attributes": [
+            "text:address",
+            "text:annote",
+            "text:author",
+            "text:booktitle",
+            "text:chapter",
+            "text:custom1",
+            "text:custom2",
+            "text:custom3",
+            "text:custom4",
+            "text:custom5",
+            "text:edition",
+            "text:editor",
+            "text:howpublished",
+            "text:identifier",
+            "text:institution",
+            "text:isbn",
+            "text:issn",
+            "text:journal",
+            "text:month",
+            "text:note",
+            "text:number",
+            "text:organizations",
+            "text:pages",
+            "text:publisher",
+            "text:report-type",
+            "text:school",
+            "text:series",
+            "text:title",
+            "text:url",
+            "text:volume",
+            "text:year"
+          ],
+          "datatype": "string (§18.2) each"
+        },
+        "text:bibliography-type": {
+          "hosts": ["text:bibliography-mark", "text:bibliography-entry-template"],
+          "values": [
+            "article",
+            "book",
+            "booklet",
+            "conference",
+            "custom1",
+            "custom2",
+            "custom3",
+            "custom4",
+            "custom5",
+            "email",
+            "inbook",
+            "incollection",
+            "inproceedings",
+            "journal",
+            "manual",
+            "mastersthesis",
+            "misc",
+            "phdthesis",
+            "proceedings",
+            "techreport",
+            "unpublished",
+            "www"
+          ]
+        },
+        "field_tokens": {
+          "text:bibliography-data-field": "closed bibliography field names on text:index-entry-bibliography",
+          "text:key": "same closed set on text:sort-key for bibliography sorting"
+        }
+      },
+      "viewer_relevance": "Keep bibliography-type tokens separate from bibliography-data-field display tokens; both share the same spellings as mark attribute names where listed.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.762 text:bibliography-data-field" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.763 text:bibliography-type" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.826 text:key" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.textAttributesA.alphabeticalIndexSourceFlags",
+      "kind": "attributes",
+      "subject": [
+        "text:alphabetical-index-source",
+        "text:alphabetical-index-mark",
+        "text:alphabetical-index-mark-start",
+        "text:combine-entries",
+        "text:alphabetical-separators",
+        "text:capitalize-entries",
+        "text:comma-separated",
+        "text:ignore-case",
+        "text:use-keys-as-entries",
+        "text:main-entry",
+        "text:main-entry-style-name",
+        "text:key1",
+        "text:key2",
+        "text:key1-phonetic",
+        "text:key2-phonetic",
+        "text:string-value",
+        "text:string-value-phonetic"
+      ],
+      "value": {
+        "grouping": {
+          "text:alphabetical-separators": "boolean, default false: group same-letter runs",
+          "text:combine-entries": "boolean, default true: merge duplicate words",
+          "text:combine-entries-with-dash": "boolean, default false: merged hits become numeric ranges with a dash",
+          "text:combine-entries-with-pp": "boolean, default true: merged hits show first page plus an ff-style continuation label",
+          "text:comma-separated": "boolean, default false: multiple page refs on one comma-separated line"
+        },
+        "sorting_display": {
+          "text:capitalize-entries": "boolean, default false: capitalize generated index lines only",
+          "text:ignore-case": "boolean, default false: controls whether differing case splits entries",
+          "text:use-keys-as-entries": "boolean, default false: false keeps extra keys as sub-entries; true promotes keys to separate entries"
+        },
+        "marks": {
+          "text:main-entry": "boolean on alphabetical-index-mark(-start), default false",
+          "text:main-entry-style-name": "styleNameRef on alphabetical-index-source for main-entry lines",
+          "text:key1": "primary sort key string; sole key lives here",
+          "text:key2": "secondary key",
+          "text:key1-phonetic": "phonetic sort key for key1",
+          "text:key2-phonetic": "phonetic sort key for key2",
+          "text:string-value": "visible index text on marks",
+          "text:string-value-phonetic": "phonetic reading of string-value"
+        }
+      },
+      "viewer_relevance": "Apply combine-entries-with-dash and combine-entries-with-pp only when combine-entries is true; honor main-entry style only when main-entry is true on a mark.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.777 text:combine-entries" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.819 text:ignore-case" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.837 text:main-entry" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.textAttributesA.changeTrackingAndElementIds",
+      "kind": "attributes",
+      "subject": [
+        "text:change-id",
+        "text:change-start",
+        "text:change-end",
+        "text:change",
+        "text:changed-region",
+        "text:id",
+        "text:note",
+        "text:alphabetical-index-mark-start",
+        "text:toc-mark-start",
+        "text:user-index-mark-start"
+      ],
+      "value": {
+        "text:change-id": {
+          "hosts": ["text:change", "text:change-end", "text:change-start"],
+          "datatype": "IDREF (§18.2)",
+          "target": "text:changed-region carrying the change metadata"
+        },
+        "text:id_pairing": {
+          "alphabetical_index": "string id pairing start and end mark elements",
+          "toc": "string id pairing toc-mark-start and toc-mark-end",
+          "user_index": "string id pairing user-index-mark-start and end",
+          "text:note": "string id referenced from text:note-ref via text:ref-name"
+        },
+        "deprecated_xml_id": {
+          "hosts": ["draw:text-box", "text:changed-region", "text:h", "text:p"],
+          "rule": "ignore text:id when xml:id is present; value must match xml:id when both are written",
+          "text:p_without_xml_id": "process text:id as if it were xml:id"
+        }
+      },
+      "viewer_relevance": "Join inline change markup through text:change-id; pair range marks by matching text:id strings; prefer xml:id over deprecated text:id on headings and paragraphs.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.771 text:change-id" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.815 text:id" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.textAttributesA.conditionsAndHiddenContent",
+      "kind": "value-space",
+      "subject": [
+        "text:condition",
+        "text:conditional-text",
+        "text:hidden-paragraph",
+        "text:hidden-text",
+        "text:section",
+        "text:database-next",
+        "text:database-row-select",
+        "text:current-value",
+        "text:is-hidden",
+        "text:string-value-if-true",
+        "text:string-value-if-false"
+      ],
+      "value": {
+        "syntax": "optional namespace prefix, colon, formula text; missing prefix selects the OpenFormula 1.2 formula namespace",
+        "by_host": {
+          "text:conditional-text": "chooses between two strings; text:current-value mirrors last boolean evaluation",
+          "text:hidden-paragraph": "true hides the paragraph",
+          "text:hidden-text": "true hides the text; text:is-hidden records last evaluation",
+          "text:section": "required when text:display is condition",
+          "text:database-next": "true advances to the next row; omitted condition always advances",
+          "text:database-row-select": "true selects row; omitted condition takes the next row"
+        },
+        "conditional_strings": {
+          "text:string-value-if-true": "text:conditional-text only",
+          "text:string-value-if-false": "text:conditional-text only"
+        }
+      },
+      "viewer_relevance": "Parse unprefixed text:condition as OpenFormula 1.2; refresh text:current-value and text:is-hidden whenever the expression is re-evaluated.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.782 text:condition" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.791 text:current-value" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.821 text:is-hidden" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.textAttributesA.displayAttributeByHost",
+      "kind": "value-space",
+      "subject": [
+        "text:display",
+        "text:chapter",
+        "text:expression",
+        "text:file-name",
+        "text:section",
+        "text:template-name",
+        "text:user-field-get",
+        "text:variable-get",
+        "text:variable-input",
+        "text:variable-set",
+        "text:table-formula",
+        "text:index-entry-chapter"
+      ],
+      "value": {
+        "text:chapter_and_index_entry_chapter": {
+          "values": ["name", "number", "number-and-name", "plain-number", "plain-number-and-name"],
+          "index_default": "number on text:index-entry-chapter"
+        },
+        "formula_vs_value": {
+          "hosts": ["text:expression", "text:table-formula", "text:user-field-get", "text:variable-get"],
+          "values": ["formula", "value"]
+        },
+        "text:file-name": ["full", "path", "name", "name-and-extension"],
+        "text:template-name": ["full", "path", "name", "name-and-extension", "area", "title"],
+        "text:section": {
+          "values": ["true", "none", "condition"],
+          "default": "true",
+          "condition": "visibility follows text:condition"
+        },
+        "hide_content": {
+          "text:user-field-get": ["value", "formula", "none"],
+          "text:variable-input": ["value", "none"],
+          "text:variable-set": ["value", "none"]
+        }
+      },
+      "viewer_relevance": "Never assume a single text:display enumeration; pick tokens from the host element table before rendering a field.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.802 text:display" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.textAttributesA.listsBulletsAndParagraphStyles",
+      "kind": "attributes",
+      "subject": [
+        "text:list-style",
+        "text:list",
+        "text:list-level-style-bullet",
+        "text:bullet-char",
+        "text:bullet-relative-size",
+        "text:consecutive-numbering",
+        "text:continue-list",
+        "text:continue-numbering",
+        "text:class-names",
+        "text:cond-style-name",
+        "text:is-list-header",
+        "text:c",
+        "text:h",
+        "text:p",
+        "text:span"
+      ],
+      "value": {
+        "bullets": {
+          "text:bullet-char": "character (§18.3.7) on text:list-level-style-bullet",
+          "text:bullet-relative-size": "percent (§18.3.24) relative to paragraph font size"
+        },
+        "list_numbering": {
+          "text:consecutive-numbering": "boolean on text:list-style, default false",
+          "text:continue-list": "IDREF to another list's xml:id",
+          "text:continue-numbering": "boolean on text:list; ignored when continue-list is set"
+        },
+        "paragraph_styles": {
+          "text:class-names": "styleNameRefs; paragraph styles on text:h and text:p, text styles on text:span; applied after text:style-name",
+          "text:cond-style-name": "styleNameRef conditional paragraph style on text:h and text:p",
+          "text:is-list-header": "boolean on text:h, default false: suppress heading number"
+        },
+        "text:c": {
+          "host": "text:s",
+          "datatype": "nonNegativeInteger (§18.2)",
+          "default": "1 space when omitted"
+        }
+      },
+      "viewer_relevance": "Apply text:style-name before text:class-names stacks; continue-list overrides continue-numbering semantics.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.765 text:bullet-char" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.775 text:class-names" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.785 text:continue-list" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.textAttributesA.fieldsDatesDatabaseAndDde",
+      "kind": "attributes",
+      "subject": [
+        "text:database-display",
+        "text:database-name",
+        "text:column-name",
+        "text:connection-name",
+        "text:date",
+        "text:date-adjust",
+        "text:date-value",
+        "text:duration",
+        "text:editing-duration",
+        "text:dde-connection",
+        "text:description",
+        "text:filter-name",
+        "text:formula",
+        "text:fixed",
+        "text:global"
+      ],
+      "value": {
+        "database": {
+          "text:database-name": "string on database display, name, next, row-number, and row-select fields",
+          "text:column-name": "string column from the current selection on text:database-display"
+        },
+        "dates_and_durations": {
+          "text:date-value": "dateOrDateTime (§18.3.14); current date when omitted on several metadata and date fields",
+          "text:date-adjust": "duration (§18.2) shift on text:date",
+          "text:duration": "duration on fixed text:editing-duration fields"
+        },
+        "dde_and_import": {
+          "text:connection-name": "string DDE link name on text:dde-connection",
+          "text:filter-name": "implementation-dependent import filter on text:section-source"
+        },
+        "text:formula": {
+          "hosts": ["text:expression", "text:sequence", "text:table-formula", "text:user-field-decl", "text:variable-set"],
+          "datatype": "string (§18.2)",
+          "syntax": "namespace prefix, colon, formula body"
+        },
+        "text:fixed": "boolean on metadata, date, time, page-number, sender, and subject fields: true freezes the stored value",
+        "text:global": {
+          "status": "deprecated on office:text",
+          "default": "false",
+          "replacement": "text-master MIME type for linked-section editing chrome"
+        }
+      },
+      "viewer_relevance": "Treat missing date-value as today for display fields; honor text:fixed before recomputing live metadata.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.797 text:database-name" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.799 text:date-value" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.811 text:formula" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.809 text:fixed" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.textAttributesA.indexScopesCaptionsAndConfiguration",
+      "kind": "attributes",
+      "subject": [
+        "text:index-scope",
+        "text:caption-sequence-format",
+        "text:caption-sequence-name",
+        "text:display-levels",
+        "text:display-outline-level",
+        "text:copy-outline-levels",
+        "text:footnotes-position",
+        "text:notes-configuration",
+        "text:citation-style-name",
+        "text:citation-body-style-name",
+        "text:default-style-name",
+        "text:increment",
+        "text:linenumbering-configuration",
+        "text:count-empty-lines",
+        "text:count-in-text-boxes"
+      ],
+      "value": {
+        "text:index-scope": {
+          "values": ["document", "chapter"],
+          "default": "document",
+          "chapter": "index only paragraphs under the same preceding level-1 heading"
+        },
+        "caption_indexes": {
+          "text:caption-sequence-name": "string; required when text:use-caption is true on illustration or table index sources",
+          "text:caption-sequence-format": ["text", "category-and-value", "caption"]
+        },
+        "numbering_styles": {
+          "text:display-levels": "positiveInteger, default 1 on list-level-style-number and outline-level-style",
+          "text:display-outline-level": "nonNegativeInteger on text:sequence-decl for chapter-prefixed sequence numbers"
+        },
+        "notes_and_lines": {
+          "text:footnotes-position": ["text", "page", "section", "document"],
+          "citation_styles": "styleNameRef pair on text:notes-configuration",
+          "text:default-style-name": "default footnote paragraph style for newly inserted notes only",
+          "text:increment": "nonNegativeInteger line-number step on linenumbering-configuration and separator",
+          "text:count-empty-lines": "boolean, default true",
+          "text:count-in-text-boxes": "boolean, default false"
+        },
+        "text:copy-outline-levels": "boolean on text:user-index-source, default false: indent generated lines by source outline level"
+      },
+      "viewer_relevance": "Build caption indexes from paragraphs containing the named sequence field; reset sequence numbers per chapter when display-outline-level is non-zero.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.818 text:index-scope" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.769 text:caption-sequence-format" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.810 text:footnotes-position" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.textAttributesA.notesLabelsMeasureAndInputs",
+      "kind": "attributes",
+      "subject": [
+        "text:note-citation",
+        "text:label",
+        "text:drop-down",
+        "text:current-selected",
+        "text:kind",
+        "text:measure",
+        "text:placeholder",
+        "text:description",
+        "text:index-name",
+        "text:user-index-mark"
+      ],
+      "value": {
+        "text:label_on_note_citation": {
+          "datatype": "string (§18.2)",
+          "fallback": "element content when omitted"
+        },
+        "drop_down": {
+          "text:current-selected": "boolean on text:label entries, default false",
+          "text:value": "string label text on text:label child of text:drop-down"
+        },
+        "text:kind": {
+          "host": "text:measure",
+          "values": ["value", "unit", "gap"],
+          "gap": "inserts spacing when measure text is perpendicular to the measure line"
+        },
+        "inputs": {
+          "text:description": "prompt string on placeholder, text-input, user-field-input, and variable-input"
+        },
+        "user_indexes": {
+          "text:index-name": "string tying user-index-mark(-start) to user-index-source",
+          "text:index-name_on_mark": "same attribute on user-index-mark"
+        }
+      },
+      "viewer_relevance": "Render note citation labels from text:label when present; treat text:current-selected as UI state on drop-down entries.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.790 text:current-selected" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.831 text:kind" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.832 text:label" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.textAttributesA.viewerGuidance",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "dispatch every text:* token by host before reading datatype or defaults",
+        "default text:anchor-type to paragraph when neither element nor inherited graphic property supplies a value",
+        "parse unprefixed text:condition expressions as OpenFormula 1.2",
+        "join change markup through text:change-id and pair index marks by shared text:id strings",
+        "apply text:style-name before stacked text:class-names on headings, paragraphs, and spans",
+        "honor text:continue-list before text:continue-numbering on lists",
+        "treat missing text:date-value as the current date on date fields unless text:fixed is true",
+        "pick text:display allowed tokens from the host-specific table",
+        "merge alphabetical index duplicates only when text:combine-entries is true",
+        "use text:caption-sequence-name to detect caption paragraphs for illustration and table indexes"
+      ],
+      "viewer_relevance": "Consolidated read-only rules for ODF 1.4 text:* attributes in Part 3 §19.755–§19.832.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.755 text:active" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.832 text:label" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

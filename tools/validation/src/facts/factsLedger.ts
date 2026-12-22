@@ -1851,6 +1851,22 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     notes:
       'tables.ts reads the table cell and row attributes needed for text-document tables; the spreadsheet-only attributes in §19.661-19.754 (data pilot, sort/filter, scenario, validation) are not read because spreadsheets are out of scope (12 facts).',
   },
+  'odf-text-attributes-a.json': {
+    ownerFiles: [`${ODF}/odt.ts`, `${ODF}/lists.ts`, `${ODF}/styles.ts`, `${ODF}/frames.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'odt.ts/lists.ts/styles.ts/frames.ts read common text: attributes (style-name, anchor-type); outline-level, start-value, continue-numbering and other §19.755-19.832 value spaces (not mentioned in the code) are not all enforced (12 facts).',
+  },
+  'odf-text-attributes-b.json': {
+    ownerFiles: [`${ODF}/odt.ts`, `${ODF}/lists.ts`, `${ODF}/styles.ts`, `${ODF}/sections.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'odt.ts/lists.ts/styles.ts/sections.ts read common text: attributes; note-class, restart-numbering, ref-name and other §19.833-19.909 value spaces (not mentioned in the code) are not all enforced (13 facts).',
+  },
   // @scaffold-ledger — `bun tools/validation/src/facts/syncFacts.ts --scaffold-ledger --write` inserts stub rows for new fact sets above this line. Keep it last.
 };
 
