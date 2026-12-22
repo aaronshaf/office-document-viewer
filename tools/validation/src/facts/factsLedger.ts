@@ -1667,6 +1667,22 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     notes:
       'chart.ts renders ODF charts; the plot-area, wall/floor and stock-chart specifics (nothing in the code mentions chart:wall, chart:floor or stock) are not enforced (9 facts).',
   },
+  'odf-text-bookmarks-changemarks.json': {
+    ownerFiles: [`${ODF}/odt.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'odt.ts reads tracked-change regions (changed-region, change-start); text:bookmark elements and some change-mark pairing rules (nothing in the ODF code mentions text:bookmark) are not enforced (10 facts).',
+  },
+  'odf-text-lists-meta-notes.json': {
+    ownerFiles: [`${ODF}/lists.ts`, `${ODF}/odt.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'lists.ts handles text:list and odt.ts text:note/text:meta; list continuation, note-class/citation and meta-field rules are not all enforced (10 facts).',
+  },
   // @scaffold-ledger — `bun tools/validation/src/facts/syncFacts.ts --scaffold-ledger --write` inserts stub rows for new fact sets above this line. Keep it last.
 };
 

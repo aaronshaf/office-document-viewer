@@ -1,0 +1,250 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "odf-text-bookmarks-changemarks",
+  "facts": [
+    {
+      "id": "odf.textMarks.bookmarkGeneralAndOverlap",
+      "kind": "behavior",
+      "subject": ["text:bookmark", "text:bookmark-start", "text:bookmark-end"],
+      "value": {
+        "forms": "bookmarks come in two shapes: a solitary empty text:bookmark marking one text offset, or a text:bookmark-start / text:bookmark-end pair spanning a character range",
+        "naming_and_uniqueness": "every bookmark carries a document-unique string text:name; paired range endpoints share the exact same name",
+        "overlap_permitted": "bookmark ranges may cross and overlap each other instead of strictly nesting"
+      },
+      "viewer_relevance": "Track open bookmark ranges in a map keyed by text:name rather than a stack so overlapping spans pair without error.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §6.2.1.1 Bookmarks General" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.textMarks.bookmarkElementsAndRdfaRange",
+      "kind": "element-type",
+      "subject": ["text:bookmark", "text:bookmark-start", "text:bookmark-end"],
+      "value": {
+        "allowed_parents": [
+          "text:a (§6.1.8)",
+          "text:h (§5.1.2)",
+          "text:meta (§6.1.9)",
+          "text:meta-field (§7.5.19)",
+          "text:p (§5.1.3)",
+          "text:ruby-base (§6.4.2)",
+          "text:span (§6.1.7)"
+        ],
+        "child_elements": "none on all three elements",
+        "text:bookmark_attributes": ["text:name", "xml:id"],
+        "text:bookmark-start_attributes": [
+          "text:name",
+          "xhtml:about",
+          "xhtml:content",
+          "xhtml:datatype",
+          "xhtml:property",
+          "xml:id"
+        ],
+        "text:bookmark-end_attributes": ["text:name"],
+        "rdfa_range_literal": "if text:bookmark-start supplies xhtml:about without xhtml:content, the RDF object literal is the text situated between that start tag and the matching text:bookmark-end (§19.911)"
+      },
+      "viewer_relevance": "Treat all three tags as empty markers allowed only inside the seven inline text parents; only text:bookmark-start carries RDFa attributes, while text:bookmark-end omits xml:id.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §6.2.1.2 text:bookmark" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §6.2.1.3 text:bookmark-start" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §6.2.1.4 text:bookmark-end" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.911 xhtml:about" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.textMarks.referenceMarkGeneralAndOverlap",
+      "kind": "behavior",
+      "subject": [
+        "text:reference-mark",
+        "text:reference-mark-start",
+        "text:reference-mark-end"
+      ],
+      "value": {
+        "forms": "reference marks offer two shapes: a solitary text:reference-mark point anchor, or a text:reference-mark-start / text:reference-mark-end pair spanning a run of characters",
+        "naming_and_uniqueness": "every point or range reference mark uses a document-unique string text:name shared between its start and end tags",
+        "overlap_permitted": "range reference marks are permitted to overlap one another"
+      },
+      "viewer_relevance": "Index active reference-mark spans by text:name in a dictionary rather than a stack so text:reference-ref fields resolve overlapping targets cleanly.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §6.2.2.1 References General" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.textMarks.referenceMarkElementsSchema",
+      "kind": "element-type",
+      "subject": [
+        "text:reference-mark",
+        "text:reference-mark-start",
+        "text:reference-mark-end"
+      ],
+      "value": {
+        "allowed_parents": [
+          "text:a (§6.1.8)",
+          "text:h (§5.1.2)",
+          "text:meta (§6.1.9)",
+          "text:meta-field (§7.5.19)",
+          "text:p (§5.1.3)",
+          "text:ruby-base (§6.4.2)",
+          "text:span (§6.1.7)"
+        ],
+        "attributes": ["text:name"],
+        "child_elements": "none on all three elements",
+        "bookmark_contrast": "contrasting with text:bookmark and text:bookmark-start, none of the three reference-mark tags permits xml:id or xhtml:* RDFa attributes"
+      },
+      "viewer_relevance": "Treat reference-mark elements strictly as empty zero-width inline anchors keyed solely by text:name.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §6.2.2.2 text:reference-mark" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §6.2.2.3 text:reference-mark-start" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §6.2.2.4 text:reference-mark-end" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.textMarks.changeInfoElement",
+      "kind": "element-type",
+      "subject": "office:change-info",
+      "value": {
+        "allowed_parents": [
+          "table:cell-content-change (§9.9.17)",
+          "table:deletion (§9.9.9)",
+          "table:insertion (§9.9.3)",
+          "table:movement (§9.9.13)",
+          "text:deletion (§5.5.5)",
+          "text:format-change (§5.5.6)",
+          "text:insertion (§5.5.4)"
+        ],
+        "attributes": "none",
+        "child_elements": ["dc:creator", "dc:date", "text:p"],
+        "role": "stores author (dc:creator), timestamp (dc:date), and optional comment paragraphs (text:p) for both text and spreadsheet revision records"
+      },
+      "viewer_relevance": "Expose dc:creator, dc:date, and child text:p comments solely in revision panels; keep office:change-info/text:p out of body or cell prose.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §5.5.7 office:change-info" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.textMarks.changeStartAndEndElements",
+      "kind": "element-type",
+      "subject": ["text:change-start", "text:change-end"],
+      "value": {
+        "attributes": ["text:change-id"],
+        "attribute_datatype": "IDREF (§19.771) pointing to xml:id (or legacy NCName text:id when xml:id is omitted, §19.815.5) on a text:changed-region within the enclosing scope",
+        "child_elements": "none on both elements",
+        "role": "empty boundary markers framing body markup affected by an insertion or formatting revision"
+      },
+      "viewer_relevance": "Join text:change-start and text:change-end to the active scope's text:changed-region map via text:change-id while rendering enclosed body content normally.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §5.5.8.1 Change Marks General" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §5.5.8.2 text:change-start" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §5.5.8.3 text:change-end" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.771 text:change-id" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.textMarks.changePointElementAndDeletionReconstruction",
+      "kind": "element-type",
+      "subject": ["text:change", "text:deletion"],
+      "value": {
+        "attributes": ["text:change-id"],
+        "child_elements": "none",
+        "role": "empty anchor standing at a zero-length spot whose deleted payload lives inside text:changed-region/text:deletion",
+        "inline_paragraph_or_heading_splice": "for text:change placed inside text:p (or text:h), restoring the prior text removes opening tags through the initial <text:p> (or <text:h>) plus closing tags back to the final </text:p> or </text:h> of the stored payload; if that final stripped tag flipped between text:p and text:h, rewrite the host element's closing tag to match",
+        "block_level_splice": "for text:change placed outside text:p and text:h, restoring prior text inserts the stored deletion payload directly at the anchor"
+      },
+      "viewer_relevance": "Skip text:change in final-document views; when displaying inline deletions, splice deleted paragraphs or headings using the §5.5.5 tag-trimming rule instead of nesting paragraphs.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §5.5.8.4 text:change" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §5.5.5 text:deletion" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.textMarks.changeMarkParentContexts",
+      "kind": "content-model",
+      "subject": ["text:change-start", "text:change-end", "text:change"],
+      "value": {
+        "inline_parents": [
+          "text:a (§6.1.8)",
+          "text:h (§5.1.2)",
+          "text:meta (§6.1.9)",
+          "text:meta-field (§7.5.19)",
+          "text:p (§5.1.3)",
+          "text:ruby-base (§6.4.2)",
+          "text:span (§6.1.7)"
+        ],
+        "block_and_container_parents": [
+          "draw:text-box (§10.4.3)",
+          "office:text (§3.4)",
+          "style:footer (§16.12)",
+          "style:footer-first (§16.13)",
+          "style:footer-left (§16.15)",
+          "style:header (§16.10)",
+          "style:header-first (§16.11)",
+          "style:header-left (§16.14)",
+          "table:covered-table-cell (§9.1.5)",
+          "table:table-cell (§9.1.4)",
+          "text:deletion (§5.5.5)",
+          "text:index-body (§8.2.2)",
+          "text:index-title (§8.2.3)",
+          "text:note-body (§6.3.4)",
+          "text:section (§5.4)"
+        ],
+        "uniformity_and_exclusions": "every change mark shares the exact same 22 valid parents covering inline runs plus block containers, whereas text:list, text:list-item, and text:list-header are not direct parents"
+      },
+      "viewer_relevance": "Handle text:change-start, text:change-end, and text:change in both inline paragraph scans and block-level container scans (body, sections, cells, headers, footers, text boxes, notes, indexes, and deletions).",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §5.5.8.2–§5.5.8.4 usable-within lists" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.textMarks.marksInWhitespaceCollapse",
+      "kind": "behavior",
+      "subject": [
+        "text:bookmark",
+        "text:bookmark-start",
+        "text:bookmark-end",
+        "text:reference-mark",
+        "text:reference-mark-start",
+        "text:reference-mark-end",
+        "text:change",
+        "text:change-start",
+        "text:change-end"
+      ],
+      "value": {
+        "baseline_step_2": "since bookmarks, reference marks, and change marks forbid text:s, text:tab, and text:line-break children, the base collapse algorithm removes them",
+        "interop_step_2a_vs_2b": "under the ODF 1.2 interoperability variant, mark nodes (change marks, bookmarks, reference marks, and index marks) are removed in step 2a instead of turning into zero-length <text:s text:c='0'/> barriers in step 2b",
+        "space_merging_effect": "adjacent ASCII spaces flanking a mark tag still fold together into a single U+0020 space"
+      },
+      "viewer_relevance": "Never treat bookmark, reference-mark, or change-mark tags as space-collapsing barriers during paragraph whitespace normalization.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §6.1.2 White Space Characters step 2, step 2a, and step 2b" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.textMarks.viewerGuidance",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "track overlapping bookmark and reference-mark ranges in maps keyed by text:name rather than LIFO stacks",
+        "read RDFa attributes only on text:bookmark-start (using enclosed range text when xhtml:content is omitted); expect only text:name on bookmark-end and all three reference-mark tags",
+        "keep office:change-info metadata (dc:creator, dc:date, text:p comments) out of document and cell body flow across both text and spreadsheet changes",
+        "process change marks across all 22 inline and block parents, resolving text:change-id within the active tracked-changes scope and splicing inline deletions via §5.5.5 tag trimming",
+        "strip bookmarks, reference marks, and change marks before folding adjacent spaces during paragraph whitespace collapsing"
+      ],
+      "viewer_relevance": "Consolidated read-path rules for ODF 1.4 Part 3 §5.5.7–§5.5.8, §6.1.2, and §6.2.1–§6.2.2.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §5.5.7–§5.5.8 office:change-info and change marks" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §6.1.2 White Space Characters" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §6.2.1–§6.2.2 bookmarks and references" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

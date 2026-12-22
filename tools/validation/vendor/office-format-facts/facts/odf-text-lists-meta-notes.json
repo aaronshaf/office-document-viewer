@@ -1,0 +1,278 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "odf-text-lists-meta-notes",
+  "facts": [
+    {
+      "id": "odf.textLists.defaultListStyleCascade",
+      "kind": "behavior",
+      "subject": ["text:list", "text:style-name"],
+      "value": {
+        "trigger": "applies whenever text:list omits text:style-name (note that §5.3.2 refers to style:name in prose, while §5.3.1 and §19.880.22 define the attribute as text:style-name)",
+        "step_1_enclosing_list": "a nested list lacking its own style adopts the list style active on its enclosing text:list",
+        "step_2_paragraph_style": "if no outer list assigns a style, adopt a list style bound to paragraph styles used by paragraphs inside the list",
+        "step_3_engine_default": "when neither ancestor lists nor member paragraph styles supply a style, apply a viewer-chosen default list style",
+        "property_lookup": "resolve effective list formatting by combining the list nesting depth with the chosen list style name (§16.32)"
+      },
+      "viewer_relevance": "Walk ancestor text:list nodes before inspecting member paragraph styles' list-style bindings, and only then fall back to a built-in default list style.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §5.3.2 Default List Style" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.880.22 text:style-name on text:list" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.textLists.listHeaderElement",
+      "kind": "element-type",
+      "subject": "text:list-header",
+      "value": {
+        "allowed_parent": "text:list (§5.3.1), optionally placed before text:list-item siblings",
+        "attributes": ["xml:id"],
+        "child_elements": [
+          "text:h",
+          "text:list",
+          "text:number",
+          "text:p",
+          "text:soft-page-break"
+        ],
+        "role": "a specialized header item grouping one or more lead-in paragraphs styled like list items yet rendered without a bullet or number marker"
+      },
+      "viewer_relevance": "Give text:list-header paragraphs the active list level's indentation and layout without painting a marker or incrementing the item counter.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §5.3.3 text:list-header" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.textLists.listItemStyleRules",
+      "kind": "behavior",
+      "subject": "text:list-item",
+      "value": {
+        "first_line_marker": "the opening line of an item receives a bullet or number only if the active list style calls for one",
+        "empty_wrapper_suppression": "if an item immediately opens a nested list and carries no text of its own, omit its marker",
+        "missing_level_in_nested_list": "when the active list style omits a definition for the item's depth inside a nested list, borrow that depth's level style from the outer list's applied style",
+        "missing_level_default_fallback": "when there is no enclosing list or no level definition there either, fall back to the corresponding level in the default list style (§5.3.2)"
+      },
+      "viewer_relevance": "Suppress orphan bullets on wrapper items that only contain a sublist, and borrow missing depth definitions from outer lists before using the default style.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §5.3.5 List Item Style Rules" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.textLists.numberedParagraphContextsAndGrouping",
+      "kind": "element-type",
+      "subject": ["text:numbered-paragraph", "text:list-id"],
+      "value": {
+        "status": "deprecated flat list item convertible one-to-one with a nested text:list at text:level (default 1) containing one single-paragraph item",
+        "allowed_parents": [
+          "draw:text-box (§10.4.3)",
+          "office:text (§3.4)",
+          "table:covered-table-cell (§9.1.5)",
+          "table:table-cell (§9.1.4)",
+          "text:deletion (§5.5.5)",
+          "text:index-body (§8.2.2)",
+          "text:index-title (§8.2.3)",
+          "text:note-body (§6.3.4)",
+          "text:section (§5.4)"
+        ],
+        "attributes": [
+          "text:continue-numbering",
+          "text:level",
+          "text:list-id",
+          "text:start-value",
+          "text:style-name",
+          "xml:id"
+        ],
+        "child_elements": ["text:h", "text:number", "text:p"],
+        "list_id_domain": "NCName text:list-id binds numbered paragraphs across levels into a single counter scope; the earliest entry at each depth sets that level's start value",
+        "legacy_omitted_list_id": "in older ODF 1.0/1.1 files without text:list-id, adjacent entries sharing a list style form one list; an unkeyed entry copies the prior same-level entry's list-id when styles match, or begins a new list when the prior entry used a different style"
+      },
+      "viewer_relevance": "Bucket text:numbered-paragraph counters by text:list-id when supplied, and derive list groupings from style continuity on legacy files that omit text:list-id.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §5.3.6 text:numbered-paragraph" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.834 text:level" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.835 text:list-id" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.textLists.numberedParagraphStyleRules",
+      "kind": "behavior",
+      "subject": ["text:numbered-paragraph", "text:style-name"],
+      "value": {
+        "same_list_inheritance": "if text:style-name is absent, copy the list style used by the prior numbered paragraph in the same list or sublist",
+        "higher_level_inheritance": "when starting a new list or sublist without a style, copy the list style from the prior numbered paragraph at a shallower depth",
+        "default_fallback": "when no preceding entry carries a style, check paragraph-style list bindings (§19.880.25) and then the default list style (§5.3.2)",
+        "missing_level_rule": "when the resolved list style omits a definition for text:level, apply the same fallback lookup defined for list items in §5.3.5"
+      },
+      "viewer_relevance": "Keep a running map of active list styles per numbered-paragraph list and depth during forward scans so unstyled entries inherit consistently.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §5.3.6 text:numbered-paragraph" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §5.3.7 Numbered Paragraph Style Rules" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.880.25 text:style-name on text:numbered-paragraph" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.textLists.metaElement",
+      "kind": "element-type",
+      "subject": "text:meta",
+      "value": {
+        "allowed_parents": [
+          "text:a (§6.1.8)",
+          "text:h (§5.1.2)",
+          "text:meta (§6.1.9)",
+          "text:meta-field (§7.5.19)",
+          "text:p (§5.1.3)",
+          "text:ruby-base (§6.4.2)",
+          "text:span (§6.1.7)"
+        ],
+        "attributes": [
+          "xhtml:about",
+          "xhtml:content",
+          "xhtml:datatype",
+          "xhtml:property",
+          "xml:id"
+        ],
+        "content_model": "mixed text plus full inline paragraph content, including nested text:meta, spans, hyperlinks, ruby, whitespace elements (text:s, text:tab, text:line-break), soft page breaks, marks, notes, annotations, fields, presentation placeholders, and anchored drawing or 3D objects",
+        "rdfa_and_flow": "binds inline RDFa triples (defaulting the RDF object to the element's literal text when xhtml:content is omitted) without adding visual styling or disrupting paragraph character extraction or space collapsing"
+      },
+      "viewer_relevance": "Pass straight through text:meta during inline layout and plain-text extraction; it takes no text:style-name and never hides its inner text.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §6.1.9 text:meta" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.911–§19.914 xhtml RDFa attributes" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.textLists.numberElement",
+      "kind": "element-type",
+      "subject": "text:number",
+      "value": {
+        "allowed_parents": [
+          "text:h (§5.1.2)",
+          "text:list-header (§5.3.3)",
+          "text:list-item (§5.3.4)",
+          "text:numbered-paragraph (§5.3.6)"
+        ],
+        "attributes": "none",
+        "child_elements": "none",
+        "character_data": "string (§18.2) storing a preformatted numeric label whenever the applied level style specifies numeric numbering",
+        "consumer_rule": "intended as a backup string for viewers lacking automatic numbering; viewers that compute numbering automatically should ignore this element"
+      },
+      "viewer_relevance": "Skip text:number when the viewer generates list and heading counters itself; fall back to its string value only when automatic numbering is unimplemented.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §6.1.10 text:number" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.textLists.notesGeneralAndAnchorModel",
+      "kind": "content-model",
+      "subject": ["text:note", "text:note-citation", "text:notes-configuration"],
+      "value": {
+        "inline_anchor_parents": [
+          "text:a (§6.1.8)",
+          "text:h (§5.1.2)",
+          "text:meta (§6.1.9)",
+          "text:meta-field (§7.5.19)",
+          "text:p (§5.1.3)",
+          "text:ruby-base (§6.4.2)",
+          "text:span (§6.1.7)"
+        ],
+        "note_attributes": [
+          "text:id (string handle targeted by text:note-ref)",
+          "text:note-class ('footnote' or 'endnote')"
+        ],
+        "note_children": {
+          "text:note-citation": "plain text content with optional string text:label override and no child elements",
+          "text:note-body": "block container for the note's body content"
+        },
+        "style_governance": "overall note placement and counter rules come from text:notes-configuration placed under office:styles (§6.3.1, §16.31.3)"
+      },
+      "viewer_relevance": "Detect text:note inside every inline container (not just direct children of text:p) and emit text:note-citation using text:label or element text at the anchor point.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §6.3.1 Notes General" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §6.3.2 text:note" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §6.3.3 text:note-citation" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.832 text:label" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.textLists.noteBodyElement",
+      "kind": "element-type",
+      "subject": "text:note-body",
+      "value": {
+        "allowed_parent": "text:note (§6.3.2)",
+        "attributes": "none",
+        "block_and_index_children": [
+          "table:table",
+          "text:alphabetical-index",
+          "text:bibliography",
+          "text:change",
+          "text:change-end",
+          "text:change-start",
+          "text:h",
+          "text:illustration-index",
+          "text:list",
+          "text:numbered-paragraph",
+          "text:object-index",
+          "text:p",
+          "text:section",
+          "text:soft-page-break",
+          "text:table-index",
+          "text:table-of-content",
+          "text:user-index"
+        ],
+        "drawing_children": [
+          "dr3d:scene",
+          "draw:a",
+          "draw:caption",
+          "draw:circle",
+          "draw:connector",
+          "draw:control",
+          "draw:custom-shape",
+          "draw:ellipse",
+          "draw:frame",
+          "draw:g",
+          "draw:line",
+          "draw:measure",
+          "draw:page-thumbnail",
+          "draw:path",
+          "draw:polygon",
+          "draw:polyline",
+          "draw:rect",
+          "draw:regular-polygon"
+        ],
+        "paragraph_text_exclusion": "text inside text:note-body and any descendant stays excluded from the host paragraph's character content (§6.1.1)",
+        "nested_notes_conformance": "the schema structurally permits nested text:note descendants under note bodies, yet footnotes or endnotes inside notes are not meaningful and conforming readers may skip supporting them"
+      },
+      "viewer_relevance": "Divert text:note-body blocks into the footnote or endnote region, leave them out of host paragraph text extraction, and handle nested text:note descendants defensively without failing.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §6.3.4 text:note-body" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §6.1.1 Paragraph character content" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.textLists.viewerGuidance",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "resolve omitted list styles via enclosing text:list first, then paragraph-style list bindings, then a built-in default style",
+        "format text:list-header paragraphs at the current list depth without drawing a marker or advancing counters, and suppress markers on empty wrapper items holding only a nested list",
+        "group deprecated text:numbered-paragraph counters by text:list-id (or style continuity on legacy ODF 1.0/1.1 files) and track inherited styles across levels",
+        "unwrap text:meta transparently during layout and text extraction, and skip cached text:number strings whenever automatic numbering is active",
+        "locate text:note inside all seven inline containers, render text:note-citation inline, divert text:note-body outside host paragraph text, and avoid requiring nested note support"
+      ],
+      "viewer_relevance": "Consolidated read-path rules for ODF 1.4 Part 3 §5.3.2–§5.3.3, §5.3.5–§5.3.7, §6.1.9–§6.1.10, and §6.3.1–§6.3.4.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §5.3.2–§5.3.7 list defaults, headers, item rules, and numbered paragraphs" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §6.1.9–§6.1.10 text:meta and text:number" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §6.3.1–§6.3.4 notes and text:note-body" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}
