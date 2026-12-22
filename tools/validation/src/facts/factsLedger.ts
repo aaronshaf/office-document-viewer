@@ -1707,6 +1707,22 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     notes:
       'chart.ts reads a few chart style properties (stacked, regression-type, data-label number format); most of the §20.28-20.73 value spaces (nothing in the code mentions symbol-type or tick-marks) are not enforced (9 facts).',
   },
+  'odf-form-model-properties.json': {
+    ownerFiles: [`${ODF}/forms.ts`, `${ODF}/odt.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'odt.ts reads office:forms and forms.ts handles form controls; the form-model property rules (nothing in the code mentions form:form or form:properties) are not enforced (8 facts).',
+  },
+  'odf-page-header-footer-regions.json': {
+    ownerFiles: [`${ODF}/styles.ts`, `${ODF}/sections.ts`, `${ODF}/odt.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'styles.ts/sections.ts/odt.ts read page layouts, headers and footers (header-left, footer); region-left and the §16.12-16.17 header/footer region rules are not all enforced (7 facts).',
+  },
   // @scaffold-ledger — `bun tools/validation/src/facts/syncFacts.ts --scaffold-ledger --write` inserts stub rows for new fact sets above this line. Keep it last.
 };
 

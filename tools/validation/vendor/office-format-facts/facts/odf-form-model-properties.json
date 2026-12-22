@@ -1,0 +1,193 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "odf-form-model-properties",
+  "facts": [
+    {
+      "id": "odf.formModelProperties.formGeneralRules",
+      "kind": "invariant",
+      "subject": ["office:forms", "form:form", "xforms:model"],
+      "value": {
+        "container_rule": "every user-interface control must sit inside a form",
+        "position_rule": "each control that is not hidden carries an absolute or relative position, expressed through drawing shapes that reference the control",
+        "nesting": "forms may nest; the containing form supplies context to the contained form",
+        "text_flow": "forms are independent of the text flow and layout of the surrounding document",
+        "naming": "a control is identified by a name, and that name need not be unique within its form"
+      },
+      "viewer_relevance": "Before rendering a control, confirm it has an enclosing form and a placement reached through a drawing shape; treat nested forms as inheriting context from their parent and do not let form placement reflow document text.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §13.1 General" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §13.5.1 General (controls)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.formModelProperties.dataAwareForms",
+      "kind": "behavior",
+      "subject": ["form:form", "form:datasource", "form:command", "form:command-type"],
+      "value": {
+        "data_aware_definition": "a form is data-aware when the values behind its controls are filled from and written back to a database",
+        "result_set": "the form's controls act on a result set identified by form:datasource, form:command, and form:command-type",
+        "cursor_model": "at any moment exactly one row of that result set is the one the controls display and edit",
+        "scope_limit": "submission and data-source connection behavior is defined only for forms built from form:form; it is not defined for forms built from xforms:model"
+      },
+      "viewer_relevance": "Only attempt database cursor semantics, row navigation, or submission for form:form trees, reading the datasource and command attributes to find the active row; for xforms:model trees, skip those behaviors entirely.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §13.1 General" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §13.3 <form:form>" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.formModelProperties.formVersusXformsModel",
+      "kind": "behavior",
+      "subject": ["form:form", "xforms:model", "office:forms"],
+      "value": {
+        "form_form": "form:form is a native OpenDocument form whose submission and data-source behavior the format defines",
+        "xforms_model": "xforms:model embeds an XForms model (form logic plus form data) in office:forms; the format leaves its form behavior undefined and delegates the model to the XForms specification",
+        "shared_container": "both kinds are allowed as children of office:forms, and both may appear in the same office:forms container",
+        "control_binding": "OpenDocument controls may bind to an XForms model through an xforms:bind attribute"
+      },
+      "viewer_relevance": "Dispatch by child tag under office:forms: native form:form trees get OpenDocument form semantics; xforms:model subtrees get XForms processing, with controls optionally wired by xforms:bind rather than by form data attributes.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §13.1 General" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §13.2 <office:forms>" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §13.4 <xforms:model>" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.formModelProperties.xformsModelElement",
+      "kind": "element-type",
+      "subject": "xforms:model",
+      "value": {
+        "role": "embeds an XForms model that holds form logic and form data, in a document that also carries OpenDocument controls",
+        "allowed_parent": "office:forms (§13.2)",
+        "attributes": "those defined by the XForms model element in the XForms specification (the ODF text defers to its section 3.3.1)",
+        "child_elements": "defined by the XForms specification",
+        "bound_controls": "OpenDocument controls reference the model through the xforms:bind attribute, which control elements such as form:grid, form:generic-control, form:hidden, form:frame, and form:fixed-text accept"
+      },
+      "viewer_relevance": "Treat xforms:model as an opaque XForms island: parse its logic per XForms rules, and resolve xforms:bind references on controls to find the model node that backs each control.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §13.4 <xforms:model>" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.formModelProperties.eventListenerNames",
+      "kind": "value-space",
+      "subject": ["form:form", "office:event-listeners", "script:event-name"],
+      "value": {
+        "attachment": "forms and form controls carry event listeners through an event-listener element, which sits inside the form or control element; the event name is given by script:event-name",
+        "name_source": "besides the general event-name guidelines, forms and form controls accept the form-specific names in the form control event table",
+        "button_events": ["form:approveaction", "form:performaction"],
+        "control_text_events": ["form:textchange"],
+        "toggle_events": ["form:itemstatechange"],
+        "pointer_events": ["form:mousedrag"],
+        "reset_events": ["form:approvereset"],
+        "bound_value_events": ["form:approveupdate", "form:update"],
+        "form_lifecycle_events": [
+          "form:load",
+          "form:startreload",
+          "form:reload",
+          "form:startunload",
+          "form:unload",
+          "form:confirmdelete",
+          "form:approverowchange",
+          "form:rowchange",
+          "form:approvecursormove",
+          "form:cursormove",
+          "form:supplyparameter",
+          "form:error"
+        ],
+        "value_range_events": ["form:adjust"],
+        "veto_events": "names prefixed with approve fire before the matching action and let the handler cancel it",
+        "applicability_hint": "each event name lists the control kinds it can fire on, such as buttons, text-capable controls, check boxes and radio buttons, bound controls, forms, combo boxes and list boxes, or value ranges"
+      },
+      "viewer_relevance": "When a form or control carries an event listener, match script:event-name against this catalogue, run approve-prefixed handlers before the action so a veto can cancel it, and only fire the event on control kinds the table lists for it.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §13.6 Event Listeners" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §14.5 event-listener element" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.formModelProperties.propertiesContainer",
+      "kind": "element-type",
+      "subject": "form:properties",
+      "value": {
+        "role": "holds implementation-dependent attributes of a control or form as name, type and value entries",
+        "allowed_parent": "form:form and every control element that allows form:properties (for example form:text, form:checkbox, form:combobox, form:grid, form:button, form:frame, and form:generic-control)",
+        "attributes": "none",
+        "child_elements": ["form:property", "form:list-property"],
+        "content_note": "implementation-specific attributes that the standard does not otherwise define live here rather than on the control element"
+      },
+      "viewer_relevance": "Read form:properties after the control's standard attributes; each child entry adds a named, typed setting that a viewer may honor or ignore since the values are implementation-dependent.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §13.7 <form:properties>" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §13.5.1 General (controls)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.formModelProperties.propertyElement",
+      "kind": "element-type",
+      "subject": "form:property",
+      "value": {
+        "role": "one named scalar property with a declared value type",
+        "allowed_parent": "form:properties (§13.7)",
+        "attributes": [
+          "form:property-name",
+          "office:value-type",
+          "office:boolean-value",
+          "office:currency",
+          "office:date-value",
+          "office:string-value",
+          "office:time-value",
+          "office:value"
+        ],
+        "child_elements": "none",
+        "value_selection": "office:value-type determines which value attribute carries the content; the other value attributes are not used for that entry"
+      },
+      "viewer_relevance": "Read form:property-name as the key, use office:value-type to pick the matching office:*-value attribute, and convert it to the typed value the viewer needs.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §13.8 <form:property>" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.300 form:property-name" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.389 office:value-type" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.formModelProperties.listPropertyAndListValue",
+      "kind": "content-model",
+      "subject": ["form:list-property", "form:list-value", "office:value-type"],
+      "value": {
+        "list_property": {
+          "role": "a named list whose entries share one value type",
+          "allowed_parent": "form:properties (§13.7)",
+          "attributes": ["form:property-name", "office:value-type"],
+          "child_elements": ["form:list-value"],
+          "constraint": "office:value-type on the list property restricts which value attributes its child entries may carry"
+        },
+        "list_value": {
+          "role": "one entry in a list property",
+          "allowed_parent": "form:list-property (§13.9)",
+          "attributes": [
+            "office:boolean-value",
+            "office:currency",
+            "office:date-value",
+            "office:string-value",
+            "office:time-value",
+            "office:value"
+          ],
+          "child_elements": "none"
+        }
+      },
+      "viewer_relevance": "For each form:list-property, take the declared office:value-type as the type of every child form:list-value, read the matching office:*-value attribute from each entry, and keep the resulting values together under the property name.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §13.9 <form:list-property>" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §13.10 <form:list-value>" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

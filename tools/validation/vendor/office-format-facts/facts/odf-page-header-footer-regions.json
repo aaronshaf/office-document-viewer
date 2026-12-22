@@ -1,0 +1,144 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "odf-page-header-footer-regions",
+  "facts": [
+    {
+      "id": "odf.pageHeaderFooterRegions.formattingInStyles",
+      "kind": "behavior",
+      "subject": ["style:style", "style:name", "style:master-page"],
+      "value": {
+        "separation": "formatting properties live in styles rather than in document content, so content and appearance stay separate",
+        "consistency": "styles let one formatting change propagate to every object that references the style",
+        "reference_key": "named style and font-face entries are looked up through the name attribute on each declaration",
+        "scope": "a referenced style should be declared in the same part as the reference or in the styles part"
+      },
+      "viewer_relevance": "Resolve every style:name reference used by header and footer content first against the current content part and then against the styles part, since the format expects the definition in one of those two places.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.1 General" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.pageHeaderFooterRegions.footerElement",
+      "kind": "element-type",
+      "subject": "style:footer",
+      "value": {
+        "role": "content of the default footer inside a page master",
+        "allowed_parent": "style:master-page (§16.9)",
+        "attributes": ["style:display"],
+        "child_elements": {
+          "regions": ["style:region-left", "style:region-center", "style:region-right"],
+          "block_content": ["table:table", "text:p", "text:h", "text:list", "text:section", "text:change", "text:change-start", "text:change-end", "text:tracked-changes"],
+          "index_and_field_declarations": ["text:alphabetical-index", "text:bibliography", "text:illustration-index", "text:object-index", "text:table-index", "text:table-of-content", "text:user-index", "text:sequence-decls", "text:user-field-decls", "text:variable-decls", "text:dde-connection-decls", "text:index-title", "text:alphabetical-index-auto-mark-file"]
+        }
+      },
+      "viewer_relevance": "Use style:footer as the fallback footer of a page master; when the page has a left or first variant and that variant is absent, fall back to this default. Lay out its three aligned regions, and honor style:display to decide whether the footer shows at all.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.12 <style:footer>" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.475 style:display" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.pageHeaderFooterRegions.footerFirstElement",
+      "kind": "element-type",
+      "subject": "style:footer-first",
+      "value": {
+        "role": "footer content for the first page that a page style applies to, when that differs from the left and right footers",
+        "allowed_parent": "style:master-page (§16.9)",
+        "attributes": ["style:display"],
+        "child_elements": "same content model as style:footer, including the region-left, region-center, and region-right elements and the block and index children listed for style:footer",
+        "first_page_definition": "first page means the first page the page style is applied to, ignoring page numbering; if a different page style with its own first-page footer applies in between, each application of the page style gets its own first page"
+      },
+      "viewer_relevance": "Identify the first page of each run of a page style by application order, not by page number, and show style:footer-first on that page when it exists; otherwise use the left or default footer.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.13 <style:footer-first>" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.475 style:display" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.pageHeaderFooterRegions.leftPageHeaderFooter",
+      "kind": "element-type",
+      "subject": ["style:header-left", "style:footer-left"],
+      "value": {
+        "role": "header or footer content used on left-hand pages when it differs from the right-hand page content",
+        "allowed_parent": "style:master-page (§16.9)",
+        "attributes": ["style:display"],
+        "child_elements": "same content model as style:footer, including the region-left, region-center, and region-right elements",
+        "pairing": "style:header-left pairs with the header content elements and style:footer-left pairs with the footer content elements; both are optional"
+      },
+      "viewer_relevance": "On each left page, use style:header-left or style:footer-left when present; if absent, reuse the default header or footer that applies to the page.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.14 <style:header-left>" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.15 <style:footer-left>" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.475 style:display" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.pageHeaderFooterRegions.leftAndCenterRegions",
+      "kind": "element-type",
+      "subject": ["style:region-left", "style:region-center"],
+      "value": {
+        "region_left": {
+          "role": "slot holding content pinned to the leading edge of a header or footer band",
+          "allowed_parent": ["style:footer", "style:footer-first", "style:footer-left", "style:header", "style:header-first", "style:header-left"],
+          "attributes": "none",
+          "child_elements": ["text:p"]
+        },
+        "region_center": {
+          "role": "slot holding content centered between the leading and trailing slots of a header or footer band",
+          "allowed_parent": ["style:footer", "style:footer-first", "style:footer-left", "style:header", "style:header-first", "style:header-left"],
+          "attributes": "none",
+          "child_elements": ["text:p"]
+        },
+        "paragraph_content": "each region holds a sequence of text:p paragraphs and nothing else"
+      },
+      "viewer_relevance": "Lay out the text:p paragraphs of style:region-left flush left and those of style:region-center centered within the header or footer band; the right-aligned counterpart is a separate region element.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.16 <style:region-left>" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.17 <style:region-center>" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.pageHeaderFooterRegions.tableBackground",
+      "kind": "element-type",
+      "subject": "table:background",
+      "value": {
+        "role": "table style that paints a background behind a table wherever the table cells are transparent",
+        "allowed_parent": "table:table-template (§16.20)",
+        "attributes": ["table:style-name"],
+        "child_elements": "none",
+        "visibility": "the background is visible through any part of the table that is transparent"
+      },
+      "viewer_relevance": "When a table template contains table:background, resolve table:style-name to a table style and paint it under the table; cells with transparent fills let it show through.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.22 <table:background>" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.730 table:style-name" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.pageHeaderFooterRegions.svgDefinitionSource",
+      "kind": "element-type",
+      "subject": "svg:definition-src",
+      "value": {
+        "role": "points to an external font definition file for a font face",
+        "delegation": "the element and its semantics are defined by the SVG font section referenced by the ODF text",
+        "allowed_parent": "style:font-face (§16.23)",
+        "attributes": ["xlink:actuate", "xlink:href", "xlink:type"],
+        "child_elements": "none"
+      },
+      "viewer_relevance": "Under style:font-face, follow xlink:href to load an SVG font definition only when the viewer supports SVG fonts; use xlink:actuate and xlink:type as the XLink linking hints, and otherwise fall back to the font face's other metadata.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §16.27 <svg:definition-src>" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.915 xlink:actuate" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.916 xlink:href" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.919 xlink:type" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}
