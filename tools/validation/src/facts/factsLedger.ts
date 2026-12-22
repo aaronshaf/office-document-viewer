@@ -1739,6 +1739,14 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     notes:
       'styles.ts/odp.ts/chart.ts read draw:angle, draw:color, draw:cx/cy and draw:class; draw:align, draw:blue, draw:caption, draw:concentric, draw:chain, draw:copy and draw:corner attribute rules (not mentioned in the code) are not enforced (12 facts).',
   },
+  'odf-draw-attributes-b.json': {
+    ownerFiles: [`${ODF}/styles.ts`, `${ODF}/odp.ts`, `${ODF}/enhancedGeometry.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'styles.ts/odp.ts/enhancedGeometry.ts read draw:end, draw:fill and draw:enhanced-path; draw:data, draw:display, draw:distance, draw:dots, draw:engine and the extrusion attributes (not mentioned in the code) are not enforced (11 facts).',
+  },
   // @scaffold-ledger — `bun tools/validation/src/facts/syncFacts.ts --scaffold-ledger --write` inserts stub rows for new fact sets above this line. Keep it last.
 };
 

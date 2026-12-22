@@ -1,0 +1,398 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "odf-draw-attributes-b",
+  "facts": [
+    {
+      "id": "odf.drawAttributesB.hostMap",
+      "kind": "behavior",
+      "subject": [
+        "draw:custom-shape",
+        "draw:layer",
+        "draw:fill-image",
+        "draw:gradient",
+        "draw:hatch",
+        "draw:marker",
+        "draw:opacity",
+        "draw:stroke-dash",
+        "svg:linearGradient",
+        "svg:radialGradient",
+        "draw:circle",
+        "draw:ellipse",
+        "draw:connector",
+        "draw:glue-point",
+        "draw:enhanced-geometry"
+      ],
+      "value": {
+        "custom_renderers": "draw:engine picks a custom shape renderer on draw:custom-shape; draw:data passes engine-specific parameters when an engine is named",
+        "layer_visibility": "draw:display toggles screen and print visibility on draw:layer",
+        "ui_labels": "draw:display-name supplies human-readable titles across fill images, gradients, hatches, markers, opacity masks, and stroke dashes",
+        "patterns_and_dashes": "draw:distance spaces hatch lines on draw:hatch and dash gaps on draw:stroke-dash; draw:dots1, draw:dots2, and their lengths define alternating dash runs",
+        "ramps_and_arcs": "draw:end sets opacity endpoints on draw:opacity; draw:end-color and draw:end-intensity close color gradients on draw:gradient; draw:end-angle terminates partial draw:circle and draw:ellipse sweeps",
+        "connectors_and_glue": "draw:end-shape and draw:end-glue-point anchor connector terminations on draw:connector; draw:escape-direction constrains outgoing directions on draw:glue-point",
+        "enhanced_paths_and_3d": "draw:enhanced-path encodes vector subpaths, while draw:extrusion and draw:extrusion-* configure 3D depth, lighting, shading, rotation, skew, and camera viewpoint on draw:enhanced-geometry"
+      },
+      "viewer_relevance": "Dispatch each draw:* attribute in §19.131–§19.169 by its enclosing element so shared names such as draw:distance and draw:display-name resolve to the right subsystem.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.131 draw:data" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.169 draw:extrusion-viewpoint" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.drawAttributesB.layerDisplayAndNames",
+      "kind": "value-space",
+      "subject": [
+        "draw:display",
+        "draw:display-name",
+        "draw:layer",
+        "draw:fill-image",
+        "draw:gradient",
+        "draw:hatch",
+        "draw:marker",
+        "draw:opacity",
+        "draw:stroke-dash",
+        "svg:linearGradient",
+        "svg:radialGradient"
+      ],
+      "value": {
+        "draw:display": {
+          "host": "draw:layer only",
+          "default": "always",
+          "allowed": {
+            "always": "show layer members on both screen and print targets",
+            "screen": "show on screen only; omit from printed output",
+            "printer": "show in printed output only; omit from screen display",
+            "none": "hide from both screen and print targets"
+          }
+        },
+        "draw:display-name": {
+          "datatype": "string (§18.2)",
+          "hosts": [
+            "draw:fill-image",
+            "draw:gradient",
+            "draw:hatch",
+            "draw:marker",
+            "draw:opacity",
+            "draw:stroke-dash",
+            "svg:linearGradient",
+            "svg:radialGradient"
+          ],
+          "fallback": "when omitted, UI surfaces fall back to the resource's internal name"
+        }
+      },
+      "viewer_relevance": "Filter layer objects per output medium using draw:display before painting, and keep draw:display-name strictly for UI presentation rather than style lookup keys.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.132 draw:display" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.133 draw:display-name" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.drawAttributesB.hatchAndDashPatterns",
+      "kind": "attributes",
+      "subject": [
+        "draw:distance",
+        "draw:dots1",
+        "draw:dots1-length",
+        "draw:dots2",
+        "draw:dots2-length",
+        "draw:hatch",
+        "draw:stroke-dash"
+      ],
+      "value": {
+        "draw:distance": {
+          "on_draw_hatch": "length (§18.3.19) separating adjacent parallel hatch strokes",
+          "on_draw_stroke_dash": "length (§18.3.19) or percent (§18.3.24) gap between dashes; percentages scale against svg:stroke-width"
+        },
+        "dash_sequences_on_stroke_dash": {
+          "draw:dots1": "integer (§18.2) count of dashes in the first alternating run",
+          "draw:dots1-length": "length (§18.3.19) or percent (§18.3.24) of svg:stroke-width for each dash in the first run",
+          "draw:dots2": "integer (§18.2) count of dashes in the second alternating run",
+          "draw:dots2-length": "length (§18.3.19) or percent (§18.3.24) of svg:stroke-width for each dash in the second run"
+        }
+      },
+      "viewer_relevance": "Resolve percentage dash lengths and dash spacing relative to the resolved stroke width on each stroked shape, while treating draw:hatch distance purely as an absolute length.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.134 draw:distance" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.135 draw:dots1" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.136 draw:dots1-length" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.137 draw:dots2" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.138 draw:dots2-length" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.drawAttributesB.gradientOpacityAndArcEnds",
+      "kind": "attributes",
+      "subject": [
+        "draw:end",
+        "draw:end-angle",
+        "draw:end-color",
+        "draw:end-intensity",
+        "draw:opacity",
+        "draw:gradient",
+        "draw:circle",
+        "draw:ellipse"
+      ],
+      "value": {
+        "draw:end": {
+          "host": "draw:opacity",
+          "datatype": "zeroToHundredPercent (§18.3.42)",
+          "role": "final alpha stop paired with draw:start across a 0% (invisible) to 100% (solid) range"
+        },
+        "draw:end-color": {
+          "host": "draw:gradient",
+          "datatype": "color (§18.3.9)",
+          "role": "terminal stop color blended from draw:start-color"
+        },
+        "draw:end-intensity": {
+          "host": "draw:gradient",
+          "datatype": "zeroToHundredPercent (§18.3.42)",
+          "default": "100%",
+          "role": "scales brightness of draw:end-color before blending"
+        },
+        "draw:end-angle": {
+          "hosts": ["draw:circle", "draw:ellipse"],
+          "datatype": "angle (§18.3.1)",
+          "role": "closing sweep angle when draw:kind is arc, cut, or section"
+        }
+      },
+      "viewer_relevance": "Modulate gradient end colors by end-intensity before stop interpolation, blend opacity ramps between start and end, and apply end-angle only to open or sliced circle/ellipse kinds.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.139 draw:end" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.140 draw:end-angle" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.141 draw:end-color" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.143 draw:end-intensity" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.drawAttributesB.connectorEndAndEscape",
+      "kind": "attributes",
+      "subject": [
+        "draw:end-shape",
+        "draw:end-glue-point",
+        "draw:escape-direction",
+        "draw:connector",
+        "draw:glue-point"
+      ],
+      "value": {
+        "draw:end-shape": {
+          "host": "draw:connector",
+          "datatype": "IDREF (§18.2)",
+          "role": "references the target shape id at the connector's terminal endpoint"
+        },
+        "draw:end-glue-point": {
+          "host": "draw:connector",
+          "datatype": "nonNegativeInteger (§18.2)",
+          "role": "matches the draw:id of a draw:glue-point on the target shape; ignored if the connector has no connected shape"
+        },
+        "draw:escape-direction": {
+          "host": "draw:glue-point",
+          "allowed": ["auto", "left", "right", "up", "down", "horizontal", "vertical"],
+          "role": "constrains which cardinal axes (or all four via auto) a connector segment uses when leaving that glue point"
+        }
+      },
+      "viewer_relevance": "Ignore draw:end-glue-point unless draw:end-shape resolves to a shape, and route outgoing connector segments along the glue point's permitted escape axes.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.142 draw:end-glue-point" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.144 draw:end-shape" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.147 draw:escape-direction" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.drawAttributesB.customShapeEngineAndData",
+      "kind": "attributes",
+      "subject": ["draw:engine", "draw:data", "draw:custom-shape"],
+      "value": {
+        "host": "draw:custom-shape only",
+        "draw:engine": {
+          "datatype": "namespacedToken (§18.3.20)",
+          "constraint": "must not alter the shape's geometry; names an external or specialized rendering engine"
+        },
+        "draw:data": {
+          "datatype": "string (§18.2)",
+          "gate": "evaluated only when draw:engine is present on the same element",
+          "role": "opaque rendering-engine-specific parameter string"
+        }
+      },
+      "viewer_relevance": "Skip draw:data when draw:engine is absent or unrecognized, and rely on draw:enhanced-geometry so shape bounds and outlines remain unchanged.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.131 draw:data" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.146 draw:engine" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.drawAttributesB.enhancedPathGrammar",
+      "kind": "value-space",
+      "subject": ["draw:enhanced-path", "draw:enhanced-geometry"],
+      "value": {
+        "host": "draw:enhanced-geometry only",
+        "datatype": "string (§18.2)",
+        "lexical_rules": {
+          "tokens": "single-letter command opcodes followed by parameters separated by whitespace or commas (separators may be omitted when unambiguous); repeated consecutive command letters may be omitted",
+          "numbers": "integer or floating-point values using '.' (U+002E) as decimal separator",
+          "modifiers": "$<integer> substitutes the indexed entry from draw:modifiers on the same element",
+          "formulas": "?<name> substitutes the evaluated draw:formula from the matching child draw:equation"
+        },
+        "commands": {
+          "M": "moveto (x y)+ — starts subpath; extra pairs act as lineto",
+          "L": "lineto (x y)+ — straight segments from current point",
+          "C": "curveto (x1 y1 x2 y2 x y)+ — cubic Bezier",
+          "Q": "quadratic-curveto (x1 y1 x y)+ — quadratic Bezier",
+          "Z": "closepath — straight line back to current subpath start",
+          "N": "endpath — ends subpath set, fills with even-odd rule, resets current point to undefined",
+          "F": "nofill — suppresses fill for the current subpath set",
+          "S": "nostroke — suppresses stroke for the current subpath set",
+          "A_B_V_W": "elliptical bounding-box arcs taking repeated 8-number tuples (box corners x1,y1 and x2,y2 plus start/end radial targets x3,y3 and x4,y4); A/W draw from current point (CCW/CW), B/V imply moveto to arc start (CCW/CW)",
+          "G": "arcangleto (wR hR st sw)+ — ellipse radii wR/hR, start angle st, swing angle sw (positive CW, negative CCW; swings past +/-360 overlap fill)",
+          "T_U": "angle-ellipseto / angle-ellipse taking repeated 6-number tuples (center x,y, half-axes wR,hR, start/end angles t0,t1) — clockwise ellipse using modulo-360 radial vectors; U implies moveto",
+          "X_Y": "elliptical-quadrantx / elliptical-quadranty (x y)+ — quarter-ellipse tangency starting along x or y and alternating axes per pair"
+        },
+        "error_handling": "malformed syntax or invoking a relative-to-current-point command when the current point is undefined yields undefined behavior"
+      },
+      "viewer_relevance": "Evaluate draw:modifiers and child draw:equation formulas before tessellating path opcodes, track even-odd fill boundaries across N, and guard against undefined current points.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.145 draw:enhanced-path" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.drawAttributesB.extrusionSwitchesAndShading",
+      "kind": "attributes",
+      "subject": [
+        "draw:extrusion",
+        "draw:extrusion-allowed",
+        "draw:extrusion-color",
+        "draw:extrusion-metal",
+        "draw:extrusion-number-of-line-segments",
+        "draw:enhanced-geometry"
+      ],
+      "value": {
+        "host": "draw:enhanced-geometry only",
+        "draw:extrusion": "boolean (§18.3.3), default false — turns 3D extrusion display on or off",
+        "draw:extrusion-allowed": "boolean (§18.3.3), default false — declares whether the shape permits extruded rendering",
+        "draw:extrusion-color": "boolean (§18.3.3), default false — when true, paints extruded faces with draw:secondary-fill-color from the custom shape's graphic style",
+        "draw:extrusion-metal": "boolean (§18.3.3), default false — when true, replaces white specular highlights with RGB(200, 200, 200) gray and adds 15% to specularity",
+        "draw:extrusion-number-of-line-segments": "integer (§18.2), default 30 — segment count used to approximate curved extruded surfaces"
+      },
+      "viewer_relevance": "Render extrusion only when enabled, pull secondary fill color for side walls when extrusion-color is true, and adjust specular tint/boost for metallic shading.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.148 draw:extrusion" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.149 draw:extrusion-allowed" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.151 draw:extrusion-color" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.158 draw:extrusion-metal" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.159 draw:extrusion-number-of-line-segments" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.drawAttributesB.extrusionLighting",
+      "kind": "attributes",
+      "subject": [
+        "draw:extrusion-brightness",
+        "draw:extrusion-diffusion",
+        "draw:extrusion-light-face",
+        "draw:extrusion-shininess",
+        "draw:extrusion-specularity",
+        "draw:extrusion-first-light-direction",
+        "draw:extrusion-first-light-harsh",
+        "draw:extrusion-first-light-level",
+        "draw:extrusion-second-light-direction",
+        "draw:extrusion-second-light-harsh",
+        "draw:extrusion-second-light-level",
+        "draw:enhanced-geometry"
+      ],
+      "value": {
+        "host": "draw:enhanced-geometry only",
+        "surface_response": {
+          "draw:extrusion-brightness": "zeroToHundredPercent (§18.3.42), default 33% — ambient/scene brightness",
+          "draw:extrusion-diffusion": "percent (§18.3.24), default 0% — diffuse reflectance proportion",
+          "draw:extrusion-light-face": "boolean (§18.3.3), default true — lets the front face react to scene lights",
+          "draw:extrusion-shininess": "zeroToHundredPercent (§18.3.42), default 50% — mirror reflectivity factor",
+          "draw:extrusion-specularity": "nonNegativePercent (§18.3.44), default 0% — non-negative specular intensity"
+        },
+        "first_light": {
+          "draw:extrusion-first-light-direction": "vector3D (§18.3.41), default (5 0 1)",
+          "draw:extrusion-first-light-harsh": "boolean (§18.3.3), default true — undiffused point light when true; implementation-defined softening when false",
+          "draw:extrusion-first-light-level": "zeroToHundredPercent (§18.3.42), default 66%"
+        },
+        "second_light": {
+          "draw:extrusion-second-light-direction": "vector3D (§18.3.41), default (-5 0 1)",
+          "draw:extrusion-second-light-harsh": "boolean (§18.3.3), default true — undiffused point light when true; implementation-defined softening when false",
+          "draw:extrusion-second-light-level": "zeroToHundredPercent (§18.3.42), default 66%"
+        }
+      },
+      "viewer_relevance": "Apply the two directional lights with their defaults and harsh/soft flags, gating front-face shading on draw:extrusion-light-face.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.150 draw:extrusion-brightness" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.153 draw:extrusion-diffusion" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.154 draw:extrusion-first-light-direction" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.155 draw:extrusion-first-light-harsh" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.156 draw:extrusion-first-light-level" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.157 draw:extrusion-light-face" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.163 draw:extrusion-second-light-direction" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.164 draw:extrusion-second-light-harsh" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.165 draw:extrusion-second-light-level" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.166 draw:extrusion-shininess" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.168 draw:extrusion-specularity" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.drawAttributesB.extrusionGeometryAndCamera",
+      "kind": "attributes",
+      "subject": [
+        "draw:extrusion-depth",
+        "draw:extrusion-origin",
+        "draw:extrusion-rotation-angle",
+        "draw:extrusion-rotation-center",
+        "draw:extrusion-skew",
+        "draw:extrusion-viewpoint",
+        "draw:enhanced-geometry"
+      ],
+      "value": {
+        "host": "draw:enhanced-geometry only",
+        "draw:extrusion-depth": "two whitespace-separated values: length (§18.3.19) total depth plus double (§18.2) in [0, 1] giving forward extrusion fraction; default 36pt 0",
+        "draw:extrusion-origin": "two doubles (§18.2) in [-0.5, 0.5] in shape-size fractions (-0.5 left/top, 0 center, 0.5 right/bottom); default 0.5 -0.5",
+        "draw:extrusion-rotation-angle": "two angles (§18.3.1) for x and y axes, default 0 0; z rotation comes from draw:transform on draw:custom-shape, applied in z, y, x order",
+        "draw:extrusion-rotation-center": "vector3D (§18.3.41) in shape-size fractions; defaults to the shape's geometric center when omitted",
+        "draw:extrusion-skew": "double (§18.2) skew percentage plus angle (§18.3.1), default 50 45; applied only when dr3d:projection on the same element equals parallel",
+        "draw:extrusion-viewpoint": "point3D (§18.3.25) observer camera position; default (3.5cm -3.5cm 25cm)"
+      },
+      "viewer_relevance": "Compose extruded 3D transforms in z, y, x order around extrusion-rotation-center, split depth forward/backward by its fraction, and honor skew only under parallel projection.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.152 draw:extrusion-depth" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.160 draw:extrusion-origin" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.161 draw:extrusion-rotation-angle" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.162 draw:extrusion-rotation-center" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.167 draw:extrusion-skew" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.169 draw:extrusion-viewpoint" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.drawAttributesB.viewerGuidance",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "gate layer rendering on draw:display per screen vs print medium; default is always",
+        "use draw:display-name only for UI labels and fall back to internal resource names when absent",
+        "scale percentage draw:distance and draw:dots*-length values against svg:stroke-width on stroke-dash definitions",
+        "apply draw:end-intensity to draw:end-color, blend draw:opacity between start and end, and clip circle/ellipse arcs at draw:end-angle",
+        "ignore draw:end-glue-point when draw:end-shape is unset and obey draw:escape-direction axes on glue points",
+        "ignore draw:data unless draw:engine is present, without letting draw:engine alter base geometry",
+        "resolve $modifier and ?equation tokens before interpreting draw:enhanced-path opcodes and reset current point on N",
+        "render 3D extrusion only when enabled, applying z-y-x rotation order, two default lights, metallic gray specular boost, and parallel-only skew"
+      ],
+      "viewer_relevance": "Consolidated read-only rules for ODF 1.4 draw attributes from data through extrusion-viewpoint.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.131 draw:data" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.169 draw:extrusion-viewpoint" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}
