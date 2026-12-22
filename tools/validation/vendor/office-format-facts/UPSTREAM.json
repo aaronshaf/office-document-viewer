@@ -1,7 +1,7 @@
 {
   "repository": "https://github.com/aaronshaf/office-format-facts",
   "license": "Apache-2.0",
-  "commit": "f2429a27d057f50ee3b26e867e722499508a09a1",
+  "commit": "7648b887982472a289e2a676103088d7c5532905",
   "excludedSuites": [
     "formula-semantics.json",
     "spreadsheet-cells.json",
@@ -81,8 +81,10 @@
     "formula-evaluator-semantics.json",
     "iwork-numbers-tst-tables.json",
     "odf-datapilot.json",
+    "odf-openformula-bytetext-external-numconv.json",
     "odf-openformula-calc-settings.json",
     "odf-openformula-complex-database-functions.json",
+    "odf-openformula-conversions-pseudotypes-evaluators.json",
     "odf-openformula-datetime-functions.json",
     "odf-openformula-errors-arrays.json",
     "odf-openformula-financial-functions.json",
