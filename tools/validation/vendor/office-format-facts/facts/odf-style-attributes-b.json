@@ -1,0 +1,200 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "odf-style-attributes-b",
+  "facts": [
+    {
+      "id": "odf.styleAttributesB.relativeFrameSizing",
+      "kind": "attributes",
+      "subject": ["style:rel-height", "style:rel-width", "draw:frame"],
+      "value": {
+        "host": "draw:frame only",
+        "style:rel-height": {
+          "tokens": ["scale", "scale-min", "percent (§18.3.24)"],
+          "scale": "height follows width so the original aspect ratio is kept",
+          "scale-min": "same aspect-ratio rule, but the computed height acts as a floor instead of a fixed size"
+        },
+        "style:rel-width": {
+          "tokens": ["scale", "scale-min", "percent (§18.3.24)"],
+          "scale": "width follows height so the original aspect ratio is kept",
+          "scale-min": "same aspect-ratio rule, but the computed width acts as a floor instead of a fixed size"
+        },
+        "percent_resolution": "depends on the anchor: a frame anchored in a table cell resolves against the surrounding table box; one anchored in a text box resolves against that text box; otherwise the base is the page or window width",
+        "compatibility_fallback": "producers should also write absolute svg:width/svg:height plus fo:min-width/fo:min-height so consumers without relative sizing still get a size"
+      },
+      "viewer_relevance": "Resolve relative frame sizes against the anchor's container before falling back to the absolute svg:* and fo:min-* values.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.513 style:rel-height" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.514 style:rel-width" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.styleAttributesB.columnAndFootnoteWidths",
+      "kind": "value-space",
+      "subject": ["style:rel-width", "style:width", "style:column", "style:footnote-sep", "style:column-sep"],
+      "value": {
+        "style:column": {
+          "attribute": "style:rel-width",
+          "datatype": "relativeLength (§18.3.28)",
+          "syntax": "a number followed by an asterisk",
+          "semantics": "the available column space is shared out in proportion to these weights"
+        },
+        "style:footnote-sep": {
+          "style:rel-width": "percent (§18.3.24) of the body-text area width",
+          "style:width": "length (§18.3.19) giving the thickness of the separator line"
+        },
+        "style:column-sep": {
+          "style:width": "length (§18.3.19) giving the width of the gap between columns"
+        }
+      },
+      "viewer_relevance": "Column weights are ratios, not lengths; footnote separators take a percentage of the body area plus a line thickness, so keep the two units apart when laying out notes.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.514.3 style:rel-width (style:column)" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.514.4 style:rel-width (style:footnote-sep)" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.522 style:width" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.styleAttributesB.backgroundRepeat",
+      "kind": "value-space",
+      "subject": ["style:repeat", "style:background-image", "style:background-fill"],
+      "value": {
+        "hosts": ["style:background-fill", "style:background-image"],
+        "defined_values": {
+          "no-repeat": "draw the image once and do not tile it",
+          "repeat": "tile the image across the area",
+          "stretch": "scale the image to cover the area"
+        },
+        "default": "repeat on style:background-image (no default stated for style:background-fill)",
+        "note": "the closing summary of the section also lists scale, which none of the definitions describe; treat scale as an unspecified token and fall back to the default"
+      },
+      "viewer_relevance": "Tile, stretch, or place a single background image based on the three defined tokens, and tolerate the undocumented scale token.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.515 style:repeat" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.styleAttributesB.rfcLanguageTagFallback",
+      "kind": "attributes",
+      "subject": ["style:rfc-language-tag", "fo:language", "fo:script", "fo:country", "text:alphabetical-index-source", "text:bibliography-configuration"],
+      "value": {
+        "hosts": ["text:alphabetical-index-source", "text:bibliography-configuration"],
+        "datatype": "language (§18.3.17)",
+        "use_condition": "only when the tag cannot be written as a valid combination of fo:language, fo:script, and fo:country",
+        "producer_guidance": "producers may also write fo:language, fo:script, and fo:country with an otherwise invalid combination so that consumers lacking this attribute get a best-effort language; such combinations are interpreted in an implementation-dependent way"
+      },
+      "viewer_relevance": "Prefer style:rfc-language-tag only when it is present on an index or bibliography configuration, and otherwise rely on the fo:* language triple.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.516 style:rfc-language-tag" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.styleAttributesB.columnSeparatorLine",
+      "kind": "default",
+      "subject": ["style:style", "style:vertical-align", "style:column-sep"],
+      "value": {
+        "host": "style:column-sep only",
+        "style:style": {
+          "values": ["none", "dashed", "dot-dashed", "dotted", "solid"],
+          "default": "solid",
+          "dot-dashed": "a repeating dot followed by a dash"
+        },
+        "style:vertical-align": {
+          "values": ["top", "middle", "bottom"],
+          "default": "top",
+          "meaning": "where a line sits within the columned area"
+        }
+      },
+      "viewer_relevance": "Draw column rules with the solid default unless style:style says otherwise, and align each rule to the top, middle, or bottom of the columns when style:vertical-align is set.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.517 style:style" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.520 style:vertical-align" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.styleAttributesB.dropCapStyleReference",
+      "kind": "attributes",
+      "subject": ["style:style-name", "style:drop-cap"],
+      "value": {
+        "host": "style:drop-cap",
+        "datatype": "styleNameRef (§18.3.33)",
+        "meaning": "names the text style applied to the characters that form the drop cap"
+      },
+      "viewer_relevance": "Resolve the drop-cap glyph formatting through this reference to a text style, rather than from the surrounding paragraph.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.518 style:style-name" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.styleAttributesB.tabStopType",
+      "kind": "value-space",
+      "subject": ["style:type", "style:position", "text:index-entry-tab-stop", "style:tab-stop"],
+      "value": {
+        "text:index-entry-tab-stop": {
+          "values": ["left", "right"],
+          "presence_rule": "style:type is present only here; when it is left, style:position must also be present, and when it is right, style:position is omitted"
+        },
+        "style:tab-stop": {
+          "values": ["left", "center", "right", "char"],
+          "default": "left",
+          "char": "the character given by the tab stop's character attribute aligns on the stop"
+        }
+      },
+      "viewer_relevance": "Index-entry tab stops accept only left or right, and their position rules differ from paragraph tab stops, so validate the host before choosing an alignment.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.519.2 style:type (text:index-entry-tab-stop)" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.519.3 style:type (style:tab-stop)" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.styleAttributesB.volatileDataStyles",
+      "kind": "behavior",
+      "subject": [
+        "style:volatile",
+        "number:boolean-style",
+        "number:currency-style",
+        "number:date-style",
+        "number:number-style",
+        "number:percentage-style",
+        "number:text-style",
+        "number:time-style"
+      ],
+      "value": {
+        "hosts": ["number:boolean-style", "number:currency-style", "number:date-style", "number:number-style", "number:percentage-style", "number:text-style", "number:time-style"],
+        "datatype": "boolean (§18.3.3)",
+        "false": "consumers may discard the style when nothing uses it",
+        "true": "consumers should keep the style even when unused"
+      },
+      "viewer_relevance": "Keep unused data styles when style:volatile is true, since a later edit may still reference them; they can be dropped only when it is false.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.521 style:volatile" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.styleAttributesB.viewerGuidance",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "resolve style:rel-height and style:rel-width on draw:frame against the anchor container (table cell, text box, or page) before using the absolute svg:* fallback",
+        "treat style:column rel-width as proportional weights, and style:footnote-sep rel-width as a percentage of the body area",
+        "limit style:repeat to no-repeat, repeat, and stretch, defaulting background images to repeat",
+        "use style:rfc-language-tag only on index and bibliography configurations where the fo:* language triple cannot express the tag",
+        "default column rules to solid with top vertical alignment unless style:style or style:vertical-align overrides them",
+        "keep style:volatile=true data styles alive even when no content references them"
+      ],
+      "viewer_relevance": "Consolidated read-only rules for ODF 1.4 style:* attributes in Part 3 §19.513–§19.522.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.513 style:rel-height" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.522 style:width" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

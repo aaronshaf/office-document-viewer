@@ -1819,6 +1819,22 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     notes:
       'styles.ts/sections.ts/odp.ts/fonts.ts read parent-style-name, font-face, tab leaders, num-format/prefix and page-layout-name; next-style-name, conditional style maps, page-usage and legend-expansion (not mentioned in the code) are not enforced (12 facts).',
   },
+  'odf-style-attributes-b.json': {
+    ownerFiles: [`${ODF}/styles.ts`, `${ODF}/sections.ts`, `${ODF}/odp.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'styles.ts/sections.ts/odp.ts read the common style: attributes; the remaining §19.513-19.522 value spaces and rarely-used attributes are not all enforced (9 facts).',
+  },
+  'odf-svg-attributes.json': {
+    ownerFiles: [`${ODF}/odp.ts`, `${ODF}/frames.ts`, `${ODF}/enhancedGeometry.ts`, `${ODF}/styles.ts`, `${ODF}/fonts.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'odp.ts/frames.ts/enhancedGeometry.ts/styles.ts/fonts.ts read svg:x/y/width/height, viewBox, stroke and font-family; svg:d, font-weight, fill-rule, offset and name (not mentioned in the code) are not enforced (11 facts).',
+  },
   // @scaffold-ledger — `bun tools/validation/src/facts/syncFacts.ts --scaffold-ledger --write` inserts stub rows for new fact sets above this line. Keep it last.
 };
 

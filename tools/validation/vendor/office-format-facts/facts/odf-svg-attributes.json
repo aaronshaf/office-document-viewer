@@ -1,0 +1,336 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "odf-svg-attributes",
+  "facts": [
+    {
+      "id": "odf.svgAttributes.fontFaceNumericMetrics",
+      "kind": "value-space",
+      "subject": [
+        "svg:accent-height",
+        "svg:alphabetic",
+        "svg:ascent",
+        "svg:cap-height",
+        "svg:descent",
+        "svg:hanging",
+        "svg:ideographic",
+        "svg:mathematical",
+        "svg:v-alphabetic",
+        "svg:v-hanging",
+        "svg:v-ideographic",
+        "svg:v-mathematical",
+        "svg:x-height",
+        "svg:stemh",
+        "svg:stemv",
+        "svg:slope",
+        "svg:units-per-em",
+        "svg:underline-position",
+        "svg:underline-thickness",
+        "svg:overline-position",
+        "svg:overline-thickness",
+        "svg:strikethrough-position",
+        "svg:strikethrough-thickness",
+        "style:font-face"
+      ],
+      "value": {
+        "host": "style:font-face only",
+        "datatype": "integer (§18.2)",
+        "meaning": "the vertical and horizontal font metrics and stem widths defined by the SVG font model, in font design units",
+        "groups": {
+          "baseline_and_height": ["svg:alphabetic", "svg:ascent", "svg:descent", "svg:cap-height", "svg:x-height", "svg:hanging", "svg:ideographic", "svg:mathematical"],
+          "vertical_baselines": ["svg:v-alphabetic", "svg:v-hanging", "svg:v-ideographic", "svg:v-mathematical"],
+          "stems_and_slope": ["svg:stemh", "svg:stemv", "svg:slope"],
+          "emphasis_lines": ["svg:underline-position", "svg:underline-thickness", "svg:overline-position", "svg:overline-thickness", "svg:strikethrough-position", "svg:strikethrough-thickness"],
+          "design_grid": ["svg:units-per-em", "svg:accent-height"]
+        }
+      },
+      "viewer_relevance": "Use these integers to place baselines, underline and strike-through rules, and accents for a declared font, scaling by svg:units-per-em to reach the requested point size.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.523 svg:accent-height" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.524 svg:alphabetic" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.549 svg:overline-position" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.569 svg:units-per-em" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.svgAttributes.fontFaceDescriptorStrings",
+      "kind": "value-space",
+      "subject": [
+        "svg:font-family",
+        "svg:font-size",
+        "svg:font-stretch",
+        "svg:font-style",
+        "svg:font-variant",
+        "svg:font-weight",
+        "svg:bbox",
+        "svg:panose-1",
+        "svg:widths",
+        "svg:unicode-range",
+        "svg:name",
+        "svg:string",
+        "svg:font-face-name",
+        "svg:font-face-format"
+      ],
+      "value": {
+        "style:font-face": {
+          "svg:font-family": "string (§18.2)",
+          "svg:font-size": "positiveLength (§18.3.27)",
+          "svg:font-stretch": ["normal", "ultra-condensed", "extra-condensed", "condensed", "semi-condensed", "semi-expanded", "expanded", "extra-expanded", "ultra-expanded"],
+          "svg:font-style": ["normal", "italic", "oblique"],
+          "svg:font-variant": ["normal", "small-caps"],
+          "svg:font-weight": ["normal", "bold", "100", "200", "300", "400", "500", "600", "700", "800", "900"],
+          "svg:bbox": "string (§18.2) describing the bounding box",
+          "svg:panose-1": "string (§18.2) with the PANOSE classification",
+          "svg:widths": "string (§18.2) with glyph advance widths",
+          "svg:unicode-range": "string (§18.2) listing covered code points"
+        },
+        "svg:font-face-name": {
+          "host_element": "svg:font-face-name",
+          "attribute": "svg:name",
+          "datatype": "string (§18.2)"
+        },
+        "svg:font-face-format": {
+          "host_element": "svg:font-face-format",
+          "attribute": "svg:string",
+          "datatype": "string (§18.2)"
+        }
+      },
+      "viewer_relevance": "Match a declared face against the requested family, size, stretch, style, variant, and weight before using the numeric metrics; the keyword values are closed sets, so reject any other token.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.532 svg:font-family" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.534 svg:font-stretch" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.537 svg:font-weight" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.546 svg:name" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.564 svg:string" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.svgAttributes.circleAndRadialGeometry",
+      "kind": "attributes",
+      "subject": ["svg:cx", "svg:cy", "svg:r", "svg:fx", "svg:fy", "draw:area-circle", "draw:circle", "draw:ellipse", "svg:radialGradient"],
+      "value": {
+        "svg:cx": {
+          "hosts": ["draw:area-circle", "draw:circle", "draw:ellipse", "svg:radialGradient"],
+          "datatype": "coordinate (§18.3.10)",
+          "gradient_form": "coordinate or percent; default 50%"
+        },
+        "svg:cy": {
+          "hosts": ["draw:area-circle", "draw:circle", "draw:ellipse", "svg:radialGradient"],
+          "datatype": "coordinate (§18.3.10)",
+          "gradient_form": "coordinate or percent; default 50%"
+        },
+        "svg:r": {
+          "hosts": ["draw:area-circle", "draw:circle", "svg:radialGradient"],
+          "datatype": "length (§18.3.19) on shapes; coordinate or percent on gradients (default 50%)",
+          "note": "a draw:circle without svg:r may take its geometry from svg:x, svg:y, svg:width, and svg:height"
+        },
+        "svg:fx": {
+          "hosts": ["svg:radialGradient"],
+          "values": "coordinate or percent"
+        },
+        "svg:fy": {
+          "hosts": ["svg:radialGradient"],
+          "values": "coordinate or percent"
+        }
+      },
+      "viewer_relevance": "Resolve circle geometry from svg:r when present and otherwise from the bounding box, and place radial gradient centers and focal points as percentages of the object bounds unless absolute coordinates are given.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.528 svg:cx" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.529 svg:cy" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.538 svg:fx" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.553 svg:r" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.svgAttributes.roundedRectangleRadii",
+      "kind": "attributes",
+      "subject": ["svg:rx", "svg:ry", "draw:caption", "draw:ellipse", "draw:rect", "draw:text-box", "office:annotation"],
+      "value": {
+        "hosts": ["draw:caption", "draw:ellipse", "draw:rect", "draw:text-box", "office:annotation"],
+        "datatype": "nonNegativeLength (§18.3.21)",
+        "pairing": "svg:rx is the horizontal corner radius and svg:ry the vertical one; when only one is present, its value is used for both",
+        "notes": "draw:rect and draw:ellipse follow the SVG rectangle and ellipse rules, so svg:rx and svg:ry define the rounded corners of a rectangle"
+      },
+      "viewer_relevance": "Fill in the missing radius from the one present so corners stay circular or elliptical as the author intended.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.554 svg:rx" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.555 svg:ry" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.svgAttributes.gradientGeometry",
+      "kind": "attributes",
+      "subject": ["svg:x1", "svg:x2", "svg:y1", "svg:y2", "svg:gradientTransform", "svg:gradientUnits", "svg:spreadMethod", "svg:linearGradient", "svg:radialGradient"],
+      "value": {
+        "svg:x1": { "host": "svg:linearGradient", "values": "coordinate or percent", "default": "0%" },
+        "svg:y1": { "host": "svg:linearGradient", "values": "coordinate or percent", "default": "0%" },
+        "svg:x2": { "host": "svg:linearGradient", "values": "coordinate or percent", "default": "100%" },
+        "svg:y2": { "host": "svg:linearGradient", "values": "coordinate or percent", "default": "100%" },
+        "svg:gradientTransform": { "hosts": ["svg:linearGradient", "svg:radialGradient"], "datatype": "string (§18.2)" },
+        "svg:gradientUnits": {
+          "hosts": ["svg:linearGradient", "svg:radialGradient"],
+          "values": ["objectBoundingBox"],
+          "default": "objectBoundingBox",
+          "note": "the only permitted value"
+        },
+        "svg:spreadMethod": {
+          "hosts": ["svg:linearGradient", "svg:radialGradient"],
+          "values": ["pad", "reflect", "repeat"],
+          "default": "pad"
+        }
+      },
+      "viewer_relevance": "Map linear gradient endpoints and spread behavior onto the object's bounding box, since gradientUnits never allows user-space coordinates.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.541 svg:gradientUnits" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.557 svg:spreadMethod" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.578 svg:x1" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.579 svg:x2" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.582 svg:y1" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.583 svg:y2" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.svgAttributes.gradientStops",
+      "kind": "attributes",
+      "subject": ["svg:offset", "svg:stop-color", "svg:stop-opacity", "svg:stop"],
+      "value": {
+        "host": "svg:stop",
+        "svg:offset": {
+          "datatype": "double (§18.2) or percent (§18.3.24)",
+          "meaning": "position of the stop along the gradient vector"
+        },
+        "svg:stop-color": { "datatype": "color (§18.3.9)" },
+        "svg:stop-opacity": { "datatype": "double (§18.2)" }
+      },
+      "viewer_relevance": "Interpolate colors between stops sorted by offset, and convert percentage offsets to fractions before blending.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.547 svg:offset" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.560 svg:stop-color" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.561 svg:stop-opacity" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.svgAttributes.pathDataViewBoxAndMotion",
+      "kind": "attributes",
+      "subject": ["svg:d", "svg:viewBox", "svg:path", "svg:origin", "svg:type", "dr3d:extrude", "dr3d:rotate", "draw:connector", "draw:contour-path", "draw:contour-polygon", "draw:marker", "draw:path", "draw:polygon", "draw:polyline", "draw:area-polygon", "draw:enhanced-geometry", "anim:animateMotion", "anim:animateTransform"],
+      "value": {
+        "svg:d": {
+          "hosts": ["dr3d:extrude", "dr3d:rotate", "draw:connector", "draw:contour-path", "draw:marker", "draw:path"],
+          "datatype": "pathData (§18.3.23)"
+        },
+        "svg:viewBox": {
+          "hosts": ["dr3d:extrude", "dr3d:rotate", "draw:area-polygon", "draw:connector", "draw:contour-path", "draw:contour-polygon", "draw:enhanced-geometry", "draw:marker", "draw:path", "draw:polygon", "draw:polyline"],
+          "datatype": "four whitespace-separated integers (§18.2): left, top, width, height",
+          "mapping": "the rectangle is mapped onto the shape's position and size, and svg:d and draw:points use this local coordinate system"
+        },
+        "svg:path": {
+          "host": "anim:animateMotion",
+          "datatype": "pathData (§18.3.23)"
+        },
+        "svg:origin": {
+          "host": "anim:animateMotion",
+          "datatype": "string (§18.2)",
+          "note": "defined through the SMIL motion origin rule that SVG adopts"
+        },
+        "svg:type": {
+          "host": "anim:animateTransform",
+          "values": ["translate", "scale", "rotate", "skewX", "skewY"]
+        }
+      },
+      "viewer_relevance": "Interpret path coordinates through svg:viewBox before scaling to the shape, and drive motion and transform animations only with the five svg:type tokens.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.530 svg:d" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.552 svg:path" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.565 svg:type" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.574 svg:viewBox" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.svgAttributes.extentWidthAndHeight",
+      "kind": "attributes",
+      "subject": ["svg:width", "svg:height", "chart:chart", "chart:floor", "chart:wall", "chart:legend", "chart:plot-area", "chart:coordinate-region", "dr3d:scene", "draw:fill-image", "draw:frame", "draw:circle", "presentation:placeholder", "office:annotation"],
+      "value": {
+        "datatype": "length (§18.3.19); presentation:placeholder also accepts percent (§18.3.24)",
+        "chart_elements": "chart:chart without svg:width or svg:height takes its size from the containing window or document; chart:floor and chart:wall use these values as thickness; chart:plot-area includes axis labels",
+        "scene_viewport": "dr3d:scene uses both values as the size of its viewport",
+        "fill_image": "draw:fill-image dimensions are overridden by the linked image resource, so they serve only as an estimate before loading",
+        "placeholder": "percent values are relative to the drawing page width or height respectively",
+        "shape_rule": "for non-rectangular shapes the length refers to the bounding box; when a draw:circle has unequal svg:width and svg:height, its radius comes from the smaller value and the circle is centered in the box"
+      },
+      "viewer_relevance": "Use the bounding-box rule for non-rectangular shapes, and when a circle's width and height differ, take the smaller dimension as the diameter and center it.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.543 svg:height" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.575 svg:width" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.svgAttributes.originXAndY",
+      "kind": "attributes",
+      "subject": ["svg:x", "svg:y", "chart:coordinate-region", "chart:data-label", "chart:equation", "chart:footer", "chart:legend", "chart:plot-area", "chart:subtitle", "chart:title", "draw:glue-point", "dr3d:scene", "draw:caption", "draw:custom-shape", "draw:circle", "draw:control", "draw:ellipse", "draw:frame", "draw:g", "draw:rect", "draw:page-thumbnail", "draw:path", "draw:polygon", "draw:polyline", "draw:regular-polygon", "draw:area-polygon", "draw:area-rectangle", "office:annotation", "presentation:placeholder"],
+      "value": {
+        "svg:x": {
+          "datatype": "coordinate (§18.3.10)",
+          "chart_elements": "offset of the element's upper-left corner from the upper-left corner of chart:chart; chart:coordinate-region uses the same rule for its positioning rectangle",
+          "glue_point": "a distance (§18.3.15) or percent (§18.3.24); a percent is relative to the shape center, and a distance is measured from the edge named by draw:align when that attribute is present",
+          "placeholder": "percent values are relative to the drawing page height, matching svg:y"
+        },
+        "svg:y": {
+          "datatype": "coordinate (§18.3.10)",
+          "glue_point": "a distance (§18.3.15) or percent (§18.3.24), with the same center and draw:align rules as svg:x",
+          "placeholder": "percent values are relative to the drawing page height"
+        }
+      },
+      "viewer_relevance": "Anchor chart elements to the chart origin and glue points to the shape center unless draw:align changes the reference edge.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.577 svg:x" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.581 svg:y" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.svgAttributes.connectorEndpoints",
+      "kind": "attributes",
+      "subject": ["svg:x1", "svg:y1", "svg:x2", "svg:y2", "draw:connector", "draw:line", "draw:measure", "draw:start-shape", "draw:end-shape"],
+      "value": {
+        "hosts": ["draw:connector", "draw:line", "draw:measure"],
+        "datatype": "coordinate (§18.3.10)",
+        "optional_on": "draw:connector only: svg:x1 and svg:y1 may be omitted when draw:start-shape is set, and svg:x2 and svg:y2 may be omitted when draw:end-shape is set; the omitted endpoint then sits at the connected glue point",
+        "required_otherwise": "draw:line and draw:measure always carry their endpoints"
+      },
+      "viewer_relevance": "Resolve a connector end from its glue point when the coordinate is omitted, and otherwise use the explicit coordinates.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.578.1 svg:x1" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.579.1 svg:x2" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.582.1 svg:y1" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.583.1 svg:y2" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.svgAttributes.viewerGuidance",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "read font metrics from style:font-face integers and scale by svg:units-per-em before placing baselines or emphasis rules",
+        "match font keyword descriptors against closed value sets only, and reject tokens outside them",
+        "default gradient units to objectBoundingBox and treat percent positions as fractions of the bounding box",
+        "derive a missing svg:rx or svg:ry from its partner, and take the smaller of svg:width or svg:height as the circle diameter",
+        "interpret path data through svg:viewBox before scaling it to the shape's extent",
+        "fall back to the glue point when a connector's svg:x1, svg:y1, svg:x2, or svg:y2 is omitted"
+      ],
+      "viewer_relevance": "Consolidated read-only rules for ODF 1.4 svg:* attributes in Part 3 §19.523–§19.583.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.523 svg:accent-height" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.583 svg:y2" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}
