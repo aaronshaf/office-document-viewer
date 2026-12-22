@@ -1867,6 +1867,14 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     notes:
       'odt.ts/lists.ts/styles.ts/sections.ts read common text: attributes; note-class, restart-numbering, ref-name and other §19.833-19.909 value spaces (not mentioned in the code) are not all enforced (13 facts).',
   },
+  'odf-xlink-xforms-xhtml-attributes.json': {
+    ownerFiles: [`${ODF}/odf14Metadata.ts`, `${ODF}/odt.ts`, `${ODF}/forms.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'odf14Metadata.ts reads xlink:href and xforms metadata and links resolve through the ODF readers; the per-host xlink:href map, xml:id hosts, xhtml:* RDFa attributes, form:input-required and style:num-list-format-name (not mentioned in the code) are not enforced (13 facts).',
+  },
   // @scaffold-ledger — `bun tools/validation/src/facts/syncFacts.ts --scaffold-ledger --write` inserts stub rows for new fact sets above this line. Keep it last.
 };
 

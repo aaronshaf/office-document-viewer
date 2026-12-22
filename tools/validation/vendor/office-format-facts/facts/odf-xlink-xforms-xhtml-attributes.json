@@ -1,0 +1,714 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "odf-xlink-xforms-xhtml-attributes",
+  "facts": [
+    {
+      "id": "odf.xlinkXformsXhtmlAttributes.hostMap",
+      "kind": "behavior",
+      "subject": [
+        "xforms:bind",
+        "xhtml:about",
+        "xhtml:content",
+        "xhtml:datatype",
+        "xhtml:property",
+        "xlink:actuate",
+        "xlink:href",
+        "xlink:show",
+        "xlink:title",
+        "xlink:type",
+        "xml:id",
+        "form:input-required",
+        "style:num-list-format-name",
+        "draw:extrusion-metal-type",
+        "draw:handle-position-x",
+        "draw:handle-position-y",
+        "draw:handle-polar-pole-x",
+        "draw:handle-polar-pole-y",
+        "draw:handle-polar-radius",
+        "draw:handle-polar-angle"
+      ],
+      "value": {
+        "xforms": "xforms:bind wires button controls to form:xform-submission and value controls to xforms:bind elements",
+        "xhtml_rdfa": "xhtml:about, xhtml:content, xhtml:datatype, and xhtml:property attach inline RDF triples to cells, headings, paragraphs, text:meta, and bookmark starts",
+        "xlink_links": "xlink:href, xlink:actuate, xlink:show, xlink:title, and xlink:type describe external or package targets, trigger timing, presentation behavior, and fixed simple link semantics",
+        "xml_identity": "xml:id provides unique XML-level identifiers across 87 animation, chart, 3D, drawing, form, annotation, sound, table, and text elements",
+        "forms_and_lists": "form:input-required enforces non-empty database-bound control input; style:num-list-format-name picks a named list-number format and overrides legacy prefix/suffix/level fields",
+        "draw_geometry": "draw:extrusion-metal-type selects metallic shading mode on enhanced geometry; six draw:handle-* attributes position XY and polar shape handles"
+      },
+      "viewer_relevance": "Route the closing Part 3 §19 attributes (§19.910–§19.929) by namespace and host element before evaluating layout or interactivity.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.910 xforms:bind" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.929 draw:handle-polar-angle" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.xlinkXformsXhtmlAttributes.xformsBindTargets",
+      "kind": "attributes",
+      "subject": [
+        "xforms:bind",
+        "form:button",
+        "form:image",
+        "form:checkbox",
+        "form:combobox",
+        "form:date",
+        "form:file",
+        "form:fixed-text",
+        "form:formatted-text",
+        "form:frame",
+        "form:generic-control",
+        "form:grid",
+        "form:hidden",
+        "form:image-frame",
+        "form:listbox",
+        "form:number",
+        "form:password",
+        "form:radio",
+        "form:text",
+        "form:textarea",
+        "form:time",
+        "form:value-range"
+      ],
+      "value": {
+        "datatype": "string (§18.2)",
+        "button_hosts": {
+          "hosts": ["form:button", "form:image"],
+          "target": "matches a form:xform-submission (§19.319) identifier; activating the button triggers that XForms submission"
+        },
+        "data_control_hosts": {
+          "usable_with": [
+            "form:checkbox",
+            "form:combobox",
+            "form:date",
+            "form:file",
+            "form:fixed-text",
+            "form:formatted-text",
+            "form:frame",
+            "form:generic-control",
+            "form:grid",
+            "form:hidden",
+            "form:image-frame",
+            "form:listbox",
+            "form:number",
+            "form:password",
+            "form:radio",
+            "form:text",
+            "form:textarea",
+            "form:time",
+            "form:value-range"
+          ],
+          "additional_note_controls": ["form:column", "form:item", "form:option"],
+          "target": "matches an xforms:bind element ID that governs how the control reads and writes bound instance data"
+        }
+      },
+      "viewer_relevance": "Resolve xforms:bind against form:xform-submission for button controls and against xforms:bind elements for data-bearing controls.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.910 xforms:bind" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.xlinkXformsXhtmlAttributes.xhtmlRdfaMetadata",
+      "kind": "attributes",
+      "subject": [
+        "xhtml:about",
+        "xhtml:content",
+        "xhtml:datatype",
+        "xhtml:property",
+        "table:covered-table-cell",
+        "table:table-cell",
+        "text:bookmark-start",
+        "text:h",
+        "text:meta",
+        "text:p"
+      ],
+      "value": {
+        "shared_hosts": [
+          "table:covered-table-cell",
+          "table:table-cell",
+          "text:bookmark-start",
+          "text:h",
+          "text:meta",
+          "text:p"
+        ],
+        "attributes": {
+          "xhtml:about": {
+            "datatype": "URIorSafeCURIE (§18.3.38)",
+            "role": "identifies the RDF subject resource for inline metadata"
+          },
+          "xhtml:property": {
+            "datatype": "CURIEs (§18.3.13)",
+            "role": "white-space list of one or more predicate CURIEs"
+          },
+          "xhtml:content": {
+            "datatype": "string (§18.2)",
+            "role": "explicit literal object overriding element text"
+          },
+          "xhtml:datatype": {
+            "datatype": "CURIE (§18.3.12)",
+            "role": "RDF literal datatype tag for the statement object"
+          }
+        },
+        "object_resolution": {
+          "when_xhtml_content_present": "use xhtml:content string",
+          "when_omitted_on_bookmark_start": "collect literal text spanning from text:bookmark-start to its text:name-matched text:bookmark-end",
+          "when_omitted_on_other_hosts": "collect the literal text content of the host element carrying xhtml:about"
+        }
+      },
+      "viewer_relevance": "Keep inline RDFa text ranges intact across bookmark pairs and cells when editing or extracting document metadata.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.911 xhtml:about" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.912 xhtml:content" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.913 xhtml:datatype" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.914 xhtml:property" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.xlinkXformsXhtmlAttributes.xlinkActuateTriggers",
+      "kind": "attributes",
+      "subject": [
+        "xlink:actuate",
+        "db:component",
+        "db:connection-resource",
+        "draw:a",
+        "draw:applet",
+        "draw:fill-image",
+        "draw:floating-frame",
+        "draw:image",
+        "draw:object",
+        "draw:object-ole",
+        "draw:plugin",
+        "form:form",
+        "meta:auto-reload",
+        "meta:template",
+        "presentation:event-listener",
+        "presentation:sound",
+        "script:event-listener",
+        "style:background-image",
+        "svg:definition-src",
+        "svg:font-face-uri",
+        "table:cell-range-source",
+        "table:table-source",
+        "text:a",
+        "text:list-level-style-image"
+      ],
+      "value": {
+        "onRequest_hosts": [
+          "db:component",
+          "db:connection-resource",
+          "draw:a",
+          "form:form",
+          "meta:template",
+          "presentation:event-listener",
+          "presentation:sound",
+          "script:event-listener",
+          "svg:definition-src",
+          "svg:font-face-uri",
+          "table:cell-range-source",
+          "table:table-source",
+          "text:a"
+        ],
+        "onRequest_default_hosts": [
+          "db:connection-resource",
+          "draw:a",
+          "form:form",
+          "meta:template",
+          "presentation:event-listener",
+          "presentation:sound",
+          "script:event-listener",
+          "svg:definition-src",
+          "svg:font-face-uri",
+          "table:cell-range-source",
+          "table:table-source",
+          "text:a"
+        ],
+        "onLoad_hosts_and_defaults": [
+          "draw:applet",
+          "draw:fill-image",
+          "draw:floating-frame",
+          "draw:image",
+          "draw:object",
+          "draw:object-ole",
+          "draw:plugin",
+          "meta:auto-reload",
+          "style:background-image",
+          "text:list-level-style-image"
+        ],
+        "note": "follows XLink trigger semantics: onLoad fetches automatically at load time; onRequest waits for user or event activation"
+      },
+      "viewer_relevance": "Fetch embedded media, images, and frames automatically under onLoad, while deferring hyperlinks, scripts, and data sources until explicit user or event activation under onRequest.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.915 xlink:actuate" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.xlinkXformsXhtmlAttributes.xlinkHrefPerHost",
+      "kind": "attributes",
+      "subject": [
+        "xlink:href",
+        "anim:audio",
+        "chart:chart",
+        "chart:symbol-image",
+        "db:component",
+        "db:connection-resource",
+        "db:file-based-database",
+        "draw:a",
+        "draw:applet",
+        "draw:area-circle",
+        "draw:area-polygon",
+        "draw:area-rectangle",
+        "draw:fill-image",
+        "draw:floating-frame",
+        "draw:image",
+        "draw:object",
+        "draw:object-ole",
+        "draw:plugin",
+        "form:button",
+        "form:connection-resource",
+        "form:image",
+        "form:form",
+        "meta:auto-reload",
+        "meta:template",
+        "presentation:event-listener",
+        "presentation:sound",
+        "script:event-listener",
+        "style:background-image",
+        "svg:definition-src",
+        "svg:font-face-uri",
+        "table:cell-range-source",
+        "table:table-source",
+        "text:a",
+        "text:alphabetical-index-auto-mark-file",
+        "text:list-level-style-image",
+        "text:script",
+        "text:section-source"
+      ],
+      "value": {
+        "datatype": "anyIRI (§18.3.2)",
+        "hosts": {
+          "anim:audio": "§19.916.2 audio stream resource",
+          "chart:chart": "§19.916.3 chart data document (., .., or package-relative IRI)",
+          "chart:symbol-image": "§19.916.4 chart data-point symbol image",
+          "db:component": "§19.916.5 database form or report subdocument",
+          "db:connection-resource": "§19.916.6 database target or IRI-encoded connection string",
+          "db:file-based-database": "§19.916.7 primary file identifying a file-based database",
+          "draw:a": "§19.916.8 drawing hyperlink target",
+          "draw:applet": "§19.916.9 applet base IRI (defaults to empty string)",
+          "draw:area-circle": "§19.916.10 circular image-map hyperlink target",
+          "draw:area-polygon": "§19.916.11 polygonal image-map hyperlink target",
+          "draw:area-rectangle": "§19.916.12 rectangular image-map hyperlink target",
+          "draw:fill-image": "§19.916.13 area fill-pattern image file",
+          "draw:floating-frame": "§19.916.14 floating frame document source",
+          "draw:image": "§19.916.15 frame image file",
+          "draw:object": "§19.916.16 embedded OpenDocument object path",
+          "draw:object-ole": "§19.916.17 embedded OLE object path",
+          "draw:plugin": "§19.916.18 plugin resource source",
+          "form:button": "§19.916.19 target resource loaded upon button press",
+          "form:connection-resource": "§19.916.20 database or IRI-encoded connection string",
+          "form:image": "§19.916.21 target resource loaded upon image-button press",
+          "form:form": "§19.916.22 form submission handler endpoint",
+          "meta:auto-reload": "§19.916.23 replacement document IRI for timed reload",
+          "meta:template": "§19.916.24 source document template IRI",
+          "presentation:event-listener": "§19.916.25 bookmark or application target controlled by presentation:action",
+          "presentation:sound": "§19.916.26 sound asset played for presentation effect",
+          "script:event-listener": "§19.916.27 macro code IRI using any script-supported scheme",
+          "style:background-image": "§19.916.28 style background image file",
+          "svg:definition-src": "§19.916.29 external font definition resource",
+          "svg:font-face-uri": "§19.916.30 external font face URI",
+          "table:cell-range-source": "§19.916.31 workbook or document IRI supplying linked cell ranges",
+          "table:table-source": "§19.916.32 document IRI supplying a linked table",
+          "text:a": "§19.916.33 inline text hyperlink target",
+          "text:alphabetical-index-auto-mark-file": "§19.916.34 concordance file listing terms for auto-marking",
+          "text:list-level-style-image": "§19.916.35 list bullet image file",
+          "text:script": "§19.916.36 external script code source",
+          "text:section-source": "§19.916.37 linked document or section fragment"
+        }
+      },
+      "viewer_relevance": "Interpret xlink:href according to the 36 host elements: distinguish package-internal media, linked data sources, navigation links, and macro or script locators.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.916.1 xlink:href General" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.916.2 anim:audio" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.916.37 text:section-source" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.xlinkXformsXhtmlAttributes.xlinkHrefSpecialResolution",
+      "kind": "behavior",
+      "subject": [
+        "xlink:href",
+        "chart:chart",
+        "draw:applet",
+        "presentation:event-listener",
+        "script:event-listener",
+        "text:section-source"
+      ],
+      "value": {
+        "chart:chart": {
+          "dot": "'.' selects the table:table nested directly inside chart:chart",
+          "dot_dot": "'..' selects the host parent document when the chart is embedded; also the implicit value when xlink:href is omitted",
+          "relative_iri": "points to another embedded object packaged alongside the chart",
+          "cell_range_base": "all chart cell-range addresses resolve relative to the document named by xlink:href"
+        },
+        "draw:applet": {
+          "default": "empty string '' when omitted"
+        },
+        "presentation:event-listener": {
+          "dispatch": "interpreted as either a document bookmark or an executable target depending on presentation:action (§19.391)"
+        },
+        "script:event-listener": {
+          "scheme_freedom": "allows any IRI scheme; resolution rules depend on the macro language"
+        },
+        "text:section-source": {
+          "fragment_rule": "when linking to an ODF target, an IRI fragment names the target section unless text:section-name (§19.867) is present, which overrides and suppresses the fragment"
+        }
+      },
+      "viewer_relevance": "Default missing chart:chart xlink:href to '..' for embedded charts and let text:section-name override IRI fragment selectors on linked sections.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.916.3 chart:chart" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.916.9 draw:applet" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.916.25 presentation:event-listener" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.916.27 script:event-listener" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.916.37 text:section-source" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.xlinkXformsXhtmlAttributes.xlinkShowTitleAndType",
+      "kind": "attributes",
+      "subject": [
+        "xlink:show",
+        "xlink:title",
+        "xlink:type",
+        "meta:auto-reload",
+        "meta:template",
+        "meta:hyperlink-behaviour",
+        "db:connection-resource",
+        "db:component"
+      ],
+      "value": {
+        "xlink:show": {
+          "replace_fixed_and_default": ["meta:auto-reload"],
+          "embed_fixed_and_default": [
+            "draw:applet",
+            "draw:fill-image",
+            "draw:floating-frame",
+            "draw:image",
+            "draw:object",
+            "draw:object-ole",
+            "draw:plugin",
+            "presentation:event-listener",
+            "style:background-image",
+            "text:list-level-style-image",
+            "text:section-source"
+          ],
+          "new_or_replace_supported": [
+            "draw:a",
+            "draw:area-circle",
+            "draw:area-polygon",
+            "draw:area-rectangle",
+            "meta:hyperlink-behaviour",
+            "presentation:sound",
+            "text:a"
+          ],
+          "none_default": ["db:connection-resource"],
+          "other_usable_host": ["db:component"]
+        },
+        "xlink:title": {
+          "host": "meta:template",
+          "datatype": "string (§18.2)",
+          "role": "human-readable title attached to a document template link"
+        },
+        "xlink:type": {
+          "fixed_value": "simple",
+          "rule": "always takes the value 'simple' in ODF instances; 29 of the 31 usable-with elements explicitly default to 'simple', while chart:chart and db:component are listed as usable without a separate default clause",
+          "usable_with_count": 31
+        }
+      },
+      "viewer_relevance": "Treat xlink:type as fixed 'simple', embed linked images/objects/sections inline, and honor new vs replace navigation hints on links and sounds.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.917 xlink:show" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.918 xlink:title" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.919 xlink:type" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.xlinkXformsXhtmlAttributes.xmlIdHosts",
+      "kind": "attributes",
+      "subject": [
+        "xml:id",
+        "office:annotation",
+        "presentation:sound",
+        "text:p",
+        "text:h",
+        "table:table-cell",
+        "draw:frame",
+        "form:text",
+        "chart:chart",
+        "anim:par",
+        "dr3d:scene"
+      ],
+      "value": {
+        "datatype": "ID (§18.2)",
+        "total_hosts": 87,
+        "hosts_by_prefix": {
+          "anim": ["anim:audio", "anim:command", "anim:iterate", "anim:par", "anim:seq"],
+          "chart": ["chart:chart", "chart:data-point", "chart:plot-area", "chart:series"],
+          "dr3d": ["dr3d:cube", "dr3d:extrude", "dr3d:rotate", "dr3d:scene", "dr3d:sphere"],
+          "draw": [
+            "draw:a",
+            "draw:applet",
+            "draw:caption",
+            "draw:circle",
+            "draw:connector",
+            "draw:control",
+            "draw:custom-shape",
+            "draw:ellipse",
+            "draw:floating-frame",
+            "draw:frame",
+            "draw:g",
+            "draw:image",
+            "draw:line",
+            "draw:measure",
+            "draw:object",
+            "draw:object-ole",
+            "draw:page",
+            "draw:page-thumbnail",
+            "draw:path",
+            "draw:plugin",
+            "draw:polygon",
+            "draw:polyline",
+            "draw:rect",
+            "draw:regular-polygon",
+            "draw:text-box"
+          ],
+          "form": [
+            "form:button",
+            "form:checkbox",
+            "form:combobox",
+            "form:date",
+            "form:file",
+            "form:fixed-text",
+            "form:formatted-text",
+            "form:frame",
+            "form:generic-control",
+            "form:grid",
+            "form:hidden",
+            "form:image",
+            "form:image-frame",
+            "form:listbox",
+            "form:number",
+            "form:password",
+            "form:radio",
+            "form:text",
+            "form:textarea",
+            "form:time",
+            "form:value-range"
+          ],
+          "office": ["office:annotation"],
+          "presentation": ["presentation:sound"],
+          "table": [
+            "table:covered-table-cell",
+            "table:table",
+            "table:table-cell",
+            "table:table-column",
+            "table:table-row"
+          ],
+          "text": [
+            "text:alphabetical-index",
+            "text:bibliography",
+            "text:bookmark",
+            "text:bookmark-start",
+            "text:changed-region",
+            "text:h",
+            "text:illustration-index",
+            "text:index-title",
+            "text:list",
+            "text:list-header",
+            "text:list-item",
+            "text:meta",
+            "text:meta-field",
+            "text:numbered-paragraph",
+            "text:object-index",
+            "text:p",
+            "text:section",
+            "text:table-index",
+            "text:table-of-content",
+            "text:user-index"
+          ]
+        }
+      },
+      "viewer_relevance": "Preserve xml:id uniqueness per XML part for RDF metadata subjects, animation targets, and structural cross-references.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.920 xml:id" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.xlinkXformsXhtmlAttributes.formInputRequired",
+      "kind": "attributes",
+      "subject": [
+        "form:input-required",
+        "form:data-field",
+        "form:convert-empty-to-null",
+        "form:checkbox",
+        "form:combobox",
+        "form:date",
+        "form:formatted-text",
+        "form:image-frame",
+        "form:listbox",
+        "form:password",
+        "form:radio",
+        "form:text",
+        "form:textarea",
+        "form:time"
+      ],
+      "value": {
+        "datatype": "boolean (§18.3.3)",
+        "default": "false",
+        "hosts": [
+          "form:checkbox",
+          "form:combobox",
+          "form:date",
+          "form:formatted-text",
+          "form:image-frame",
+          "form:listbox",
+          "form:password",
+          "form:radio",
+          "form:text",
+          "form:textarea",
+          "form:time"
+        ],
+        "gating_conditions": "ignored unless the control binds a database field via form:data-field (§19.263) and form:convert-empty-to-null (§19.259) does not evaluate to false",
+        "values": {
+          "false": "missing user input allows submission",
+          "true": "missing user input blocks form submission"
+        }
+      },
+      "viewer_relevance": "Enforce non-empty submission checks only on database-bound form controls where convert-empty-to-null is not false.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.921 form:input-required" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.xlinkXformsXhtmlAttributes.styleNumListFormatName",
+      "kind": "attributes",
+      "subject": [
+        "style:num-list-format-name",
+        "text:list-level-style-number",
+        "text:outline-level-style",
+        "text:display-levels",
+        "style:num-prefix",
+        "style:num-suffix"
+      ],
+      "value": {
+        "datatype": "styleNameRef (§18.3.33)",
+        "hosts": ["text:list-level-style-number", "text:outline-level-style"],
+        "role": "selects a named list-number formatting definition for that list or outline level",
+        "precedence_rule": "a named format overrides the older separate settings: the prefix attribute (§19.506), the suffix attribute (§19.507), and the display-levels count (§19.803) stop contributing",
+        "producer_guidance": "producers should continue writing text:display-levels, style:num-prefix, and style:num-suffix as fallbacks for older consumers"
+      },
+      "viewer_relevance": "Prefer style:num-list-format-name over legacy display-levels, num-prefix, and num-suffix attributes when formatting numbered list labels.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.922 style:num-list-format-name" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.xlinkXformsXhtmlAttributes.drawExtrusionMetalType",
+      "kind": "attributes",
+      "subject": [
+        "draw:extrusion-metal-type",
+        "draw:extrusion-metal",
+        "draw:enhanced-geometry"
+      ],
+      "value": {
+        "host": "draw:enhanced-geometry",
+        "datatype": "namespacedToken (§18.3.20)",
+        "default": "draw:MetalODF",
+        "gating_condition": "evaluated only when draw:extrusion-metal on the same shape is true",
+        "values": {
+          "draw:MetalODF": "applies standard ODF metallic shading behavior per draw:extrusion-metal (§19.158)",
+          "custom_namespacedToken": "implementation-defined shading mode whose namespace prefix must not bind to any standard ODF Part 3 §1.5 namespace"
+        }
+      },
+      "viewer_relevance": "Ignore draw:extrusion-metal-type when draw:extrusion-metal is false; fall back gracefully on unknown vendor-prefixed tokens.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.923 draw:extrusion-metal-type" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.xlinkXformsXhtmlAttributes.drawHandleCoordinates",
+      "kind": "attributes",
+      "subject": [
+        "draw:handle",
+        "draw:handle-position-x",
+        "draw:handle-position-y",
+        "draw:handle-polar-pole-x",
+        "draw:handle-polar-pole-y",
+        "draw:handle-polar-radius",
+        "draw:handle-polar-angle"
+      ],
+      "value": {
+        "host": "draw:handle (§10.6.3)",
+        "datatype": "string (§18.2) following the handle-parameter grammar in §10.6.3",
+        "xy_handles": {
+          "draw:handle-position-x": "horizontal coordinate of a Cartesian handle",
+          "draw:handle-position-y": "vertical coordinate of a Cartesian handle"
+        },
+        "polar_handles": {
+          "draw:handle-polar-pole-x": "horizontal coordinate of the polar origin pole",
+          "draw:handle-polar-pole-y": "vertical coordinate of the polar origin pole",
+          "draw:handle-polar-radius": {
+            "default": "'0'",
+            "meaning": "distance from the polar pole to the handle",
+            "negative_rule": "negative evaluated radius leaves handle position undefined",
+            "zero_rule": "zero evaluated radius places the handle directly on the pole regardless of angle"
+          },
+          "draw:handle-polar-angle": {
+            "default": "'0'",
+            "meaning": "polar angle in degrees"
+          }
+        }
+      },
+      "viewer_relevance": "Evaluate draw:handle-polar-radius before angle so zero snaps to the pole and negative values suppress handle placement.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.924 draw:handle-position-x" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.925 draw:handle-position-y" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.926 draw:handle-polar-pole-x" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.927 draw:handle-polar-pole-y" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.928 draw:handle-polar-radius" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.929 draw:handle-polar-angle" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.xlinkXformsXhtmlAttributes.viewerGuidance",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "route xforms:bind to form:xform-submission on button controls and to xforms:bind elements on data controls",
+        "fall back from missing xhtml:content to paired bookmark text for text:bookmark-start or element literal text for other RDFa hosts",
+        "distinguish xlink:actuate onLoad media/frame hosts from onRequest link/script/data hosts",
+        "default omitted chart:chart xlink:href to '..' for embedded charts and let text:section-name override IRI fragments",
+        "treat xlink:type as fixed 'simple' across ODF instances",
+        "enforce xml:id uniqueness across all 87 permitted element types",
+        "apply form:input-required only when form:data-field is present and form:convert-empty-to-null is not false",
+        "ignore text:display-levels, style:num-prefix, and style:num-suffix when style:num-list-format-name is set",
+        "evaluate draw:extrusion-metal-type only when draw:extrusion-metal is true",
+        "treat negative draw:handle-polar-radius as undefined and zero radius as centered on the polar pole"
+      ],
+      "viewer_relevance": "Consolidated read-only checklist for ODF 1.4 Part 3 §19.910–§19.929.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.910 xforms:bind" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.929 draw:handle-polar-angle" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}
