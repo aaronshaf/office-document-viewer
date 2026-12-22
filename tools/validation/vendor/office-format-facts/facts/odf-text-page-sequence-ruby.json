@@ -1,0 +1,172 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "odf-text-page-sequence-ruby",
+  "facts": [
+    {
+      "id": "odf.textPageSequenceRuby.pageSequenceRole",
+      "kind": "behavior",
+      "subject": ["text:page-sequence", "text:page"],
+      "value": {
+        "placement": "a page sequence sits directly under office:text and groups one or more page markers",
+        "minimum_pages": "the sequence must contain at least one text:page child",
+        "default_master": "when several page children exist, the first page's text:master-page-name names the document-wide default master page style"
+      },
+      "viewer_relevance": "Treat the sequence as layout metadata: empty page elements anchor master styles rather than holding body content.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §5.2.1 text:page-sequence General" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §5.2.2 text:page" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.textPageSequenceRuby.pageSequenceElement",
+      "kind": "element-type",
+      "subject": "text:page-sequence",
+      "value": {
+        "attributes": "none",
+        "child_elements": ["text:page"],
+        "allowed_parent": "office:text (§3.4)"
+      },
+      "viewer_relevance": "Skip rendering the wrapper; only the referenced master page styles affect pagination.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §5.2.1 text:page-sequence" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.textPageSequenceRuby.pageElement",
+      "kind": "element-type",
+      "subject": "text:page",
+      "value": {
+        "attributes": ["text:master-page-name"],
+        "child_elements": "none",
+        "allowed_parent": "text:page-sequence (§5.2)",
+        "role": "names one page slot inside a sequence"
+      },
+      "viewer_relevance": "An empty marker element; resolve text:master-page-name against style:master-page definitions for layout.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §5.2.2 text:page" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.textPageSequenceRuby.masterPageNameAttribute",
+      "kind": "value-space",
+      "subject": ["text:page", "text:master-page-name"],
+      "value": {
+        "attribute": "text:master-page-name",
+        "datatype": "styleNameRef",
+        "meaning": "selects a master page style by name"
+      },
+      "viewer_relevance": "Look up the name in automatic styles; it drives headers, footers, and page geometry for that page slot.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.839 text:master-page-name" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §5.2.2 text:page" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.textPageSequenceRuby.rubyPurposeAndLayout",
+      "kind": "behavior",
+      "subject": "text:ruby",
+      "value": {
+        "annotation": "ruby pairs a base string with supplementary text shown above or below it, often for pronunciation hints",
+        "style_binding": "text:style-name on text:ruby points at a ruby style that controls ruby formatting"
+      },
+      "viewer_relevance": "Lay out ruby-base as normal inline text and position ruby-text according to the referenced ruby style.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §6.4.1 text:ruby General" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.textPageSequenceRuby.rubyElement",
+      "kind": "element-type",
+      "subject": "text:ruby",
+      "value": {
+        "attributes": ["text:style-name"],
+        "child_elements": ["text:ruby-base", "text:ruby-text"],
+        "allowed_parents": [
+          "text:a (§6.1.8)",
+          "text:h (§5.1.2)",
+          "text:meta (§6.1.9)",
+          "text:meta-field (§7.5.19)",
+          "text:p (§5.1.3)",
+          "text:ruby-base (§6.4.2)",
+          "text:span (§6.1.7)"
+        ]
+      },
+      "viewer_relevance": "Walk inline parents; nested ruby inside ruby-base is permitted by the parent list.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §6.4.1 text:ruby" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.textPageSequenceRuby.rubyBaseElement",
+      "kind": "element-type",
+      "subject": "text:ruby-base",
+      "value": {
+        "attributes": "none",
+        "content_model": "full paragraph inline content, including nested ruby elements",
+        "allowed_parent": "text:ruby (§6.4)",
+        "role": "carries the text being annotated"
+      },
+      "viewer_relevance": "Render ruby-base children like ordinary inline markup inside a paragraph.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §6.4.2 text:ruby-base" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.textPageSequenceRuby.rubyTextElement",
+      "kind": "element-type",
+      "subject": "text:ruby-text",
+      "value": {
+        "attributes": ["text:style-name"],
+        "child_elements": "none",
+        "character_data": "plain annotation text only",
+        "allowed_parent": "text:ruby (§6.4)",
+        "style_note": "text:style-name references a text style for further annotation formatting"
+      },
+      "viewer_relevance": "Show ruby-text near the base using the ruby and text styles; it is not part of flattened paragraph character content.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §6.4.3 text:ruby-text" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §6.1.1 character content exceptions" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.textPageSequenceRuby.rubyInParagraphAlgorithms",
+      "kind": "content-model",
+      "subject": ["text:ruby", "text:ruby-base", "text:ruby-text"],
+      "value": {
+        "character_content": "text inside ruby-text is excluded when computing a paragraph's character content",
+        "whitespace_collapse": "during white-space collapsing, each ruby element is replaced by its ruby-base subtree before further steps run"
+      },
+      "viewer_relevance": "Do not count ruby-text toward plain-text extraction; search and copy operations should read ruby-base instead.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §6.1.1 Paragraph character content" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §6.1.2 white-space collapse step 1" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.textPageSequenceRuby.viewerGuidance",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "resolve text:master-page-name on each text:page against master page styles; honor the first page as the default master when several pages appear in one sequence",
+        "render ruby-base inline content normally and place ruby-text according to the ruby style referenced from text:ruby",
+        "omit ruby-text from plain paragraph character extraction and from white-space collapse totals",
+        "treat text:page-sequence and text:page as non-visual structure unless the viewer models master-page switching explicitly"
+      ],
+      "viewer_relevance": "Consolidated read-only rendering rules for ODF 1.4 Part 3 §5.2 page sequences and §6.4 ruby.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §5.2 text:page-sequence" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §6.4 text:ruby" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

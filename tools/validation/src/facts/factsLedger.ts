@@ -1635,6 +1635,22 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     notes:
       'db:query and db:table-representation definitions (ODF Base database documents): the viewer never opens database documents and nothing in the code mentions these elements, so they are ignored safely (12 facts).',
   },
+  'odf-declarations-dde-connections.json': {
+    ownerFiles: [`${ODF}/styles.ts`, `${ODF}/odt.ts`, `${ODF}/odp.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'styles.ts reads declarations, odt.ts the auto-mark file and odp.ts event listeners; DDE connections are deliberately never executed (macro/DDE protection suite), so the connection semantics are not implemented (11 facts).',
+  },
+  'odf-text-page-sequence-ruby.json': {
+    ownerFiles: [`${ODF}/odt.ts`, `${ODF}/styles.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'odt.ts reads text:ruby; text:page-sequence handling and ruby-base/ruby-text attribute rules (nothing in the code mentions page-sequence) are not enforced (10 facts).',
+  },
   // @scaffold-ledger — `bun tools/validation/src/facts/syncFacts.ts --scaffold-ledger --write` inserts stub rows for new fact sets above this line. Keep it last.
 };
 
