@@ -1,0 +1,801 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "odf-chart-style-properties-2",
+  "facts": [
+    {
+      "id": "odf.chartStyleProps2.axisScaleBoundsAndIntervals",
+      "kind": "attributes",
+      "subject": [
+        "chart:interval-major",
+        "chart:interval-minor-divisor",
+        "chart:logarithmic",
+        "chart:maximum",
+        "chart:minimum",
+        "chart:origin",
+        "chart:reverse-direction"
+      ],
+      "value": {
+        "applies_to": [
+          "chart:axis"
+        ],
+        "chart:interval-major": {
+          "type": "double",
+          "role": "major tick spacing x relative to chart:major-origin w (§20.436)",
+          "linear_formula": "w + n * x for every integer n (negative, zero, or positive)",
+          "logarithmic_formula": "w * 10^(n * x) for every integer n (negative, zero, or positive)"
+        },
+        "chart:interval-minor-divisor": {
+          "type": "positiveInteger",
+          "role": "divisor m dividing the span between consecutive major ticks a and b into minor tick steps k = 1 .. m - 1",
+          "linear_minor_formula": "when chart:minor-logarithmic (§20.437) is false: a + ((b - a) / m) * k (even spacing before log transform)",
+          "logarithmic_minor_formula": "when chart:minor-logarithmic is true: a * (b / a)^(k / m) (even spacing after log transform)"
+        },
+        "chart:logarithmic": {
+          "type": "boolean",
+          "values": [
+            "false",
+            "true"
+          ],
+          "default": false,
+          "role": "uses logarithmic scaling when true and proportional linear scaling when false"
+        },
+        "chart:maximum": {
+          "type": "double",
+          "role": "explicit upper limit of the axis value scale"
+        },
+        "chart:minimum": {
+          "type": "double",
+          "role": "explicit lower limit of the axis value scale"
+        },
+        "chart:origin": {
+          "type": "double",
+          "role": "baseline value for series geometry attached to this axis (for example bar starts or area baselines)",
+          "override_rule": "when the first x-axis sets chart:axis-position (§20.6), that position supplies the origin for data points on the first y-axis and overrides chart:origin on the first y-axis"
+        },
+        "chart:reverse-direction": {
+          "type": "boolean",
+          "values": [
+            "false",
+            "true"
+          ],
+          "default": false,
+          "role": "reverses axis orientation relative to the default system (x left-to-right, y bottom-to-top, left-handed 3D Cartesian prior to any chart:vertical=\"true\" swap, and counter-clockwise polar)"
+        }
+      },
+      "viewer_relevance": "Place major and minor ticks using the linear or logarithmic formulas keyed to major-origin and minor-logarithmic, let the first x-axis chart:axis-position override the first y-axis chart:origin, and apply reverse-direction against the unswapped coordinate orientation.",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.28 chart:interval-major"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.29 chart:interval-minor-divisor"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.36 chart:logarithmic"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.37 chart:maximum"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.39 chart:minimum"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.40 chart:origin"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.51 chart:reverse-direction"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.chartStyleProps2.axisTicksLabelsAndFormatting",
+      "kind": "attributes",
+      "subject": [
+        "chart:label-arrangement",
+        "chart:link-data-style-to-source",
+        "chart:text-overlap",
+        "chart:tick-mark-position",
+        "chart:tick-marks-major-inner",
+        "chart:tick-marks-major-outer",
+        "chart:tick-marks-minor-inner",
+        "chart:tick-marks-minor-outer"
+      ],
+      "value": {
+        "applies_to": [
+          "chart:axis"
+        ],
+        "tick_mark_flags": {
+          "attributes": [
+            "chart:tick-marks-major-inner (§20.66)",
+            "chart:tick-marks-major-outer (§20.67)",
+            "chart:tick-marks-minor-inner (§20.68)",
+            "chart:tick-marks-minor-outer (§20.69)"
+          ],
+          "type": "boolean",
+          "role": "toggle major ticks (at chart:interval-major) and minor ticks (via chart:interval-minor-divisor) pointing inside or outside the plot area",
+          "crossing_rule": "setting both inner and outer true for the same tier renders one tick mark crossing the axis line"
+        },
+        "chart:tick-mark-position": {
+          "type": "enum",
+          "values": [
+            "at-labels",
+            "at-axis",
+            "at-labels-and-axis"
+          ],
+          "default": "assumed at-labels-and-axis when omitted while chart:axis-position is present",
+          "constraint": "only changes layout when labels are detached from the axis line (chart:axis-label-position is outside-start or outside-end)"
+        },
+        "chart:label-arrangement": {
+          "type": "enum",
+          "values": [
+            "side-by-side",
+            "stagger-even",
+            "stagger-odd"
+          ],
+          "role": "side-by-side aligns labels on one row; stagger-even and stagger-odd alternate rows using 1-based counting (first label is odd), keeping even or odd labels respectively on the primary side-by-side line"
+        },
+        "chart:text-overlap": {
+          "type": "boolean",
+          "values": [
+            "false",
+            "true"
+          ],
+          "role": "false forbids overlapping axis labels; true permits axis labels to overlap"
+        },
+        "chart:link-data-style-to-source": {
+          "type": "boolean",
+          "values": [
+            "false",
+            "true"
+          ],
+          "constraint": "usable only in chart documents embedded inside a host document that supplies the chart data",
+          "role": "true inherits axis-label number formatting from the data source document; false formats axis labels using style:data-style-name (§19.473)"
+        }
+      },
+      "viewer_relevance": "Merge matching inner and outer ticks into a single crossing stroke, apply chart:tick-mark-position only when labels sit outside-start or outside-end, stagger with 1-based indexing, and switch between source and style:data-style-name number formats.",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.31 chart:label-arrangement"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.35 chart:link-data-style-to-source"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.64 chart:text-overlap"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.66 chart:tick-marks-major-inner"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.67 chart:tick-marks-major-outer"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.68 chart:tick-marks-minor-inner"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.69 chart:tick-marks-minor-outer"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.70 chart:tick-mark-position"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.chartStyleProps2.dataLabelPlacementProperties",
+      "kind": "attributes",
+      "subject": [
+        "chart:label-position",
+        "chart:label-position-negative"
+      ],
+      "value": {
+        "shared_values": [
+          "avoid-overlap",
+          "center",
+          "top",
+          "top-right",
+          "right",
+          "bottom-right",
+          "bottom",
+          "bottom-left",
+          "left",
+          "top-left",
+          "inside",
+          "outside",
+          "near-origin"
+        ],
+        "chart:label-position": {
+          "type": "enum",
+          "applies_to": [
+            "chart:data-label",
+            "chart:data-point",
+            "chart:series",
+            "chart:plot-area"
+          ],
+          "special_placement": {
+            "avoid-overlap": "run an algorithm that avoids label-to-label collisions",
+            "inside": "inside the datum: along the slice bisector aligned to the outer radius for pie charts, inside the bar at the value end for bar charts, and toward plot center for polar charts",
+            "outside": "outside the datum: outside the rim aligned to the outer radius for pie charts, outside the bar at the value end for bar charts, and away from plot center for polar charts",
+            "near-origin": "inside the datum toward its origin: bar start (opposite end from inside) in bar charts or baseline in area charts"
+          }
+        },
+        "chart:label-position-negative": {
+          "type": "enum",
+          "constraint": "ignored when specified without chart:label-position",
+          "role": "when paired with chart:label-position, overrides placement for negative-valued data points; when omitted, chart:label-position applies to both positive and negative values"
+        }
+      },
+      "viewer_relevance": "Apply chart:label-position across all data points (using chart-class rules for inside, outside, and near-origin), and honor chart:label-position-negative for negative values only when chart:label-position is also set.",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.32 chart:label-position"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.33 chart:label-position-negative"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.chartStyleProps2.stackingBarsPieAndCandlestickProperties",
+      "kind": "attributes",
+      "subject": [
+        "chart:japanese-candle-stick",
+        "chart:overlap",
+        "chart:percentage",
+        "chart:pie-offset",
+        "chart:stacked",
+        "chart:vertical"
+      ],
+      "value": {
+        "chart:japanese-candle-stick": {
+          "type": "boolean",
+          "values": [
+            "false",
+            "true"
+          ],
+          "applies_to": [
+            "chart:plot-area"
+          ],
+          "role": "in stock charts, true draws open/close values as colored candlestick bars determined by whether open exceeds close; false draws left and right tick strokes"
+        },
+        "chart:overlap": {
+          "type": "integer",
+          "applies_to": [
+            "chart:axis (where chart:dimension is y)"
+          ],
+          "role": "intra-category bar overlap as an integer percentage of a single bar width; negative values introduce gaps between bars",
+          "multi_axis_note": "may differ per y-axis when chart:group-bars-per-axis (§20.24) is true"
+        },
+        "chart:percentage": {
+          "type": "boolean",
+          "values": [
+            "false",
+            "true"
+          ],
+          "applies_to": [
+            "chart:plot-area"
+          ],
+          "role": "when true, sums values within each category as 100% and scales the y-axis by percentage; false has no effect"
+        },
+        "chart:pie-offset": {
+          "type": "nonNegativeInteger",
+          "applies_to": [
+            "chart:data-point",
+            "chart:series"
+          ],
+          "role": "radial slice displacement from center: integer percentage of circle radius for circle charts, or extra displacement as a percentage of ring thickness for ring charts"
+        },
+        "chart:stacked": {
+          "type": "boolean",
+          "values": [
+            "false",
+            "true"
+          ],
+          "applies_to": [
+            "chart:plot-area"
+          ],
+          "role": "true accumulates series values within each category (stacking bars vertically or horizontally); false plots them independently"
+        },
+        "chart:vertical": {
+          "type": "boolean",
+          "values": [
+            "false",
+            "true"
+          ],
+          "applies_to": [
+            "chart:plot-area"
+          ],
+          "role": "false puts the x-axis horizontal and y-axis vertical (column charts); true puts the x-axis vertical and y-axis horizontal (horizontal bar charts)"
+        }
+      },
+      "viewer_relevance": "Use chart:vertical to distinguish bar from column charts, combine chart:stacked or chart:percentage for category accumulation, read negative chart:overlap as intra-category bar spacing, draw candlestick bodies only when chart:japanese-candle-stick is true, and scale chart:pie-offset by radius (circle) or ring thickness (ring).",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.30 chart:japanese-candle-stick"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.41 chart:overlap"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.42 chart:pie-offset"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.43 chart:percentage"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.59 chart:stacked"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.72 chart:vertical"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.chartStyleProps2.regressionAndMeanValueProperties",
+      "kind": "attributes",
+      "subject": [
+        "chart:mean-value",
+        "chart:regression-force-intercept",
+        "chart:regression-intercept-value",
+        "chart:regression-max-degree",
+        "chart:regression-moving-type",
+        "chart:regression-name",
+        "chart:regression-period",
+        "chart:regression-type"
+      ],
+      "value": {
+        "chart:mean-value": {
+          "type": "boolean",
+          "values": [
+            "false",
+            "true"
+          ],
+          "applies_to": [
+            "chart:plot-area",
+            "chart:series"
+          ],
+          "role": "toggles a line representing the statistical mean across a series"
+        },
+        "chart:regression-type": {
+          "type": "enum",
+          "values": [
+            "none",
+            "linear",
+            "logarithmic",
+            "moving-average",
+            "exponential",
+            "power",
+            "polynomial"
+          ],
+          "default": "none",
+          "applies_to": [
+            "chart:regression-curve",
+            "chart:series",
+            "chart:plot-area"
+          ],
+          "models": {
+            "none": "no regression curve",
+            "linear": "y = A*x + B",
+            "logarithmic": "y = A*ln(x) + B",
+            "exponential": "y = A*e^(B*x)",
+            "power": "y = A*x^B",
+            "polynomial": "y = A_0 + A_1*x + ... + A_n*x^n with max degree n from chart:regression-max-degree",
+            "moving-average": "piecewise-linear curve averaging k points per vertex (chart:regression-period) using chart:regression-moving-type"
+          }
+        },
+        "chart:regression-name": {
+          "type": "string",
+          "default": "",
+          "role": "custom display name for the regression curve"
+        },
+        "chart:regression-force-intercept": {
+          "type": "boolean",
+          "values": [
+            "false",
+            "true"
+          ],
+          "default": false,
+          "constraint": "evaluated only when chart:regression-type is linear, exponential, or polynomial",
+          "role": "true constrains the curve to cross the y-axis at chart:regression-intercept-value; false fits the intercept from data"
+        },
+        "chart:regression-intercept-value": {
+          "type": "double",
+          "default": "0 for linear or polynomial; 1 for exponential",
+          "constraint": "evaluated only together with chart:regression-force-intercept"
+        },
+        "chart:regression-max-degree": {
+          "type": "positiveInteger",
+          "minimum": 2,
+          "default": 2,
+          "constraint": "evaluated only when chart:regression-type is polynomial"
+        },
+        "chart:regression-period": {
+          "type": "positiveInteger",
+          "minimum": 2,
+          "default": 2,
+          "constraint": "evaluated only when chart:regression-type is moving-average",
+          "role": "window size k across N ordered series points, yielding N - k + 1 vertices with ordinate s_i = (1/k) * sum_{z=i..i+k-1} y_z"
+        },
+        "chart:regression-moving-type": {
+          "type": "enum",
+          "values": [
+            "prior",
+            "central",
+            "averaged-abscissa"
+          ],
+          "default": "prior",
+          "constraint": "evaluated only when chart:regression-type is moving-average",
+          "abscissa_formulas": {
+            "prior": "r_i = x_{i + k - 1}",
+            "central": "r_i = x_{i + k/2} for even k; r_i = x_{i + (k - 1)/2} for odd k",
+            "averaged-abscissa": "r_i = (1/k) * sum_{z=i..i+k-1} x_z"
+          }
+        }
+      },
+      "viewer_relevance": "Gate intercept attributes on linear/exponential/polynomial fits (with default intercept 1 for exponential and 0 otherwise), enforce minimum 2 for max-degree and moving-average period, and compute moving-average abscissas per prior/central/averaged-abscissa.",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.38 chart:mean-value"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.44 chart:regression-force-intercept"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.45 chart:regression-intercept-value"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.46 chart:regression-max-degree"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.47 chart:regression-moving-type"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.48 chart:regression-name"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.49 chart:regression-period"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.50 chart:regression-type"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.chartStyleProps2.threeDimensionalAndSolidTypeProperties",
+      "kind": "attributes",
+      "subject": [
+        "chart:right-angled-axes",
+        "chart:solid-type",
+        "chart:three-dimensional"
+      ],
+      "value": {
+        "chart:three-dimensional": {
+          "type": "boolean",
+          "values": [
+            "false",
+            "true"
+          ],
+          "applies_to": [
+            "chart:plot-area"
+          ],
+          "role": "displays the chart as a 3D scene when true and 2D when false"
+        },
+        "chart:right-angled-axes": {
+          "type": "boolean",
+          "values": [
+            "false",
+            "true"
+          ],
+          "applies_to": [
+            "chart:plot-area"
+          ],
+          "constraint": "ignored unless chart:three-dimensional (§20.65) is present and true",
+          "role": "true shears the 3D view instead of rotating it so projected Cartesian x- and y-axes meet at a right angle (horizontal and vertical); false has no effect"
+        },
+        "chart:solid-type": {
+          "type": "enum",
+          "values": [
+            "cuboid",
+            "cylinder",
+            "cone",
+            "pyramid"
+          ],
+          "applies_to": [
+            "chart:data-point",
+            "chart:series",
+            "chart:plot-area"
+          ],
+          "role": "selects the 3D primitive shape used for bars in 3D bar charts"
+        }
+      },
+      "viewer_relevance": "Switch to a 3D scene only when chart:three-dimensional is true, shear rather than rotate Cartesian views when chart:right-angled-axes is also true, and extrude 3D bars using chart:solid-type.",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.52 chart:right-angled-axes"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.56 chart:solid-type"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.65 chart:three-dimensional"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.chartStyleProps2.dataPointSymbolsAndSplineParameters",
+      "kind": "attributes",
+      "subject": [
+        "chart:spline-order",
+        "chart:spline-resolution",
+        "chart:symbol-height",
+        "chart:symbol-name",
+        "chart:symbol-type",
+        "chart:symbol-width"
+      ],
+      "value": {
+        "chart:symbol-type": {
+          "type": "enum",
+          "values": [
+            "none",
+            "automatic",
+            "named-symbol",
+            "image"
+          ],
+          "applies_to": [
+            "chart:data-point",
+            "chart:series",
+            "chart:plot-area"
+          ],
+          "modes": {
+            "none": "draw no marker symbol",
+            "automatic": "viewer picks a different built-in marker shape for each successive series, cycling through its own palette of shapes (squares, diamonds, arrows, circles, stars, crosses, bars and similar)",
+            "named-symbol": "use the marker named by chart:symbol-name",
+            "image": "use the image referenced by child chart:symbol-image (§17.23)"
+          }
+        },
+        "chart:symbol-name": {
+          "type": "enum",
+          "values": [
+            "square",
+            "diamond",
+            "arrow-down",
+            "arrow-up",
+            "arrow-right",
+            "arrow-left",
+            "bow-tie",
+            "hourglass",
+            "circle",
+            "star",
+            "x",
+            "plus",
+            "asterisk",
+            "horizontal-bar",
+            "vertical-bar"
+          ],
+          "constraint": "use only when chart:symbol-type is named-symbol; actual glyphs are implementation-defined"
+        },
+        "chart:symbol-width": {
+          "type": "nonNegativeLength",
+          "constraint": "use together with chart:symbol-type when not none",
+          "role": "marker width"
+        },
+        "chart:symbol-height": {
+          "type": "nonNegativeLength",
+          "constraint": "use together with chart:symbol-type when not none",
+          "role": "marker height"
+        },
+        "chart:spline-order": {
+          "type": "positiveInteger",
+          "constraint": "use with chart:interpolation=\"b-spline\" (§20.27)",
+          "role": "polynomial degree for B-spline interpolation"
+        },
+        "chart:spline-resolution": {
+          "type": "positiveInteger",
+          "constraint": "use when chart:interpolation (§20.27) is not none",
+          "role": "number of straight line segments used between consecutive data points"
+        }
+      },
+      "viewer_relevance": "Assign automatic markers in the fixed 15-symbol round-robin sequence, constrain symbol-name to named-symbol and symbol-width/height to non-none markers, and feed spline-order and spline-resolution into chart:interpolation.",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.57 chart:spline-order"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.58 chart:spline-resolution"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.60 chart:symbol-height"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.61 chart:symbol-name"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.62 chart:symbol-type"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.63 chart:symbol-width"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.chartStyleProps2.dataHandlingVisibilityAndDeprecatedAttributes",
+      "kind": "attributes",
+      "subject": [
+        "chart:lines",
+        "chart:scale-text",
+        "chart:series-source",
+        "chart:sort-by-x-values",
+        "chart:treat-empty-cells",
+        "chart:visible"
+      ],
+      "value": {
+        "chart:treat-empty-cells": {
+          "type": "enum",
+          "values": [
+            "use-zero",
+            "leave-gap",
+            "ignore"
+          ],
+          "default": "ignore for scatter charts (chart:class=\"chart:scatter\"); leave-gap for all other chart classes",
+          "applies_to": [
+            "chart:plot-area"
+          ],
+          "semantics": {
+            "ignore": "skip missing or invalid points while continuing the series plot",
+            "leave-gap": "omit missing or invalid points and break continuous lines until the next valid point",
+            "use-zero": "substitute zero for missing or invalid values"
+          }
+        },
+        "chart:sort-by-x-values": {
+          "type": "boolean",
+          "values": [
+            "false",
+            "true"
+          ],
+          "applies_to": [
+            "chart:plot-area"
+          ],
+          "role": "for chart classes with numeric x-values such as scatter plots, true orders points by ascending x value instead of underlying data order"
+        },
+        "chart:scale-text": {
+          "type": "boolean",
+          "values": [
+            "false",
+            "true"
+          ],
+          "applies_to": "any chart object containing text",
+          "role": "true scales text proportionally when the containing chart is resized; false keeps text unscaled"
+        },
+        "chart:visible": {
+          "type": "boolean",
+          "values": [
+            "false",
+            "true"
+          ],
+          "default": true,
+          "applies_to": [
+            "chart:axis",
+            "chart:series"
+          ],
+          "role": "true displays the axis or series; false hides it"
+        },
+        "chart:lines": {
+          "type": "boolean",
+          "values": [
+            "false",
+            "true"
+          ],
+          "status": "deprecated",
+          "role": "legacy toggle for connecting lines between data points; line display is otherwise controlled via draw:stroke (§20.167)"
+        },
+        "chart:series-source": {
+          "type": "enum",
+          "values": [
+            "columns",
+            "rows"
+          ],
+          "status": "deprecated",
+          "applies_to": [
+            "chart:plot-area"
+          ],
+          "role": "legacy indicator of whether tabular chart data (such as local table:table under chart:chart) places all series in columns or rows; overridden by more specific bindings like chart:values-cell-range-address on chart:series"
+        }
+      },
+      "viewer_relevance": "Default chart:treat-empty-cells to ignore on scatter charts and leave-gap elsewhere, keep axes/series visible unless chart:visible is false, and treat chart:lines and chart:series-source as deprecated fallbacks behind draw:stroke and explicit series cell ranges.",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.34 chart:lines"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.53 chart:scale-text"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.54 chart:series-source"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.55 chart:sort-by-x-values"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.71 chart:treat-empty-cells"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.73 chart:visible"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.chartStyleProps2.viewerGuidance",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "compute axis major ticks from chart:interval-major and chart:major-origin, minor ticks from chart:interval-minor-divisor and chart:minor-logarithmic, and let the first x-axis chart:axis-position override chart:origin on the first y-axis",
+        "collapse matching inner/outer tick flags into a single crossing tick, apply chart:tick-mark-position only when labels sit outside-start or outside-end (defaulting to at-labels-and-axis when axis-position is set), and use 1-based indexing for stagger-even/stagger-odd",
+        "ignore chart:label-position-negative unless chart:label-position is also set, and interpret inside/outside/near-origin according to chart class (pie, bar, polar, area)",
+        "treat negative chart:overlap as intra-category bar gap on each y-axis, use chart:vertical to orient bar vs column charts, and apply chart:japanese-candle-stick, chart:stacked, chart:percentage, and chart:pie-offset per target element",
+        "default regression type to none, gate intercept overrides on linear/exponential/polynomial (default intercept 1 for exponential, 0 otherwise), require >= 2 for regression-max-degree and regression-period, and follow prior/central/averaged-abscissa moving-average rules",
+        "default chart:treat-empty-cells to ignore on scatter charts and leave-gap elsewhere, hide axes/series only when chart:visible is false, gate chart:right-angled-axes on chart:three-dimensional=\"true\", and defer deprecated chart:lines and chart:series-source to draw:stroke and explicit series ranges"
+      ],
+      "viewer_relevance": "Consolidated rendering invariants for ODF 1.4 Part 3 §20.28–§20.73.",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.28–§20.73 chart formatting attributes (interval-major to visible)"
+        }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

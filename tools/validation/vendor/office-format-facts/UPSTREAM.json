@@ -1,7 +1,7 @@
 {
   "repository": "https://github.com/aaronshaf/office-format-facts",
   "license": "Apache-2.0",
-  "commit": "7648b887982472a289e2a676103088d7c5532905",
+  "commit": "4da86a3c801ad9a80cbe5842315881d1d62063b8",
   "excludedSuites": [
     "formula-semantics.json",
     "spreadsheet-cells.json",
@@ -253,6 +253,8 @@
     "odf-chart-axes-series-regression.json",
     "odf-chart-plot-area-walls-stock.json",
     "odf-chart-root-titles-legend.json",
+    "odf-chart-style-properties-1.json",
+    "odf-chart-style-properties-2.json",
     "odf-charts.json",
     "odf-colors-gradients.json",
     "odf-columns-bidi-sections.json",
@@ -728,6 +730,8 @@
     "facts/odf-chart-axes-series-regression.json": "238826f293b3f5d9e642f4848903d0c8ff9b1532991c4174e9ccfc6fd0e44ccf",
     "facts/odf-chart-plot-area-walls-stock.json": "40685031bbd921875bdb0111f5ba538b7317b9b9dddac3a49256f0cc457b61fb",
     "facts/odf-chart-root-titles-legend.json": "a71750f1cc96b95e2443801c3a44ca2cf4f9a3c197a73c62238dc8839b2e8466",
+    "facts/odf-chart-style-properties-1.json": "5ff49e54bc9e882bf2d45d74b3fb1890dbac023a7987fee17abdd1d3e11d6863",
+    "facts/odf-chart-style-properties-2.json": "f163d251f3a52b46b3f510748492b726c57d9ee6405a8e8ae0d1b47b6c57504b",
     "facts/odf-charts.json": "400f07aec36d82afd5ba6deecd89183479ceb1ceb58c024a9a069f38fa237375",
     "facts/odf-colors-gradients.json": "3edea1266c6b0fb357951971a3a84824b7b6ff4773c03fef0d626d19dda2885f",
     "facts/odf-columns-bidi-sections.json": "bdcf8a370f2e008f330edcf13da6200ce0bd8543e335d418d46ab2b9b440a5a4",

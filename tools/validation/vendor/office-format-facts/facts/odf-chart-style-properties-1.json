@@ -1,0 +1,528 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "odf-chart-style-properties-1",
+  "facts": [
+    {
+      "id": "odf.chartStyleProps1.chartPropertiesAndChildElements",
+      "kind": "element-type",
+      "subject": [
+        "style:chart-properties",
+        "chart:symbol-image",
+        "chart:label-separator"
+      ],
+      "value": {
+        "style:chart-properties": {
+          "role": "formatting bundle for chart objects, written as attributes plus two helper children for text and image values",
+          "allowed_parent": [
+            "style:style (§16.2)",
+            "style:default-style (§16.4)"
+          ],
+          "attribute_scope": "chart-namespace formatting attributes from §20.2 to §20.73, and five extras: chart:major-origin, chart:minor-logarithmic, style:direction, style:rotation-angle, text:line-break",
+          "child_elements": [
+            "chart:label-separator",
+            "chart:symbol-image"
+          ]
+        },
+        "chart:symbol-image": {
+          "allowed_parent": "style:chart-properties (§17.22)",
+          "attributes": [
+            "xlink:href (§19.916)"
+          ],
+          "child_elements": "none",
+          "role": "supplies an image marker graphic for data points",
+          "constraint": "use only when chart:symbol-type is set to image"
+        },
+        "chart:label-separator": {
+          "allowed_parent": "style:chart-properties (§17.22)",
+          "attributes": "none",
+          "child_elements": [
+            "text:p (§5.1.3)"
+          ],
+          "role": "supplies delimiter text placed between parts of a data label (numeric value, percentage value per §20.8, and category text per §20.11)",
+          "applies_to": [
+            "chart:data-label",
+            "chart:data-point",
+            "chart:series",
+            "chart:plot-area"
+          ],
+          "fallback": "when omitted on a chart:data-label style, inherit the separator from an enclosing element's chart style",
+          "default": "single ASCII space (U+0020) when omitted everywhere"
+        }
+      },
+      "viewer_relevance": "Read chart styling from style:chart-properties inside style:style or style:default-style; load chart:symbol-image only for symbol-type image, and resolve chart:label-separator upward through ancestor styles with U+0020 as final fallback.",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §17.22 style:chart-properties"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §17.23 chart:symbol-image"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §17.24 chart:label-separator"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.chartStyleProps1.autoPlacementAndPolarPlotGeometry",
+      "kind": "attributes",
+      "subject": [
+        "chart:angle-offset",
+        "chart:auto-position",
+        "chart:auto-size",
+        "chart:deep",
+        "chart:hole-size",
+        "chart:include-hidden-cells"
+      ],
+      "value": {
+        "chart:angle-offset": {
+          "type": "angle",
+          "default": "90deg",
+          "applies_to": [
+            "chart:plot-area"
+          ],
+          "role": "rotates polar coordinates counter-clockwise in circle, ring, and polar charts"
+        },
+        "chart:auto-position": {
+          "type": "boolean",
+          "values": [
+            "false",
+            "true"
+          ],
+          "default": "true if svg:x and svg:y are omitted; false if svg:x and svg:y are provided",
+          "applies_to": "elements accepting svg:x and svg:y",
+          "role": "true ignores explicit svg:x/svg:y and delegates placement to the viewer; false honors svg:x/svg:y"
+        },
+        "chart:auto-size": {
+          "type": "boolean",
+          "values": [
+            "false",
+            "true"
+          ],
+          "default": "true if svg:width and svg:height are omitted; false if svg:width and svg:height are provided",
+          "applies_to": "elements accepting svg:width and svg:height",
+          "role": "true ignores explicit svg:width/svg:height and delegates sizing to the viewer; false honors svg:width/svg:height"
+        },
+        "chart:deep": {
+          "type": "boolean",
+          "values": [
+            "false",
+            "true"
+          ],
+          "applies_to": [
+            "chart:plot-area"
+          ],
+          "role": "places series behind one another along the z-axis (with series names on that z-axis) when true",
+          "constraint": "ignored unless chart:three-dimensional (§20.65) is present and true"
+        },
+        "chart:hole-size": {
+          "type": "percent",
+          "applies_to": [
+            "chart:plot-area"
+          ],
+          "role": "inner empty-centre size of a ring plot, given as a percentage relative to the outer diameter of the outermost ring"
+        },
+        "chart:include-hidden-cells": {
+          "type": "boolean",
+          "values": [
+            "false",
+            "true"
+          ],
+          "default": true,
+          "applies_to": [
+            "chart:plot-area"
+          ],
+          "role": "plots values sourced from hidden cells when true and skips them when false"
+        }
+      },
+      "viewer_relevance": "Apply angle-offset (default 90deg) and hole-size on polar/ring plots, compute auto layout when auto-position/auto-size resolve true, gate deep z-stacking on three-dimensional, and include hidden-cell points unless explicitly disabled.",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.2 chart:angle-offset"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.3 chart:auto-position"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.4 chart:auto-size"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.12 chart:deep"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.25 chart:hole-size"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.26 chart:include-hidden-cells"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.chartStyleProps1.axisPositionAndLabelVisibility",
+      "kind": "attributes",
+      "subject": [
+        "chart:axis-label-position",
+        "chart:axis-position",
+        "chart:display-label"
+      ],
+      "value": {
+        "applies_to": [
+          "chart:axis"
+        ],
+        "chart:axis-position": {
+          "type": "enum | double",
+          "values": [
+            "start",
+            "end",
+            "double"
+          ],
+          "role": "positions the axis line along the crossing axis scale (first y-axis for an x-axis; first x-axis for a y-axis)",
+          "semantics": "start and end snap to the crossing axis boundaries; a numeric double places the line at that coordinate value, or at the 1-based category index when the crossing axis carries categories"
+        },
+        "chart:axis-label-position": {
+          "type": "enum",
+          "values": [
+            "near-axis",
+            "near-axis-other-side",
+            "outside-start",
+            "outside-end"
+          ],
+          "default": "assumed near-axis when omitted while chart:axis-position is present",
+          "semantics": {
+            "near-axis": "adjacent to the axis line (outside the coordinate box if axis-position is start or end; otherwise toward lower crossing-axis values)",
+            "near-axis-other-side": "adjacent to the axis line on the side opposite near-axis",
+            "outside-start": "outside the coordinate region on the crossing axis's minimum side",
+            "outside-end": "outside the coordinate region on the crossing axis's maximum side"
+          }
+        },
+        "chart:display-label": {
+          "type": "boolean",
+          "values": [
+            "false",
+            "true"
+          ],
+          "role": "shows or hides tick and category labels drawn along the axis line itself (distinct from the axis title caption)"
+        }
+      },
+      "viewer_relevance": "Anchor axis lines using chart:axis-position on the crossing axis, default missing chart:axis-label-position to near-axis when axis-position is set, and honor chart:display-label independently of chart:title.",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.5 chart:axis-label-position"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.6 chart:axis-position"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.13 chart:display-label"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.chartStyleProps1.barGroupingGapAndConnectors",
+      "kind": "attributes",
+      "subject": [
+        "chart:connect-bars",
+        "chart:gap-width",
+        "chart:group-bars-per-axis"
+      ],
+      "value": {
+        "chart:connect-bars": {
+          "type": "boolean",
+          "values": [
+            "false",
+            "true"
+          ],
+          "applies_to": [
+            "chart:plot-area"
+          ],
+          "role": "connects bars from the same series with line segments when true"
+        },
+        "chart:gap-width": {
+          "type": "integer",
+          "applies_to": [
+            "chart:axis (where chart:dimension is y)"
+          ],
+          "role": "spacing between adjacent category bar groups (last bar of one category to first bar of the next), as an integer percentage of one bar width",
+          "multi_axis_note": "separate y-axes may use distinct gap widths when chart:group-bars-per-axis is true"
+        },
+        "chart:group-bars-per-axis": {
+          "type": "boolean",
+          "values": [
+            "false",
+            "true"
+          ],
+          "applies_to": [
+            "chart:plot-area"
+          ],
+          "role": "false puts all bars sharing an x-axis into one side-by-side group across y-axes; true groups only bars sharing both x- and y-axis so separate y-axes arrange independently or overlap in depth"
+        }
+      },
+      "viewer_relevance": "Check chart:group-bars-per-axis before applying per-y-axis chart:gap-width percentages, and draw intra-series connector strokes when chart:connect-bars is true.",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.7 chart:connect-bars"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.23 chart:gap-width"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.24 chart:group-bars-per-axis"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.chartStyleProps1.dataLabelContentControls",
+      "kind": "attributes",
+      "subject": [
+        "chart:data-label-number",
+        "chart:data-label-series",
+        "chart:data-label-symbol",
+        "chart:data-label-text"
+      ],
+      "value": {
+        "applies_to": [
+          "chart:data-label",
+          "chart:data-point",
+          "chart:series",
+          "chart:plot-area"
+        ],
+        "chart:data-label-number": {
+          "type": "enum",
+          "values": [
+            "none",
+            "value",
+            "percentage",
+            "value-and-percentage"
+          ],
+          "default": "none (neither value nor percentage displayed)",
+          "role": "selects numeric and/or percentage values rendered inside a data label",
+          "number_format_links": "style:data-style-name (§19.473) formats the raw numeric value; style:percentage-data-style-name (§19.511) formats the percentage value"
+        },
+        "chart:data-label-series": {
+          "type": "boolean",
+          "values": [
+            "false",
+            "true"
+          ],
+          "role": "toggles inclusion of the owning series name in the data label"
+        },
+        "chart:data-label-symbol": {
+          "type": "boolean",
+          "values": [
+            "false",
+            "true"
+          ],
+          "role": "toggles inclusion of the legend swatch symbol inside a data point label"
+        },
+        "chart:data-label-text": {
+          "type": "boolean",
+          "values": [
+            "false",
+            "true"
+          ],
+          "role": "toggles inclusion of the category text inside a data point label"
+        }
+      },
+      "viewer_relevance": "Assemble each data label from the enabled components (numeric/percentage formatted via linked data styles, series name, legend symbol, category text), separating text parts with chart:label-separator.",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.8 chart:data-label-number"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.9 chart:data-label-series"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.10 chart:data-label-symbol"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.11 chart:data-label-text"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.chartStyleProps1.errorIndicatorProperties",
+      "kind": "attributes",
+      "subject": [
+        "chart:error-category",
+        "chart:error-lower-indicator",
+        "chart:error-lower-limit",
+        "chart:error-lower-range",
+        "chart:error-margin",
+        "chart:error-percentage",
+        "chart:error-upper-indicator",
+        "chart:error-upper-limit",
+        "chart:error-upper-range"
+      ],
+      "value": {
+        "chart:error-category": {
+          "type": "enum",
+          "values": [
+            "none",
+            "variance",
+            "standard-deviation",
+            "percentage",
+            "error-margin",
+            "constant",
+            "standard-error",
+            "cell-range"
+          ],
+          "default": "none (no error indicators shown)",
+          "applies_to": [
+            "chart:error-indicator",
+            "chart:series",
+            "chart:plot-area"
+          ],
+          "modes": {
+            "none": "suppress error bars",
+            "constant": "use fixed absolute magnitudes from chart:error-upper-limit (§20.21) and chart:error-lower-limit (§20.16)",
+            "percentage": "use fixed percentage of each data point value from chart:error-percentage (§20.19)",
+            "error-margin": "use fixed percentage of the largest value in the series from chart:error-margin (§20.18)",
+            "cell-range": "read positive and negative error values from cell ranges in chart:error-upper-range (§20.22) and chart:error-lower-range (§20.17)",
+            "variance": "series variance assuming an equal distribution",
+            "standard-deviation": "series standard deviation assuming an equal distribution",
+            "standard-error": "standard error (standard deviation of the series mean)"
+          }
+        },
+        "direction_toggles": {
+          "chart:error-lower-indicator": "boolean (§20.15); enables negative error bars subtracted from the datum when paired with chart:error-category",
+          "chart:error-upper-indicator": "boolean (§20.20); enables positive error bars added to the datum when paired with chart:error-category"
+        },
+        "parameter_types": {
+          "chart:error-lower-limit": "double (§20.16); negative absolute extent for constant mode",
+          "chart:error-upper-limit": "double (§20.21); positive absolute extent for constant mode",
+          "chart:error-lower-range": "cellRangeAddressList (§20.17); negative extent range for cell-range mode",
+          "chart:error-upper-range": "cellRangeAddressList (§20.22); positive extent range for cell-range mode",
+          "chart:error-margin": "double (§20.18); percentage of maximum series value for error-margin mode",
+          "chart:error-percentage": "double (§20.19); percentage of each datum value for percentage mode"
+        }
+      },
+      "viewer_relevance": "Select the error computation mode from chart:error-category (suppressing bars when none), pull mode-specific limits/percentages/ranges, and draw negative and positive whiskers according to the lower/upper indicator booleans.",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.14 chart:error-category"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.15 chart:error-lower-indicator"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.16 chart:error-lower-limit"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.17 chart:error-lower-range"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.18 chart:error-margin"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.19 chart:error-percentage"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.20 chart:error-upper-indicator"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.21 chart:error-upper-limit"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.22 chart:error-upper-range"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.chartStyleProps1.lineAndScatterInterpolation",
+      "kind": "attribute",
+      "subject": "chart:interpolation",
+      "value": {
+        "type": "enum",
+        "values": [
+          "none",
+          "cubic-spline",
+          "b-spline",
+          "step-start",
+          "step-end",
+          "step-center-x",
+          "step-center-y"
+        ],
+        "applies_to": [
+          "chart:plot-area",
+          "chart:series"
+        ],
+        "chart_types": "line and scatter charts",
+        "modes": {
+          "none": "connect consecutive data points with straight line segments",
+          "b-spline": "identical to none when chart:spline-resolution (§20.58) is 1; for resolution k > 1 and degree p from chart:spline-order (§20.57), drop consecutive duplicate points, parameterize with centripetal power 0.5 chord lengths, solve for degree-p B-spline control points (evaluable via de Boor's algorithm), sample k segments per interval, and join with straight lines",
+          "cubic-spline": "same as none at resolution 1; above 1, fits smooth piecewise cubic curves through the points (natural ends when open, periodic joins when the first and last point coincide) and draws the sampled points joined by straight segments",
+          "step-start": "step vertically at interval start via intermediate point (x_i, y_{i+1})",
+          "step-end": "run horizontally first and step vertically at interval end via (x_{i+1}, y_i)",
+          "step-center-x": "stair-step whose vertical riser sits halfway between the two x positions",
+          "step-center-y": "step vertically at x_i to mean ordinate (y_i + y_{i+1})/2, continue horizontally to x_{i+1}, then step to y_{i+1}"
+        }
+      },
+      "viewer_relevance": "Treat spline modes with resolution 1 as straight lines; otherwise sample B-splines (centripetal degree-p) or cubic splines (natural open / periodic closed) by chart:spline-resolution, or insert the exact midpoint/corner vertices for step modes.",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.27 chart:interpolation"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.chartStyleProps1.viewerGuidance",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "read style:chart-properties inside style:style or style:default-style; use chart:symbol-image only with chart:symbol-type=\"image\" and inherit chart:label-separator from ancestor chart styles with U+0020 as default",
+        "apply chart:angle-offset (default 90deg) and chart:hole-size on polar/ring plots, include hidden cells unless chart:include-hidden-cells is false, and ignore chart:deep unless chart:three-dimensional is true",
+        "treat chart:auto-position and chart:auto-size as true when explicit svg position/size attributes are omitted and false when provided",
+        "place axes via chart:axis-position (coordinate value or 1-based category index on the crossing axis), assume chart:axis-label-position is near-axis when axis-position is set and label-position is absent, and separate axis label visibility (chart:display-label) from chart:title",
+        "group bars across y-axes unless chart:group-bars-per-axis is true, apply chart:gap-width from each y-axis style, and assemble data labels from number, series, symbol, and category-text flags formatted with linked data styles",
+        "suppress error bars for chart:error-category=\"none\", bind constant/percentage/error-margin/cell-range parameters to their matching mode, and treat spline interpolation with resolution 1 as straight lines"
+      ],
+      "viewer_relevance": "Consolidated rendering invariants for ODF 1.4 Part 3 §17.22–§17.24 and §20.2–§20.27.",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §17.22–§17.24 style:chart-properties and child elements"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.2–§20.27 chart formatting attributes (angle-offset to interpolation)"
+        }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

@@ -1691,6 +1691,22 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     notes:
       'chart.ts reads legend-position; chart:title/subtitle/footer and the polar coordinate-region rules (nothing in the code mentions them) are not enforced (7 facts).',
   },
+  'odf-chart-style-properties-1.json': {
+    ownerFiles: [`${ODF}/chart.ts`, `${ODF}/styles.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'chart.ts reads a few chart style properties (stacked, regression-type, data-label number format); most of the §17.22-17.24 and §20.2-20.27 value spaces (nothing in the code mentions axis-position or interpolation) are not enforced (8 facts).',
+  },
+  'odf-chart-style-properties-2.json': {
+    ownerFiles: [`${ODF}/chart.ts`, `${ODF}/styles.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'chart.ts reads a few chart style properties (stacked, regression-type, data-label number format); most of the §20.28-20.73 value spaces (nothing in the code mentions symbol-type or tick-marks) are not enforced (9 facts).',
+  },
   // @scaffold-ledger — `bun tools/validation/src/facts/syncFacts.ts --scaffold-ledger --write` inserts stub rows for new fact sets above this line. Keep it last.
 };
 
