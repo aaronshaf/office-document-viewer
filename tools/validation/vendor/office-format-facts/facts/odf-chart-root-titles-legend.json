@@ -1,0 +1,180 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "odf-chart-root-titles-legend",
+  "facts": [
+    {
+      "id": "odf.chartRoot.chartElement",
+      "kind": "element-type",
+      "subject": "chart:chart",
+      "value": {
+        "role": "root object of a chart subdocument, holding captions, legend, plot, optional local table, and drawing-shape overlays",
+        "allowed_parent": "office:chart (§3.8)",
+        "attributes": [
+          "chart:class",
+          "chart:column-mapping",
+          "chart:row-mapping",
+          "chart:style-name",
+          "svg:height",
+          "svg:width",
+          "xlink:href",
+          "xlink:type",
+          "xml:id"
+        ],
+        "child_elements": [
+          "chart:footer",
+          "chart:legend",
+          "chart:plot-area",
+          "chart:subtitle",
+          "chart:title",
+          "dr3d:scene",
+          "draw:a",
+          "draw:caption",
+          "draw:circle",
+          "draw:connector",
+          "draw:control",
+          "draw:custom-shape",
+          "draw:ellipse",
+          "draw:frame",
+          "draw:g",
+          "draw:line",
+          "draw:measure",
+          "draw:page-thumbnail",
+          "draw:path",
+          "draw:polygon",
+          "draw:polyline",
+          "draw:rect",
+          "draw:regular-polygon",
+          "table:table"
+        ]
+      },
+      "viewer_relevance": "Treat chart:chart as the chart body root: apply class, mapping, style, and size attributes, then walk caption, legend, plot-area, local table, and drawing-shape children.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §11.1 chart:chart" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.chartRoot.titleElement",
+      "kind": "element-type",
+      "subject": "chart:title",
+      "value": {
+        "role": "heading for the whole chart, or an axis caption when nested under chart:axis",
+        "allowed_parent": "chart:chart (§11.1) or chart:axis (§11.9)",
+        "attributes": ["chart:style-name", "svg:x", "svg:y", "table:cell-range"],
+        "child_elements": ["text:p"],
+        "axis_placement": "inside chart:axis the caption sits beside that axis instead of serving as the chart heading"
+      },
+      "viewer_relevance": "Render chart:title as the chart heading under chart:chart, or as an axis caption beside the enclosing chart:axis.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §11.2.1 chart:title" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.chartRoot.subtitleAndFooterElements",
+      "kind": "element-type",
+      "subject": ["chart:subtitle", "chart:footer"],
+      "value": {
+        "shared_parent": "chart:chart (§11.1)",
+        "shared_attributes": ["chart:style-name", "svg:x", "svg:y", "table:cell-range"],
+        "shared_child": "text:p",
+        "subtitle_role": "secondary heading for the chart",
+        "footer_role": "caption drawn beneath the plot area"
+      },
+      "viewer_relevance": "Place chart:subtitle as a secondary heading and chart:footer under the plot; both share style, svg offsets, table:cell-range, and an optional text:p child.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §11.2.2 chart:subtitle" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §11.2.3 chart:footer" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.chartRoot.captionCellRangeOverride",
+      "kind": "behavior",
+      "subject": ["chart:title", "chart:subtitle", "chart:footer", "table:cell-range", "text:p"],
+      "value": {
+        "dual_sources": "title, subtitle, and footer wording may come from a child text:p paragraph, from table:cell-range, or from both",
+        "range_wins": "when table:cell-range is present together with text:p, display the cells' string and ignore the paragraph",
+        "paragraph_fallback": "when table:cell-range is absent, display the child text:p contents"
+      },
+      "viewer_relevance": "Resolve caption text from table:cell-range first; fall back to the child text:p only when the range attribute is omitted.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §11.2.1 chart:title" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §11.2.2 chart:subtitle" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §11.2.3 chart:footer" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.chartRoot.coordinateRegionPolarClasses",
+      "kind": "behavior",
+      "subject": ["chart:coordinate-region", "chart:radar", "chart:filled-radar", "chart:circle", "chart:ring"],
+      "value": {
+        "allowed_parent": "chart:plot-area (§11.5)",
+        "attributes": ["svg:height", "svg:width", "svg:x", "svg:y"],
+        "child_elements": "none",
+        "cartesian_2d": "on 2D Cartesian plots the live axis intervals form a rectangle that excludes tick marks, axis labels, axis titles, and data labels; scale that rectangle in both axes until it coincides with the positioning box, and shift the plot so the two rectangles coincide",
+        "polar_geometry": "chart:radar, chart:filled-radar, chart:circle, and chart:ring have no Cartesian axes; take the smallest circle enclosing the plot geometry while still ignoring ticks, labels, axis titles, and data labels, then use that circle's axis-aligned bounding box as the coordinate-region",
+        "point_pie_offset": "chart:pie-offset greater than zero on an individual data point must not grow the coordinate-region, so an exploded slice may stick out of the box",
+        "series_pie_offset": "chart:pie-offset on the series element must grow the coordinate-region",
+        "polar_fit": "scale polar, circle, and ring geometry equally in x and y until the coordinate-region is as large as possible without overflowing the positioning rectangle, then center it inside that rectangle",
+        "square_recommendation": "producers ought to emit a square positioning rectangle for these polar classes",
+        "other_classes": "non-predefined chart classes that also lack Cartesian axes have implementation-defined coordinate-region behavior; three-dimensional cases follow §11.5"
+      },
+      "viewer_relevance": "For radar, filled-radar, circle, and ring plots, size the coordinate-region from the smallest enclosing circle, keep per-point pie-offset outside that box, include series pie-offset, then uniform-scale and center; prefer a square positioning rectangle.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §11.3 chart:coordinate-region" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.chartRoot.legendElement",
+      "kind": "element-type",
+      "subject": "chart:legend",
+      "value": {
+        "allowed_parent": "chart:chart (§11.1)",
+        "attributes": [
+          "chart:legend-align",
+          "chart:legend-position",
+          "chart:style-name",
+          "style:legend-expansion",
+          "style:legend-expansion-aspect-ratio",
+          "svg:height",
+          "svg:width",
+          "svg:x",
+          "svg:y"
+        ],
+        "child_elements": ["text:p"],
+        "absence_hides_legend": "when chart:legend is omitted, the chart draws no legend",
+        "optional_heading": "a child text:p, if present, is the legend's heading",
+        "label_source": "legend strings come from chart:categories on the x-axis and pair with data points in the same sequence those points appear",
+        "marker_graphics": "legend swatch drawing follows the chart:class attribute"
+      },
+      "viewer_relevance": "Skip the legend when chart:legend is missing; otherwise apply its placement attributes, optional text:p heading, x-axis category labels, and chart:class swatches.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §11.4 chart:legend" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.chartRoot.viewerGuidance",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "read chart:chart under office:chart for class, row/column mapping, style, size, xlink locators, then walk title, subtitle, footer, legend, plot-area, local table, and drawing-shape children",
+        "for chart:title, chart:subtitle, and chart:footer, prefer table:cell-range over a sibling text:p; draw chart:title beside its axis when nested in chart:axis",
+        "on radar, filled-radar, circle, and ring plots, derive the coordinate-region from the smallest enclosing circle (ticks and labels excluded), ignore per-point pie-offset, honor series pie-offset, then uniform-scale and center inside the positioning rectangle, preferably a square",
+        "on 2D Cartesian plots, size the coordinate-region from live axis intervals (ticks and labels excluded) so it matches the positioning rectangle in both width and height",
+        "omit the legend when chart:legend is absent; otherwise use its attributes, optional text:p heading, x-axis category labels paired in document order, and chart:class marker graphics"
+      ],
+      "viewer_relevance": "Consolidated rendering invariants for ODF 1.4 Part 3 §11.1–§11.4.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §11.1 chart:chart" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §11.2 title, subtitle, and footer" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §11.3 chart:coordinate-region" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §11.4 chart:legend" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

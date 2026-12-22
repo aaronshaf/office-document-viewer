@@ -1683,6 +1683,14 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     notes:
       'lists.ts handles text:list and odt.ts text:note/text:meta; list continuation, note-class/citation and meta-field rules are not all enforced (10 facts).',
   },
+  'odf-chart-root-titles-legend.json': {
+    ownerFiles: [`${ODF}/chart.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'chart.ts reads legend-position; chart:title/subtitle/footer and the polar coordinate-region rules (nothing in the code mentions them) are not enforced (7 facts).',
+  },
   // @scaffold-ledger — `bun tools/validation/src/facts/syncFacts.ts --scaffold-ledger --write` inserts stub rows for new fact sets above this line. Keep it last.
 };
 
