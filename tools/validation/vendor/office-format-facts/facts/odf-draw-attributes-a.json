@@ -1,0 +1,297 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "odf-draw-attributes-a",
+  "facts": [
+    {
+      "id": "odf.drawAttributesA.hostMap",
+      "kind": "behavior",
+      "subject": [
+        "draw:glue-point",
+        "draw:gradient",
+        "draw:opacity",
+        "draw:applet",
+        "draw:caption",
+        "draw:text-box",
+        "draw:object-ole",
+        "draw:regular-polygon",
+        "draw:enhanced-geometry",
+        "draw:control",
+        "draw:frame",
+        "draw:hatch",
+        "presentation:dim",
+        "office:annotation"
+      ],
+      "value": {
+        "glue_and_connectors": "draw:align anchors a glue point relative to the host shape bounding box",
+        "fills_and_masks": "draw:angle, draw:border, draw:cx, and draw:cy parameterize linear and radial-style gradients and opacity ramps on draw:gradient and draw:opacity",
+        "embedded_applets": "draw:archive and draw:code carry HTML-applet-style payload strings on draw:applet",
+        "captions": "draw:caption-id links a shape to caption text; draw:caption-point-x and draw:caption-point-y aim leader lines on draw:caption and office:annotation",
+        "text_overflow": "draw:chain-next-name names the next draw:text-box when story text overflows",
+        "styling": "draw:class-names stacks graphic-family styles on many draw and dr3d hosts; draw:class-id holds an OLE class token on draw:object-ole",
+        "named_colors": "draw:color tints hatch lines or dimmed slide fills depending on host",
+        "regular_polygons": "draw:concave and draw:corners define star versus convex regular polygons",
+        "custom_paths": "draw:concentric-gradient-fill-allowed gates concentric fills on draw:enhanced-geometry",
+        "forms_and_frames": "draw:control references a form control id; draw:copy-of mirrors another frame content while keeping local layout",
+        "rounded_boxes": "draw:corner-radius rounds captions, rectangles, text boxes, and annotations unless svg:rx or svg:ry override"
+      },
+      "viewer_relevance": "Route each draw:* token in this band by parent element before interpreting coordinates, styles, or embedded objects.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.111 draw:align" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.130 draw:cy" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.drawAttributesA.gluePointAlign",
+      "kind": "value-space",
+      "subject": ["draw:align", "draw:glue-point"],
+      "value": {
+        "host": "draw:glue-point only",
+        "role": "chooses which edge or center of the shape box positions the glue point",
+        "allowed": [
+          "bottom-left",
+          "bottom-right",
+          "center",
+          "left",
+          "right",
+          "top",
+          "top-left",
+          "top-right"
+        ]
+      },
+      "viewer_relevance": "Place each glue point using draw:align as the reference corner or edge, then apply svg:x and svg:y as offsets from that anchor.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.111 draw:align" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.drawAttributesA.gradientOpacityGeometry",
+      "kind": "attributes",
+      "subject": [
+        "draw:angle",
+        "draw:border",
+        "draw:cx",
+        "draw:cy",
+        "draw:gradient",
+        "draw:opacity"
+      ],
+      "value": {
+        "hosts": ["draw:gradient", "draw:opacity"],
+        "draw:angle": "angle (§18.3.1) spinning the axis along which color or opacity stops blend; ignored for radial-style ramps",
+        "draw:border": "percent (§18.3.24) scaling a solid border band; start color for most gradient kinds, end color for axial ramps",
+        "draw:cx": "percent (§18.3.24) horizontal center of ellipsoid, radial, rectangular, or square gradient geometry",
+        "draw:cy": "percent (§18.3.24) vertical center paired with draw:cx for those same gradient styles"
+      },
+      "viewer_relevance": "On gradients and opacity definitions, apply angle and border first, then position radial-family centers with cx and cy when the style needs a focal point.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.112 draw:angle" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.114 draw:border" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.129 draw:cx" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.130 draw:cy" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.drawAttributesA.appletPayload",
+      "kind": "attributes",
+      "subject": ["draw:archive", "draw:code", "draw:applet"],
+      "value": {
+        "host": "draw:applet only",
+        "draw:archive": "string (§18.2) listing archived class resources, analogous to an HTML applet archive list",
+        "draw:code": "string (§18.2) naming the executable class entry point, analogous to an HTML applet code attribute"
+      },
+      "viewer_relevance": "Treat archive and code as opaque launcher metadata for legacy embedded applets; do not execute without a separate security policy.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.113 draw:archive" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.121 draw:code" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.drawAttributesA.captionLinking",
+      "kind": "attributes",
+      "subject": [
+        "draw:caption-id",
+        "draw:caption-point-x",
+        "draw:caption-point-y",
+        "draw:caption",
+        "office:annotation"
+      ],
+      "value": {
+        "draw:caption-id": {
+          "datatype": "IDREF (§18.2)",
+          "hosts": [
+            "dr3d:scene",
+            "draw:caption",
+            "draw:circle",
+            "draw:connector",
+            "draw:control",
+            "draw:custom-shape",
+            "draw:ellipse",
+            "draw:frame",
+            "draw:g",
+            "draw:line",
+            "draw:measure",
+            "draw:page-thumbnail",
+            "draw:path",
+            "draw:polygon",
+            "draw:polyline",
+            "draw:rect",
+            "draw:regular-polygon"
+          ],
+          "role": "points at the xml:id of the draw:text-box that stores the caption copy"
+        },
+        "draw:caption-point-x": "coordinate (§18.3.10) of the leader target on draw:caption or office:annotation",
+        "draw:caption-point-y": "coordinate (§18.3.10) paired with caption-point-x; lines run from the caption box to this point"
+      },
+      "viewer_relevance": "Resolve caption-id to a text-box id before drawing labels; render leader polylines to the (caption-point-x, caption-point-y) pair when captions or annotations specify them.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.115 draw:caption-id" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.116 draw:caption-point-x" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.117 draw:caption-point-y" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.drawAttributesA.textBoxChain",
+      "kind": "attribute",
+      "subject": ["draw:chain-next-name", "draw:text-box"],
+      "value": {
+        "datatype": "string (§18.2)",
+        "host": "draw:text-box only",
+        "role": "names the following text box in an overflow chain when content exceeds the current box capacity"
+      },
+      "viewer_relevance": "When layout overflows a text box, continue composition in the text box whose name matches chain-next-name.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.118 draw:chain-next-name" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.drawAttributesA.graphicClassNames",
+      "kind": "attribute",
+      "subject": ["draw:class-names", "draw:class-id"],
+      "value": {
+        "draw:class-names": {
+          "datatype": "styleNameRefs (§18.3.34)",
+          "syntax": "whitespace-separated graphic-family style names applied in listed order",
+          "hosts": "most draw shapes, dr3d solids and scenes, draw:caption, office:annotation",
+          "precedence": "when draw:style-name is also present, that single style runs before the class-names sequence"
+        },
+        "draw:class-id": {
+          "datatype": "string (§18.2)",
+          "host": "draw:object-ole only",
+          "role": "stores the OLE class identifier for the embedded object"
+        }
+      },
+      "viewer_relevance": "Cascade graphic styles: apply draw:style-name first, then each name in draw:class-names; treat draw:class-id as OLE metadata separate from layout styles.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.119 draw:class-id" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.120 draw:class-names" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.drawAttributesA.colorByHost",
+      "kind": "attribute",
+      "subject": ["draw:color", "draw:hatch", "presentation:dim"],
+      "value": {
+        "datatype": "color (§18.3.9)",
+        "draw:hatch": "ink color for hatch lines",
+        "presentation:dim": "fill used when a presentation shape is dimmed"
+      },
+      "viewer_relevance": "Interpret draw:color as hatch stroke on draw:hatch definitions and as the dim overlay fill on presentation:dim.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.122 draw:color" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.drawAttributesA.regularPolygonModel",
+      "kind": "value-space",
+      "subject": ["draw:concave", "draw:corners", "draw:regular-polygon"],
+      "value": {
+        "host": "draw:regular-polygon only",
+        "draw:corners": "positiveInteger (§18.2) counting polygon vertices for the convex case",
+        "draw:concave": {
+          "false": "build a regular convex polygon with corners equal to draw:corners; scale to svg:width and svg:height",
+          "true": "star-shaped model with twice as many vertices as draw:corners; requires draw:sharpness from a later section"
+        }
+      },
+      "viewer_relevance": "Tessellate regular polygons using corners for vertex count; when concave is true, double the corner count and consult draw:sharpness for inner vertices.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.123 draw:concave" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.128 draw:corners" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.drawAttributesA.concentricGradientFill",
+      "kind": "attribute",
+      "subject": ["draw:concentric-gradient-fill-allowed", "draw:enhanced-geometry"],
+      "value": {
+        "datatype": "boolean (§18.3.3)",
+        "default": "false",
+        "true": "allow concentric gradient painting along a custom shape path",
+        "false": "concentric gradient must not follow a custom path"
+      },
+      "viewer_relevance": "On draw:enhanced-geometry, honor concentric fills inside custom paths only when this flag is true; otherwise keep concentric paints axis-aligned.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.124 draw:concentric-gradient-fill-allowed" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.drawAttributesA.framesFormsAndRadius",
+      "kind": "attributes",
+      "subject": [
+        "draw:control",
+        "draw:copy-of",
+        "draw:corner-radius",
+        "draw:frame",
+        "draw:caption",
+        "draw:rect",
+        "draw:text-box",
+        "office:annotation"
+      ],
+      "value": {
+        "draw:control": "IDREF (§18.2) on draw:control linking the shape to a form control definition",
+        "draw:copy-of": "string (§18.2) on draw:frame naming another frame whose content is mirrored while position and style stay local",
+        "draw:corner-radius": {
+          "datatype": "nonNegativeLength (§18.3.21)",
+          "hosts": ["draw:caption", "draw:rect", "draw:text-box", "office:annotation"],
+          "svg_override": "when svg:rx or svg:ry is set on draw:rect, those radii win and draw:corner-radius is ignored"
+        }
+      },
+      "viewer_relevance": "Wire form controls through draw:control ids, duplicate frame pixels via copy-of without cloning placement, and round corners with draw:corner-radius unless SVG corner radii take precedence.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.125 draw:control" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.126 draw:copy-of" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.127 draw:corner-radius" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.drawAttributesA.viewerGuidance",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "resolve glue-point alignment before connector routing",
+        "apply gradient angle, border, and cx or cy only on draw:gradient and draw:opacity definitions",
+        "match caption-id to a text-box id and draw leaders to caption-point coordinates when present",
+        "chain overflowing text through draw:chain-next-name in document order",
+        "layer draw:style-name ahead of draw:class-names graphic styles",
+        "build regular polygons from concave and corners, doubling vertices for star mode",
+        "respect concentric-gradient-fill-allowed on enhanced geometry before warping fills",
+        "prefer svg:rx and svg:ry over draw:corner-radius on rectangles"
+      ],
+      "viewer_relevance": "Consolidated read-only rules for ODF 1.4 draw attributes from align through cy on common drawing hosts.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.111 draw:align" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.130 draw:cy" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

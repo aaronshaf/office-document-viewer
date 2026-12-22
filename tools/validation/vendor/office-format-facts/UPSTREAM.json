@@ -1,7 +1,7 @@
 {
   "repository": "https://github.com/aaronshaf/office-format-facts",
   "license": "Apache-2.0",
-  "commit": "5e6c9bde8a2bd1725bd94e24b4213aed85322d3f",
+  "commit": "7aa75772537a6b689a29831875a6bf7c936732ae",
   "excludedSuites": [
     "formula-semantics.json",
     "spreadsheet-cells.json",
@@ -265,6 +265,7 @@
     "odf-declarations-dde-connections.json",
     "odf-decorations-borders.json",
     "odf-dr3d-attributes.json",
+    "odf-draw-attributes-a.json",
     "odf-draw-connectors-lines.json",
     "odf-draw-name-contexts.json",
     "odf-draw-shapes-tables.json",
@@ -745,6 +746,7 @@
     "facts/odf-declarations-dde-connections.json": "02a0c1149135008af4821cadbfbac25425c104037eefba191f0a6339425d55c8",
     "facts/odf-decorations-borders.json": "ffca335010ff4d724a1c353e4b544e721501aff16766021d2490f9318ac75921",
     "facts/odf-dr3d-attributes.json": "6983686873df8b5fb2ba1764255be313debfe8b853dd07412f23870966974e25",
+    "facts/odf-draw-attributes-a.json": "cad8a36c9364fdcb602d56f1cafa20233c76ecdb584c63e78565941a9920fcbc",
     "facts/odf-draw-connectors-lines.json": "36593b10143206ef0b6d4e24b544f1377792ab2c8d945c00784f6c381ca2c6be",
     "facts/odf-draw-name-contexts.json": "18b983a5d46ae12b226641839458ebf82f3561e7ff973037157e9efd080217a8",
     "facts/odf-draw-shapes-tables.json": "cef6cc4eac7cba23938f6d4c8b4ee0c494a1af68bb7d993c9318fa592ac24031",

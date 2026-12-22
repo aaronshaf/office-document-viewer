@@ -1731,6 +1731,14 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     notes:
       'dr3d: 3D scene attributes (camera, lighting, projection, shade mode) are not interpreted: nothing in the ODF code or renderer mentions dr3d, so 3D scenes are not drawn (11 facts).',
   },
+  'odf-draw-attributes-a.json': {
+    ownerFiles: [`${ODF}/styles.ts`, `${ODF}/odp.ts`, `${ODF}/chart.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'styles.ts/odp.ts/chart.ts read draw:angle, draw:color, draw:cx/cy and draw:class; draw:align, draw:blue, draw:caption, draw:concentric, draw:chain, draw:copy and draw:corner attribute rules (not mentioned in the code) are not enforced (12 facts).',
+  },
   // @scaffold-ledger — `bun tools/validation/src/facts/syncFacts.ts --scaffold-ledger --write` inserts stub rows for new fact sets above this line. Keep it last.
 };
 
