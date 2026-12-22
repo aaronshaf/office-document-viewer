@@ -1,0 +1,267 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "odf-dr3d-attributes",
+  "facts": [
+    {
+      "id": "odf.dr3dAttributes.hostMap",
+      "kind": "behavior",
+      "subject": [
+        "dr3d:scene",
+        "dr3d:light",
+        "dr3d:cube",
+        "dr3d:sphere",
+        "dr3d:extrude",
+        "dr3d:rotate",
+        "chart:plot-area",
+        "draw:enhanced-geometry"
+      ],
+      "value": {
+        "frame": "ODF 3D uses a right-handed axis set; scenes nest, and only the outermost scene reads svg:x, svg:y, svg:width, and svg:height as the 2D viewport into which the projection is stretched",
+        "scene_and_plot": "dr3d:scene and chart:plot-area share the camera and lighting bag: ambient-color, distance, focal-length, lighting-mode, projection, shade-mode, shadow-slant, transform, vpn, vrp, vup",
+        "light_only": "dr3d:light (child of scene or plot-area; no children) carries diffuse-color, direction, enabled, and specular",
+        "cube_only": "dr3d:cube (child of scene; no children) carries min-edge, max-edge, and transform",
+        "sphere_only": "dr3d:sphere (child of scene; no children) carries center, size, and transform",
+        "solids_transform": "dr3d:extrude and dr3d:rotate accept transform from this catalog but none of the camera or light attributes",
+        "enhanced_geometry": "draw:enhanced-geometry accepts only projection and shade-mode from this catalog"
+      },
+      "viewer_relevance": "Dispatch each dr3d:* attribute by parent: camera bag on scene or plot-area, emission bag on light, extents on cube or sphere, transform on solids and scenes, and only projection plus shade-mode on enhanced geometry.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.92 dr3d:ambient-color" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.107 dr3d:transform" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dr3dAttributes.ambientColor",
+      "kind": "attribute",
+      "subject": ["dr3d:ambient-color", "dr3d:scene", "chart:plot-area"],
+      "value": {
+        "datatype": "color (§18.3.9)",
+        "hosts": ["dr3d:scene", "chart:plot-area"],
+        "role": "tint for omnidirectional fill lighting of the whole scene",
+        "material_set": "grouped with diffuse, emissive, and specular color slots as the four channels that paint a 3D material"
+      },
+      "viewer_relevance": "Apply dr3d:ambient-color as the constant unshadowed fill on a scene or 3D plot before adding per-light contributions.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.92 dr3d:ambient-color" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dr3dAttributes.cameraFrustum",
+      "kind": "attributes",
+      "subject": [
+        "dr3d:distance",
+        "dr3d:focal-length",
+        "dr3d:shadow-slant",
+        "dr3d:scene",
+        "chart:plot-area"
+      ],
+      "value": {
+        "hosts": ["dr3d:scene", "chart:plot-area"],
+        "dr3d:distance": "length (§18.3.19) from the virtual camera to the subject",
+        "dr3d:focal-length": "length (§18.3.19) of that virtual camera's lens",
+        "dr3d:shadow-slant": "angle (§18.3.1) that tilts the scene relative to a paper-like plane receiving the drop shadow"
+      },
+      "viewer_relevance": "Use distance and focal-length to size the camera frustum, and shadow-slant to pitch the cast shadow onto the virtual paper plane.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.96 dr3d:distance" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.98 dr3d:focal-length" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.104 dr3d:shadow-slant" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dr3dAttributes.viewingVolume",
+      "kind": "attributes",
+      "subject": [
+        "dr3d:vpn",
+        "dr3d:vrp",
+        "dr3d:vup",
+        "dr3d:scene",
+        "chart:plot-area"
+      ],
+      "value": {
+        "hosts": ["dr3d:scene", "chart:plot-area"],
+        "vector3D": "parenthesized float triple (x y z); treat as unit-length when the triple is a normal (§18.3.41)",
+        "dr3d:vrp": "origin of the view volume",
+        "dr3d:vpn": "axis aimed at the projected content",
+        "dr3d:vup": "which way is up inside that volume",
+        "combined": "vpn, vrp, and vup together bound the viewing frustum"
+      },
+      "viewer_relevance": "Build the camera basis from vrp (origin), vpn (look axis), and vup (up) before projecting scene contents.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.108 dr3d:vpn" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.109 dr3d:vrp" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.110 dr3d:vup" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dr3dAttributes.projectionAndShadeMode",
+      "kind": "value-space",
+      "subject": [
+        "dr3d:projection",
+        "dr3d:shade-mode",
+        "dr3d:scene",
+        "chart:plot-area",
+        "draw:enhanced-geometry"
+      ],
+      "value": {
+        "hosts": ["chart:plot-area", "dr3d:scene", "draw:enhanced-geometry"],
+        "projection": {
+          "parallel": "orthographic: the projection center sits infinitely far from the plane",
+          "perspective": "projective: the projection center sits at a finite offset from the plane",
+          "enhanced_geometry_default": "parallel"
+        },
+        "shade_mode": {
+          "draft": "unlit wireframe; skip surface lighting",
+          "flat": "one normal per facet",
+          "gouraud": "blend the colors computed at edge normals",
+          "phong": "blend the normals themselves across each facet",
+          "enhanced_geometry_default": "flat"
+        }
+      },
+      "viewer_relevance": "On draw:enhanced-geometry, treat omitted projection as parallel and omitted shade-mode as flat; otherwise honor the token stored on the scene or plot-area.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.102 dr3d:projection" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.103 dr3d:shade-mode" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dr3dAttributes.lightingMode",
+      "kind": "attribute",
+      "subject": ["dr3d:lighting-mode", "dr3d:scene", "chart:plot-area"],
+      "value": {
+        "datatype": "boolean (§18.3.3)",
+        "true": "apply lighting for that 3D scene or 3D chart",
+        "false": "skip lighting",
+        "chart:plot-area": "boolean switch for lighting a 3D chart",
+        "dr3d:scene": "boolean switch for lighting a 3D scene",
+        "not_this_catalog": "graphic-properties lighting-mode on 3D objects is a separate property at §20.86"
+      },
+      "viewer_relevance": "When lighting-mode is false on a scene or plot-area, skip per-light shading; do not confuse this boolean with the graphic-properties lighting-mode on individual 3D objects.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.99 dr3d:lighting-mode" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dr3dAttributes.lightEmission",
+      "kind": "attributes",
+      "subject": [
+        "dr3d:diffuse-color",
+        "dr3d:direction",
+        "dr3d:enabled",
+        "dr3d:specular",
+        "dr3d:light"
+      ],
+      "value": {
+        "host": "dr3d:light only",
+        "dr3d:diffuse-color": "color (§18.3.9) of the light's emitted base hue",
+        "dr3d:direction": "vector3D giving the emission axis; prefer a unit vector",
+        "dr3d:enabled": "boolean; false means the light contributes nothing",
+        "dr3d:specular": "boolean highlight flag; a consumer may honor it on the first light of a scene only",
+        "count_hint": "a scene may list several lights; a consumer may cap the count at eight"
+      },
+      "viewer_relevance": "Skip any light with enabled false; feed diffuse-color along direction into the shader, and apply specular highlights at most from the first light.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.94 dr3d:diffuse-color" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.95 dr3d:direction" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.97 dr3d:enabled" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.106 dr3d:specular" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dr3dAttributes.cubeExtents",
+      "kind": "attributes",
+      "subject": ["dr3d:min-edge", "dr3d:max-edge", "dr3d:cube"],
+      "value": {
+        "host": "dr3d:cube, child of dr3d:scene, no children",
+        "dr3d:min-edge": "vector3D of the smallest x, y, and z of the box",
+        "dr3d:max-edge": "vector3D of the largest x, y, and z of the box",
+        "also": "the cube also takes dr3d:transform"
+      },
+      "viewer_relevance": "Build the cube as the axis-aligned box from min-edge to max-edge, then apply any listed transform.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.100 dr3d:max-edge" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.101 dr3d:min-edge" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dr3dAttributes.sphereExtents",
+      "kind": "attributes",
+      "subject": ["dr3d:center", "dr3d:size", "dr3d:sphere"],
+      "value": {
+        "host": "dr3d:sphere, child of dr3d:scene, no children",
+        "dr3d:center": "vector3D locating the sphere's midpoint",
+        "dr3d:size": "vector3D of the sphere's extent along each axis",
+        "also": "the sphere also takes dr3d:transform"
+      },
+      "viewer_relevance": "Place the sphere at center with per-axis size, then apply any listed transform.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.93 dr3d:center" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.105 dr3d:size" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dr3dAttributes.transformList",
+      "kind": "value-space",
+      "subject": [
+        "dr3d:transform",
+        "chart:plot-area",
+        "dr3d:cube",
+        "dr3d:extrude",
+        "dr3d:rotate",
+        "dr3d:scene",
+        "dr3d:sphere"
+      ],
+      "value": {
+        "datatype": "string (§18.2)",
+        "syntax": "whitespace-separated transform tokens, executed in listed order",
+        "hosts": [
+          "chart:plot-area",
+          "dr3d:cube",
+          "dr3d:extrude",
+          "dr3d:rotate",
+          "dr3d:scene",
+          "dr3d:sphere"
+        ],
+        "matrix": "matrix() takes twelve floats filling a homogeneous 4x4; the last three numbers are the translation; the bottom row is fixed as 0 0 0 1",
+        "rotatex": "rotatex(angle) degrees about X",
+        "rotatey": "rotatey(angle) degrees about Y",
+        "rotatez": "rotatez(angle) degrees about Z",
+        "scale": "scale(sx sy sz)",
+        "translate": "translate(tx ty tz)"
+      },
+      "viewer_relevance": "Parse the transform string left to right and compose matrix, rotatex/y/z, scale, and translate in that stored order on each host solid or scene.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.107 dr3d:transform" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.dr3dAttributes.viewerGuidance",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "parse camera, lighting, and projection attributes on dr3d:scene and chart:plot-area before drawing child solids",
+        "ignore a dr3d:light whose enabled flag is false; cap lights if needed and apply specular at most on the first light",
+        "build cubes from min-edge/max-edge and spheres from center/size, then apply the transform list in order",
+        "on draw:enhanced-geometry, default projection to parallel and shade-mode to flat when those attributes are omitted",
+        "without a 3D pipeline, flatten the projected scene into the 2D viewport rather than inventing lighting"
+      ],
+      "viewer_relevance": "Consolidated read-only viewing rules for ODF 1.4 dr3d attributes on scenes, lights, cubes, spheres, and enhanced geometry.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.92 dr3d:ambient-color" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.107 dr3d:transform" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.110 dr3d:vup" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

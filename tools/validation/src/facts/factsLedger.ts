@@ -1723,6 +1723,14 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     notes:
       'styles.ts/sections.ts/odt.ts read page layouts, headers and footers (header-left, footer); region-left and the §16.12-16.17 header/footer region rules are not all enforced (7 facts).',
   },
+  'odf-dr3d-attributes.json': {
+    ownerFiles: [`${ODF}/index.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'unimplemented',
+    notes:
+      'dr3d: 3D scene attributes (camera, lighting, projection, shade mode) are not interpreted: nothing in the ODF code or renderer mentions dr3d, so 3D scenes are not drawn (11 facts).',
+  },
   // @scaffold-ledger — `bun tools/validation/src/facts/syncFacts.ts --scaffold-ledger --write` inserts stub rows for new fact sets above this line. Keep it last.
 };
 
