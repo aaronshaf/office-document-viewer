@@ -1651,6 +1651,22 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     notes:
       'odt.ts reads text:ruby; text:page-sequence handling and ruby-base/ruby-text attribute rules (nothing in the code mentions page-sequence) are not enforced (10 facts).',
   },
+  'odf-chart-axes-series-regression.json': {
+    ownerFiles: [`${ODF}/chart.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'chart.ts reads series, regression curves and error indicators; axis details and mean-value/other series rules (nothing in the code mentions chart:axis or mean-value) are not enforced (10 facts).',
+  },
+  'odf-chart-plot-area-walls-stock.json': {
+    ownerFiles: [`${ODF}/chart.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'chart.ts renders ODF charts; the plot-area, wall/floor and stock-chart specifics (nothing in the code mentions chart:wall, chart:floor or stock) are not enforced (9 facts).',
+  },
   // @scaffold-ledger — `bun tools/validation/src/facts/syncFacts.ts --scaffold-ledger --write` inserts stub rows for new fact sets above this line. Keep it last.
 };
 

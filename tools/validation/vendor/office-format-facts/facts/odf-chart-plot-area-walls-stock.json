@@ -1,0 +1,187 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "odf-chart-plot-area-walls-stock",
+  "facts": [
+    {
+      "id": "odf.chartPlotArea.plotAreaElement",
+      "kind": "element-type",
+      "subject": "chart:plot-area",
+      "value": {
+        "role": "defines the plotting coordinate frame and its axes within a chart",
+        "allowed_parent": "chart:chart (§11.1)",
+        "attributes": [
+          "chart:data-source-has-labels",
+          "chart:style-name",
+          "dr3d:ambient-color",
+          "dr3d:distance",
+          "dr3d:focal-length",
+          "dr3d:lighting-mode",
+          "dr3d:projection",
+          "dr3d:shade-mode",
+          "dr3d:shadow-slant",
+          "dr3d:transform",
+          "dr3d:vpn",
+          "dr3d:vrp",
+          "dr3d:vup",
+          "svg:height",
+          "svg:width",
+          "svg:x",
+          "svg:y",
+          "xml:id"
+        ],
+        "child_elements": [
+          "chart:axis",
+          "chart:coordinate-region",
+          "chart:floor",
+          "chart:series",
+          "chart:stock-gain-marker",
+          "chart:stock-loss-marker",
+          "chart:stock-range-line",
+          "chart:wall",
+          "dr3d:light"
+        ]
+      },
+      "viewer_relevance": "Treat chart:plot-area as the main container for axes, data series, walls/floors, stock markers, and 3D scene lighting.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §11.5 chart:plot-area" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.chartPlotArea.viewportAndCoordinateRegion",
+      "kind": "behavior",
+      "subject": ["chart:plot-area", "chart:coordinate-region"],
+      "value": {
+        "viewport_rectangle": "svg:x, svg:y, svg:width, and svg:height on chart:plot-area establish the target viewport rectangle for projecting the plot",
+        "scaling_and_centering": "renderers scale the projection uniformly to reach the largest size that still fits inside the viewport box, centered within it",
+        "coordinate_region_override": "when a child chart:coordinate-region exists, its svg:x, svg:y, svg:width, and svg:height supersede those on chart:plot-area for determining the viewport rectangle",
+        "auto_layout_flags": "if the applied chart style sets both chart:auto-position and chart:auto-size to true, all explicit placement and size attributes on chart:plot-area and any child chart:coordinate-region are disregarded"
+      },
+      "viewer_relevance": "Compute automatic layout when both chart:auto-position and chart:auto-size are true; otherwise read the viewport from chart:coordinate-region first and fall back to chart:plot-area.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §11.5 chart:plot-area" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §11.3 chart:coordinate-region" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.chartPlotArea.scene3DAndProjectionBounds",
+      "kind": "behavior",
+      "subject": ["chart:plot-area", "dr3d:light"],
+      "value": {
+        "scene_3d_support": "a plot area can act as a 3D scene, accepting all 3D attributes valid on dr3d:scene (including dr3d:transform for rotation) and child dr3d:light elements",
+        "radial_3d_extrusion": "in 3D chart:circle and chart:ring plots, geometry is extruded; the correspondingly extruded coordinate-region bounding box drives projection placement and scaling instead of the full 3D scene",
+        "cartesian_3d_cuboid": "in 3D Cartesian plots, the active intervals along the axes form a cuboid that drives projection placement and scaling instead of the full 3D scene",
+        "other_3d_charts": "projection bounds for other 3D chart classes are left implementation-defined"
+      },
+      "viewer_relevance": "Apply dr3d scene camera, transform, and light nodes on 3D plot areas, and anchor projection scaling to the extruded pie/ring box or Cartesian axis cuboid.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §11.5 chart:plot-area" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §11.6 3D Plot Area" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.chartPlotArea.wallElement",
+      "kind": "element-type",
+      "subject": "chart:wall",
+      "value": {
+        "allowed_parent": "chart:plot-area (§11.5)",
+        "attributes": ["chart:style-name", "svg:width"],
+        "child_elements": "none",
+        "geometry": "spans the entire plot box in 2D charts; forms a pair of orthogonal rectangular panels in 3D charts",
+        "thickness": "svg:width defines wall thickness for 3D charts"
+      },
+      "viewer_relevance": "Paint the plot backdrop from chart:wall style; in 3D mode, draw two perpendicular wall planes with thickness from svg:width.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §11.7 chart:wall" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.chartPlotArea.floorElement",
+      "kind": "element-type",
+      "subject": "chart:floor",
+      "value": {
+        "allowed_parent": "chart:plot-area (§11.5)",
+        "attributes": ["chart:style-name", "svg:width"],
+        "child_elements": "none",
+        "pairing_requirement": "3D charts require chart:floor to appear alongside chart:wall",
+        "thickness": "svg:width defines floor thickness"
+      },
+      "viewer_relevance": "Expect both chart:wall and chart:floor on 3D plots and extrude the floor slab using svg:width.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §11.8 chart:floor" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.chartPlotArea.stockGainMarkerElement",
+      "kind": "element-type",
+      "subject": "chart:stock-gain-marker",
+      "value": {
+        "allowed_parent": "chart:plot-area (§11.5)",
+        "attributes": ["chart:style-name"],
+        "child_elements": "none",
+        "role": "supplies the visual style for stock-chart candlestick bars whose closing price is above the opening price"
+      },
+      "viewer_relevance": "Resolve chart:style-name to fill and stroke bullish candlestick bodies in stock plots.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §11.20 chart:stock-gain-marker" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.chartPlotArea.stockLossMarkerElement",
+      "kind": "element-type",
+      "subject": "chart:stock-loss-marker",
+      "value": {
+        "allowed_parent": "chart:plot-area (§11.5)",
+        "attributes": ["chart:style-name"],
+        "child_elements": "none",
+        "role": "supplies the visual style for stock-chart candlestick bars whose closing price is below the opening price"
+      },
+      "viewer_relevance": "Resolve chart:style-name to fill and stroke bearish candlestick bodies in stock plots.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §11.21 chart:stock-loss-marker" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.chartPlotArea.stockRangeLineElement",
+      "kind": "element-type",
+      "subject": "chart:stock-range-line",
+      "value": {
+        "allowed_parent": "chart:plot-area (§11.5)",
+        "attributes": ["chart:style-name"],
+        "child_elements": "none",
+        "role": "supplies the visual style for vertical high-low lines joining each period's minimum and maximum values in a stock chart"
+      },
+      "viewer_relevance": "Draw stock min-to-max stems using the stroke style referenced by chart:stock-range-line.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §11.22 chart:stock-range-line" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.chartPlotArea.viewerGuidance",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "ignore svg:x, svg:y, svg:width, and svg:height on both chart:plot-area and chart:coordinate-region whenever the plot area's chart style sets both chart:auto-position and chart:auto-size to true",
+        "when manual sizing applies, prefer child chart:coordinate-region bounds over chart:plot-area bounds and scale the projection uniformly centered inside that viewport",
+        "render 3D plot areas using dr3d:scene attributes and dr3d:light children, scaling 3D circle/ring plots by their extruded bounding box and 3D Cartesian plots by the axis-interval cuboid",
+        "render chart:wall across the full 2D plot box, or as two orthogonal panels with svg:width thickness in 3D alongside a required chart:floor",
+        "style stock chart bullish candles, bearish candles, and min-max vertical stems from chart:stock-gain-marker, chart:stock-loss-marker, and chart:stock-range-line"
+      ],
+      "viewer_relevance": "Consolidated rendering invariants for ODF 1.4 Part 3 §11.5–§11.8 and §11.20–§11.22.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §11.5 chart:plot-area" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §11.7 chart:wall" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §11.8 chart:floor" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §11.20–§11.22 stock markers and range line" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

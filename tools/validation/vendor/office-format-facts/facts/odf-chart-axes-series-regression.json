@@ -1,0 +1,192 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "odf-chart-axes-series-regression",
+  "facts": [
+    {
+      "id": "odf.chartSeries.axisElement",
+      "kind": "element-type",
+      "subject": "chart:axis",
+      "value": {
+        "allowed_parent": "chart:plot-area (§11.5)",
+        "attributes": ["chart:dimension", "chart:name", "chart:style-name"],
+        "child_elements": ["chart:categories", "chart:grid", "chart:title"],
+        "role": "defines a chart axis container holding optional title, category labels, and grid lines"
+      },
+      "viewer_relevance": "Walk chart:axis children to attach axis titles, category label sources, and major/minor grid lines to the corresponding plot dimension.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §11.9 chart:axis" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.chartSeries.categoriesElement",
+      "kind": "behavior",
+      "subject": ["chart:categories", "chart:plot-area/@chart:data-source-has-labels"],
+      "value": {
+        "allowed_parent": "chart:axis (§11.9)",
+        "attributes": ["table:cell-range-address"],
+        "child_elements": "none",
+        "role": "identifies the label source shown along a category axis",
+        "fallback_rule": "when either chart:categories itself or its table:cell-range-address attribute is absent, evaluate chart:data-source-has-labels on chart:plot-area to obtain category labels"
+      },
+      "viewer_relevance": "Read table:cell-range-address on chart:categories first; fall back to chart:plot-area/@chart:data-source-has-labels when the element or range attribute is omitted.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §11.10 chart:categories" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.chartSeries.gridElement",
+      "kind": "element-type",
+      "subject": "chart:grid",
+      "value": {
+        "allowed_parent": "chart:axis (§11.9)",
+        "attributes": ["chart:class", "chart:style-name"],
+        "child_elements": "none",
+        "role": "attaches major or minor grid lines to a containing axis"
+      },
+      "viewer_relevance": "Render grid lines along an axis's tick intervals using chart:class to distinguish grid tiers and chart:style-name for stroke styling.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §11.11 chart:grid" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.chartSeries.seriesElement",
+      "kind": "element-type",
+      "subject": "chart:series",
+      "value": {
+        "allowed_parent": "chart:plot-area (§11.5)",
+        "attributes": [
+          "chart:attached-axis",
+          "chart:class",
+          "chart:label-cell-address",
+          "chart:style-name",
+          "chart:values-cell-range-address",
+          "xml:id"
+        ],
+        "child_elements": [
+          "chart:data-label",
+          "chart:data-point",
+          "chart:domain",
+          "chart:error-indicator",
+          "chart:mean-value",
+          "chart:regression-curve"
+        ],
+        "multi_input_note": "chart classes needing extra coordinate inputs, such as scatter and bubble charts, supply those cell ranges through child chart:domain elements"
+      },
+      "viewer_relevance": "Read chart:series attributes for axis binding, chart class, label/value ranges, and styling, then process child overlays and domain ranges.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §11.12 chart:series" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.chartSeries.domainCardinalityAndOrder",
+      "kind": "content-model",
+      "subject": "chart:domain",
+      "value": {
+        "allowed_parent": "chart:series (§11.12)",
+        "attributes": ["table:cell-range-address"],
+        "child_elements": "none",
+        "scatter_charts": "requires 1 chart:domain giving x-coordinate cell values",
+        "bubble_charts": "requires 2 chart:domain children: first holds y-coordinates, second holds x-coordinates",
+        "surface_charts": "permits up to 2 chart:domain children: first holds y-coordinates, second holds x-coordinates",
+        "class_reuse": "at least one chart:series for a given chart:class must carry the needed chart:domain children; other series sharing that same chart:class may omit them and inherit the earlier domain ranges for that class"
+      },
+      "viewer_relevance": "Map bubble and surface domains y-first then x, and carry forward previously declared chart:domain ranges across later series with the same chart:class.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §11.13 chart:domain" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.chartSeries.meanValueElement",
+      "kind": "element-type",
+      "subject": "chart:mean-value",
+      "value": {
+        "allowed_parent": "chart:series (§11.12)",
+        "attributes": ["chart:style-name"],
+        "child_elements": "none",
+        "role": "assigns styling for a mean-value line drawn across a data series"
+      },
+      "viewer_relevance": "When present on a series, compute the series mean and draw a reference line styled via chart:style-name.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §11.16 chart:mean-value" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.chartSeries.errorIndicatorElement",
+      "kind": "element-type",
+      "subject": "chart:error-indicator",
+      "value": {
+        "allowed_parent": "chart:series (§11.12)",
+        "attributes": ["chart:dimension", "chart:style-name"],
+        "child_elements": "none",
+        "role": "assigns dimension and visual style for error bars attached to a data series"
+      },
+      "viewer_relevance": "Draw error bars along the axis selected by chart:dimension using error parameters and stroke formatting from chart:style-name.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §11.17 chart:error-indicator" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.chartSeries.regressionCurveElement",
+      "kind": "element-type",
+      "subject": "chart:regression-curve",
+      "value": {
+        "allowed_parent": "chart:series (§11.12)",
+        "attributes": ["chart:style-name"],
+        "child_elements": ["chart:equation"],
+        "role": "configures trendline properties and an optional fitted equation display for a data series"
+      },
+      "viewer_relevance": "Resolve regression type and line styling from chart:style-name on chart:regression-curve and render any child chart:equation.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §11.18 chart:regression-curve" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.chartSeries.equationElement",
+      "kind": "element-type",
+      "subject": "chart:equation",
+      "value": {
+        "allowed_parent": "chart:regression-curve (§11.18)",
+        "attributes": [
+          "chart:automatic-content",
+          "chart:display-equation",
+          "chart:display-r-square",
+          "chart:style-name",
+          "svg:x",
+          "svg:y"
+        ],
+        "child_elements": ["text:p"],
+        "role": "holds display flags, placement coordinates, style, and optional text:p content for a regression curve equation"
+      },
+      "viewer_relevance": "Show the regression formula and/or R-squared value according to the boolean display flags, honoring svg:x/svg:y placement and text:p overrides.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §11.19 chart:equation" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.chartSeries.viewerGuidance",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "resolve category-axis labels from chart:categories/@table:cell-range-address, falling back to chart:plot-area/@chart:data-source-has-labels when either element or attribute is missing",
+        "interpret chart:domain by chart class: 1 x-range for scatter, 2 ranges ordered y-then-x for bubble, and up to 2 ranges ordered y-then-x for surface",
+        "reuse earlier chart:domain ranges for subsequent chart:series elements sharing the same chart:class when they omit chart:domain",
+        "render chart:mean-value lines, chart:error-indicator bars (by chart:dimension), and chart:regression-curve trendlines with optional chart:equation callouts"
+      ],
+      "viewer_relevance": "Consolidated rendering invariants for ODF 1.4 Part 3 §11.9–§11.13 and §11.16–§11.19.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §11.9–§11.13 chart axes, categories, grids, series, domain" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §11.16–§11.19 statistical overlays and equations" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}
