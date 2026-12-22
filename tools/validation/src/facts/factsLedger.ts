@@ -1747,6 +1747,14 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     notes:
       'styles.ts/odp.ts/enhancedGeometry.ts read draw:end, draw:fill and draw:enhanced-path; draw:data, draw:display, draw:distance, draw:dots, draw:engine and the extrusion attributes (not mentioned in the code) are not enforced (11 facts).',
   },
+  'odf-draw-attributes-c.json': {
+    ownerFiles: [`${ODF}/enhancedGeometry.ts`, `${ODF}/odp.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'enhancedGeometry.ts evaluates draw:formula and odp.ts reads draw:transform; draw:modifiers, glue points, handle-*, layer, z-index and text-path attributes (not mentioned in the code) are not enforced (12 facts).',
+  },
   // @scaffold-ledger — `bun tools/validation/src/facts/syncFacts.ts --scaffold-ledger --write` inserts stub rows for new fact sets above this line. Keep it last.
 };
 

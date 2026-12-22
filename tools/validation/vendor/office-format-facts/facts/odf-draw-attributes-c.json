@@ -1,0 +1,455 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "odf-draw-attributes-c",
+  "facts": [
+    {
+      "id": "odf.drawAttributesC.hostMap",
+      "kind": "behavior",
+      "subject": [
+        "draw:equation",
+        "draw:enhanced-geometry",
+        "draw:handle",
+        "draw:glue-point",
+        "draw:layer",
+        "draw:page",
+        "draw:regular-polygon",
+        "draw:circle",
+        "draw:ellipse",
+        "draw:polygon",
+        "draw:polyline",
+        "draw:connector",
+        "draw:gradient",
+        "draw:hatch",
+        "draw:opacity",
+        "draw:stroke-dash",
+        "draw:image",
+        "draw:param"
+      ],
+      "value": {
+        "equations_and_modifiers": "draw:formula on draw:equation and draw:modifiers on draw:enhanced-geometry compute dynamic numeric parameters",
+        "custom_geometry_glue_and_stretch": "draw:glue-points, draw:glue-point-type, draw:glue-point-leaving-directions, draw:mirror-horizontal, draw:mirror-vertical, draw:path-stretchpoint-x, and draw:path-stretchpoint-y shape custom geometry on draw:enhanced-geometry",
+        "handles": "draw:handle-* attributes configure interactive adjustment handles, axis mirroring, direction switching, and Cartesian or polar range limits on draw:handle",
+        "identity_and_layers": "draw:id, draw:name, draw:layer, draw:protected, and draw:shape-id wire naming, glue-point slots, layer assignment/locking, and presentation effect targets",
+        "primitives_and_connectors": "draw:kind, draw:start-angle, draw:points, and draw:sharpness parameterize circles, ellipses, polygons, and star outlines; draw:start-shape, draw:start-glue-point, draw:line-skew, and draw:type control connectors",
+        "fills_dashes_and_styles": "draw:start, draw:start-color, draw:start-intensity, draw:rotation, draw:style, draw:opacity, draw:style-name, draw:text-style-name, and draw:master-page-name bind paint resources and style families",
+        "text_transforms_and_order": "draw:text-areas, draw:text-path*, and draw:text-rotate-angle place custom-shape text; draw:transform, draw:z-index, and draw:nav-order govern affine transforms, paint stacking, and focus traversal",
+        "media_frames_and_params": "draw:filter-name, draw:mime-type, draw:frame-name, draw:nohref, draw:notify-on-update-of-ranges, draw:page-number, draw:recreate-on-edit, draw:may-script, draw:object, and draw:value carry image, hotspot, object, applet, thumbnail, contour, and runtime parameter metadata"
+      },
+      "viewer_relevance": "Dispatch shared attribute names such as draw:id, draw:name, draw:style, draw:style-name, and draw:type by enclosing element before resolving coordinates, styles, or references.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.170 draw:filter-name" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.231 draw:z-index" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.drawAttributesC.formulaAndModifiers",
+      "kind": "value-space",
+      "subject": [
+        "draw:formula",
+        "draw:modifiers",
+        "draw:equation",
+        "draw:enhanced-geometry"
+      ],
+      "value": {
+        "draw:modifiers": {
+          "host": "draw:enhanced-geometry only",
+          "datatype": "string (§18.2)",
+          "syntax": "optional space-separated list of signed integer or floating-point numbers ('.' decimal, optional e/E signed integer exponent) referenced via zero-based $<integer> tokens"
+        },
+        "draw:formula": {
+          "host": "draw:equation only",
+          "datatype": "string (§18.2)",
+          "grammar": "additive_expression (+, -) over multiplicative_expression (*, /), prefix unary -, parentheses, signed numbers, ?<name> lookups into sibling draw:equation elements matched by draw:name (names forbid space #x20 and tab #x9), and $<integer> lookups into draw:modifiers"
+        },
+        "identifiers": {
+          "pi": "mathematical constant pi",
+          "viewbox_metrics": "width and height plus edge coordinates left, right, top, and bottom from svg:viewBox",
+          "logical_dimensions": "logwidth (svg:width) and logheight (svg:height) expressed in 1/100 mm units",
+          "stretch_anchors": "xstretch (draw:path-stretchpoint-x) and ystretch (draw:path-stretchpoint-y)",
+          "style_flags": "hasfill (1 if shape has a fill style, else 0) and hasstroke (1 if shape has a line style, else 0)"
+        },
+        "functions": {
+          "unary_math_and_trig": "abs(n) and sqrt(n), plus radian-based cos(n), sin(n), tan(n), and atan(n)",
+          "binary": "atan2(y,x) returning the radian angle of vector (x,y) from the x-axis, max(x,y), and min(x,y)",
+          "conditional": "if(c,x,y) returning x strictly when c > 0 and y when c <= 0"
+        }
+      },
+      "viewer_relevance": "Parse draw:formula with standard */ over +- precedence, feed radians to trig calls, treat c <= 0 as the false branch in if(c,x,y), and convert svg:width/svg:height to 1/100 mm for logwidth/logheight.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.171 draw:formula" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.196 draw:modifiers" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.drawAttributesC.enhancedGlueAndStretch",
+      "kind": "attributes",
+      "subject": [
+        "draw:glue-points",
+        "draw:glue-point-type",
+        "draw:glue-point-leaving-directions",
+        "draw:mirror-horizontal",
+        "draw:mirror-vertical",
+        "draw:path-stretchpoint-x",
+        "draw:path-stretchpoint-y",
+        "draw:enhanced-geometry"
+      ],
+      "value": {
+        "host": "draw:enhanced-geometry only",
+        "draw:glue-points": "string (§18.2) of space-separated (x, y) token pairs where each coordinate is a signed number, $<integer> modifier, or ?<name> equation result",
+        "draw:glue-point-type": "none (default, suppresses all glue points including defaults), rectangle (midpoints of the four bounding-box sides), or segments (attaches connectors to draw:enhanced-path vertices); ignored whenever draw:glue-points has a value",
+        "draw:glue-point-leaving-directions": "string (§18.2) of comma-separated departure angles aligned positionally with draw:glue-points",
+        "mirror_flags": "draw:mirror-horizontal and draw:mirror-vertical (boolean §18.3.3, both default false) flip custom-shape horizontal or vertical geometry",
+        "stretchpoints": {
+          "draw:path-stretchpoint-x": "double (§18.2) — when svg:viewBox x/y ratio is smaller than shape width/height ratio, slices the path vertically at x and shifts the right fragment to the right edge at original aspect ratio while leaving the left side fixed",
+          "draw:path-stretchpoint-y": "double (§18.2) — when svg:viewBox x/y ratio exceeds shape width/height ratio, slices horizontally at y and shifts the bottom fragment to the bottom edge at original aspect ratio while leaving the top side fixed"
+        }
+      },
+      "viewer_relevance": "Let explicit draw:glue-points override draw:glue-point-type, apply mirror flags to custom geometry, and stretch custom paths along x or y only when the svg:viewBox aspect ratio diverges from the rendered shape box in the matching direction.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.173 draw:glue-point-leaving-directions" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.174 draw:glue-point-type" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.175 draw:glue-points" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.192 draw:mirror-horizontal" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.193 draw:mirror-vertical" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.204 draw:path-stretchpoint-x" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.205 draw:path-stretchpoint-y" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.drawAttributesC.handleConstraints",
+      "kind": "attributes",
+      "subject": [
+        "draw:handle-mirror-horizontal",
+        "draw:handle-mirror-vertical",
+        "draw:handle-switched",
+        "draw:handle-polar",
+        "draw:handle-position",
+        "draw:handle-radius-range-minimum",
+        "draw:handle-radius-range-maximum",
+        "draw:handle-range-x-minimum",
+        "draw:handle-range-x-maximum",
+        "draw:handle-range-y-minimum",
+        "draw:handle-range-y-maximum",
+        "draw:handle"
+      ],
+      "value": {
+        "host": "draw:handle only",
+        "axis_mirror_and_switch": {
+          "draw:handle-mirror-horizontal": "boolean (§18.3.3), default false — mirrors the handle's y position when true",
+          "draw:handle-mirror-vertical": "boolean (§18.3.3), default false — mirrors the handle's x position when true",
+          "draw:handle-switched": "boolean (§18.3.3), default false — swaps handle movement directions when shape height exceeds shape width"
+        },
+        "legacy_position_and_polar": {
+          "draw:handle-position": "deprecated string (§18.2) — two space-separated tokens (signed number, $<integer>, ?<name>, or one of the 12 viewBox/size/stretch/style constants excluding pi); encodes (x, y) normally, or (angle, radius) when draw:handle-polar is set",
+          "draw:handle-polar": "deprecated string (§18.2) — two tokens giving polar center (cx, cy); disables Cartesian draw:handle-range-x-* and draw:handle-range-y-* bounds in favor of draw:handle-radius-range-*"
+        },
+        "movement_ranges": {
+          "cartesian": "draw:handle-range-x-minimum and draw:handle-range-x-maximum (draw:handle-position-x syntax, §19.924) plus draw:handle-range-y-minimum and draw:handle-range-y-maximum (draw:handle-position-y syntax, §19.925)",
+          "polar": "draw:handle-radius-range-minimum and draw:handle-radius-range-maximum (draw:handle-polar-radius syntax, §19.928)"
+        }
+      },
+      "viewer_relevance": "Note the crossed axis naming where handle-mirror-horizontal flips y and handle-mirror-vertical flips x, swap handle axes on tall shapes when handle-switched is true, and switch from x/y bounds to radius bounds whenever handle-polar is set.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.176 draw:handle-mirror-horizontal" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.177 draw:handle-mirror-vertical" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.178 draw:handle-polar" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.179 draw:handle-position" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.180 draw:handle-radius-range-maximum" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.181 draw:handle-radius-range-minimum" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.182 draw:handle-range-x-maximum" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.183 draw:handle-range-x-minimum" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.184 draw:handle-range-y-maximum" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.185 draw:handle-range-y-minimum" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.186 draw:handle-switched" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.drawAttributesC.identifiersNamesAndLayers",
+      "kind": "attributes",
+      "subject": [
+        "draw:id",
+        "draw:name",
+        "draw:layer",
+        "draw:protected",
+        "draw:shape-id",
+        "draw:glue-point",
+        "draw:page"
+      ],
+      "value": {
+        "draw:id": {
+          "on_glue_point": "nonNegativeInteger (§18.2) on draw:glue-point; values 0 through 3 belong to the four default object glue points ordered clockwise from the upper-left corner",
+          "on_shapes_and_pages": "deprecated NCName (§18.2) on 2D shapes, draw:g, draw:frame, draw:page, draw:page-thumbnail, dr3d:* objects, and office:annotation; must match xml:id when co-present and must be ignored by consumers whenever xml:id exists on the element"
+        },
+        "draw:name": {
+          "style_resources": "styleName (§18.3.32) on draw:gradient, draw:hatch, draw:fill-image, draw:opacity, draw:marker, draw:stroke-dash, svg:linearGradient, and svg:radialGradient (SVG gradients bind only via draw:fill-gradient-name, never draw:opacity-name, and pairing an SVG fill gradient with draw:opacity-name is unspecified)",
+          "pages": "string (§18.2) on draw:page, unique across the document; consumers may synthesize a unique name if omitted",
+          "elements_and_params": "string (§18.2) on 2D shapes, draw:g, dr3d:* elements, draw:layer, draw:equation, draw:param, plus deprecated use on office:annotation (replaced by office:name)"
+        },
+        "draw:layer_and_protected": "draw:layer (string §18.2 on 2D shapes except draw:g, dr3d:* objects, and office:annotation) assigns membership in a named draw:layer; draw:protected (boolean §18.3.3, default false, on draw:layer) locks member objects against editing",
+        "draw:shape-id": "IDREF (§18.2) targeting a shape on presentation:show-shape, presentation:hide-shape, presentation:show-text, presentation:hide-text, presentation:dim, and presentation:play"
+      },
+      "viewer_relevance": "Prefer xml:id over deprecated draw:id on shapes while keeping integer draw:id (0..3 reserved) for glue-point lookup, enforce unique draw:page names, and keep SVG gradients out of draw:opacity-name lookups.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.187 draw:id" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.189 draw:layer" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.197 draw:name" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.207 draw:protected" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.210 draw:shape-id" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.drawAttributesC.primitivesPointsAndSharpness",
+      "kind": "value-space",
+      "subject": [
+        "draw:kind",
+        "draw:start-angle",
+        "draw:points",
+        "draw:sharpness",
+        "draw:circle",
+        "draw:ellipse",
+        "draw:polygon",
+        "draw:polyline",
+        "draw:regular-polygon"
+      ],
+      "value": {
+        "circle_and_ellipse_sweeps": {
+          "draw:kind": "on draw:circle and draw:ellipse: full (default closed loop), section (pie sector), cut (chord-closed slice), or arc (open perimeter curve)",
+          "draw:start-angle": "on draw:circle and draw:ellipse, angle (§18.3.1): opening angle paired with draw:end-angle when draw:kind is section, cut, or arc"
+        },
+        "draw:points": "points (§18.3.26) on draw:polygon, draw:polyline, draw:contour-polygon, and draw:area-polygon — whitespace-separated x,y pairs in svg:viewBox coordinates joined by straight segments",
+        "draw:sharpness": {
+          "host": "draw:regular-polygon only",
+          "datatype": "percent (§18.3.24)",
+          "gate": "evaluated only when draw:concave is true, yielding a star outline with 2 * draw:corners alternating vertices across concentric primary and secondary circles centered at M",
+          "geometry": "draw:corners vertices sit evenly around the primary circle (top vertex on the primary circle for odd counts, on the secondary circle for even counts); letting R bisect the shorter primary-circle arc between adjacent primary vertices P and Q, each inner vertex T lies at MT = MR * (1 - s%) (0% merges both circles, 100% collapses inner points to M, negative or >100% values are allowed), then the model scales to svg:width by svg:height"
+        }
+      },
+      "viewer_relevance": "Ignore draw:start-angle when draw:kind is full, map draw:points through svg:viewBox, and compute concave star inner radii along the arc-bisector ray MR scaled by (1 - s%) before fitting to svg:width and svg:height.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.188 draw:kind" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.206 draw:points" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.211 draw:sharpness" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.213 draw:start-angle" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.drawAttributesC.connectorsAndStartStops",
+      "kind": "attributes",
+      "subject": [
+        "draw:start",
+        "draw:start-color",
+        "draw:start-intensity",
+        "draw:start-shape",
+        "draw:start-glue-point",
+        "draw:line-skew",
+        "draw:type",
+        "draw:connector",
+        "draw:gradient",
+        "draw:opacity",
+        "draw:enhanced-geometry"
+      ],
+      "value": {
+        "ramp_starts": {
+          "draw:start": "on draw:opacity, zeroToHundredPercent (§18.3.42): initial alpha stop (0% transparent to 100% opaque) blended toward draw:end",
+          "draw:start-color": "on draw:gradient, color (§18.3.9): initial gradient stop blended toward draw:end-color",
+          "draw:start-intensity": "on draw:gradient, zeroToHundredPercent (§18.3.42), default 100%: intensity multiplier applied to draw:start-color"
+        },
+        "connector_starts_and_routing": {
+          "draw:start-shape": "IDREF (§18.2) on draw:connector giving the target ID of the origin shape",
+          "draw:start-glue-point": "nonNegativeInteger (§18.2) on draw:connector naming the glue-point draw:id on the origin shape; ignored when unattached to any shape",
+          "draw:line-skew": "on draw:connector: 1 to 3 whitespace-separated length (§18.3.19) offsets applied to intermediate segments of a standard connector in start-to-end order (from the segment after the start stub through the segment before the end stub; positive shifts right and negative shifts left relative to segment travel direction)"
+        },
+        "draw:type": {
+          "on_connector": "standard (default orthogonal routing avoiding connected shape bounding boxes), lines (straight exit stubs joined by one straight segment), line (single straight segment), or curve (single curved connection)",
+          "on_enhanced_geometry": "non-primitive (default) or an engine-specific string (§18.2) UI classification that must not alter shape geometry"
+        }
+      },
+      "viewer_relevance": "Scale draw:start-color by draw:start-intensity, ignore draw:start-glue-point when draw:start-shape is detached, apply draw:line-skew only to interior standard connector segments, and prevent draw:type on draw:enhanced-geometry from changing paths.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.190 draw:line-skew" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.212 draw:start" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.214 draw:start-color" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.215 draw:start-glue-point" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.216 draw:start-intensity" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.217 draw:start-shape" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.229 draw:type" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.drawAttributesC.paintStylesAndStyleRefs",
+      "kind": "value-space",
+      "subject": [
+        "draw:style",
+        "draw:rotation",
+        "draw:opacity",
+        "draw:style-name",
+        "draw:text-style-name",
+        "draw:master-page-name",
+        "draw:gradient",
+        "draw:hatch",
+        "draw:stroke-dash"
+      ],
+      "value": {
+        "draw:style": {
+          "on_gradient_and_opacity": "linear (along draw:angle clockwise from vertical), axial (mirrored bi-linear), radial (circular from draw:cx/draw:cy, end stop outside), ellipsoid (fill-sized ellipse axes from cx/cy), square (box/pyramid of side min(width, height) at cx/cy), or rectangular (prose also writes rectangle; fill-sized box blend to shortest border, end stop outside)",
+          "on_hatch": "single (parallel lines along hatch axis), double (adds perpendicular lines), or triple (adds lines 45 degrees clockwise from hatch axis)",
+          "on_stroke_dash": "rect or round dash caps, evaluated only when the shape's style omits svg:stroke-linecap"
+        },
+        "draw:rotation": "angle (§18.3.1) on draw:hatch rotating the hatch axis clockwise from 0 degrees at vertical",
+        "draw:opacity": "zeroToHundredPercent (§18.3.42) on style:background-fill and style:background-image (0% transparent to 100% opaque); disables transparency gradients and sets uniform fill opacity",
+        "style_references": {
+          "draw:style-name": "styleNameRef (§18.3.33) targeting style:family graphic on 2D shapes, draw:g, draw:frame, draw:page-thumbnail, dr3d:* elements, and office:annotation, or style:family drawing-page on draw:page, presentation:notes, style:handout-master, and style:master-page",
+          "draw:text-style-name": "styleNameRef (§18.3.33) targeting style:family paragraph for text inside 2D shapes and office:annotation",
+          "draw:master-page-name": "styleNameRef (§18.3.33) on draw:page assigning the page's style:master-page"
+        }
+      },
+      "viewer_relevance": "Resolve draw:style-name into graphic or drawing-page family by host element, let svg:stroke-linecap supersede draw:stroke-dash draw:style, measure draw:hatch draw:rotation clockwise from vertical, and disable transparency effects when draw:opacity is set on background fills or images.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.194 draw:master-page-name" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.202 draw:opacity" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.209 draw:rotation" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.218 draw:style" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.219 draw:style-name" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.227 draw:text-style-name" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.drawAttributesC.customShapeTextAndPath",
+      "kind": "attributes",
+      "subject": [
+        "draw:text-areas",
+        "draw:text-path",
+        "draw:text-path-allowed",
+        "draw:text-path-mode",
+        "draw:text-path-same-letter-heights",
+        "draw:text-path-scale",
+        "draw:text-rotate-angle",
+        "draw:enhanced-geometry"
+      ],
+      "value": {
+        "host": "draw:enhanced-geometry only",
+        "draw:text-areas": "string (§18.2) specifying 1 or 2 whitespace-separated (left top right bottom) rectangles whose tokens are signed numbers, $<integer> modifiers, or ?<name> equations; omitting it uses the full shape area, while providing two rectangles picks the second when the text style's style:writing-mode is tb-rl or tb and the first otherwise",
+        "draw:text-path": "boolean (§18.3.3), default false — renders shape text along a path",
+        "draw:text-path-allowed": "boolean (§18.3.3), default false — UI permission flag for toggling draw:text-path",
+        "draw:text-path-mode": "normal (default, unscaled along path), path (fitted to path), or shape (fitted to shape bounding box)",
+        "draw:text-path-same-letter-heights": "boolean (§18.3.3), default false — forces uniform glyph heights when true",
+        "draw:text-path-scale": "path (default, scaled by draw:enhanced-path length) or shape (scaled by shape width)",
+        "draw:text-rotate-angle": "angle (§18.3.1), default 0 — extra text rotation added to any rotation in the parent shape's draw:transform"
+      },
+      "viewer_relevance": "Pick the second draw:text-areas tuple for tb-rl or tb vertical writing modes, compose draw:text-rotate-angle additively with draw:transform rotation, and warp glyphs along draw:enhanced-path only when draw:text-path is true.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.220 draw:text-areas" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.221 draw:text-path" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.222 draw:text-path-allowed" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.223 draw:text-path-mode" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.224 draw:text-path-same-letter-heights" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.225 draw:text-path-scale" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.226 draw:text-rotate-angle" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.drawAttributesC.transformsAndStacking",
+      "kind": "value-space",
+      "subject": [
+        "draw:transform",
+        "draw:z-index",
+        "draw:nav-order",
+        "draw:page",
+        "draw:g",
+        "dr3d:scene"
+      ],
+      "value": {
+        "draw:transform": {
+          "datatype": "string (§18.2)",
+          "hosts": "2D shapes (including draw:frame and draw:page-thumbnail) plus office:annotation",
+          "syntax": "whitespace- and/or comma-separated transform calls applied in listed order",
+          "operations": {
+            "matrix": "matrix(a b c d e f) — six double (§18.2) values forming a column-major 3x2 homogeneous matrix with (e, f) as translation",
+            "rotate": "rotate(angle) — rotates around the shape coordinate origin using angle as a double in radians",
+            "scale": "scale(sx [sy]) — double factors where omitted sy defaults to sx",
+            "skew": "skewX(angle) and skewY(angle) — axis skews using angle as a double in radians",
+            "translate": "translate(tx [ty]) — length (§18.3.19) offsets with units where omitted ty defaults to 0"
+          }
+        },
+        "draw:z-index": "nonNegativeInteger (§18.2) on 2D shapes, draw:g, draw:frame, draw:page-thumbnail, dr3d:* elements, and office:annotation — increasing back-to-front paint order (document order when omitted); foreground style:run-through shapes should not sit below background ones, and producers must omit draw:z-index on children of draw:g or dr3d:scene",
+        "draw:nav-order": "IDREFS (§18.2) on draw:page — author-defined traversal sequence covering every top-level graphic on the page outside draw:g, listing each draw:g as a single atomic item"
+      },
+      "viewer_relevance": "Parse rotate, skewX, and skewY in draw:transform strictly in radians while parsing translate arguments as unit-bearing lengths, sort top-level paint order by ascending draw:z-index with document-order tie-breaking, and drive keyboard or accessibility focus on draw:page from draw:nav-order.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.198 draw:nav-order" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.228 draw:transform" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.231 draw:z-index" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.drawAttributesC.mediaFramesAndRuntimeParams",
+      "kind": "attributes",
+      "subject": [
+        "draw:filter-name",
+        "draw:mime-type",
+        "draw:frame-name",
+        "draw:nohref",
+        "draw:notify-on-update-of-ranges",
+        "draw:page-number",
+        "draw:recreate-on-edit",
+        "draw:may-script",
+        "draw:object",
+        "draw:value",
+        "draw:image",
+        "draw:param"
+      ],
+      "value": {
+        "images_and_plugins": "draw:filter-name (string §18.2 on draw:image) records an implementation-specific import filter label; draw:mime-type (string §18.2 on draw:image and draw:plugin) declares the RFC media type",
+        "frames_and_imagemaps": "draw:frame-name (string §18.2 on draw:floating-frame) names a hyperlink target frame; draw:nohref (literal value nohref on draw:area-circle, draw:area-polygon, draw:area-rectangle) disables an image-map region",
+        "objects_and_applets": "draw:notify-on-update-of-ranges (cellRangeAddressList §18.3.6 or table-name string §18.2 on draw:object) flags spreadsheet dependencies; draw:may-script (boolean §18.3.3, default false) and draw:object (string §18.2, HTML4-style applet object parameter) sit on draw:applet; draw:value (string §18.2 on draw:param) supplies the runtime value paired with draw:name",
+        "thumbnails_and_contours": "draw:page-number (positiveInteger §18.2 on draw:page-thumbnail) picks the previewed page (fixed to the notes page's slide on notes pages, or preview order on handout masters); draw:recreate-on-edit (boolean §18.3.3 on draw:contour-path and draw:contour-polygon) marks contours for automatic rebuild after edits"
+      },
+      "viewer_relevance": "Use draw:mime-type for media decoding while treating draw:filter-name as non-normative loader history, suppress link activation on draw:nohref image-map areas, and resolve draw:page-number to render slide thumbnails.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.170 draw:filter-name" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.172 draw:frame-name" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.191 draw:mime-type" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.195 draw:may-script" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.199 draw:nohref" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.200 draw:notify-on-update-of-ranges" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.201 draw:object" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.203 draw:page-number" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.208 draw:recreate-on-edit" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.230 draw:value" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.drawAttributesC.viewerGuidance",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "evaluate draw:formula with radian trig, strict c > 0 branching in if(c,x,y), 1/100 mm logwidth/logheight units, and $N / ?name substitutions",
+        "let non-empty draw:glue-points override draw:glue-point-type and stretch custom paths at draw:path-stretchpoint-x/y only on matching viewBox aspect mismatches",
+        "flip handle y for draw:handle-mirror-horizontal, handle x for draw:handle-mirror-vertical, and switch from Cartesian x/y ranges to radius ranges when draw:handle-polar is set",
+        "ignore deprecated shape draw:id whenever xml:id is present, reserve integer draw:id 0..3 on draw:glue-point, and never resolve SVG gradients via draw:opacity-name",
+        "compute concave draw:regular-polygon inner star vertices via MT = MR * (1 - sharpness) before scaling to svg:width and svg:height",
+        "scale draw:start-color by draw:start-intensity, ignore detached draw:start-glue-point, and apply draw:line-skew only to interior standard connector segments",
+        "dispatch draw:style-name to graphic or drawing-page style families by host, measure hatch draw:rotation clockwise from vertical, and let svg:stroke-linecap override stroke-dash draw:style",
+        "select the second draw:text-areas box for tb-rl or tb writing modes and add draw:text-rotate-angle onto the host shape's draw:transform rotation",
+        "interpret draw:transform rotate/skewX/skewY angles in radians and translate offsets as lengths with units, then paint back-to-front by draw:z-index"
+      ],
+      "viewer_relevance": "Consolidated read-only rules for ODF 1.4 draw attributes from filter-name through z-index.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.170 draw:filter-name" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.231 draw:z-index" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}
