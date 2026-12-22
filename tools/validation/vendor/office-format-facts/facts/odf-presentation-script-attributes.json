@@ -1,0 +1,390 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "odf-presentation-script-attributes",
+  "facts": [
+    {
+      "id": "odf.presentationScriptAttributes.hostMap",
+      "kind": "behavior",
+      "subject": [
+        "presentation:settings",
+        "presentation:show",
+        "presentation:event-listener",
+        "presentation:sound",
+        "draw:frame",
+        "draw:page-thumbnail",
+        "draw:page",
+        "style:handout-master",
+        "presentation:notes",
+        "script:event-listener"
+      ],
+      "value": {
+        "slideshow_settings": "presentation:animations, endless, force-manual, full-screen, mouse-as-pen, mouse-visible, pause, show, show-end-of-presentation-slide, show-logo, start-page, start-with-navigator, stay-on-top, and transition-on-click belong on presentation:settings",
+        "custom_shows_and_declarations": "presentation:name names header/footer/date-time declarations and presentation:show; presentation:pages lists draw:name values on presentation:show; presentation:source configures fixed vs current-date on presentation:date-time-decl",
+        "pages_and_masters": "presentation:presentation-page-layout-name sits on draw:page and style:handout-master; use-date-time-name, use-footer-name, and use-header-name sit on draw:page, presentation:notes, and style:handout-master",
+        "shapes_and_placeholders": "presentation:class, placeholder, and user-transformed sit on draw:frame and draw:page-thumbnail; presentation:object sits on presentation:placeholder; presentation:style-name and class-names apply across 22 drawing/3D shape elements plus office:annotation",
+        "events_and_legacy_effects": "presentation:action and verb sit on presentation:event-listener; play-full sits on presentation:sound; effect, direction, speed, start-scale, and deprecated delay/path-id sit on presentation:event-listener and legacy show/hide shape/text elements (plus presentation:play for speed)",
+        "animation_metadata": "presentation:group-id, master-element, node-type, preset-class, preset-id, and preset-sub-type sit on anim:audio, anim:command, anim:iterate, anim:par, and anim:seq",
+        "scripting": "script:event-name on presentation:event-listener and script:event-listener; script:language on office:script, script:event-listener, and text:script; script:macro-name on script:event-listener"
+      },
+      "viewer_relevance": "Route presentation: and script: attributes by host element first: slideshow settings govern the whole deck, shape attributes control placeholders and presentation style cascades, legacy effect attributes animate standalone triggers, and anim:* metadata classifies SMIL timing nodes.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.391 presentation:action" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.406 presentation:node-type" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.433 script:event-name" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.presentationScriptAttributes.slideshowSettings",
+      "kind": "attributes",
+      "subject": [
+        "presentation:animations",
+        "presentation:endless",
+        "presentation:force-manual",
+        "presentation:full-screen",
+        "presentation:mouse-as-pen",
+        "presentation:mouse-visible",
+        "presentation:pause",
+        "presentation:show",
+        "presentation:show-end-of-presentation-slide",
+        "presentation:show-logo",
+        "presentation:start-page",
+        "presentation:start-with-navigator",
+        "presentation:stay-on-top",
+        "presentation:transition-on-click",
+        "presentation:settings"
+      ],
+      "value": {
+        "host": "presentation:settings only",
+        "presentation:animations": "enabled (default) or disabled; controls whether animations inside embedded or linked images play",
+        "presentation:endless": "boolean (§18.3.3), default false; repeats the deck continuously",
+        "presentation:pause": "duration (§18.2); wait period for a pause screen before restarting in endless mode (no pause screen when omitted or P0s)",
+        "presentation:show-logo": "boolean (§18.3.3), default false; displays an implementation-chosen logo on the pause screen",
+        "presentation:force-manual": "boolean (§18.3.3), default false; forces presentation:transition-type (§20.240) to manual",
+        "presentation:transition-on-click": "enabled (default) or disabled; controls whether clicking a slide advances transitions",
+        "presentation:full-screen": "boolean (§18.3.3), default true; false renders the slideshow in a window",
+        "presentation:stay-on-top": "boolean (§18.3.3), default false; keeps the presentation window above other windows when true",
+        "presentation:start-with-navigator": "boolean (§18.3.3), default false; opens a navigator window at startup when true",
+        "presentation:mouse-visible": "boolean (§18.3.3), default true; hides the pointer during playback when false",
+        "presentation:mouse-as-pen": "boolean (§18.3.3), default false; turns the pointer into a drawing pen when true",
+        "presentation:show-end-of-presentation-slide": "boolean (§18.3.3), default true; displays an implementation-defined closing slide",
+        "presentation:show_and_start_page": "both string (§18.2); presentation:show names a presentation:show sequence, while presentation:start-page names the initial slide and takes precedence over presentation:show when both are present"
+      },
+      "viewer_relevance": "Read presentation:settings defaults explicitly before starting playback; honor start-page over show, enforce manual slide advance when force-manual is true, and skip the endless pause screen when pause is absent or zero.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.392 presentation:animations" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.397 presentation:endless" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.399 presentation:force-manual" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.400 presentation:full-screen" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.410 presentation:pause" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.417 presentation:show" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.423 presentation:start-page" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.427 presentation:transition-on-click" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.presentationScriptAttributes.customShowsAndPageBindings",
+      "kind": "attributes",
+      "subject": [
+        "presentation:name",
+        "presentation:pages",
+        "presentation:source",
+        "presentation:presentation-page-layout-name",
+        "presentation:use-date-time-name",
+        "presentation:use-footer-name",
+        "presentation:use-header-name",
+        "presentation:show",
+        "presentation:date-time-decl",
+        "draw:page"
+      ],
+      "value": {
+        "presentation:name": "string (§18.2) identifier on presentation:date-time-decl, presentation:footer-decl, presentation:header-decl, and presentation:show",
+        "presentation:pages": "string (§18.2) on presentation:show containing a comma-separated (U+002C) list of draw:page draw:name tokens played in order; a page may appear multiple times",
+        "presentation:source": "on presentation:date-time-decl; allowed values: fixed (renders the declaration element's literal text) or current-date (renders the operating system's current date or time)",
+        "presentation:presentation-page-layout-name": "styleNameRef (§18.3.33) on draw:page and style:handout-master referencing a style:presentation-page-layout by style:name",
+        "page_declaration_bindings": "presentation:use-date-time-name, presentation:use-footer-name, and presentation:use-header-name (all string §18.2) sit on draw:page, presentation:notes, and style:handout-master to bind presentation:date-time, presentation:footer, and presentation:header elements to matching declarations"
+      },
+      "viewer_relevance": "When playing a named presentation:show, sequence slides by matching presentation:pages tokens against draw:page draw:name values; resolve page header, footer, and date-time placeholders through the use-*-name attributes.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.405 presentation:name" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.408 presentation:pages" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.413 presentation:presentation-page-layout-name" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.420 presentation:source" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.428 presentation:use-date-time-name" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.429 presentation:use-footer-name" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.430 presentation:use-header-name" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.presentationScriptAttributes.shapeClassesAndPlaceholders",
+      "kind": "value-space",
+      "subject": [
+        "presentation:class",
+        "presentation:object",
+        "presentation:placeholder",
+        "presentation:user-transformed",
+        "draw:frame",
+        "draw:page-thumbnail",
+        "presentation:placeholder"
+      ],
+      "value": {
+        "presentation:class_hosts": "draw:frame and draw:page-thumbnail",
+        "presentation:object_host": "presentation:placeholder (shares the exact 16-value vocabulary with presentation:class)",
+        "general_slide_classes": [
+          "chart",
+          "graphic",
+          "handout",
+          "notes",
+          "object",
+          "orgchart",
+          "outline",
+          "page",
+          "subtitle",
+          "table",
+          "text",
+          "title"
+        ],
+        "master_page_only_classes": [
+          "date-time",
+          "footer",
+          "header",
+          "page-number"
+        ],
+        "master_class_visibility": "date-time, footer, header, and page-number are valid only on shapes inside master pages; style:master-page settings control whether consuming slides display them",
+        "presentation:placeholder": "boolean (§18.3.3), default false on draw:frame and draw:page-thumbnail; true marks an empty prompt placeholder rather than populated content",
+        "presentation:user-transformed": "boolean (§18.3.3) on draw:frame and draw:page-thumbnail; true indicates explicit user size and position, whereas false inherits geometry from the matching master-page presentation shape"
+      },
+      "viewer_relevance": "Use presentation:class and presentation:placeholder to distinguish master-page prompt boxes from authored content; apply master-shape geometry unless presentation:user-transformed is true, and gate master header/footer/date-time/page-number shapes on master-page flags.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.393 presentation:class" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.407 presentation:object" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.411 presentation:placeholder" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.431 presentation:user-transformed" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.presentationScriptAttributes.presentationStyleAndClassNames",
+      "kind": "behavior",
+      "subject": [
+        "presentation:style-name",
+        "presentation:class-names",
+        "draw:frame",
+        "office:annotation"
+      ],
+      "value": {
+        "shared_hosts": "every drawing shape family (3D scene primitives, vector shapes, lines and connectors, frames, groups, thumbnails, controls) plus the annotation element",
+        "presentation:style-name": "styleNameRef (§18.3.33) pointing to a style:style element whose style:family is presentation; inherits from parent styles",
+        "presentation:class-names": "styleNameRefs (§18.3.34) whitespace-separated list of presentation-family style names applied sequentially in list order",
+        "precedence": "when both attributes appear on an element, presentation:style-name applies before the styles listed in presentation:class-names"
+      },
+      "viewer_relevance": "Resolve presentation-family styles by evaluating presentation:style-name first and then layering presentation:class-names entries from left to right.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.394 presentation:class-names" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.426 presentation:style-name" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.presentationScriptAttributes.eventListenerActions",
+      "kind": "behavior",
+      "subject": [
+        "presentation:action",
+        "presentation:verb",
+        "presentation:play-full",
+        "presentation:event-listener",
+        "presentation:sound"
+      ],
+      "value": {
+        "presentation:action_host": "presentation:event-listener only",
+        "allowed_actions": [
+          "none",
+          "previous-page",
+          "next-page",
+          "first-page",
+          "last-page",
+          "last-visited-page",
+          "hide",
+          "stop",
+          "execute",
+          "show",
+          "verb",
+          "fade-out",
+          "sound"
+        ],
+        "action_pairings": {
+          "execute_and_show": "read target application or IRI from xlink:href on the same presentation:event-listener",
+          "verb": "execute the OLE verb numbered by presentation:verb (nonNegativeInteger §18.2) on the parent object",
+          "fade-out": "configure visual transition with presentation:effect, presentation:direction, presentation:speed, and presentation:start-scale",
+          "sound": "play audio defined by a child presentation:sound element",
+          "navigation_and_state": "first-page, previous-page, next-page, last-page, last-visited-page, hide, stop, and none control slide navigation, object visibility, or show termination"
+        },
+        "presentation:play-full": "boolean (§18.3.3) on presentation:sound; true waits for the sound to finish before starting the next effect, whereas false starts the next effect once the current effect completes"
+      },
+      "viewer_relevance": "Dispatch presentation:event-listener triggers by presentation:action, enforcing security confirmation before launching external targets on execute/show and honoring presentation:play-full when chaining sound cues.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.391 presentation:action" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.412 presentation:play-full" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.432 presentation:verb" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.presentationScriptAttributes.legacyEffectsAndDeprecated",
+      "kind": "attributes",
+      "subject": [
+        "presentation:effect",
+        "presentation:direction",
+        "presentation:speed",
+        "presentation:start-scale",
+        "presentation:delay",
+        "presentation:path-id",
+        "presentation:hide-shape",
+        "presentation:show-shape",
+        "presentation:hide-text",
+        "presentation:show-text",
+        "presentation:play"
+      ],
+      "value": {
+        "effect_hosts": "presentation:event-listener, presentation:hide-shape, presentation:hide-text, presentation:show-shape, and presentation:show-text (presentation:speed also sits on presentation:play)",
+        "presentation:effect": {
+          "default": "none",
+          "allowed": ["none", "fade", "move", "stripes", "open", "close", "dissolve", "wavyline", "random", "lines", "laser", "appear", "hide", "move-short", "checkerboard", "rotate", "stretch"],
+          "notes": "laser applies only to text shapes; move-short clips the moving shape to its target bounding rectangle"
+        },
+        "presentation:direction": {
+          "default": "none",
+          "allowed": ["none", "from-left", "from-top", "from-right", "from-bottom", "from-center", "from-upper-left", "from-upper-right", "from-lower-left", "from-lower-right", "to-left", "to-top", "to-right", "to-bottom", "to-upper-left", "to-upper-right", "to-lower-right", "to-lower-left", "path", "spiral-inward-left", "spiral-inward-right", "spiral-outward-left", "spiral-outward-right", "vertical", "horizontal", "to-center", "clockwise", "counter-clockwise"]
+        },
+        "presentation:speed": "slow, medium (default), or fast; implementation-defined rates ordered strictly slow < medium < fast",
+        "presentation:start-scale": "percent (§18.3.24), default 100%; starting size relative to the shape's svg:width and svg:height",
+        "deprecated_attributes": {
+          "hosts": "presentation:hide-shape, presentation:hide-text, presentation:show-shape, and presentation:show-text",
+          "presentation:delay": "duration (§18.2) pause after the preceding effect completes",
+          "presentation:path-id": "string (§18.2) matching a polygon's draw:shape-id along which the effect travels; that guide polygon stays hidden during playback"
+        }
+      },
+      "viewer_relevance": "Support legacy presentation effect attributes on event listeners and pre-SMIL show/hide/play elements; hide any polygon referenced by deprecated presentation:path-id during slideshow rendering.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.395 presentation:delay (deprecated)" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.396 presentation:direction" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.398 presentation:effect" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.409 presentation:path-id (deprecated)" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.421 presentation:speed" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.422 presentation:start-scale" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.presentationScriptAttributes.animationNodeMetadata",
+      "kind": "value-space",
+      "subject": [
+        "presentation:node-type",
+        "presentation:preset-class",
+        "presentation:preset-id",
+        "presentation:preset-sub-type",
+        "presentation:group-id",
+        "presentation:master-element",
+        "anim:audio",
+        "anim:command",
+        "anim:iterate",
+        "anim:par",
+        "anim:seq"
+      ],
+      "value": {
+        "shared_hosts": "anim:audio, anim:command, anim:iterate, anim:par, and anim:seq",
+        "presentation:node-type": {
+          "default": "default",
+          "allowed": ["default", "on-click", "with-previous", "after-previous", "timing-root", "main-sequence", "interactive-sequence"]
+        },
+        "presentation:preset-class": {
+          "default": "custom",
+          "allowed": ["custom", "entrance", "exit", "emphasis", "motion-path", "ole-action", "media-call"]
+        },
+        "presentation:preset-id": "string (§18.2) naming the authoring preset",
+        "presentation:preset-sub-type": "string (§18.2) naming the preset variant",
+        "presentation:group-id": "string (§18.2) linking animation nodes into a shared UI group",
+        "presentation:master-element": "IDREF (§18.2) pointing to a parent animation node so UIs may hide sub-nodes as subordinate parts"
+      },
+      "viewer_relevance": "Use presentation:node-type to distinguish main, interactive, click, and chained timing roots; treat preset-*, group-id, and master-element as authoring/UI metadata rather than low-level SMIL interpolation parameters.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.401 presentation:group-id" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.402 presentation:master-element" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.406 presentation:node-type" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.414 presentation:preset-class" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.415 presentation:preset-id" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.416 presentation:preset-sub-type" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.presentationScriptAttributes.scriptEventAndMacroAttributes",
+      "kind": "attributes",
+      "subject": [
+        "script:event-name",
+        "script:language",
+        "script:macro-name",
+        "presentation:event-listener",
+        "script:event-listener",
+        "office:script",
+        "text:script"
+      ],
+      "value": {
+        "script:event-name": {
+          "hosts": "presentation:event-listener and script:event-listener",
+          "datatype": "string (§18.2)",
+          "naming": "should use a namespace prefix followed by a colon; DOM Level 2 events use the XML Events namespace (typically dom: prefix)",
+          "dom_event_equivalents": {
+            "dom:change": "onchange when a modified control loses focus",
+            "dom:DOMFocusIn": "onfocus via mouse or tab navigation",
+            "dom:DOMFocusOut": "onblur via mouse movement or tab navigation",
+            "dom:mousedown": "onmousedown",
+            "dom:mousemove": "onmousemove",
+            "dom:mouseover": "onmouseover",
+            "dom:mouseup": "onmouseup",
+            "dom:mouseout": "onmouseout",
+            "dom:reset": "onreset on form reset",
+            "dom:submit": "onsubmit on form submission"
+          }
+        },
+        "script:language": {
+          "hosts": "office:script, script:event-listener, and text:script",
+          "datatype": "string (§18.2)",
+          "naming": "implementation-dependent; recommended format uses a namespace prefix plus colon so the local name resolves within the bound XML namespace"
+        },
+        "script:macro-name": {
+          "host": "script:event-listener only",
+          "datatype": "string (§18.2); macro identifier interpreted according to script:language"
+        }
+      },
+      "viewer_relevance": "Resolve script:event-name and script:language prefixes through XML namespace bindings in scope; map dom: event names to standard focus, pointer, change, and form lifecycle events while gating macro execution on trust policy.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.433 script:event-name" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.434 script:language" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.435 script:macro-name" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.presentationScriptAttributes.viewerGuidance",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "apply presentation:settings defaults explicitly and let presentation:start-page override presentation:show",
+        "resolve custom show slide order from presentation:pages against draw:page draw:name tokens and resolve header/footer/date-time names to declarations",
+        "treat presentation:class header/footer/date-time/page-number as master-page-only roles and inherit master geometry unless presentation:user-transformed is true",
+        "evaluate presentation:style-name before presentation:class-names on shapes and annotations",
+        "dispatch presentation:event-listener via presentation:action, hiding path-id polygons and gating execute/show/verb/macro invocations safely",
+        "interpret presentation:node-type and preset-* metadata on anim:* containers and resolve dom: prefixes in script:event-name against the XML Events namespace"
+      ],
+      "viewer_relevance": "Consolidated read-only checklist for ODF 1.4 presentation:* and script:* attributes.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.391 presentation:action" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.435 script:macro-name" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

@@ -1,0 +1,315 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "odf-smil-attributes",
+  "facts": [
+    {
+      "id": "odf.smilAttributes.hostMap",
+      "kind": "behavior",
+      "subject": [
+        "anim:animate",
+        "anim:animateColor",
+        "anim:animateMotion",
+        "anim:animateTransform",
+        "anim:set",
+        "anim:transitionFilter",
+        "anim:par",
+        "anim:seq",
+        "anim:iterate",
+        "anim:audio",
+        "anim:command"
+      ],
+      "value": {
+        "all_11_animation_elements": "smil:begin and smil:end apply to every anim:* element including anim:command",
+        "all_10_non_command_elements": "smil:dur, fill, fillDefault, repeatCount, repeatDur, restart, and restartDefault omit anim:command",
+        "9_timed_visual_or_container_elements": "smil:accelerate, autoReverse, and decelerate apply to animate, animateColor, animateMotion, animateTransform, iterate, par, seq, set, and transitionFilter (omitting audio and command)",
+        "target_selection": "smil:targetElement sits on all 8 non-audio/non-par/non-seq elements; smil:endsync sits only on containers anim:iterate, anim:par, and anim:seq",
+        "property_and_value_animation": "smil:attributeName sits on animate, animateColor, animateMotion, animateTransform, and set; from/by/values omit set (5 elements), while to/accumulate/additive include set (6 elements); calcMode sits on animate, animateColor, animateMotion, and transitionFilter; keySplines and keyTimes sit on animate, animateColor, and animateMotion",
+        "transition_filter_only": "smil:direction, fadeColor, mode, subtype, and type belong exclusively to anim:transitionFilter"
+      },
+      "viewer_relevance": "Check which subset of the 11 anim:* elements supports each smil:* attribute before building the SMIL timing graph; anim:command only accepts timing boundaries and targetElement, while transition parameters belong strictly to anim:transitionFilter.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.441 smil:begin" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.446 smil:dur" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.461 smil:targetElement" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.smilAttributes.targetAndAttributeName",
+      "kind": "mapping",
+      "subject": [
+        "smil:targetElement",
+        "smil:attributeName",
+        "anim:animate",
+        "anim:animateColor",
+        "anim:animateMotion",
+        "anim:animateTransform",
+        "anim:set",
+        "anim:iterate",
+        "anim:command",
+        "anim:transitionFilter"
+      ],
+      "value": {
+        "smil:targetElement": {
+          "hosts": "anim:animate, anim:animateColor, anim:animateMotion, anim:animateTransform, anim:command, anim:iterate, anim:set, and anim:transitionFilter",
+          "datatype": "IDREF (§18.2)",
+          "targets": "references drawing shapes via xml:id or draw:id and paragraphs via xml:id or text:id",
+          "iterate_interaction": "when anim:iterate carries anim:sub-item (§19.11) set to whole, iteration covers shape background and text; when set to text, only the shape's text is iterated"
+        },
+        "smil:attributeName": {
+          "hosts": "anim:animate, anim:animateColor, anim:animateMotion, anim:animateTransform, and anim:set",
+          "datatype": "string (§18.2)",
+          "text_properties": ["charColor", "charFontName", "charHeight", "charPosture", "charUnderline", "charWeight"],
+          "color_and_paint_properties": {
+            "color": "animates fill, line, and text color together using RGB or HSL values",
+            "fillColor": "shape fill color",
+            "fillStyle": "shape fill style",
+            "lineColor": "shape stroke color",
+            "lineStyle": "shape stroke style",
+            "opacity": "element opacity",
+            "visibility": "element visibility"
+          },
+          "geometry_and_transform_properties": {
+            "x_and_y": "screen-space position where 0 maps to left/top edge and 1 maps to right/bottom edge",
+            "width_and_height": "screen-space extent where 0 is zero size and 1 equals full screen width/height",
+            "rotate": "animates rotation for both shape geometry and text",
+            "skewX_and_skewY": "horizontal and vertical skew transforms"
+          }
+        }
+      },
+      "viewer_relevance": "Resolve smil:targetElement against xml:id, draw:id, or text:id and interpret smil:attributeName geometry tokens (x, y, width, height) in normalized 0..1 screen coordinates rather than document length units.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.439 smil:attributeName" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.461 smil:targetElement" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.smilAttributes.timingBoundariesAndDuration",
+      "kind": "attributes",
+      "subject": [
+        "smil:begin",
+        "smil:dur",
+        "smil:end",
+        "smil:endsync",
+        "anim:par",
+        "anim:seq",
+        "anim:iterate",
+        "anim:command"
+      ],
+      "value": {
+        "smil:begin": "string (§18.2) on all 11 anim:* elements; defines active start timing per SMIL 2.0 §10.3.1",
+        "smil:dur": "string (§18.2) on all 10 non-command anim:* elements; defines simple duration per SMIL 2.0 §10.3.1",
+        "smil:end": "string (§18.2) on all 11 anim:* elements; defines active end timing per SMIL 2.0 §10.3.1",
+        "smil:endsync": {
+          "hosts": "anim:iterate, anim:par, and anim:seq",
+          "allowed": ["first", "last", "all", "media", "IDREF (§18.2)"],
+          "role": "synchronizes container termination with child completion per SMIL 2.0 §10.3.1"
+        }
+      },
+      "viewer_relevance": "Parse begin, dur, and end as SMIL 2.0 timing expressions and evaluate endsync on par/seq/iterate containers to determine when composite animation blocks complete.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.441 smil:begin" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.446 smil:dur" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.447 smil:end" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.448 smil:endsync" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.smilAttributes.repetitionAndRestart",
+      "kind": "value-space",
+      "subject": [
+        "smil:repeatCount",
+        "smil:repeatDur",
+        "smil:restart",
+        "smil:restartDefault"
+      ],
+      "value": {
+        "hosts": "all 10 non-command anim:* elements (animate, animateColor, animateMotion, animateTransform, audio, iterate, par, seq, set, transitionFilter)",
+        "smil:repeatCount": "non-negative decimal (§18.2) or indefinite",
+        "smil:repeatDur": "string (§18.2) holding indefinite or a SMIL 2.0 §10.3.1 clock-value",
+        "smil:restart": {
+          "allowed": ["never", "always", "whenNotActive", "default"],
+          "default": "default"
+        },
+        "smil:restartDefault": {
+          "allowed": ["never", "always", "whenNotActive", "inherit"],
+          "default": "inherit"
+        }
+      },
+      "viewer_relevance": "Resolve smil:restart='default' by walking ancestor smil:restartDefault values (inherited down the timing tree) and cap simple duration loops with whichever of repeatCount or repeatDur ends first.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.456 smil:repeatCount" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.457 smil:repeatDur" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.458 smil:restart" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.459 smil:restartDefault" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.smilAttributes.fillPersistenceAndAutoReverse",
+      "kind": "value-space",
+      "subject": [
+        "smil:fill",
+        "smil:fillDefault",
+        "smil:autoReverse"
+      ],
+      "value": {
+        "smil:fill": {
+          "hosts": "all 10 non-command anim:* elements",
+          "allowed": ["remove", "freeze", "hold", "auto", "default", "transition"]
+        },
+        "smil:fillDefault": {
+          "hosts": "all 10 non-command anim:* elements",
+          "allowed": ["remove", "freeze", "hold", "transition", "auto", "inherit"]
+        },
+        "smil:autoReverse": {
+          "hosts": "the 9 visual/container anim:* elements (omits anim:audio and anim:command)",
+          "datatype": "boolean (§18.3.3)",
+          "default": false,
+          "role": "plays each simple duration forward and then in reverse per SMIL 2.0 §11.1.2"
+        }
+      },
+      "viewer_relevance": "Resolve effective post-active state from smil:fill and inherited smil:fillDefault (freezing final values vs removing them), and double the effective cycle when smil:autoReverse is true.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.440 smil:autoReverse" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.450 smil:fill" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.451 smil:fillDefault" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.smilAttributes.accelerationAndDeceleration",
+      "kind": "attributes",
+      "subject": [
+        "smil:accelerate",
+        "smil:decelerate"
+      ],
+      "value": {
+        "hosts": "anim:animate, anim:animateColor, anim:animateMotion, anim:animateTransform, anim:iterate, anim:par, anim:seq, anim:set, and anim:transitionFilter",
+        "datatype": "decimal (§18.2) constrained to the inclusive range [0, 1]",
+        "default": 0,
+        "role": "defines fractional ramp-up (accelerate) and ramp-down (decelerate) time modulation across a simple duration per SMIL 2.0 §11.1.2"
+      },
+      "viewer_relevance": "Clamp or validate smil:accelerate and smil:decelerate within [0, 1], defaulting both to 0 (linear time progression) when omitted.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.436 smil:accelerate" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.444 smil:decelerate" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.smilAttributes.valueInterpolationAndKeyframes",
+      "kind": "behavior",
+      "subject": [
+        "smil:from",
+        "smil:to",
+        "smil:by",
+        "smil:values",
+        "smil:calcMode",
+        "smil:keyTimes",
+        "smil:keySplines",
+        "anim:animate",
+        "anim:animateColor",
+        "anim:animateMotion",
+        "anim:animateTransform",
+        "anim:set",
+        "anim:transitionFilter"
+      ],
+      "value": {
+        "smil:from_by_values": "string (§18.2) on anim:animate, anim:animateColor, anim:animateMotion, anim:animateTransform, and anim:transitionFilter",
+        "smil:to": "string (§18.2) on those same 5 elements plus anim:set",
+        "smil:calcMode": {
+          "hosts": "anim:animate, anim:animateColor, anim:animateMotion, and anim:transitionFilter",
+          "allowed": ["discrete", "linear", "paced", "spline"],
+          "element_defaults": {
+            "anim:animate_and_animateColor": "discrete",
+            "anim:animateMotion": "paced"
+          }
+        },
+        "smil:keyTimes_and_keySplines": "string (§18.2) on anim:animate, anim:animateColor, and anim:animateMotion providing keyframe timestamps and cubic Bezier control segments for calcMode=spline"
+      },
+      "viewer_relevance": "Apply element-specific calcMode defaults (discrete for animate/animateColor versus paced for animateMotion) and evaluate keyTimes/keySplines only on animate, animateColor, and animateMotion.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.442 smil:by" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.443 smil:calcMode" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.452 smil:from" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.453 smil:keySplines" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.454 smil:keyTimes" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.462 smil:to" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.464 smil:values" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.smilAttributes.compositionAccumulateAndAdditive",
+      "kind": "value-space",
+      "subject": [
+        "smil:accumulate",
+        "smil:additive"
+      ],
+      "value": {
+        "hosts": "anim:animate, anim:animateColor, anim:animateMotion, anim:animateTransform, anim:set, and anim:transitionFilter",
+        "smil:accumulate": ["none", "sum"],
+        "smil:additive": ["replace", "sum"],
+        "role": "accumulate controls whether repeat iterations build upon prior iteration output; additive controls whether animation values add onto underlying base or lower-priority values per SMIL 2.0 §3.4.3"
+      },
+      "viewer_relevance": "Compose repeated and layered animations by checking smil:accumulate across repeat cycles and smil:additive against the underlying property value.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.437 smil:accumulate" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.438 smil:additive" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.smilAttributes.transitionFilterAttributes",
+      "kind": "attributes",
+      "subject": [
+        "smil:type",
+        "smil:subtype",
+        "smil:mode",
+        "smil:direction",
+        "smil:fadeColor",
+        "anim:transitionFilter"
+      ],
+      "value": {
+        "host": "anim:transitionFilter only",
+        "smil:type": "string (§18.2) naming a SMIL 2.0 §12.8 transition type or family",
+        "smil:subtype": "string (§18.2) naming a SMIL 2.0 §12.8 transition subtype",
+        "smil:mode": "in (default) or out; controls whether the transition reveals or conceals",
+        "smil:direction": "forward (default) or reverse; controls transition progress direction",
+        "smil:fadeColor": "color (§18.3.9), default #000000; intermediate color for fade-style transitions",
+        "legacy_override": "when smil:type is present, consumers should ignore presentation:transition-type and presentation:transition-style"
+      },
+      "viewer_relevance": "Render anim:transitionFilter transitions using SMIL 2.0 type/subtype tables with defaults mode=in, direction=forward, fadeColor=#000000, and ignore legacy presentation:transition-type/style whenever smil:type is specified.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.445 smil:direction" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.449 smil:fadeColor" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.455 smil:mode" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.460 smil:subtype" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.463 smil:type" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.smilAttributes.viewerGuidance",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "resolve smil:targetElement to xml:id, draw:id, or text:id and interpret x/y/width/height in smil:attributeName as normalized 0..1 screen fractions",
+        "evaluate begin, dur, end, and container endsync together with inherited fillDefault and restartDefault rules",
+        "enforce [0, 1] bounds on accelerate and decelerate (default 0) and double simple duration play when autoReverse is true",
+        "apply element-specific calcMode defaults (discrete on animate/animateColor vs paced on animateMotion) before sampling keyTimes/keySplines",
+        "compose accumulate and additive transformations before writing animated values",
+        "prefer smil:type on anim:transitionFilter over legacy presentation:transition-type and presentation:transition-style"
+      ],
+      "viewer_relevance": "Consolidated read-only rules for ODF 1.4 smil:* animation and transition attributes.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.436 smil:accelerate" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.464 smil:values" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

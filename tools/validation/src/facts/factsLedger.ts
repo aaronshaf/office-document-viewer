@@ -1795,6 +1795,22 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     notes:
       'index.ts/odf14Metadata.ts read office:version; the office:*-value and value-type attributes (nothing in the code mentions office:value-type or office:*-value) are not enforced (10 facts).',
   },
+  'odf-presentation-script-attributes.json': {
+    ownerFiles: [`${ODF}/odp.ts`, `${ODF}/styles.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'odp.ts reads presentation:class, style-name and placeholder and styles.ts mentions script:; the full §19.391-19.435 presentation/script attribute value spaces are not enforced (10 facts).',
+  },
+  'odf-smil-attributes.json': {
+    ownerFiles: [`${ODF}/odp.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'odp.ts reads some smil: timing to derive click steps; smil:begin, dur and fill semantics (nothing in the code mentions them) and the rest of §19.436-19.464 are not interpreted, consistent with the animation roll-up (10 facts).',
+  },
   // @scaffold-ledger — `bun tools/validation/src/facts/syncFacts.ts --scaffold-ledger --write` inserts stub rows for new fact sets above this line. Keep it last.
 };
 
