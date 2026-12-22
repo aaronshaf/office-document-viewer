@@ -1811,6 +1811,14 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     notes:
       'odp.ts reads some smil: timing to derive click steps; smil:begin, dur and fill semantics (nothing in the code mentions them) and the rest of §19.436-19.464 are not interpreted, consistent with the animation roll-up (10 facts).',
   },
+  'odf-style-attributes-a.json': {
+    ownerFiles: [`${ODF}/styles.ts`, `${ODF}/sections.ts`, `${ODF}/odp.ts`, `${ODF}/fonts.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'styles.ts/sections.ts/odp.ts/fonts.ts read parent-style-name, font-face, tab leaders, num-format/prefix and page-layout-name; next-style-name, conditional style maps, page-usage and legend-expansion (not mentioned in the code) are not enforced (12 facts).',
+  },
   // @scaffold-ledger — `bun tools/validation/src/facts/syncFacts.ts --scaffold-ledger --write` inserts stub rows for new fact sets above this line. Keep it last.
 };
 

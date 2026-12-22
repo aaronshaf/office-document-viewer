@@ -1,7 +1,7 @@
 {
   "repository": "https://github.com/aaronshaf/office-format-facts",
   "license": "Apache-2.0",
-  "commit": "33116180a80ece9ff6a95b8a413de7b9509716e9",
+  "commit": "11a2e774b0cbf91c2e4a61a751db5999bb883d68",
   "excludedSuites": [
     "formula-semantics.json",
     "spreadsheet-cells.json",
@@ -306,6 +306,7 @@
     "odf-security-encryption.json",
     "odf-settings-metadata.json",
     "odf-smil-attributes.json",
+    "odf-style-attributes-a.json",
     "odf-style-families.json",
     "odf-tables-advanced.json",
     "odf-tables.json",
@@ -796,6 +797,7 @@
     "facts/odf-security-encryption.json": "f128fa9f2c1587db045cb01e6696a2392754281c54a834aed552d350f453caa3",
     "facts/odf-settings-metadata.json": "e267d5b253732bb0b4b533392c193117105684ae3a26ec3462388ed813fc7d10",
     "facts/odf-smil-attributes.json": "d748882eacfbc06f7d73965cf1b78dee51e740aadeddee811f36715beb236441",
+    "facts/odf-style-attributes-a.json": "890df2aaa611c5ea7c165930275ad8196231021e08c955c85098997ae4306564",
     "facts/odf-style-families.json": "f16c376055565fa97799f6cedcdb4d7fb83a6ea436e34b68ef448d2fabb98e12",
     "facts/odf-tables-advanced.json": "1d7cdbab6325034a8b7794488eb374945829a8f5dc793138de3c2b205af1a6a2",
     "facts/odf-tables.json": "745c712453dbbb117d03e5b65251718677e90d2f44c8cf205409876656228aae",

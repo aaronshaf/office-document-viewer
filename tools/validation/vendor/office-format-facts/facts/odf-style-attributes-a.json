@@ -1,0 +1,689 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "odf-style-attributes-a",
+  "facts": [
+    {
+      "id": "odf.styleAttributesA.identityHierarchyAndFamilies",
+      "kind": "attributes",
+      "subject": [
+        "style:name",
+        "style:family",
+        "style:display-name",
+        "style:parent-style-name",
+        "style:next-style-name",
+        "style:auto-update",
+        "style:class",
+        "style:style",
+        "style:default-style",
+        "style:master-page",
+        "style:font-face"
+      ],
+      "value": {
+        "style:name": {
+          "style_name_hosts": {
+            "style_and_layout_containers": [
+              "style:style",
+              "style:page-layout",
+              "style:master-page",
+              "style:presentation-page-layout"
+            ],
+            "list_and_outline_definitions": [
+              "text:list-style",
+              "text:outline-style",
+              "number:num-list-format"
+            ],
+            "data_styles": [
+              "number:number-style",
+              "number:currency-style",
+              "number:percentage-style",
+              "number:date-style",
+              "number:time-style",
+              "number:boolean-style",
+              "number:text-style"
+            ]
+          },
+          "style_name_datatype": "styleName (§18.3.32)",
+          "uniqueness_rules": {
+            "style_style": "the (style:family, style:name) key must be distinct within each of office:styles, office:automatic-styles, and office:master-styles",
+            "master_page": "unique across the whole document instance",
+            "outline_style": "can be referenced through style:list-style-name like a list style",
+            "automatic_name_pools": "generators may synthesize automatic-style identifiers per family or element and should keep content.xml automatic names disjoint from styles.xml automatic names and common office:styles entries; repeated serialization need not reproduce identical generated names"
+          },
+          "font_face_host": {
+            "host": "style:font-face",
+            "datatype": "string (§18.2)",
+            "role": "declares a unique font record referenced via style:font-name on style:text-properties"
+          }
+        },
+        "style:family": {
+          "hosts": [
+            "style:style",
+            "style:default-style"
+          ],
+          "allowed": [
+            "paragraph",
+            "text",
+            "section",
+            "ruby",
+            "table",
+            "table-column",
+            "table-row",
+            "table-cell",
+            "graphic",
+            "presentation",
+            "drawing-page",
+            "chart"
+          ]
+        },
+        "style:display-name": {
+          "hosts": [
+            "style:style",
+            "style:master-page",
+            "style:presentation-page-layout",
+            "text:list-style",
+            "number:number-style",
+            "number:currency-style",
+            "number:percentage-style",
+            "number:date-style",
+            "number:time-style",
+            "number:boolean-style",
+            "number:text-style"
+          ],
+          "datatype": "string (§18.2)",
+          "role": "human-readable UI label; defaults to style:name when omitted"
+        },
+        "style:parent-style-name": {
+          "host": "style:style",
+          "datatype": "styleNameRef (§18.3.33)",
+          "role": "names an existing non-automatic ancestor style; omitting it falls back to style:default-style sharing the same style:family"
+        },
+        "style:next-style-name": {
+          "datatype": "styleNameRef (§18.3.33)",
+          "on_master_page": "selects the following style:master-page after the current page fills up; keeps the current master page when omitted",
+          "on_paragraph_style": "editor hint picking the style for a newly broken following paragraph; retains the current style when omitted"
+        },
+        "style:auto-update": {
+          "host": "style:style",
+          "datatype": "boolean (§18.3.3)",
+          "default": false,
+          "role": "true pushes direct formatting edits back into the shared common style; false confines edits to the edited object via a separate automatic style when needed"
+        },
+        "style:class": {
+          "host": "style:style",
+          "datatype": "string (§18.2)",
+          "role": "arbitrary UI grouping label carrying no layout or serialization semantics"
+        }
+      },
+      "viewer_relevance": "Index style:style records by the (style:family, style:name) pair per style container, walk style:parent-style-name up to style:default-style, show style:display-name (falling back to style:name) in UI labels, and resolve style:font-face names separately as string keys.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.467 style:auto-update" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.470 style:class" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.476 style:display-name" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.480 style:family" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.502 style:name" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.503 style:next-style-name" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.510 style:parent-style-name" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.styleAttributesA.conditionalStyleMaps",
+      "kind": "behavior",
+      "subject": [
+        "style:condition",
+        "style:apply-style-name",
+        "style:base-cell-address",
+        "style:map"
+      ],
+      "value": {
+        "host": "style:map only",
+        "style:apply-style-name": {
+          "datatype": "styleNameRef (§18.3.33)",
+          "constraints": "must refer to an existing non-automatic style defined with the same element kind as the enclosing conditional style, and matching style:family whenever style:family is carried; missing or automatic targets trigger an error"
+        },
+        "style:condition": {
+          "datatype": "string (§18.2)",
+          "namespace_prefix": "optional prefix followed by colon; unprefixed expressions default to the OpenFormula 1.2 formula namespace",
+          "unknown_handling": "ignore any style:map carrying an unrecognized predicate",
+          "paragraph_predicates": [
+            "footnote()",
+            "endnote()",
+            "header()",
+            "footer()",
+            "section()",
+            "table()",
+            "table-header()",
+            "list-level()=n (positiveInteger)",
+            "outline-level()=n (positiveInteger)"
+          ],
+          "table_cell_predicates": {
+            "forms": [
+              "cell-content() op value",
+              "cell-content-is-between(value1, value2)",
+              "cell-content-is-not-between(value1, value2)",
+              "is-true-formula(expression)"
+            ],
+            "operators": ["<", ">", "<=", ">=", "=", "!="],
+            "operands": "decimal literals, double-quoted strings with doubled quote escaping, or namespace-defined expressions",
+            "host_properties": "formula evaluators expose Table 17 host-dependent properties referenced in §19.646"
+          },
+          "data_style_predicate": "value() op n using <, >, <=, >=, =, or !=; n is numeric for non-Boolean data styles or true/false for Boolean data styles"
+        },
+        "style:base-cell-address": {
+          "datatype": "cellAddress (§18.3.4)",
+          "scope": "table-cell maps whose condition embeds a formula",
+          "role": "absolute sheet-qualified anchor cell defining the relative row/column shift for relative range addresses inside style:condition"
+        }
+      },
+      "viewer_relevance": "Evaluate style:map predicates under the declared prefix (defaulting to OpenFormula 1.2), skip unknown conditions without failing, shift relative cell references from style:base-cell-address, and verify style:apply-style-name targets a matching non-automatic style.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.466 style:apply-style-name" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.468 style:base-cell-address" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.472 style:condition" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.styleAttributesA.dataStyleBindings",
+      "kind": "mapping",
+      "subject": [
+        "style:data-style-name",
+        "style:percentage-data-style-name",
+        "style:style",
+        "presentation:date-time-decl"
+      ],
+      "value": {
+        "style:data-style-name": {
+          "datatype": "styleNameRef (§18.3.33)",
+          "style_and_presentation_hosts": [
+            "style:style (table-cell and chart families)",
+            "presentation:date-time-decl (date/time formatting)"
+          ],
+          "unconditional_text_field_hosts": [
+            "text:date",
+            "text:time",
+            "text:creation-date",
+            "text:creation-time",
+            "text:modification-date",
+            "text:modification-time",
+            "text:print-date",
+            "text:print-time",
+            "text:editing-duration",
+            "text:database-display",
+            "text:table-formula",
+            "text:meta-field"
+          ],
+          "value_type_gated_text_fields": {
+            "hosts": [
+              "text:expression",
+              "text:user-defined",
+              "text:user-field-get",
+              "text:user-field-input",
+              "text:variable-get",
+              "text:variable-input",
+              "text:variable-set"
+            ],
+            "rule": "required whenever field value type is non-string; must be omitted when field value type is string"
+          }
+        },
+        "style:percentage-data-style-name": {
+          "host": "style:style",
+          "datatype": "styleNameRef (§18.3.33)",
+          "role": "binds a percentage format when paired with chart:data-label-number set to percentage or value-and-percentage"
+        }
+      },
+      "viewer_relevance": "Resolve numeric, temporal, and cell display formats through style:data-style-name on all 21 host elements, enforce omission on string-typed expression/variable fields, and select style:percentage-data-style-name for percentage chart data labels.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.473 style:data-style-name" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.511 style:percentage-data-style-name" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.styleAttributesA.paragraphOutlineListAndMasterBindings",
+      "kind": "behavior",
+      "subject": [
+        "style:default-outline-level",
+        "style:list-level",
+        "style:list-style-name",
+        "style:master-page-name",
+        "style:style"
+      ],
+      "value": {
+        "host": "style:style",
+        "style:default-outline-level": {
+          "datatype": "positiveInteger (§18.2) or empty string",
+          "family_scope": "paragraph styles",
+          "role": "interactive editing trigger suggesting conversion of an assigned text:p or text:h into a text:h at that heading depth; leaves passive rendering of existing paragraphs and headings unchanged",
+          "empty_string": "stops inheritance from an ancestor style"
+        },
+        "style:list-style-name": {
+          "datatype": "styleName (§18.3.32) or empty string",
+          "scope": "common and automatic styles in families carrying paragraph properties",
+          "role": "fallback list definition for headings and paragraphs inside a text:list lacking a list style on itself and on every enclosing list",
+          "empty_string": "blocks inheriting a list style from parent styles"
+        },
+        "style:list-level": {
+          "datatype": "positiveInteger (§18.2) or empty string",
+          "validity_guard": "meaningful only when style:family equals paragraph and style:list-style-name holds a non-empty name",
+          "role": "advisory level that consumers may apply when assigning the paragraph style, rather than directly setting the stored paragraph list level"
+        },
+        "style:master-page-name": {
+          "datatype": "styleNameRef (§18.3.33)",
+          "scope": "common and automatic paragraph or table styles",
+          "role": "starts a page break where applied and attaches the referenced style:master-page to the resulting page",
+          "table_cell_exception": "ignored for paragraph styles applied to paragraphs nested inside tables"
+        }
+      },
+      "viewer_relevance": "Do not convert existing paragraphs into headings solely from style:default-outline-level during passive rendering, block list-style inheritance on empty strings, ignore style:master-page-name inside tables, and only honor style:list-level alongside a non-empty style:list-style-name on paragraph styles.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.474 style:default-outline-level" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.499 style:list-level" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.500 style:list-style-name" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.501 style:master-page-name" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.styleAttributesA.pageLayoutUsageAndHeaderFooterDisplay",
+      "kind": "behavior",
+      "subject": [
+        "style:page-layout-name",
+        "style:page-usage",
+        "style:display",
+        "style:master-page",
+        "style:handout-master",
+        "presentation:notes",
+        "style:page-layout",
+        "style:header",
+        "style:footer"
+      ],
+      "value": {
+        "style:page-layout-name": {
+          "hosts": [
+            "style:master-page",
+            "style:handout-master",
+            "presentation:notes"
+          ],
+          "datatype": "styleNameRef (§18.3.33)",
+          "role": "points to a style:page-layout supplying dimensions, orientation, and border settings"
+        },
+        "style:page-usage": {
+          "host": "style:page-layout",
+          "allowed": ["all", "left", "right", "mirrored"],
+          "default": "all",
+          "header_footer_selection": {
+            "all_and_mirrored": "reuse default header/footer on both sides when left variants are absent",
+            "left": "ignore style:header-right and style:footer-right",
+            "right": "ignore style:header-left and style:footer-left"
+          },
+          "binding_edge_table_16": {
+            "rtl_writing_modes": ["rl-tb", "tb-rl", "rl", "tb"],
+            "ltr_writing_modes": "all remaining style:writing-mode values",
+            "all_or_right": "left edge in LTR; right edge in RTL",
+            "left": "right edge in LTR; left edge in RTL",
+            "mirrored_odd_pages": "left edge in LTR; right edge in RTL",
+            "mirrored_even_pages": "right edge in LTR; left edge in RTL"
+          }
+        },
+        "style:display": {
+          "hosts": [
+            "style:header",
+            "style:header-first",
+            "style:header-left",
+            "style:footer",
+            "style:footer-first",
+            "style:footer-left"
+          ],
+          "datatype": "boolean (§18.3.3)",
+          "default": true,
+          "role": "false suppresses rendering of that header or footer slot"
+        }
+      },
+      "viewer_relevance": "Filter left/right header and footer slots according to style:page-usage, compute physical binding edges using style:writing-mode (LTR vs RTL) and odd/even parity for mirrored layouts, and omit slots with style:display=false.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.475 style:display" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.508 style:page-layout-name" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.509 style:page-usage" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.styleAttributesA.fontFaceDescriptors",
+      "kind": "value-space",
+      "subject": [
+        "style:font-adornments",
+        "style:font-charset",
+        "style:font-family-generic",
+        "style:font-pitch",
+        "style:font-face"
+      ],
+      "value": {
+        "host": "style:font-face only",
+        "style:font-adornments": "string (§18.2) naming style traits such as bold or italic paired with a family name for matching",
+        "style:font-charset": {
+          "datatype": "textEncoding (§18.3.36)",
+          "x_symbol": "signals non-Unicode symbol glyph mapping (often in Unicode Private Use Area)",
+          "unicode_encodings": "XML 1.0 §4.3.3 Unicode encoding names denote standard Unicode glyph semantics",
+          "other_values": "deprecated"
+        },
+        "style:font-family-generic": {
+          "allowed": ["roman", "swiss", "modern", "decorative", "script", "system"],
+          "notes": "roman corresponds to serif fallback and swiss corresponds to sans-serif fallback"
+        },
+        "style:font-pitch": ["fixed", "variable"]
+      },
+      "viewer_relevance": "Use generic family, pitch, and adornment hints during font substitution, and avoid remapping x-symbol fonts as ordinary Unicode text when code points sit in the Private Use Area.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.482 style:font-adornments" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.483 style:font-charset" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.484 style:font-family-generic" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.485 style:font-pitch" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.styleAttributesA.tabStopsAndLeaders",
+      "kind": "attributes",
+      "subject": [
+        "style:char",
+        "style:leader-char",
+        "style:leader-color",
+        "style:leader-style",
+        "style:leader-text",
+        "style:leader-text-style",
+        "style:leader-type",
+        "style:leader-width",
+        "style:tab-stop",
+        "text:index-entry-tab-stop"
+      ],
+      "value": {
+        "style:char": {
+          "host": "style:tab-stop",
+          "datatype": "character (§18.3.7)",
+          "role": "alignment delimiter glyph used when tab-stop type equals char"
+        },
+        "style:leader-char": {
+          "host": "text:index-entry-tab-stop",
+          "datatype": "character (§18.3.7)",
+          "role": "repeated glyph filling index-entry tab gaps"
+        },
+        "style:leader-type": {
+          "host": "style:tab-stop",
+          "allowed": ["none", "single", "double"],
+          "role": "selects absent, single, or double drawn leader line"
+        },
+        "style:leader-style": {
+          "host": "style:tab-stop",
+          "allowed": ["none", "solid", "wave", "dotted", "dash", "long-dash", "dot-dash", "dot-dot-dash"],
+          "basis": "modeled on CSS3 Text underline stroke patterns"
+        },
+        "style:leader-width": {
+          "host": "style:tab-stop",
+          "font_relative_keywords": ["auto", "bold (wider than auto)"],
+          "implementation_defined_keywords": ["thin", "normal", "medium", "thick"],
+          "numeric_types": ["positiveInteger (§18.2)", "percent (§18.3.24)", "positiveLength (§18.3.27)"]
+        },
+        "style:leader-color": {
+          "host": "style:tab-stop",
+          "allowed": ["font-color (tracks active text color)", "color (§18.3.9)"]
+        },
+        "style:leader-text": {
+          "host": "style:tab-stop",
+          "datatype": "character (§18.3.7)",
+          "default": " (U+0020 SPACE)",
+          "precedence": "when combined with style:leader-style, textual leader fill from style:leader-text takes effect",
+          "fallback": "consumers may substitute a supported glyph if the requested character is unavailable"
+        },
+        "style:leader-text-style": {
+          "host": "style:tab-stop",
+          "datatype": "styleNameRef (§18.3.33)",
+          "role": "formats textual leaders only and does not style drawn leader rules",
+          "reference_scope": "common enclosing styles may cite common text styles only; automatic enclosing styles may cite either common or automatic text styles"
+        }
+      },
+      "viewer_relevance": "Differentiate index-entry style:leader-char from paragraph style:tab-stop leaders, give style:leader-text precedence over style:leader-style, restrict style:leader-text-style to text leaders, and resolve font-color to the active run color.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.469 style:char" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.487 style:leader-char" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.488 style:leader-color" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.489 style:leader-style" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.490 style:leader-text" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.491 style:leader-text-style" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.492 style:leader-type" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.493 style:leader-width" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.styleAttributesA.positionAndBackgroundFilter",
+      "kind": "attributes",
+      "subject": [
+        "style:position",
+        "style:filter-name",
+        "style:background-image",
+        "style:tab-stop",
+        "text:index-entry-tab-stop"
+      ],
+      "value": {
+        "style:position": {
+          "on_background_image": {
+            "host": "style:background-image",
+            "horizontal_tokens": ["left", "center", "right"],
+            "vertical_tokens": ["top", "center", "bottom"],
+            "syntax": "single token or whitespace-separated pair in either axis order; omitted axis defaults to center",
+            "default": "center"
+          },
+          "on_tab_stop": {
+            "host": "style:tab-stop",
+            "datatype": "length (§18.3.19)",
+            "origin_rule": "inside index source parents, text:relative-tab-stop-position selects whether the offset measures from left margin or left indent"
+          },
+          "on_index_entry_tab_stop": {
+            "host": "text:index-entry-tab-stop",
+            "datatype": "length (§18.3.19)",
+            "presence_rule": "required when sibling style:type is left and forbidden otherwise",
+            "origin_rule": "shares the text:relative-tab-stop-position origin rule with style:tab-stop"
+          },
+          "index_source_parents": [
+            "text:table-of-content-source",
+            "text:illustration-index-source",
+            "text:object-index-source",
+            "text:user-index-source",
+            "text:alphabetical-index-source"
+          ]
+        },
+        "style:filter-name": {
+          "host": "style:background-image",
+          "datatype": "string (§18.2)",
+          "role": "implementation-defined loader filter name recorded for the background image"
+        }
+      },
+      "viewer_relevance": "Dispatch style:position by host element (keyword pair for background images versus length offset for tab stops), honor text:relative-tab-stop-position inside generated indexes, and require style:position strictly for left-aligned index-entry tabs.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.481 style:filter-name" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.512 style:position" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.styleAttributesA.footnoteColumnSeparatorsAndDropCaps",
+      "kind": "attributes",
+      "subject": [
+        "style:adjustment",
+        "style:color",
+        "style:distance-before-sep",
+        "style:distance-after-sep",
+        "style:line-style",
+        "style:height",
+        "style:distance",
+        "style:length",
+        "style:lines",
+        "style:footnote-sep",
+        "style:column-sep",
+        "style:drop-cap"
+      ],
+      "value": {
+        "footnote_separator": {
+          "host": "style:footnote-sep",
+          "style:adjustment": { "allowed": ["left", "center", "right"], "default": "left" },
+          "style:distance-before-sep": "length (§18.3.19) gap above separator beneath body text",
+          "style:distance-after-sep": "length (§18.3.19) gap below separator above footnote text",
+          "style:line-style": {
+            "none": "draws no separator rule",
+            "implementation_defined_strokes": ["solid", "wave", "dotted", "dash", "long-dash", "dot-dash", "dot-dot-dash"]
+          },
+          "style:color": "color (§18.3.9) rule ink"
+        },
+        "column_separator": {
+          "host": "style:column-sep",
+          "style:color": { "datatype": "color (§18.3.9)", "default": "#000000" },
+          "style:height": { "datatype": "zeroToHundredPercent (§18.3.42)", "range": "0%..100% inclusive", "default": "100%" }
+        },
+        "drop_cap": {
+          "host": "style:drop-cap",
+          "style:lines": { "datatype": "positiveInteger (§18.2)", "default": 1, "note": "value 1 disables drop-cap enlargement" },
+          "style:length": { "allowed": ["word (locale-dependent word boundary)", "positiveInteger (§18.2)"], "default": 1 },
+          "style:distance": { "datatype": "length (§18.3.19)", "default": "0cm", "role": "horizontal clearance between enlarged glyphs and wrapped lines" }
+        }
+      },
+      "viewer_relevance": "Disable drop-cap rendering when style:lines equals 1, clamp column separator style:height within 0%..100% defaulting to #000000 ink, and apply style:adjustment and before/after gaps when placing footnote separator rules.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.465 style:adjustment" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.471 style:color" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.477 style:distance" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.478 style:distance-before-sep" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.479 style:distance-after-sep" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.486 style:height" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.496 style:length" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.497 style:line-style" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.498 style:lines" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.styleAttributesA.numberingFormatSyncAndAffixes",
+      "kind": "value-space",
+      "subject": [
+        "style:num-format",
+        "style:num-letter-sync",
+        "style:num-prefix",
+        "style:num-suffix",
+        "text:list-level-style-number",
+        "text:list-level-style-bullet",
+        "text:outline-level-style",
+        "text:notes-configuration",
+        "text:linenumbering-configuration"
+      ],
+      "value": {
+        "format_and_sync_hosts": {
+          "configuration_and_lists": [
+            "text:list-level-style-number",
+            "text:outline-level-style",
+            "text:notes-configuration",
+            "text:linenumbering-configuration"
+          ],
+          "page_sequence_and_database": [
+            "text:page-number",
+            "text:page-count",
+            "text:page-variable-get",
+            "text:sequence",
+            "text:database-row-number"
+          ],
+          "document_statistics": [
+            "text:paragraph-count",
+            "text:word-count",
+            "text:character-count",
+            "text:table-count",
+            "text:image-count",
+            "text:object-count"
+          ]
+        },
+        "style:num-format": {
+          "tokens": {
+            "1": "Hindu-Arabic numerals starting at 1",
+            "a": "lowercase basic Latin letters starting at a",
+            "A": "uppercase basic Latin letters starting at A",
+            "i": "lowercase Roman numerals starting at i",
+            "I": "uppercase Roman numerals starting at I",
+            "empty_string": "hides number sequence (same effect when omitted)"
+          },
+          "custom": "arbitrary string (§18.2)"
+        },
+        "style:num-letter-sync": {
+          "datatype": "boolean (§18.3.3)",
+          "false_mode": "base-style carryover (a..z, aa, ab, ac..az, ba..)",
+          "true_mode": "synchronized repeated letter (a..z, aa, bb, cc..zz, aaa..)"
+        },
+        "affixes": {
+          "attributes": ["style:num-prefix", "style:num-suffix"],
+          "datatype": "string (§18.2)",
+          "hosts": [
+            "text:list-level-style-number",
+            "text:list-level-style-bullet",
+            "text:outline-level-style",
+            "text:notes-configuration"
+          ],
+          "role": "text rendered before or after formatted numbers or text:bullet-char",
+          "xslt_mapping": "when prefix and suffix omit Unicode categories Lu, Ll, Lt, Lm, Lo, Nd, Nl, and No, concatenating prefix, num-format, and suffix forms a valid XSLT format string"
+        }
+      },
+      "viewer_relevance": "Suppress counters when style:num-format is missing or empty, switch alphabetic overflow between base carryover and repeated letters using style:num-letter-sync, and wrap bullet or numeric markers with prefix/suffix text.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.504 style:num-format" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.505 style:num-letter-sync" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.506 style:num-prefix" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.507 style:num-suffix" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.styleAttributesA.chartLegendExpansion",
+      "kind": "value-space",
+      "subject": [
+        "style:legend-expansion",
+        "style:legend-expansion-aspect-ratio",
+        "chart:legend"
+      ],
+      "value": {
+        "host": "chart:legend only",
+        "style:legend-expansion": {
+          "balanced": "grows across both width and height",
+          "high": "grows vertically",
+          "wide": "grows horizontally",
+          "custom": "follows style:legend-expansion-aspect-ratio"
+        },
+        "style:legend-expansion-aspect-ratio": {
+          "datatype": "double (§18.2)",
+          "role": "width-to-height proportion used when style:legend-expansion equals custom"
+        }
+      },
+      "viewer_relevance": "Lay out chart legends vertically, horizontally, balanced, or constrained to the width/height ratio from style:legend-expansion-aspect-ratio when custom mode is active.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.494 style:legend-expansion" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.495 style:legend-expansion-aspect-ratio" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.styleAttributesA.viewerGuidance",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "key style:style definitions by (style:family, style:name) per container, fall back to style:default-style when style:parent-style-name is absent, and keep style:font-face names in a separate string namespace",
+        "skip style:map entries carrying unrecognized predicates, shift relative cell references from style:base-cell-address, and require style:apply-style-name to target an existing non-automatic style of matching element and family",
+        "apply style:data-style-name across all 21 host elements while enforcing omission on string-typed expression, variable, and user-defined fields",
+        "treat style:default-outline-level and style:list-level as editing-time hints, halt parent list-style inheritance on empty strings, and ignore style:master-page-name on paragraphs inside tables",
+        "filter left/right header and footer elements via style:page-usage, compute physical binding edges against style:writing-mode LTR/RTL orientation, and hide slots with style:display=false",
+        "dispatch style:position by host (keyword alignment on background images versus length offsets on tab stops), obey text:relative-tab-stop-position in indexes, and let style:leader-text take priority over style:leader-style",
+        "disable drop-cap sizing when style:lines equals 1, honor alphabetic overflow mode via style:num-letter-sync, and suppress numbering when style:num-format is omitted or empty"
+      ],
+      "viewer_relevance": "Consolidated read-only rules for ODF 1.4 style:* attributes in Part 3 §19.465–§19.512.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.465 style:adjustment" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.512 style:position" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}
