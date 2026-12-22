@@ -1,0 +1,750 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "odf-table-attributes-a",
+  "facts": [
+    {
+      "id": "odf.tableAttributesA.hostMap",
+      "kind": "behavior",
+      "subject": [
+        "table:acceptance-state",
+        "table:cell-range-address",
+        "table:condition",
+        "table:formula",
+        "table:function",
+        "table:data-type",
+        "table:display",
+        "table:database-name",
+        "table:data-pilot-table",
+        "table:scenario",
+        "table:content-validation",
+        "table:filter",
+        "table:sort"
+      ],
+      "value": {
+        "tracked_changes": "table:acceptance-state, table:count, table:id, and table:cell-address record whether an insertion, deletion, movement, or cell-content change is pending, accepted, or rejected",
+        "addresses": "table:cell-address, table:cell-range, table:cell-range-address, table:base-cell-address, table:data-cell-range-address, and table:label-cell-range-address locate cells; integer table:column plus table:end-* bound change-track ranges",
+        "validation": "table:condition, table:allow-empty-cell, table:display-list, table:content-validation-name, and table:execute govern cell validity checks and error macros",
+        "formulas": "table:formula on cells, table:expression on named expressions, and table:automatic-find-labels plus table:date-value feed the formula host properties listed with table:formula",
+        "filter_and_sort": "table:algorithm, table:case-sensitive, table:country, table:data-type, table:embedded-number-behavior, table:condition-source, and table:field-number drive compare, filter, and sort",
+        "database": "table:database-name, table:database-table-name, table:contains-header, table:display-filter-buttons, table:has-persistent-data, table:is-selection, table:filter-name, and table:filter-options describe imported ranges",
+        "data_pilot": "table:function, table:grand-total, table:grouped-by, table:buttons, and related flags on table:data-pilot-* elements",
+        "scenarios_and_chrome": "copy and border flags on table:scenario; table:display hides groups, messages, and data-pilot members"
+      },
+      "viewer_relevance": "Resolve each table:* name by its host element first; the same spelling can be a boolean flag, a cell-range datatype, or a closed enumeration depending on the parent.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.584 table:acceptance-state" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.660 table:label-cell-range-address" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.tableAttributesA.trackedChanges",
+      "kind": "attributes",
+      "subject": [
+        "table:acceptance-state",
+        "table:count",
+        "table:id",
+        "table:cell-address",
+        "table:end-position",
+        "table:index",
+        "table:cell-content-change",
+        "table:deletion",
+        "table:insertion",
+        "table:movement",
+        "table:change-track-table-cell",
+        "table:movement-cut-off",
+        "table:operation"
+      ],
+      "value": {
+        "table:acceptance-state": {
+          "hosts": ["table:cell-content-change", "table:deletion", "table:insertion", "table:movement"],
+          "values": ["accepted", "pending", "rejected"],
+          "default": "pending"
+        },
+        "table:count": {
+          "host": "table:insertion",
+          "datatype": "positiveInteger (§18.2)",
+          "default": "1",
+          "meaning": "how many rows, columns, or tables were inserted"
+        },
+        "table:id": {
+          "datatype": "string (§18.2)",
+          "hosts": ["table:cell-content-change", "table:cell-content-deletion", "table:change-deletion", "table:deletion", "table:dependency", "table:insertion", "table:insertion-cut-off", "table:movement", "table:previous"]
+        },
+        "table:cell-address": {
+          "host": "table:change-track-table-cell",
+          "datatype": "cellAddress (§18.3.4)",
+          "meaning": "original cell used in the recorded calculation"
+        },
+        "table:end-position": {
+          "host": "table:movement-cut-off",
+          "datatype": "integer (§18.2)",
+          "note": "exclusive last deleted row or column number"
+        },
+        "table:index": {
+          "host": "table:operation",
+          "datatype": "nonNegativeInteger (§18.2)",
+          "meaning": "order of this detective step among siblings under table:detective"
+        }
+      },
+      "viewer_relevance": "Treat pending as the unread change-track state, expand an insertion by table:count, and keep table:id as the join key across related change records.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.584 table:acceptance-state" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.609 table:count" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.652 table:id" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.595 table:cell-address" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.tableAttributesA.cellAddressingAndRanges",
+      "kind": "value-space",
+      "subject": [
+        "table:base-cell-address",
+        "table:cell-range",
+        "table:cell-range-address",
+        "table:data-cell-range-address",
+        "table:label-cell-range-address",
+        "table:column",
+        "table:end-column",
+        "table:end-row",
+        "table:end-table",
+        "table:named-range",
+        "table:source-cell-range",
+        "chart:categories",
+        "chart:domain"
+      ],
+      "value": {
+        "table:base-cell-address": {
+          "hosts": ["table:content-validation", "table:named-expression", "table:named-range"],
+          "datatype": "cellAddress (§18.3.4)",
+          "rule": "must be an absolute address that names a table; dollar signs marking absolute refs may be omitted; required when a condition or named expression uses relative refs"
+        },
+        "table:cell-range": {
+          "hosts": ["chart:footer", "chart:subtitle", "chart:title"],
+          "datatype": "cellRangeAddressList (§18.3.6)"
+        },
+        "table:cell-range-address": {
+          "chart:categories": "cellRangeAddressList of category labels; if omitted, fall back to chart:data-source-has-labels on chart:plot-area",
+          "chart:domain_bubble": "x and y values when the parent series class is chart:bubble",
+          "chart:domain_scatter": "x values when the parent series class is chart:scatter",
+          "chart:domain_surface": "first domain is y, second is x, when the series class is chart:surface and the series value range is two-dimensional",
+          "chart:plot-area": "removed",
+          "table:highlighted-range": "cellRangeAddress (§18.3.5) of the highlighted block",
+          "table:named-range": "cellRangeAddress that may be relative; a relative address needs table:base-cell-address and is an offset from the cell that uses the name",
+          "table:source-cell-range": "absolute cellRangeAddress that names a table; dollar signs may be omitted; if table:name names a named range, this range must match it"
+        },
+        "table:data-cell-range-address": {
+          "host": "table:label-range",
+          "datatype": "cellRangeAddress (§18.3.5)"
+        },
+        "table:label-cell-range-address": {
+          "host": "table:label-range",
+          "datatype": "cellRangeAddress (§18.3.5)",
+          "meaning": "cells that hold the header labels for the paired data range"
+        },
+        "integer_range_corners": {
+          "table:column": "integer column index on table:cell-address, table:source-range-address, and table:target-range-address",
+          "table:end-column": "inclusive end column on source and target range addresses",
+          "table:end-row": "inclusive end row on source and target range addresses",
+          "table:end-table": "inclusive end table index on source and target range addresses"
+        }
+      },
+      "viewer_relevance": "Pick the datatype from the host: charts take address lists, named ranges and highlights take a single range, and relative named-range addresses resolve against table:base-cell-address.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.590 table:base-cell-address" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.597 table:cell-range-address" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.612 table:data-cell-range-address" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.660 table:label-cell-range-address" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.tableAttributesA.shapeEndAnchors",
+      "kind": "attributes",
+      "subject": [
+        "table:end-cell-address",
+        "table:end-x",
+        "table:end-y",
+        "dr3d:scene",
+        "draw:frame",
+        "office:annotation"
+      ],
+      "value": {
+        "hosts": [
+          "dr3d:scene",
+          "draw:caption",
+          "draw:circle",
+          "draw:connector",
+          "draw:control",
+          "draw:custom-shape",
+          "draw:ellipse",
+          "draw:frame",
+          "draw:g",
+          "draw:line",
+          "draw:measure",
+          "draw:page-thumbnail",
+          "draw:path",
+          "draw:polygon",
+          "draw:polyline",
+          "draw:rect",
+          "draw:regular-polygon",
+          "office:annotation"
+        ],
+        "table:end-cell-address": {
+          "datatype": "cellAddress (§18.3.4)",
+          "meaning": "sheet cell that holds the far corner of a drawing shape in a spreadsheet"
+        },
+        "table:end-x": {
+          "datatype": "coordinate (§18.3.10)",
+          "meaning": "horizontal offset of that far corner from the cell's top-left; the shape's size attributes are ignored"
+        },
+        "table:end-y": {
+          "datatype": "coordinate (§18.3.10)",
+          "meaning": "vertical offset of that far corner from the cell's top-left; the shape's size attributes are ignored"
+        }
+      },
+      "viewer_relevance": "On a sheet, place a shape's far corner from table:end-cell-address plus table:end-x/table:end-y and ignore svg width and height for that end.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.631 table:end-cell-address" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.636 table:end-x" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.637 table:end-y" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.tableAttributesA.contentValidation",
+      "kind": "attributes",
+      "subject": [
+        "table:allow-empty-cell",
+        "table:condition",
+        "table:content-validation-name",
+        "table:display-list",
+        "table:execute",
+        "table:content-validation",
+        "table:error-macro",
+        "table:table-cell",
+        "table:covered-table-cell"
+      ],
+      "value": {
+        "table:allow-empty-cell": {
+          "host": "table:content-validation",
+          "datatype": "boolean (§18.3.3)",
+          "default": "true",
+          "note": "when false, an empty cell fails validation even without a separate emptiness test"
+        },
+        "table:condition": {
+          "host": "table:content-validation",
+          "datatype": "string (§18.2)",
+          "syntax": "optional namespace prefix, colon, then a boolean expression; a missing prefix selects the OpenFormula 1.2 formula namespace",
+          "families": {
+            "text_length": ["cell-content-text-length() with a relational operator", "cell-content-text-length-is-between", "cell-content-text-length-is-not-between"],
+            "membership": ["cell-content-is-in-list with semicolon-separated strings or an expression"],
+            "typed_and_value": ["cell-content-is-decimal-number, cell-content-is-whole-number, cell-content-is-date, or cell-content-is-time combined with a value condition", "cell-content() with a relational operator", "cell-content-is-between", "cell-content-is-not-between"],
+            "formula": ["is-true-formula(expression)"]
+          },
+          "operators": ["<", ">", "<=", ">=", "=", "!="],
+          "resolution": "table:base-cell-address on the same validation element can shift relative refs inside the expression"
+        },
+        "table:content-validation-name": {
+          "hosts": ["table:table-cell", "table:covered-table-cell"],
+          "datatype": "string (§18.2)",
+          "meaning": "must match table:name on a table:content-validation; omitting it leaves the cell unconstrained"
+        },
+        "table:display-list": {
+          "host": "table:content-validation",
+          "values": ["none", "unsorted", "sort-ascending"],
+          "default": "unsorted",
+          "meaning": "whether values listed in the condition appear as an input hint, and in which order"
+        },
+        "table:execute": {
+          "host": "table:error-macro",
+          "datatype": "boolean (§18.3.3)",
+          "default": "true"
+        }
+      },
+      "viewer_relevance": "Run table:condition only after table:allow-empty-cell; look up the named rule from the cell; offer the condition list according to table:display-list; fire the error macro only when table:execute is true.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.587 table:allow-empty-cell" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.600 table:condition" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.605 table:content-validation-name" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.625 table:display-list" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.tableAttributesA.formulasAndNamedExpressions",
+      "kind": "attributes",
+      "subject": [
+        "table:formula",
+        "table:expression",
+        "table:automatic-find-labels",
+        "table:date-value",
+        "table:calculation-settings",
+        "table:named-expression",
+        "table:null-date",
+        "table:table-cell",
+        "table:covered-table-cell",
+        "table:change-track-table-cell"
+      ],
+      "value": {
+        "table:formula": {
+          "hosts": ["table:table-cell", "table:covered-table-cell", "table:change-track-table-cell"],
+          "datatype": "string (§18.2)",
+          "syntax": "optional namespace prefix and colon, then the formula text; a missing prefix selects the OpenFormula 1.2 formula namespace; a producer must emit a prefix when the formula text itself looks like an NCName plus colon"
+        },
+        "table:expression": {
+          "host": "table:named-expression",
+          "datatype": "string (§18.2)",
+          "order": "named ranges or named expressions used inside this expression must be declared first",
+          "relative_refs": "a relative cell range requires table:base-cell-address; the offset is measured from the cell that uses the name",
+          "syntax": "optional prefix and colon; with a prefix the expression starts with equals; without a prefix the equals mark may be dropped; a missing prefix selects the OpenFormula 1.2 formula namespace"
+        },
+        "table:automatic-find-labels": {
+          "host": "table:calculation-settings",
+          "datatype": "boolean (§18.3.3)",
+          "default": "true",
+          "meaning": "whether the consumer should try to discover row and column labels for OpenFormula automatic label lookup"
+        },
+        "table:date-value": {
+          "host": "table:null-date",
+          "datatype": "date (§18.2)",
+          "default": "1899-12-30",
+          "meaning": "calendar day that serializes as numeric zero"
+        },
+        "host_dependent_properties": {
+          "applies_to": ["table:formula", "table:condition", "table:expression", "style:condition"],
+          "HOST-CASE-SENSITIVE": "table:case-sensitive, default true",
+          "HOST-PRECISION-AS-SHOWN": "table:precision-as-shown, default false",
+          "HOST-SEARCH-CRITERIA-MUST-APPLY-TO-WHOLE-CELL": "table:search-criteria-must-apply-to-whole-cell, default true",
+          "HOST-AUTOMATIC-FIND-LABELS": "table:automatic-find-labels, default true",
+          "HOST-USE-REGULAR-EXPRESSIONS": "table:use-regular-expressions, default true",
+          "HOST-USE-WILDCARDS": "table:use-wildcards, default false",
+          "HOST-NULL-YEAR": "table:null-year, default 1930",
+          "HOST-NULL-DATE": "table:null-date, default 1899-12-30",
+          "HOST-ITERATION-STATUS": "table:status, default disable",
+          "HOST-ITERATION-STEPS": "table:steps, default 100"
+        }
+      },
+      "viewer_relevance": "Parse unprefixed formulas as OpenFormula 1.2, apply the host-dependent calculation flags from table:calculation-settings, and resolve named-expression relative refs against table:base-cell-address.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.589 table:automatic-find-labels" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.618 table:date-value" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.639 table:expression" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.646 table:formula" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.tableAttributesA.filterSortAndCompare",
+      "kind": "value-space",
+      "subject": [
+        "table:algorithm",
+        "table:bind-styles-to-content",
+        "table:case-sensitive",
+        "table:condition-source",
+        "table:condition-source-range-address",
+        "table:country",
+        "table:data-type",
+        "table:display-duplicates",
+        "table:embedded-number-behavior",
+        "table:field-number",
+        "table:sort",
+        "table:filter",
+        "table:filter-condition",
+        "table:sort-by",
+        "table:sort-groups"
+      ],
+      "value": {
+        "table:algorithm": {
+          "host": "table:sort",
+          "datatype": "string (§18.2)",
+          "note": "comparison algorithm for sort keys; writers should prefix the name with a namespace to avoid clashes"
+        },
+        "table:bind-styles-to-content": {
+          "hosts": ["table:sort", "table:subtotal-rules"],
+          "datatype": "boolean (§18.3.3)",
+          "default": "true",
+          "evaluated_only_if": "a table:sort-groups child is present",
+          "true": "cells should keep their style after a subtotal calculation"
+        },
+        "table:case-sensitive": {
+          "datatype": "boolean (§18.3.3)",
+          "evaluated_on": "string operations only",
+          "defaults": {
+            "table:calculation-settings": "true",
+            "table:filter-condition": "false",
+            "table:sort": "false",
+            "table:subtotal-rules": "false"
+          }
+        },
+        "table:condition-source": {
+          "host": "table:filter",
+          "values": ["self", "cell-range"],
+          "default": "self",
+          "cell-range": "read encoded criteria from table:condition-source-range-address"
+        },
+        "table:condition-source-range-address": {
+          "host": "table:filter",
+          "datatype": "cellRangeAddress (§18.3.5)",
+          "layout": "first row holds column labels; later rows are AND within a row and OR across rows"
+        },
+        "table:country": {
+          "host": "table:sort",
+          "datatype": "countryCode (§18.3.11)"
+        },
+        "table:data-type": {
+          "table:filter-condition": {
+            "values": ["number", "text", "text-color", "data-style-color", "background-color"],
+            "default": "text",
+            "color_note": "text-color and data-style-color may use the token window-font-color for the window default; color comparisons inside a data-pilot filter are ignored"
+          },
+          "table:sort-by_and_sort-groups": {
+            "values": ["automatic", "number", "text", "string naming an implementation-defined custom order"],
+            "default": "automatic"
+          }
+        },
+        "table:display-duplicates": {
+          "host": "table:filter",
+          "datatype": "boolean (§18.3.3)",
+          "default": "true"
+        },
+        "table:embedded-number-behavior": {
+          "host": "table:sort",
+          "values": ["alpha-numeric", "integer", "double"],
+          "default": "alpha-numeric",
+          "natural_sort": "integer and double split each key into prefix, numeric run, and suffix so A2 sorts before A10; integer treats a decimal separator as non-digit, double may treat one adjacent separator as part of the number"
+        },
+        "table:field-number": {
+          "hosts": ["table:filter-condition", "table:sort-by", "table:subtotal-field"],
+          "datatype": "nonNegativeInteger (§18.2)",
+          "meaning": "zero-based row or column index inside the database range"
+        }
+      },
+      "viewer_relevance": "Honor host-specific table:case-sensitive and table:data-type defaults, decode a cell-range filter as AND-rows OR-ed together, and use natural sort only when table:embedded-number-behavior is integer or double.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.585 table:algorithm" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.594 table:case-sensitive" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.615 table:data-type" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.628 table:embedded-number-behavior" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.tableAttributesA.databaseImportAndRanges",
+      "kind": "attributes",
+      "subject": [
+        "table:database-name",
+        "table:database-table-name",
+        "table:contains-header",
+        "table:display-filter-buttons",
+        "table:has-persistent-data",
+        "table:is-selection",
+        "table:filter-name",
+        "table:filter-options",
+        "table:database-range",
+        "table:database-source-query",
+        "table:database-source-sql",
+        "table:database-source-table",
+        "table:cell-range-source",
+        "table:table-source"
+      ],
+      "value": {
+        "table:database-name": {
+          "hosts": ["table:database-source-query", "table:database-source-sql", "table:database-source-table"],
+          "datatype": "string (§18.2)"
+        },
+        "table:database-table-name": {
+          "host": "table:database-source-table",
+          "datatype": "string (§18.2)"
+        },
+        "table:contains-header": {
+          "host": "table:database-range",
+          "datatype": "boolean (§18.3.3)",
+          "default": "true",
+          "meaning": "first row or column supplies labels that can name the whole row or column"
+        },
+        "table:display-filter-buttons": {
+          "host": "table:database-range",
+          "datatype": "boolean (§18.3.3)",
+          "default": "false",
+          "meaning": "label cells show list-box buttons whose entries filter the labeled row or column"
+        },
+        "table:has-persistent-data": {
+          "host": "table:database-range",
+          "datatype": "boolean (§18.3.3)",
+          "default": "true",
+          "false": "omit the current imported values when the document is saved"
+        },
+        "table:is-selection": {
+          "host": "table:database-range",
+          "datatype": "boolean (§18.3.3)",
+          "default": "false",
+          "true": "the range holds a complete database, not a subset of records"
+        },
+        "table:filter-name": {
+          "hosts": ["table:cell-range-source", "table:table-source"],
+          "datatype": "string (§18.2)",
+          "meaning": "implementation-dependent file type of the source document"
+        },
+        "table:filter-options": {
+          "hosts": ["table:cell-range-source", "table:table-source"],
+          "datatype": "string (§18.2)",
+          "meaning": "implementation-dependent import options for that file type"
+        }
+      },
+      "viewer_relevance": "Treat the first row or column as labels when table:contains-header is true, hide imported values on save when table:has-persistent-data is false, and pass table:filter-name/table:filter-options through to the import filter unchanged.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.604 table:contains-header" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.613 table:database-name" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.642 table:filter-name" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.651 table:has-persistent-data" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.tableAttributesA.dataPilot",
+      "kind": "attributes",
+      "subject": [
+        "table:add-empty-lines",
+        "table:application-data",
+        "table:buttons",
+        "table:data-field",
+        "table:date-end",
+        "table:date-start",
+        "table:display-member-mode",
+        "table:drill-down-on-double-click",
+        "table:enabled",
+        "table:end",
+        "table:field-name",
+        "table:function",
+        "table:grand-total",
+        "table:group-by-field-number",
+        "table:grouped-by",
+        "table:identify-categories",
+        "table:ignore-empty-rows",
+        "table:is-data-layout-field",
+        "table:data-pilot-table",
+        "table:data-pilot-field",
+        "table:data-pilot-groups"
+      ],
+      "value": {
+        "table:add-empty-lines": {
+          "host": "table:data-pilot-layout-info",
+          "datatype": "boolean (§18.3.3)",
+          "meaning": "whether an empty row follows each member's data, including that member's subtotals"
+        },
+        "table:application-data": {
+          "host": "table:data-pilot-table",
+          "datatype": "string (§18.2)",
+          "rule": "consumer-private payload that must not change data-pilot behavior"
+        },
+        "table:buttons": {
+          "host": "table:data-pilot-table",
+          "datatype": "cellRangeAddressList (§18.3.6)",
+          "rule": "absolute addresses that name a table; dollar signs may be omitted; those cells render as interactive reorder buttons"
+        },
+        "table:data-field": {
+          "hosts": ["table:data-pilot-display-info", "table:data-pilot-sort-info"],
+          "datatype": "string (§18.2)"
+        },
+        "grouping": {
+          "hosts": "table:data-pilot-groups",
+          "table:date-start": "auto (lowest value) or dateOrDateTime (§18.3.14)",
+          "table:date-end": "auto (highest value) or dateOrDateTime; values above the end fall into one overflow group",
+          "table:end": "auto or double; numeric values above the end fall into one overflow group",
+          "table:grouped-by": ["seconds", "minutes", "hours", "days", "months", "quarters", "years"]
+        },
+        "table:display-member-mode": {
+          "host": "table:data-pilot-display-info",
+          "values": ["from-top", "from-bottom"],
+          "meaning": "which end of the data-field column supplies the member-count window"
+        },
+        "table:drill-down-on-double-click": {
+          "host": "table:data-pilot-table",
+          "datatype": "boolean (§18.3.3)",
+          "default": "true",
+          "true": "double-click a member label (or the empty area beside it) to show or hide details",
+          "false": "the same double-click enters cell edit, which can rename a group or member"
+        },
+        "table:enabled": {
+          "host": "table:data-pilot-display-info",
+          "datatype": "boolean (§18.3.3)"
+        },
+        "table:field-name": {
+          "host": "table:data-pilot-field-reference",
+          "datatype": "string (§18.2)"
+        },
+        "table:function": {
+          "shared": ["average", "count", "countnums", "max", "min", "product", "stdev", "stdevp", "sum", "var", "varp", "implementation-defined string"],
+          "table:consolidation": "shared set",
+          "table:data-pilot-field": "shared set when orientation is data; only auto when orientation is column or row",
+          "table:data-pilot-subtotal": "shared set plus auto, which reuses the data-orientation field functions",
+          "table:subtotal-field": "shared set without auto"
+        },
+        "table:grand-total": {
+          "host": "table:data-pilot-table",
+          "values": ["none", "row", "column", "both"],
+          "default": "both"
+        },
+        "table:group-by-field-number": {
+          "host": "table:subtotal-rule",
+          "datatype": "nonNegativeInteger (§18.2)"
+        },
+        "table:identify-categories": {
+          "host": "table:data-pilot-table",
+          "datatype": "boolean (§18.3.3)",
+          "default": "false",
+          "true": "an empty category cell inherits the nearest ancestor value",
+          "false": "empty rows form their own category"
+        },
+        "table:ignore-empty-rows": {
+          "host": "table:data-pilot-table",
+          "datatype": "boolean (§18.3.3)",
+          "default": "false"
+        },
+        "table:is-data-layout-field": {
+          "host": "table:data-pilot-field",
+          "datatype": "string (§18.2)",
+          "values": ["true", "false"],
+          "default": "false"
+        }
+      },
+      "viewer_relevance": "Apply table:function only for data-orientation fields, draw interactive buttons from table:buttons, and bucket date or numeric groups with auto bounds plus table:grouped-by or the numeric end/step pair.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.586 table:add-empty-lines" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.647 table:function" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.648 table:grand-total" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.650 table:grouped-by" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.tableAttributesA.scenariosHighlightingAndDisplay",
+      "kind": "attributes",
+      "subject": [
+        "table:border-color",
+        "table:comment",
+        "table:copy-back",
+        "table:copy-formulas",
+        "table:copy-styles",
+        "table:display",
+        "table:display-border",
+        "table:contains-error",
+        "table:direction",
+        "table:is-active",
+        "table:scenario",
+        "table:highlighted-range",
+        "table:data-pilot-member",
+        "table:error-message",
+        "table:help-message",
+        "table:table-column-group",
+        "table:table-row-group"
+      ],
+      "value": {
+        "table:scenario": {
+          "table:border-color": "color (§18.3.9) of the outline around the scenario on a scenario sheet",
+          "table:comment": "string (§18.2) describing the scenario",
+          "table:copy-back": "boolean, default true: write values back when another scenario is activated",
+          "table:copy-formulas": "boolean, default true: copy formulas rather than only their results",
+          "table:copy-styles": "boolean, default true: copy styles with the data",
+          "table:display-border": "boolean, default true",
+          "table:is-active": "boolean selecting the live scenario"
+        },
+        "table:display": {
+          "datatype": "boolean (§18.3.3)",
+          "defaults": {
+            "table:table-column-group": "true",
+            "table:table-row-group": "true",
+            "table:data-pilot-member": "true",
+            "table:error-message": "false",
+            "table:help-message": "false"
+          }
+        },
+        "table:highlighted-range": {
+          "table:contains-error": "boolean, default false: the range currently evaluates to an error",
+          "table:direction": ["from-another-table", "from-same-table", "to-another-table"]
+        }
+      },
+      "viewer_relevance": "Draw a scenario outline only when table:display-border is true, copy formulas and styles unless those flags are false, and hide help or error messages unless table:display is true on those elements.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.592 table:border-color" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.606 table:copy-back" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.621 table:display" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.656 table:is-active" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.tableAttributesA.defaultStylesAndSubtables",
+      "kind": "attributes",
+      "subject": [
+        "table:default-cell-style-name",
+        "table:first-row-end-column",
+        "table:first-row-start-column",
+        "table:is-sub-table",
+        "table:table-column",
+        "table:table-row",
+        "table:table",
+        "table:table-template"
+      ],
+      "value": {
+        "table:default-cell-style-name": {
+          "hosts": ["table:table-column", "table:table-row"],
+          "datatype": "styleNameRef (§18.3.33)",
+          "meaning": "cell style for table:table-cell elements that omit table:style-name",
+          "precedence": "a row default wins over a column default on the same cell"
+        },
+        "deprecated_template_corners": {
+          "host": "table:table-template",
+          "table:first-row-end-column": {
+            "status": "deprecated; prefer table:use-first-row-styles or table:use-last-column-styles",
+            "values": ["row", "column"]
+          },
+          "table:first-row-start-column": {
+            "status": "deprecated; prefer table:use-first-row-styles or table:use-first-column-styles",
+            "values": ["row", "column"]
+          }
+        },
+        "table:is-sub-table": {
+          "host": "table:table",
+          "datatype": "boolean (§18.3.3)",
+          "default": "false",
+          "true": "the nested table is the cell's only content, fills the cell, merges borders with the parent cell, and has no style of its own",
+          "false": "the nested table keeps distinct borders and honors the parent cell's padding"
+        }
+      },
+      "viewer_relevance": "Apply a row's default cell style before a column's, treat a subtable as filling its parent cell with merged borders, and ignore the deprecated first-row corner attributes when the newer use-*-styles flags are present.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.619 table:default-cell-style-name" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.644 table:first-row-end-column" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.645 table:first-row-start-column" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.659 table:is-sub-table" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.tableAttributesA.viewerGuidance",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "dispatch every table:* token by its host element before reading datatype or defaults",
+        "default table:acceptance-state to pending and join change records through table:id",
+        "resolve relative named-range and named-expression addresses against table:base-cell-address",
+        "place a sheet shape's far corner from table:end-cell-address plus table:end-x and table:end-y, ignoring size attributes",
+        "evaluate table:condition only after table:allow-empty-cell, using unprefixed expressions as OpenFormula 1.2",
+        "apply host-dependent formula properties from table:calculation-settings when evaluating table:formula, table:condition, or table:expression",
+        "decode a cell-range filter as AND within each criteria row and OR across those rows",
+        "use natural number-aware sort only when table:embedded-number-behavior is integer or double",
+        "apply table:function's auto token only on data-pilot fields and subtotals, not on consolidations or subtotal-field",
+        "prefer a row table:default-cell-style-name over a column default, and treat table:is-sub-table true as a cell-filling nested table"
+      ],
+      "viewer_relevance": "Consolidated read-only rules for ODF 1.4 table:* attributes in Part 3 §19.584–§19.660.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.584 table:acceptance-state" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.660 table:label-cell-range-address" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

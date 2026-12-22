@@ -1,0 +1,751 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "odf-table-attributes-b",
+  "facts": [
+    {
+      "id": "odf.tableAttributesB.hostMap",
+      "kind": "behavior",
+      "subject": [
+        "table:language",
+        "table:name",
+        "table:protected",
+        "table:style-name",
+        "table:operator",
+        "table:orientation",
+        "table:number-columns-spanned",
+        "table:print",
+        "table:table-background",
+        "table:visibility",
+        "table:sort",
+        "table:table",
+        "table:data-pilot-field"
+      ],
+      "value": {
+        "sort_locale": "table:language, table:script, and table:rfc-language-tag on table:sort",
+        "spans_and_repeats": "table:number-*-repeated, table:number-*-spanned, table:number-matrix-*-spanned, table:last-*-spanned, and table:matrix-covered",
+        "data_pilot": "table:orientation, table:layout-mode, table:member-*, table:show-*, table:sort-mode, table:used-hierarchy, and table:type on a field reference",
+        "protection": "table:protect, table:protected, table:protection-key, table:protection-key-digest-algorithm, and table:structure-protected",
+        "names": "table:name on tables, named ranges, validations, data-pilot objects, detective operations, and templates",
+        "filter_and_search": "table:operator, table:order, table:value, table:search-criteria-must-apply-to-whole-cell, table:use-regular-expressions, and table:use-wildcards",
+        "linked_data": "SQL and query names, refresh delay, table:mode, table:on-update-keep-*, and source-service credentials",
+        "print_and_visibility": "table:print, table:print-ranges, table:visibility, and iteration flags",
+        "styles_and_shapes": "table:style-name by family, table:template-name with use-*-styles, table:table-background on drawing shapes"
+      },
+      "viewer_relevance": "Route each remaining table:* token by parent; table:name, table:type, table:orientation, and table:style-name all change meaning with the host.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.661 table:language" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.754 table:visibility" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.tableAttributesB.sortLocale",
+      "kind": "attributes",
+      "subject": [
+        "table:language",
+        "table:script",
+        "table:rfc-language-tag",
+        "table:sort"
+      ],
+      "value": {
+        "host": "table:sort only",
+        "table:language": {
+          "datatype": "languageCode (§18.3.18)",
+          "meaning": "primary language used for comparisons"
+        },
+        "table:script": {
+          "datatype": "scriptCode (§18.3.30)",
+          "use_when": "only if a script subtag is required under the language-tag rules in RFC 5646 §2.2.3"
+        },
+        "table:rfc-language-tag": {
+          "datatype": "language (§18.3.17)",
+          "use_when": "only when the tag cannot be written as a valid table:language plus table:script plus table:country triple",
+          "fallback": "producers may also emit a close language/script/country triple for older consumers, but that triple must not contradict the tag"
+        }
+      },
+      "viewer_relevance": "Prefer table:rfc-language-tag when it is present on a sort; otherwise combine table:language, table:script, and table:country from the earlier band.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.661 table:language" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.707 table:rfc-language-tag" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.710 table:script" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.tableAttributesB.spansRepeatsAndMatrices",
+      "kind": "attributes",
+      "subject": [
+        "table:last-column-spanned",
+        "table:last-row-spanned",
+        "table:number-columns-repeated",
+        "table:number-columns-spanned",
+        "table:number-rows-repeated",
+        "table:number-rows-spanned",
+        "table:number-matrix-columns-spanned",
+        "table:number-matrix-rows-spanned",
+        "table:matrix-covered",
+        "table:table-cell",
+        "table:covered-table-cell",
+        "table:table-column",
+        "table:table-row",
+        "table:cell-range-source",
+        "table:change-track-table-cell"
+      ],
+      "value": {
+        "cached_source_size": {
+          "host": "table:cell-range-source",
+          "table:last-column-spanned": "positiveInteger (§18.2)",
+          "table:last-row-spanned": "positiveInteger (§18.2)",
+          "note": "last known width and height; stale if the source range has since grown or shrunk"
+        },
+        "table:number-columns-repeated": {
+          "datatype": "positiveInteger (§18.2)",
+          "default": "1",
+          "table:table-cell_and_covered-table-cell": "collapse adjoining cells that share content and style and are not merged",
+          "table:table-column": "collapse adjoining columns that share a style"
+        },
+        "table:number-rows-repeated": {
+          "host": "table:table-row",
+          "datatype": "positiveInteger (§18.2)",
+          "default": "1",
+          "rule": "collapse adjoining rows that share content and style and contain no vertically merged cells"
+        },
+        "merges": {
+          "table:number-columns-spanned": "positiveInteger, default 1, on table:table-cell",
+          "table:number-rows-spanned": "positiveInteger, default 1, on table:table-cell",
+          "covered_cells": "every cell hidden by a span greater than one must appear as table:covered-table-cell"
+        },
+        "matrices": {
+          "table:number-matrix-columns-spanned": "positiveInteger on table:table-cell and table:change-track-table-cell",
+          "table:number-matrix-rows-spanned": "positiveInteger on the same hosts",
+          "table:matrix-covered": {
+            "host": "table:change-track-table-cell",
+            "datatype": "boolean (§18.3.3)",
+            "default": "false"
+          }
+        }
+      },
+      "viewer_relevance": "Expand repeats from 1, emit covered-cell placeholders under every merge, and treat last-*-spanned as a possibly stale snapshot of a linked source range.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.662 table:last-column-spanned" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.679 table:number-columns-repeated" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.680 table:number-columns-spanned" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.683 table:number-matrix-columns-spanned" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.tableAttributesB.dataPilotOrientationMembersAndReferences",
+      "kind": "value-space",
+      "subject": [
+        "table:layout-mode",
+        "table:member-count",
+        "table:member-name",
+        "table:member-type",
+        "table:orientation",
+        "table:selected-page",
+        "table:show-details",
+        "table:show-empty",
+        "table:show-filter-button",
+        "table:sort-mode",
+        "table:source-field-name",
+        "table:start",
+        "table:step",
+        "table:type",
+        "table:used-hierarchy",
+        "table:data-pilot-field",
+        "table:data-pilot-field-reference",
+        "table:data-pilot-groups",
+        "table:database-range",
+        "table:label-range"
+      ],
+      "value": {
+        "table:layout-mode": {
+          "host": "table:data-pilot-layout-info",
+          "values": ["tabular-layout", "outline-subtotals-top", "outline-subtotals-bottom"]
+        },
+        "table:orientation": {
+          "table:data-pilot-field": ["row", "column", "data", "hidden", "page"],
+          "page": "an automatic filter over the source column; another field with row, column, or data orientation must exist, and table:selected-page names the chosen value",
+          "table:database-range": {
+            "values": ["row", "column"],
+            "default": "row"
+          },
+          "table:label-range": ["row", "column"]
+        },
+        "members": {
+          "table:member-count": "nonNegativeInteger on table:data-pilot-display-info",
+          "table:member-name": "string on table:data-pilot-field-reference",
+          "table:member-type": ["named", "next", "previous"],
+          "named": "use table:member-name on the same reference",
+          "next_and_previous": "take an adjacent visible member of the referenced category, skipping empty members"
+        },
+        "display_flags": {
+          "table:show-details": "boolean on table:data-pilot-member; only matters when several fields share row or column orientation",
+          "table:show-empty": "boolean on table:data-pilot-level; omitting it leaves empty-member display implementation-defined",
+          "table:show-filter-button": "boolean on table:data-pilot-table, default true"
+        },
+        "table:sort-mode": {
+          "host": "table:data-pilot-sort-info",
+          "values": ["data", "manual", "name", "none"],
+          "data": "sort by the data field named in table:data-field"
+        },
+        "table:source-field-name": {
+          "hosts": ["table:data-pilot-field", "table:data-pilot-groups"],
+          "datatype": "string (§18.2)",
+          "note": "several fields may share the same source column name"
+        },
+        "numeric_groups": {
+          "host": "table:data-pilot-groups",
+          "table:start": "auto (lowest value) or double; values below the start fall into one underflow group",
+          "table:step": "double distance between numeric groups"
+        },
+        "table:type_on_field_reference": {
+          "host": "table:data-pilot-field-reference",
+          "values": ["none", "member-difference", "member-percentage", "member-percentage-difference", "running-total", "row-percentage", "column-percentage", "total-percentage", "index"],
+          "none": "leave data-field results unmodified",
+          "division": "member-percentage, member-percentage-difference, row-percentage, column-percentage, total-percentage, and index treat division by zero as an error"
+        },
+        "table:used-hierarchy": {
+          "host": "table:data-pilot-field",
+          "datatype": "integer (§18.2)",
+          "default": "-1",
+          "meaning": "external hierarchy id; -1 applies no hierarchy"
+        }
+      },
+      "viewer_relevance": "Hide data-pilot fields whose orientation is hidden, treat page orientation as a filter keyed by table:selected-page, and leave results unmodified when table:type is none.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.666 table:layout-mode" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.690 table:orientation" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.740 table:type" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.750 table:used-hierarchy" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.tableAttributesB.protection",
+      "kind": "attributes",
+      "subject": [
+        "table:protect",
+        "table:protected",
+        "table:protection-key",
+        "table:protection-key-digest-algorithm",
+        "table:structure-protected",
+        "table:table-cell",
+        "table:covered-table-cell",
+        "table:scenario",
+        "table:table",
+        "office:spreadsheet"
+      ],
+      "value": {
+        "table:protect": {
+          "status": "deprecated in favor of table:protected",
+          "hosts": ["table:table-cell", "table:covered-table-cell"],
+          "datatype": "boolean (§18.3.3)",
+          "default": "false"
+        },
+        "table:protected": {
+          "cells": {
+            "hosts": ["table:table-cell", "table:covered-table-cell"],
+            "datatype": "boolean (§18.3.3)",
+            "default": "false",
+            "true": "users cannot edit the cell content"
+          },
+          "table:scenario": "boolean; evaluated only when the hosting table is also protected",
+          "table:table": {
+            "datatype": "boolean (§18.3.3)",
+            "default": "false",
+            "cell_control": "on a protected table, individual cells stay editable unless their table-cell style has style:cell-protect other than none"
+          }
+        },
+        "table:protection-key": {
+          "hosts": ["office:spreadsheet", "table:table"],
+          "datatype": "string (§18.2)",
+          "meaning": "binary digest material for the authentication procedure named by table:protection-key-digest-algorithm; the password is UTF-8 bytes"
+        },
+        "table:protection-key-digest-algorithm": {
+          "hosts": ["office:spreadsheet", "table:table"],
+          "datatype": "anyIRI (§18.3.2)",
+          "default": "W3C XML-DSig SHA-1 identifier",
+          "required_support": ["W3C XML-DSig SHA-1", "W3C XML-DSig SHA-256"],
+          "producer_preference": "SHA-256 identifier",
+          "xmlenc_digests": "when the IRI names a message-digest from XML Encryption §5.7, the key value is the hash of the UTF-8 password; any other IRI and procedure is implementation-defined"
+        },
+        "table:structure-protected": {
+          "host": "office:spreadsheet",
+          "datatype": "boolean (§18.3.3)",
+          "default": "false",
+          "true": "tables cannot be inserted, deleted, moved, or renamed; a present protection-key then gates turning this off"
+        }
+      },
+      "viewer_relevance": "Honor table:protected on the sheet before locking cells via style:cell-protect; require the protection-key procedure to clear structure protection; treat SHA-1 as the default digest identifier and accept SHA-256.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.699 table:protect" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.700 table:protected" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.701 table:protection-key" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.702 table:protection-key-digest-algorithm" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.729 table:structure-protected" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.tableAttributesB.namesAndDetective",
+      "kind": "value-space",
+      "subject": [
+        "table:name",
+        "table:table",
+        "table:named-range",
+        "table:named-expression",
+        "table:content-validation",
+        "table:database-range",
+        "table:data-pilot-table",
+        "table:operation",
+        "table:table-template"
+      ],
+      "value": {
+        "datatype_except_operation": "string (§18.2)",
+        "by_host": {
+          "table:cell-range-source": "source database range or named range",
+          "table:content-validation": "validation rule id referenced from cells via table:content-validation-name",
+          "table:data-pilot-group": "group name",
+          "table:data-pilot-group-member": "member name",
+          "table:data-pilot-member": "value whose display info is being set",
+          "table:data-pilot-table": "data-pilot table name",
+          "table:database-range": "range name; a document may have at most one unnamed database range, created by the consumer for ad-hoc filter or sort",
+          "table:named-expression": "expression name",
+          "table:named-range": "range name",
+          "table:source-cell-range": "must equal table:name of a table:named-range",
+          "table:source-service": "implementation-dependent service name",
+          "table:table": "sheet name",
+          "table:table-template": "template name"
+        },
+        "table:operation": {
+          "values": ["trace-dependents", "remove-dependents", "trace-precedents", "remove-precedents", "trace-errors"],
+          "meaning": "add or clear detective highlighting; the visual form of that highlighting is implementation-dependent"
+        }
+      },
+      "viewer_relevance": "Treat table:name as a closed detective verb on table:operation and as an identifier everywhere else; allow at most one unnamed database range per document.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.677 table:name" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.tableAttributesB.filterOperatorsSearchAndWildcards",
+      "kind": "value-space",
+      "subject": [
+        "table:operator",
+        "table:order",
+        "table:search-criteria-must-apply-to-whole-cell",
+        "table:use-regular-expressions",
+        "table:use-wildcards",
+        "table:value",
+        "table:filter-condition",
+        "table:filter-set-item",
+        "table:sort-by",
+        "table:sort-groups",
+        "table:data-pilot-sort-info",
+        "table:calculation-settings"
+      ],
+      "value": {
+        "table:operator": {
+          "host": "table:filter-condition",
+          "datatype": "string (§18.2)",
+          "regex_ops": ["match", "!match"],
+          "compare_ops": ["=", "!=", "<", ">", "<=", ">="],
+          "string_ops": ["begins", "contains", "ends", "!begins", "!contains", "!ends"],
+          "rank_ops": ["top values", "bottom values", "top percent", "bottom percent"],
+          "empty_ops": ["empty", "!empty"],
+          "color_ops": "only = and != when table:data-type is a color kind"
+        },
+        "table:order": {
+          "hosts": ["table:data-pilot-sort-info", "table:sort-by", "table:sort-groups"],
+          "values": ["ascending", "descending"],
+          "default_on_sort-by_and_sort-groups": "ascending"
+        },
+        "table:search-criteria-must-apply-to-whole-cell": {
+          "host": "table:calculation-settings",
+          "datatype": "boolean (§18.3.3)",
+          "default": "true",
+          "true": "the pattern must match the entire cell",
+          "used_with": "filter conditions whose data-type is text, text-color, or data-style-color and whose operator is match, !match, =, or !="
+        },
+        "regex_vs_wildcards": {
+          "host": "table:calculation-settings",
+          "mutual_exclusion": "table:use-regular-expressions and table:use-wildcards cannot both be true",
+          "table:use-regular-expressions": {
+            "datatype": "boolean (§18.3.3)",
+            "default": "true"
+          },
+          "table:use-wildcards": {
+            "datatype": "boolean (§18.3.3)",
+            "default": "false",
+            "tokens": {
+              "?": "any single character",
+              "*": "any sequence, including empty",
+              "~": "escapes the next ?, *, or ~"
+            }
+          }
+        },
+        "table:value": {
+          "table:filter-condition": ["string", "double", "color", "window-font-color", "transparent"],
+          "table:filter-set-item": "string (§18.2) for one member of a set filter"
+        }
+      },
+      "viewer_relevance": "Keep regular expressions and wildcards mutually exclusive, defaulting regex on and wildcards off; restrict color filters to equals and not-equals; default sort order to ascending.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.688 table:operator" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.689 table:order" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.711 table:search-criteria-must-apply-to-whole-cell" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.748 table:use-regular-expressions" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.749 table:use-wildcards" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.tableAttributesB.databaseRefreshSqlAndExternalSources",
+      "kind": "attributes",
+      "subject": [
+        "table:link-to-source-data",
+        "table:mode",
+        "table:object-name",
+        "table:on-update-keep-size",
+        "table:on-update-keep-styles",
+        "table:parse-sql-statement",
+        "table:password",
+        "table:query-name",
+        "table:refresh-delay",
+        "table:source-name",
+        "table:sql-statement",
+        "table:table-name",
+        "table:user-name",
+        "table:database-range",
+        "table:database-source-sql",
+        "table:database-source-query",
+        "table:source-service",
+        "table:table-source",
+        "table:consolidation"
+      ],
+      "value": {
+        "table:link-to-source-data": {
+          "host": "table:consolidation",
+          "datatype": "boolean (§18.3.3)",
+          "default": "false"
+        },
+        "table:mode": {
+          "host": "table:table-source",
+          "values": ["copy-all", "copy-results-only"],
+          "default": "copy-all"
+        },
+        "table:on-update-keep-size": {
+          "host": "table:database-range",
+          "datatype": "boolean (§18.3.3)",
+          "default": "true"
+        },
+        "table:on-update-keep-styles": {
+          "host": "table:database-range",
+          "datatype": "boolean (§18.3.3)",
+          "default": "false",
+          "true": "reuse the first non-label row's cell styles for every data row after refresh",
+          "false": "assign the document default cell style to every cell in the range"
+        },
+        "sql_and_query": {
+          "table:parse-sql-statement": "boolean on table:database-source-sql, default false",
+          "table:sql-statement": "string on table:database-source-sql",
+          "table:query-name": "string on table:database-source-query"
+        },
+        "table:refresh-delay": {
+          "hosts": ["table:cell-range-source", "table:database-range", "table:table-source"],
+          "datatype": "duration (§18.2)"
+        },
+        "table:table-name": {
+          "host": "table:table-source",
+          "datatype": "string (§18.2)",
+          "omitted": "the link resolves against the initial sheet of the referenced file"
+        },
+        "source_service": {
+          "host": "table:source-service",
+          "implementation_dependent": ["table:object-name", "table:source-name", "table:user-name", "table:password"],
+          "datatype": "string (§18.2)"
+        }
+      },
+      "viewer_relevance": "Keep a database range's size on refresh unless table:on-update-keep-size is false, restyle from the first data row only when table:on-update-keep-styles is true, and copy formulas plus styles from a table-source unless table:mode is copy-results-only.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.667 table:link-to-source-data" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.675 table:mode" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.686 table:on-update-keep-size" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.720 table:sql-statement" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.734 table:table-name" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.tableAttributesB.iterationCalcPrintAndVisibility",
+      "kind": "default",
+      "subject": [
+        "table:maximum-difference",
+        "table:null-year",
+        "table:precision-as-shown",
+        "table:print",
+        "table:print-ranges",
+        "table:status",
+        "table:steps",
+        "table:value-type",
+        "table:visibility",
+        "table:iteration",
+        "table:calculation-settings",
+        "table:null-date",
+        "table:table",
+        "table:table-row",
+        "table:table-column"
+      ],
+      "value": {
+        "iteration": {
+          "host": "table:iteration",
+          "table:status": {
+            "values": ["enable", "disable"],
+            "default": "disable"
+          },
+          "table:maximum-difference": {
+            "datatype": "double (§18.2)",
+            "default": "0.001",
+            "meaning": "stop iterating once successive results differ by less than this amount"
+          },
+          "table:steps": {
+            "datatype": "positiveInteger (§18.2)",
+            "default": "100"
+          }
+        },
+        "table:null-year": {
+          "host": "table:calculation-settings",
+          "datatype": "positiveInteger (§18.2)",
+          "default": "1930",
+          "meaning": "two-digit years are read as this year or later"
+        },
+        "table:precision-as-shown": {
+          "host": "table:calculation-settings",
+          "datatype": "boolean (§18.3.3)",
+          "default": "false",
+          "true": "compute with the rounded displayed values",
+          "false": "compute with full precision and only round for display"
+        },
+        "table:value-type": {
+          "host": "table:null-date",
+          "values": ["date"],
+          "default": "date"
+        },
+        "print": {
+          "host": "table:table",
+          "table:print": {
+            "datatype": "boolean (§18.3.3)",
+            "default": "true",
+            "override": "a hidden table (table:display false) is not printed either"
+          },
+          "table:print-ranges": {
+            "datatype": "cellRangeAddressList (§18.3.6)",
+            "omitted": "print the non-empty portion of the sheet"
+          }
+        },
+        "table:visibility": {
+          "hosts": ["table:table-row", "table:table-column"],
+          "values": ["visible", "collapse", "filter"],
+          "default": "visible",
+          "filter": "hidden because a filter excluded the row or column"
+        }
+      },
+      "viewer_relevance": "Leave iteration off until table:status is enable, print only displayed tables, fall back to the used area when print-ranges is absent, and distinguish filter-hidden rows from collapsed outline rows.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.670 table:maximum-difference" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.678 table:null-year" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.697 table:print" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.754 table:visibility" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.tableAttributesB.changeTrackingGeometryAndTypes",
+      "kind": "attributes",
+      "subject": [
+        "table:marked-invalid",
+        "table:multi-deletion-spanned",
+        "table:position",
+        "table:rejecting-change-id",
+        "table:row",
+        "table:start-column",
+        "table:start-position",
+        "table:start-row",
+        "table:start-table",
+        "table:table",
+        "table:track-changes",
+        "table:type",
+        "table:deletion",
+        "table:insertion",
+        "table:highlighted-range",
+        "table:tracked-changes"
+      ],
+      "value": {
+        "table:marked-invalid": {
+          "host": "table:highlighted-range",
+          "datatype": "boolean (§18.3.3)",
+          "constraint": "cannot appear together with any other attribute on that element"
+        },
+        "table:multi-deletion-spanned": {
+          "host": "table:deletion",
+          "datatype": "integer (§18.2)",
+          "meaning": "total rows or columns removed in one simultaneous deletion; only the first deletion element of the set carries it"
+        },
+        "positions": {
+          "table:position": "integer on table:deletion, table:insertion, table:insertion-cut-off, and table:movement-cut-off; row, column, or table number of the edit",
+          "table:start-position": "inclusive first deleted row or column on table:movement-cut-off",
+          "table:row": "integer row index on table:cell-address, table:source-range-address, and table:target-range-address",
+          "table:start-column": "inclusive start column on source and target range addresses",
+          "table:start-row": "inclusive start row on those range addresses",
+          "table:start-table": "inclusive start table index on those range addresses",
+          "table:table": "integer table number on table:cell-address, table:deletion, table:insertion, and the source/target range addresses"
+        },
+        "table:rejecting-change-id": {
+          "hosts": ["table:cell-content-change", "table:deletion", "table:insertion", "table:movement"],
+          "datatype": "string (§18.2)",
+          "meaning": "id of an earlier tracked change that this record replaced by rejecting it"
+        },
+        "table:track-changes": {
+          "host": "table:tracked-changes",
+          "datatype": "boolean (§18.3.3)",
+          "default": "false"
+        },
+        "table:type_on_edits": {
+          "hosts": ["table:deletion", "table:insertion"],
+          "values": ["row", "column", "table"]
+        }
+      },
+      "viewer_relevance": "Read a multi-row deletion from table:multi-deletion-spanned on the first sibling, treat start-position as inclusive, and use table:rejecting-change-id to drop the superseded earlier record.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.668 table:marked-invalid" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.676 table:multi-deletion-spanned" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.706 table:rejecting-change-id" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.732 table:table" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.740 table:type" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.tableAttributesB.stylesTemplatesTargetsAndBackground",
+      "kind": "attributes",
+      "subject": [
+        "table:style-name",
+        "table:paragraph-style-name",
+        "table:template-name",
+        "table:use-banding-columns-styles",
+        "table:use-banding-rows-styles",
+        "table:use-first-column-styles",
+        "table:use-first-row-styles",
+        "table:use-last-column-styles",
+        "table:use-last-row-styles",
+        "table:last-row-end-column",
+        "table:last-row-start-column",
+        "table:table-background",
+        "table:tab-color",
+        "table:target-cell-address",
+        "table:target-range-address",
+        "table:source-cell-range-addresses",
+        "table:range-usable-as",
+        "table:scenario-ranges",
+        "table:title",
+        "table:use-labels"
+      ],
+      "value": {
+        "table:style-name": {
+          "datatype": "styleNameRef (§18.3.33)",
+          "family_by_host": {
+            "table": ["table:table", "table:background"],
+            "table-cell": ["table:table-cell", "table:covered-table-cell", "table:body", "table:even-columns", "table:even-rows", "table:odd-columns", "table:odd-rows", "table:first-column", "table:first-row", "table:last-column", "table:last-row"],
+            "table-column": ["table:table-column"],
+            "table-row": ["table:table-row"]
+          },
+          "cell_fallback": "if a cell omits table:style-name, use the row's table:default-cell-style-name, else the column's, else the default table-cell style"
+        },
+        "table:paragraph-style-name": {
+          "datatype": "styleNameRef (§18.3.33)",
+          "hosts": ["table:body", "table:even-columns", "table:even-rows", "table:first-column", "table:first-row", "table:last-column", "table:last-row", "table:odd-columns", "table:odd-rows"],
+          "meaning": "paragraph style for empty paragraphs created in template-generated cells"
+        },
+        "templates": {
+          "table:template-name": "string on table:table naming the table:table-template",
+          "use_flags": {
+            "hosts": "table:table",
+            "datatype": "boolean (§18.3.3)",
+            "default": "false",
+            "names": ["table:use-banding-columns-styles", "table:use-banding-rows-styles", "table:use-first-column-styles", "table:use-first-row-styles", "table:use-last-column-styles", "table:use-last-row-styles"]
+          },
+          "deprecated_corners": {
+            "host": "table:table-template",
+            "table:last-row-end-column": "row or column; prefer use-last-row-styles or use-last-column-styles",
+            "table:last-row-start-column": "row or column; prefer use-last-row-styles or use-first-column-styles"
+          }
+        },
+        "table:tab-color": "moved to §20.442; do not read it in this attribute band",
+        "table:table-background": {
+          "datatype": "boolean (§18.3.3)",
+          "true": "drawing shape sits in the sheet background",
+          "false": "drawing shape sits in the sheet foreground",
+          "hosts": ["dr3d:scene", "draw:caption", "draw:circle", "draw:connector", "draw:control", "draw:custom-shape", "draw:ellipse", "draw:frame", "draw:g", "draw:line", "draw:measure", "draw:page-thumbnail", "draw:path", "draw:polygon", "draw:polyline", "draw:rect", "draw:regular-polygon", "office:annotation"]
+        },
+        "targets_and_labels": {
+          "table:target-cell-address": "cellAddress on table:consolidation",
+          "table:target-range-address": {
+            "rule": "absolute cellRangeAddress that names a table; dollar signs may be omitted",
+            "table:data-pilot-table": "where the data-pilot table is drawn",
+            "table:database-range": "the range itself",
+            "table:filter": "destination for filter results while all rows stay visible; omitting it hides rows that fail the filter",
+            "table:sort": "destination for sort results; omitting it sorts in place"
+          },
+          "table:source-cell-range-addresses": "cellRangeAddressList on table:consolidation",
+          "table:range-usable-as": {
+            "host": "table:named-range",
+            "values": ["none", "whitespace-separated print-range, filter, repeat-row, and/or repeat-column"],
+            "default": "none"
+          },
+          "table:scenario-ranges": "cellRangeAddressList on table:scenario",
+          "table:title": "string on table:error-message and table:help-message",
+          "table:use-labels": {
+            "host": "table:consolidation",
+            "values": ["none", "row", "column", "both"],
+            "default": "none",
+            "meaning": "match equally labeled rows or columns instead of equal relative addresses"
+          }
+        }
+      },
+      "viewer_relevance": "Resolve cell styles from table:style-name then row default then column default; apply template banding only when the matching use-*-styles flag is true; paint a shape behind sheet cells when table:table-background is true.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.730 table:style-name" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.733 table:table-background" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.736 table:target-range-address" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.737 table:template-name" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.tableAttributesB.viewerGuidance",
+      "kind": "invariant",
+      "subject": "viewer checklist",
+      "value": [
+        "prefer table:rfc-language-tag on a sort when present, otherwise combine language, script, and country",
+        "expand number-*-repeated from the default 1 and insert table:covered-table-cell under every span greater than one",
+        "treat data-pilot orientation page as a filter keyed by table:selected-page, and orientation hidden as a source field that is not shown",
+        "lock sheet structure with table:structure-protected and individual cells with table:protected plus style:cell-protect, using the SHA-1 digest identifier as the default protection-key algorithm",
+        "read table:name as a detective verb only on table:operation",
+        "keep table:use-regular-expressions and table:use-wildcards from both being true",
+        "leave iterative calculation disabled until table:status is enable, with default maximum-difference 0.001 and steps 100",
+        "print a table only when table:print is true and the table is displayed, using table:print-ranges or else the used area",
+        "distinguish visibility filter from collapse, and paint drawing shapes behind cells when table:table-background is true",
+        "apply table-template banding and header styles only when the corresponding use-*-styles flags on table:table are true"
+      ],
+      "viewer_relevance": "Consolidated read-only rules for ODF 1.4 table:* attributes in Part 3 §19.661–§19.754.",
+      "provenance": [
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.661 table:language" },
+        { "spec": "OASIS-ODF-1.4", "ref": "Part 3 §19.754 table:visibility" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

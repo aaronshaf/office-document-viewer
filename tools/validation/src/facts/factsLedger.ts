@@ -1835,6 +1835,22 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     notes:
       'odp.ts/frames.ts/enhancedGeometry.ts/styles.ts/fonts.ts read svg:x/y/width/height, viewBox, stroke and font-family; svg:d, font-weight, fill-rule, offset and name (not mentioned in the code) are not enforced (11 facts).',
   },
+  'odf-table-attributes-a.json': {
+    ownerFiles: [`${ODF}/tables.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'tables.ts reads the table cell and row attributes needed for text-document tables (spans, repeats, style names); the spreadsheet-only attributes in §19.584-19.660 (formulas, protection, data pilot, sort/filter, detective) are not read because spreadsheets are out of scope (12 facts).',
+  },
+  'odf-table-attributes-b.json': {
+    ownerFiles: [`${ODF}/tables.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'tables.ts reads the table cell and row attributes needed for text-document tables; the spreadsheet-only attributes in §19.661-19.754 (data pilot, sort/filter, scenario, validation) are not read because spreadsheets are out of scope (12 facts).',
+  },
   // @scaffold-ledger — `bun tools/validation/src/facts/syncFacts.ts --scaffold-ledger --write` inserts stub rows for new fact sets above this line. Keep it last.
 };
 
