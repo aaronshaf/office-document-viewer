@@ -1947,6 +1947,14 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     notes:
       'drawing.ts/drawingCanvas.ts/wordExtensions.ts read pctPosH/VOffset, sizeRelH/V, pctWidth/Height, anchorId/editId and contentPart; the pic style rules and webVideoPr (not mentioned in the code) and some range/default edge rules are not enforced (18 facts).',
   },
+  'ms-offcrypto-signatures-write-protection.json': {
+    ownerFiles: [`${OOXML}/opcSecurity.ts`, `${OOXML}/security.ts`, `${OOXML}/decrypt.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'opcSecurity.ts/security.ts and decrypt.ts recognise digital-signature parts, write-protection and RC4 encryption metadata (the viewer reports them and never trusts or verifies signatures); XAdES signature validation and the _xmlsignatures/CryptoAPI signature internals are deliberately not implemented because a read-only viewer does not verify signatures (12 facts).',
+  },
   // @scaffold-ledger — `bun tools/validation/src/facts/syncFacts.ts --scaffold-ledger --write` inserts stub rows for new fact sets above this line. Keep it last.
 };
 

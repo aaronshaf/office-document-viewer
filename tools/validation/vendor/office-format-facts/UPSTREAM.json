@@ -1,7 +1,7 @@
 {
   "repository": "https://github.com/aaronshaf/office-format-facts",
   "license": "Apache-2.0",
-  "commit": "bf4613da357f1e9f0e34cbc74fd551daf1b29377",
+  "commit": "1763f118ea713e3a953c3d2993370a6e819a4536",
   "excludedSuites": [
     "formula-semantics.json",
     "spreadsheet-cells.json",
@@ -245,6 +245,7 @@
     "metafile-wmf-emf.json",
     "ms-offcrypto-agile-standard.json",
     "ms-offcrypto-dataspaces-irm-labels.json",
+    "ms-offcrypto-signatures-write-protection.json",
     "ms-oi29500-office-metadata-signatures.json",
     "ms-oi29500-word-excel-extensions.json",
     "odf-14-normative-delta.json",
@@ -752,6 +753,7 @@
     "facts/metafile-wmf-emf.json": "0f647df9453abe6e640076fe97cdfc8c47f5468905bf7b2d75572fea1ea31031",
     "facts/ms-offcrypto-agile-standard.json": "5d5a1d2dcb6b2e926e5e345569e3b3dd525d87746ddbfab892533ace3c7e82a6",
     "facts/ms-offcrypto-dataspaces-irm-labels.json": "a0d6f457c033bba9ed9f8ec9698a57767075c9cf610130b7a1d83360a0034765",
+    "facts/ms-offcrypto-signatures-write-protection.json": "6ce438f9d73bb8ff9f2cdad627669882e0bc814cbd094f7829bd39f9a91cee73",
     "facts/ms-oi29500-office-metadata-signatures.json": "501e5850c4ac2d82b659183837217cce3b1135bd36da0f573eec324d9c233755",
     "facts/ms-oi29500-word-excel-extensions.json": "0d79f6f88982124484730a9958d778c0c5c216c7e88361c609138f5f7b038633",
     "facts/odf-14-normative-delta.json": "32d4b6a700342944071c9d898d45f7c97d135e923c5109a928d759875296df77",

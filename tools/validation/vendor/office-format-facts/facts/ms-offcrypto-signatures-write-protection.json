@@ -1,0 +1,208 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "ms-offcrypto-signatures-write-protection",
+  "facts": [
+    {
+      "id": "offcrypto.sig.rc4SummaryStreamDescriptor",
+      "kind": "content-model",
+      "subject": ["RC4 CryptoAPI EncryptedStreamDescriptor", "StreamOffset", "Block", "fStream"],
+      "value": {
+        "StreamOffset": "4-byte little-endian byte offset within the encrypted summary container where this payload begins",
+        "StreamSize": "4-byte size in bytes of the encrypted payload",
+        "Block": "2-byte block index fed into RC4 CryptoAPI key derivation for this entry",
+        "NameSize": "1-byte character count for StreamName excluding the terminator",
+        "flags_byte": "bit 0 is fStream (1 for a stream target, 0 for a storage); bit 1 is reserved zero; remaining bits are ignored",
+        "Reserved2": "4 ignored bytes",
+        "StreamName": "null-terminated UTF-16LE name of the stream or storage represented inside the summary blob"
+      },
+      "viewer_relevance": "Parse descriptors only after locating the descriptor array in the summary stream; use Block with the RC4 CryptoAPI derivation rules to decrypt each listed span.",
+      "provenance": [
+        { "spec": "MS-OFFCRYPTO", "ref": "§2.3.5.3 RC4 CryptoAPI EncryptedStreamDescriptor Structure" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "offcrypto.sig.rc4EncryptedSummaryStream",
+      "kind": "packaging",
+      "subject": ["RC4 CryptoAPI Encrypted Summary stream", "StreamDescriptorArrayOffset", "EncryptedStreamDescriptorArray"],
+      "value": {
+        "optional": "writers may create an application-named summary stream when RC4 CryptoAPI protection is used",
+        "root_summary_streams": "when the summary stream exists, the root 0x05DocumentSummaryInformation stream must be present with no properties, and the root 0x05SummaryInformation stream must be absent",
+        "layout": ["StreamDescriptorArrayOffset (4 bytes)", "StreamDescriptorArraySize (4 bytes)", "EncryptedStreamData (variable ciphertext blobs)", "EncryptedStreamDescriptorCount (4 bytes, encrypted)", "EncryptedStreamDescriptorArray (encrypted descriptor list)"],
+        "descriptor_array_location": "the leading offset and size fields point at the encrypted count plus descriptor array at the end of the blob",
+        "writing_order": "application payloads and both summary property streams are encrypted with monotonically increasing block numbers; storages are serialized as CFB byte streams before encryption; the descriptor table and the leading offset fields use block number zero"
+      },
+      "viewer_relevance": "Treat the summary stream as a capsule: decrypt the trailer descriptors with block zero, then follow each descriptor offset and block to recover embedded streams and storages including the property summaries.",
+      "provenance": [
+        { "spec": "MS-OFFCRYPTO", "ref": "§2.3.5.4 RC4 CryptoAPI Encrypted Summary Stream" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "offcrypto.sig.binaryWriteProtectionVariants",
+      "kind": "behavior",
+      "subject": ["Binary Document Write Protection", "Method 1", "Method 2", "Method 3"],
+      "value": {
+        "method_1_word": "word-processing binaries keep the write-reservation secret in plaintext per the word binary format; this is not encryption",
+        "method_2_excel": "spreadsheet binaries store a 16-bit verifier produced by the XOR obfuscation password-verifier derivation; encryption under section 2.3 may coexist",
+        "method_3_powerpoint": "presentation binaries keep the write-reservation secret in plaintext; combining write protection with section 2.3 encryption is discouraged, and when encryption is applied without a user-supplied password the writer uses the specification default passphrase",
+        "ecma376": "ZIP-based documents use the Part 4 settings write-protection elements rather than these binary methods"
+      },
+      "viewer_relevance": "Open write-protected binaries normally; never treat write-reservation material as confidentiality protection, and do not block reading when only reservation metadata is present.",
+      "provenance": [
+        { "spec": "MS-OFFCRYPTO", "ref": "§2.4.2 Binary Document Write Protection, §2.4.2.1 Binary Document Write Protection Method 1, §2.4.2.2 Binary Document Write Protection Method 2, §2.4.2.3 Binary Document Write Protection Method 3, §2.4.1 ECMA-376 Document Write Protection" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "offcrypto.sig.isoWriteProtectionHashing",
+      "kind": "content-model",
+      "subject": ["ISO Write Protection Method", "AlgorithmName", "Salt", "SpinCount"],
+      "value": {
+        "password": "1 to 255 Unicode characters",
+        "AlgorithmName": "non-empty Unicode label naming the hash primitive; reserved names include SHA-1, SHA-256, SHA-384, SHA-512, MD5, MD4, MD2, RIPEMD-128, RIPEMD-160, and WHIRLPOOL",
+        "Salt": "byte array up to 65,536 bytes; writers draw a fresh salt; readers reuse the stored salt",
+        "SpinCount": "32-bit iteration count capped at 10,000,000",
+        "derivation": "H0 equals hash of salt concatenated with password; for n from 1 through SpinCount minus one, Hn equals hash of H(n-1) concatenated with n as a little-endian 32-bit counter starting at zero; the stored verifier uses H(SpinCount-1)"
+      },
+      "viewer_relevance": "When a workbook uses the ISO-compatible hash fields, recompute the final digest with the recorded algorithm, salt, spin count, and candidate password instead of comparing plaintext secrets.",
+      "provenance": [
+        { "spec": "MS-OFFCRYPTO", "ref": "§2.4.2.4 ISO Write Protection Method" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "offcrypto.sig.timeEncoding",
+      "kind": "value-space",
+      "subject": ["TimeEncoding", "HighDateTime", "LowDateTime", "FILETIME"],
+      "value": {
+        "layout": "8 bytes: HighDateTime (4 bytes) followed by LowDateTime (4 bytes)",
+        "semantics": "represents a UTC instant, but the 32-bit halves are swapped relative to a normal FILETIME layout",
+        "conversion": "assign HighDateTime to dwHighDateTime and LowDateTime to dwLowDateTime of a FILETIME, then interpret as UTC",
+        "usage": "ExpireTime and SignTime inside CryptoAPI certificate records use this encoding"
+      },
+      "viewer_relevance": "Display signature times only after swapping the dwords into FILETIME order; treating the QWORD as a literal FILETIME will skew dates.",
+      "provenance": [
+        { "spec": "MS-OFFCRYPTO", "ref": "§2.5.1.1 TimeEncoding Structure" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "offcrypto.sig.certificateInfoRecord",
+      "kind": "content-model",
+      "subject": ["CryptoAPI Digital Signature CertificateInfo", "SignerName", "EncodedCertificate", "AlgIDHash"],
+      "value": {
+        "fixed_prefix": ["CertificateInfoSize (bytes following this field)", "SignerLength", "IssuerLength", "ExpireTime (TimeEncoding)", "SignTime (TimeEncoding)", "AlgIDHash (signed, must be 0x00008003 for MD5)", "SignatureSize", "EncodedCertificateSize", "Version (0)", "SerialNumberSize", "IssuerBlobSize", "Reserved (0)"],
+        "strings_and_blobs": ["SignerName UTF-16 null-terminated", "IssuerName UTF-16 null-terminated", "Signature octets (PKCS#1 RSA over the document hash, stored little-endian)", "EncodedCertificate DER X.509", "SerialNumber little-endian with leading zero bytes stripped", "IssuerBlob ASN.1 distinguished name encoding"],
+        "hash_algorithm": "MD5 is the only permitted AlgIDHash value for this structure"
+      },
+      "viewer_relevance": "Expect MD5 inside the certificate record even though the outer document hash also uses MD5; verify the RSA signature over the finalized digest using the embedded DER certificate.",
+      "provenance": [
+        { "spec": "MS-OFFCRYPTO", "ref": "§2.5.1.2 CryptoAPI Digital Signature CertificateInfo Structure" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "offcrypto.sig.cryptoApiSignaturesStream",
+      "kind": "packaging",
+      "subject": ["_signatures stream", "CryptoAPI Digital Signature Structure", "IntermediateCertificatesStore", "CertificateInfoArray"],
+      "value": {
+        "placement": "root storage carries a stream named _signatures when CryptoAPI signatures are present",
+        "payload_shape": ["CertificateSize", "IntermediateCertificatesStore (chain certificates excluding self-signed roots and end-entity certs, packed as in the shared certificate-store format)", "Reserved (0)", "CertificateInfoArray (one CertificateInfo per signature)", "EndMarker (0)"],
+        "cardinality": "exactly one CryptoAPI signature structure per _signatures stream; multiple signatures add multiple CertificateInfo records inside that structure"
+      },
+      "viewer_relevance": "Load intermediate certificates from the store before path building, then validate each CertificateInfo signature against the independently computed document digest.",
+      "provenance": [
+        { "spec": "MS-OFFCRYPTO", "ref": "§2.5.1.3 CryptoAPI Digital Signature Structure, §2.5.1.4 \\_signatures Stream" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "offcrypto.sig.cryptoApiHashAndSign",
+      "kind": "behavior",
+      "subject": ["GenerateSignature", "GenerateSignatureHash", "ExcludedStorages", "ExcludedStreams"],
+      "value": {
+        "hash_primitive": "MD5 accumulator initialized per signature",
+        "traversal": "append root storage GUID, then visit streams in case-sensitive ascending name order (skipping non-printable collation quirks), hashing stream names without terminators and stream bytes unless a format-specific filter applies; then visit child storages likewise sorted and recurse",
+        "filters": "Excel Workbook stream uses the spreadsheet signing filter; PowerPoint Current User stream contributes only its name with zero-byte payload hashing",
+        "excluded_storages": ["0x06DataSpaces", "0x05Bagaaqy23kudbhchAaq5u2chNd"],
+        "excluded_streams": ["_signatures", "0x09DRMContent"],
+        "finalize": "Hdata from the accumulator, then Hfinal equals MD5 of Hdata concatenated with the signing time as FILETIME UTC, then RSA-sign Hfinal with the signer certificate",
+        "irm_variant": "rights-protected binaries first hash the cleartext decrypted storage, then hash the whole compound file again while still excluding 0x09DRMContent"
+      },
+      "viewer_relevance": "Recompute the MD5 tree exactly, including filters and exclusions, before trusting any CryptoAPI CertificateInfo signature; mismatched ordering or inclusion invalidates the signature.",
+      "provenance": [
+        { "spec": "MS-OFFCRYPTO", "ref": "§2.5.1.5 CryptoAPI Digital Signature Generation" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "offcrypto.sig.xmlSignedInfoShell",
+      "kind": "content-model",
+      "subject": ["SignedInfo", "SignatureValue", "KeyInfo", "CanonicalizationMethod"],
+      "value": {
+        "SignedInfo": ["CanonicalizationMethod using the C14N 1.0 algorithm", "Reference with URI #idPackageObject (digest method chosen by the application)", "Reference with URI #idOfficeObject (digest method chosen by the application)"],
+        "SignatureValue": "standard XML signature value element carrying the cryptographic signature bytes",
+        "KeyInfo": "standard XML signature key material element as defined by XML-DSig",
+        "generation_default": "unless a subsection states otherwise, element contents follow XML-DSig rules"
+      },
+      "viewer_relevance": "Validate both references after canonicalizing SignedInfo; KeyInfo must be parsed with the same XML-DSig rules used for ZIP packages.",
+      "provenance": [
+        { "spec": "MS-OFFCRYPTO", "ref": "§2.5.2 Xmldsig Digital Signature Elements, §2.5.2.1 SignedInfo Element, §2.5.2.2 SignatureValue Element, §2.5.2.3 KeyInfo Element" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "offcrypto.sig.idPackageObjectManifest",
+      "kind": "content-model",
+      "subject": ["idPackageObject", "Manifest", "signature exclusions"],
+      "value": {
+        "contents": ["Manifest with one Reference per signed stream, digest method from the application", "SignatureProperties holding a SignatureProperty with a signing-time stamp per ECMA-376 Part 2 clause 12.2.4.20"],
+        "excluded_storages": ["0x05Bagaaqy23kudbhchAaq5u2chNd", "0x06DataSpaces", "Xmlsignatures storage", "MsoDataStore", "everything nested inside those storages"],
+        "excluded_streams": ["0x09DRMContent", "_signatures", "0x05SummaryInformation", "0x05DocumentSummaryInformation"],
+        "filters": "Excel Workbook stream references use the spreadsheet manifest filter; PowerPoint Current User hashes as if the stream were empty"
+      },
+      "viewer_relevance": "Build the manifest digest set from all in-scope streams and storages; excluded parts may change without breaking the XML signature, so do not mark them as authenticated.",
+      "provenance": [
+        { "spec": "MS-OFFCRYPTO", "ref": "§2.5.2.4 idPackageObject Object Element" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "offcrypto.sig.idOfficeObjectMetadata",
+      "kind": "content-model",
+      "subject": ["idOfficeObject", "SignatureInfoV1", "SetupID", "SignatureProviderDetails", "SignatureType"],
+      "value": {
+        "wrapper": "SignatureProperties with a SignatureProperty containing SignatureInfoV1 in the digsig namespace (schemas.microsoft.com host, office/2006/digsig)",
+        "required_children": "SetupID braced GUID, SignatureText, base64 SignatureImage, SignatureComments up to 255 characters, WindowsVersion, OfficeVersion (optional slash plus signing-version integer), ApplicationVersion, Monitors, HorizontalResolution, VerticalResolution, ColorDepth, SignatureProviderId GUID, SignatureProviderUrl up to 2083 characters, SignatureProviderDetails int bitmask, SignatureType 1 or 2",
+        "optional_children": "delegate name, title, and email fields; ManifestHashAlgorithm URI present but ignored",
+        "SignatureProviderDetails_bits": "0 none; 1 UI-only; 2 invisible-only; 4 visible-only; 8 force application UI; 16 force application stamp UI",
+        "SignatureType_2": "printed signatures require extra objects idValidSigLnImg and idInvalidSigLnImg",
+        "SignatureInfoV2": "optional Address1 and Address2 strings feed XAdES SignatureProductionPlace"
+      },
+      "viewer_relevance": "Show SetupID and SignatureComments as document metadata, not as integrity claims; honor SignatureType when rendering visible signature lines and provider restriction bits when offering signing UI.",
+      "provenance": [
+        { "spec": "MS-OFFCRYPTO", "ref": "§2.5.2.5 idOfficeObject Object Element" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "offcrypto.sig.xadesProfileChoices",
+      "kind": "behavior",
+      "subject": ["XAdES", "SigningTime", "SignaturePolicyIdentifier", "SignedProperties Reference"],
+      "value": {
+        "scope": "XAdES-EPES through XAdES-X-L extensions may appear on binary or ECMA-376 XML signatures; unknown optional XAdES nodes are ignored",
+        "required_when_present": ["SignedSignatureProperties includes SigningCertificate", "SigningTime element", "SignaturePolicyIdentifier element"],
+        "timestamps": "XAdES-T uses EncapsulatedTimeStamp elements holding DER ASN.1 timestamp tokens",
+        "validation_refs": "XAdES-C needs CompleteCertificateRefs for non-signer chain certs and CompleteRevocationRefs; validation-data timestamps use SigAndRefsTimeStamp with EncapsulatedTimeStamp payloads",
+        "validation_values": "XAdES-X-L style payloads place chain certificates except the signer into CertificateValues and pair RevocationValues per XAdES section 7.6",
+        "SignedProperties_reference": "a Reference must cover SignedProperties; writers should place it in SignedInfo, otherwise it may live in a Manifest inside an Object whose id is idXAdESReferenceObject"
+      },
+      "viewer_relevance": "When XAdES blocks are present, require SigningTime and policy identifier before claiming advanced signature compliance, and validate the SignedProperties digest reference wherever it was embedded.",
+      "provenance": [
+        { "spec": "MS-OFFCRYPTO", "ref": "§2.5.2.6 XAdES Elements" }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}
