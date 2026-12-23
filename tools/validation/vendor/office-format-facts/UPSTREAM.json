@@ -1,7 +1,7 @@
 {
   "repository": "https://github.com/aaronshaf/office-format-facts",
   "license": "Apache-2.0",
-  "commit": "7cd44f6b4de0390490bd576c7ec63c29484082e9",
+  "commit": "0d5bac45370f26523026807d5a419461717ee3e5",
   "excludedSuites": [
     "formula-semantics.json",
     "spreadsheet-cells.json",
@@ -313,6 +313,7 @@
     "odf-style-attributes-a.json",
     "odf-style-attributes-b.json",
     "odf-style-families.json",
+    "odf-style-properties-fonts-layout.json",
     "odf-svg-attributes.json",
     "odf-table-attributes-a.json",
     "odf-table-attributes-b.json",
@@ -815,6 +816,7 @@
     "facts/odf-style-attributes-a.json": "890df2aaa611c5ea7c165930275ad8196231021e08c955c85098997ae4306564",
     "facts/odf-style-attributes-b.json": "7aff776fb7682e3ee2bbbc9349d5d0aae56a2305bde05a1bcffcbbd047cb5c51",
     "facts/odf-style-families.json": "f16c376055565fa97799f6cedcdb4d7fb83a6ea436e34b68ef448d2fabb98e12",
+    "facts/odf-style-properties-fonts-layout.json": "49fab26ac753e32f4e301354e56784179dfe0d82b5e77200e300057008e96424",
     "facts/odf-svg-attributes.json": "da152cdc522737e785872a964a76030b1f8dcb2e9226fa580c1b1f73957fe62c",
     "facts/odf-table-attributes-a.json": "e77479953ee83177cf03d6f59331c1df63c46d84bf3aca2137100767971aeb19",
     "facts/odf-table-attributes-b.json": "856c0331aa0879723140e8dc240155e5e8f0b25a8e103ddc268d6162044d4e6f",

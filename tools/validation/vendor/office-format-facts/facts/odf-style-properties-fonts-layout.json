@@ -1,0 +1,1052 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "odf-style-properties-fonts-layout",
+  "facts": [
+    {
+      "id": "odf.styleFontsLayoutProperties.hostMap",
+      "kind": "behavior",
+      "subject": [
+        "style:text-properties",
+        "style:list-level-properties",
+        "style:paragraph-properties",
+        "style:page-layout-properties",
+        "style:graphic-properties",
+        "style:table-properties",
+        "style:table-row-properties",
+        "style:table-cell-properties"
+      ],
+      "value": {
+        "total_attributes": 62,
+        "section_span": "Part 3 §20.269–§20.330",
+        "text_properties_only": {
+          "host": "style:text-properties (§16.29.29)",
+          "count": 29,
+          "attributes": "style:font-charset-asian, style:font-charset-complex, style:font-family-asian, style:font-family-complex, style:font-family-generic, style:font-family-generic-asian, style:font-family-generic-complex, style:font-name, style:font-name-asian, style:font-name-complex, style:font-pitch, style:font-pitch-asian, style:font-pitch-complex, style:font-relief, style:font-size-asian, style:font-size-complex, style:font-size-rel, style:font-size-rel-asian, style:font-size-rel-complex, style:font-style-asian, style:font-style-complex, style:font-style-name, style:font-style-name-asian, style:font-style-name-complex, style:font-weight-asian, style:font-weight-complex, style:language-asian, style:language-complex, style:letter-kerning"
+        },
+        "list_level_and_text": {
+          "hosts": [
+            "style:list-level-properties (§17.19)",
+            "style:text-properties (§16.29.29)"
+          ],
+          "count": 1,
+          "attributes": "style:font-name"
+        },
+        "paragraph_only": {
+          "host": "style:paragraph-properties (§17.6)",
+          "count": 7,
+          "attributes": "style:font-independent-line-spacing, style:join-border, style:justify-single-word, style:line-break, style:line-height-at-least, style:line-spacing, style:page-number"
+        },
+        "page_layout_only": {
+          "host": "style:page-layout-properties (§17.2)",
+          "count": 18,
+          "attributes": "style:footnote-max-height, style:layout-grid-base-height, style:layout-grid-base-width, style:layout-grid-color, style:layout-grid-display, style:layout-grid-lines, style:layout-grid-mode, style:layout-grid-print, style:layout-grid-ruby-below, style:layout-grid-ruby-height, style:layout-grid-snap-to, style:layout-grid-standard-mode, style:num-format, style:num-letter-sync, style:num-prefix, style:num-suffix, style:paper-tray-name, style:print"
+        },
+        "graphic_only": {
+          "host": "style:graphic-properties (§17.21)",
+          "count": 5,
+          "attributes": "style:horizontal-pos, style:horizontal-rel, style:mirror, style:number-wrapped-paragraphs, style:overflow-behavior"
+        },
+        "table_properties_only": {
+          "host": "style:table-properties (§17.15)",
+          "count": 1,
+          "attributes": "style:may-break-between-rows"
+        },
+        "table_properties_and_paragraph": {
+          "hosts": [
+            "style:paragraph-properties (§17.6)",
+            "style:table-properties (§17.15)"
+          ],
+          "count": 1,
+          "attributes": "style:page-number"
+        },
+        "table_row_only": {
+          "host": "style:table-row-properties (§17.17)",
+          "count": 1,
+          "attributes": "style:min-row-height"
+        },
+        "table_cell_only": {
+          "host": "style:table-cell-properties (§17.18)",
+          "count": 1,
+          "attributes": "style:glyph-orientation-vertical"
+        }
+      },
+      "viewer_relevance": "Dispatch all 62 keys by host: 29 text-property font and language keys, style:font-name also on list levels, seven paragraph keys, eighteen page-layout keys, five graphic frame keys, table may-break and shared page-number, min row height, and vertical glyph orientation on cells.",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.269 style:font-charset-asian"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.298 style:horizontal-pos"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.309 style:layout-grid-mode"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.330 style:print"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.styleFontsLayoutProperties.asianAndComplexFontCharsetFamilyGenericPitch",
+      "kind": "attributes",
+      "subject": [
+        "style:text-properties",
+        "style:font-charset-asian",
+        "style:font-charset-complex",
+        "style:font-family-asian",
+        "style:font-family-complex",
+        "style:font-family-generic-asian",
+        "style:font-family-generic-complex",
+        "style:font-pitch-asian",
+        "style:font-pitch-complex"
+      ],
+      "value": {
+        "host": "style:text-properties (§16.29.29)",
+        "style:font-charset-asian": {
+          "section": "§20.269",
+          "datatype": "textEncoding (§18.3.36)",
+          "script_scope": "asian (§20.358)",
+          "ignored_unless": "style:font-family-asian (§20.271) on the same element",
+          "preferred_alternative": "style:font-name-asian (§20.278)",
+          "x-symbol": "glyphs are not assigned by Unicode semantics",
+          "unicode_encodings": "a Unicode encoding or transfer name means Unicode semantics apply",
+          "other_values": "other encoding names in XML 1.0 encoding-declaration form are deprecated"
+        },
+        "style:font-charset-complex": {
+          "section": "§20.270",
+          "datatype": "textEncoding (§18.3.36)",
+          "script_scope": "complex (§20.358)",
+          "ignored_unless": "style:font-family-complex (§20.272)",
+          "preferred_alternative": "style:font-name-complex (§20.279)"
+        },
+        "style:font-family-asian": {
+          "section": "§20.271",
+          "datatype": "string (§18.2)",
+          "script_scope": "asian",
+          "xsl_basis": "XSL font family (XSL §7.8.2)",
+          "preferred_alternative": "style:font-name-asian"
+        },
+        "style:font-family-complex": {
+          "section": "§20.272",
+          "datatype": "string (§18.2)",
+          "script_scope": "complex",
+          "preferred_alternative": "style:font-name-complex"
+        },
+        "style:font-family-generic-asian": {
+          "section": "§20.274",
+          "script_scope": "asian",
+          "ignored_unless": "fo:font-family (§20.189) on the same element",
+          "preferred_alternative": "style:font-name-asian",
+          "values": [
+            "decorative",
+            "modern",
+            "roman",
+            "script",
+            "swiss",
+            "system"
+          ]
+        },
+        "style:font-family-generic-complex": {
+          "section": "§20.275",
+          "ignored_unless": "fo:font-family (§20.189)",
+          "preferred_alternative": "style:font-name-complex",
+          "values": [
+            "decorative",
+            "modern",
+            "roman",
+            "script",
+            "swiss",
+            "system"
+          ]
+        },
+        "style:font-pitch-asian": {
+          "section": "§20.281",
+          "script_scope": "asian",
+          "ignored_unless": "fo:font-family (§20.189)",
+          "preferred_alternative": "style:font-name-asian",
+          "values": [
+            "fixed",
+            "variable"
+          ]
+        },
+        "style:font-pitch-complex": {
+          "section": "§20.282",
+          "script_scope": "complex",
+          "ignored_unless": "fo:font-family (§20.189)",
+          "preferred_alternative": "style:font-name-complex",
+          "values": [
+            "fixed",
+            "variable"
+          ]
+        }
+      },
+      "viewer_relevance": "For Asian and complex runs, resolve charset only with the matching font-family-* key; prefer font-name-* over charset, family, generic, and pitch. Apply generic-asian only to Asian script; honor fo:font-family presence rules for generic and pitch keys.",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.269 style:font-charset-asian"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.272 style:font-family-complex"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.275 style:font-family-generic-complex"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.282 style:font-pitch-complex"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.styleFontsLayoutProperties.latinFontGenericPitchAndStyleName",
+      "kind": "attributes",
+      "subject": [
+        "style:text-properties",
+        "style:font-family-generic",
+        "style:font-pitch",
+        "style:font-style-name"
+      ],
+      "value": {
+        "host": "style:text-properties (§16.29.29)",
+        "style:font-family-generic": {
+          "section": "§20.273",
+          "script_scope": "latin (§20.358)",
+          "ignored_unless": "fo:font-family (§20.189)",
+          "preferred_alternative": "style:font-name (§20.277)",
+          "values": [
+            "decorative",
+            "modern",
+            "roman",
+            "script",
+            "swiss",
+            "system"
+          ]
+        },
+        "style:font-pitch": {
+          "section": "§20.280",
+          "script_scope": "latin",
+          "ignored_unless": "fo:font-family",
+          "preferred_alternative": "style:font-name",
+          "values": [
+            "fixed",
+            "variable"
+          ]
+        },
+        "style:font-style-name": {
+          "section": "§20.291",
+          "datatype": "string (§18.2)",
+          "script_scope": "latin",
+          "ignored_unless": "fo:font-family",
+          "preferred_alternative": "style:font-name"
+        }
+      },
+      "viewer_relevance": "On Latin runs, read generic family, pitch, and style name only when fo:font-family is present, and prefer style:font-name when declaring a full font face.",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.273 style:font-family-generic"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.280 style:font-pitch"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.291 style:font-style-name"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.styleFontsLayoutProperties.fontFaceNameReferences",
+      "kind": "attributes",
+      "subject": [
+        "style:text-properties",
+        "style:list-level-properties",
+        "style:font-name",
+        "style:font-name-asian",
+        "style:font-name-complex"
+      ],
+      "value": {
+        "reference_rule": "each value must equal the style:name of a style:font-face (§16.23) element that declares the face",
+        "style:font-name": {
+          "section": "§20.277",
+          "datatype": "string (§18.2)",
+          "script_scope": "latin (§20.358)",
+          "hosts": [
+            "style:list-level-properties (§17.19)",
+            "style:text-properties (§16.29.29)"
+          ]
+        },
+        "style:font-name-asian": {
+          "section": "§20.278",
+          "datatype": "string (§18.2)",
+          "script_scope": "asian",
+          "host": "style:text-properties"
+        },
+        "style:font-name-complex": {
+          "section": "§20.279",
+          "datatype": "string (§18.2)",
+          "script_scope": "complex (§20.358)",
+          "host": "style:text-properties"
+        }
+      },
+      "viewer_relevance": "Resolve fonts by matching style:font-name* values to style:font-face declarations; use the Asian and complex name keys only on their script classes, and allow style:font-name on list levels as well as text properties.",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.277 style:font-name"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.278 style:font-name-asian"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.279 style:font-name-complex"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.styleFontsLayoutProperties.fontIndependentLineSpacing",
+      "kind": "attribute",
+      "subject": [
+        "style:paragraph-properties",
+        "style:font-independent-line-spacing"
+      ],
+      "value": {
+        "host": "style:paragraph-properties (§17.6)",
+        "section": "§20.276",
+        "datatype": "boolean (§18.3.3)",
+        "false": "line spacing follows font metrics",
+        "true": "line pitch derives solely from the nominal sizes of the Latin, Asian and complex fonts (§20.190, §20.284, §20.285), so differing typefaces do not change spacing"
+      },
+      "viewer_relevance": "When true on a paragraph style, compute line height from the three font-size keys only, ignoring other font vertical metrics.",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.276 style:font-independent-line-spacing"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.styleFontsLayoutProperties.fontReliefSizesAndRelativeSizes",
+      "kind": "attributes",
+      "subject": [
+        "style:text-properties",
+        "style:font-relief",
+        "style:font-size-asian",
+        "style:font-size-complex",
+        "style:font-size-rel",
+        "style:font-size-rel-asian",
+        "style:font-size-rel-complex"
+      ],
+      "value": {
+        "host": "style:text-properties (§16.29.29)",
+        "style:font-relief": {
+          "section": "§20.283",
+          "values": [
+            "none",
+            "embossed",
+            "engraved"
+          ]
+        },
+        "style:font-size-asian": {
+          "section": "§20.284",
+          "script_scope": "asian",
+          "datatype": "positiveLength (§18.3.27) or percent (§18.3.24)",
+          "percent_scope": "common styles only; percent is relative to parent style font height, not the local neighborhood",
+          "not_supported": "absolute and relative XSL font-height keywords"
+        },
+        "style:font-size-complex": {
+          "section": "§20.285",
+          "script_scope": "complex",
+          "datatype": "positiveLength or percent",
+          "percent_scope": "same as font-size-asian"
+        },
+        "style:font-size-rel": {
+          "section": "§20.286",
+          "script_scope": "latin",
+          "datatype": "length (§18.3.19)",
+          "not_in_automatic_styles": true,
+          "behavior": "adjusts font size relative to the parent style font size"
+        },
+        "style:font-size-rel-asian": {
+          "section": "§20.287",
+          "script_scope": "asian",
+          "datatype": "length",
+          "not_in_automatic_styles": true
+        },
+        "style:font-size-rel-complex": {
+          "section": "§20.288",
+          "script_scope": "complex",
+          "datatype": "length",
+          "not_in_automatic_styles": true
+        }
+      },
+      "viewer_relevance": "Paint embossed or engraved relief when set. Apply Asian and complex sizes as length or parent-relative percent in common styles. Apply font-size-rel* length deltas only in non-automatic styles, per script class.",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.283 style:font-relief"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.284 style:font-size-asian"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.288 style:font-size-rel-complex"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.styleFontsLayoutProperties.fontStyleWeightStyleNamesAndKerning",
+      "kind": "attributes",
+      "subject": [
+        "style:text-properties",
+        "style:font-style-asian",
+        "style:font-style-complex",
+        "style:font-style-name-asian",
+        "style:font-style-name-complex",
+        "style:font-weight-asian",
+        "style:font-weight-complex",
+        "style:letter-kerning"
+      ],
+      "value": {
+        "host": "style:text-properties (§16.29.29)",
+        "style:font-style-asian": {
+          "section": "§20.289",
+          "script_scope": "asian",
+          "values": [
+            "normal",
+            "italic",
+            "oblique"
+          ],
+          "xsl_basis": "XSL font-style (XSL §7.8.7)"
+        },
+        "style:font-style-complex": {
+          "section": "§20.290",
+          "script_scope": "complex",
+          "values": [
+            "normal",
+            "italic",
+            "oblique"
+          ],
+          "latin_fallback": "fo:font-style (§20.191) applies to other characters"
+        },
+        "style:font-style-name-asian": {
+          "section": "§20.292",
+          "datatype": "string (§18.2)",
+          "script_scope": "asian",
+          "ignored_unless": "fo:font-family (§20.189)",
+          "preferred_alternative": "style:font-name-asian"
+        },
+        "style:font-style-name-complex": {
+          "section": "§20.293",
+          "datatype": "string (§18.2)",
+          "script_scope": "complex",
+          "ignored_unless": "fo:font-family",
+          "preferred_alternative": "style:font-name-complex"
+        },
+        "style:font-weight-asian": {
+          "section": "§20.294",
+          "script_scope": "asian",
+          "values": [
+            "normal",
+            "bold",
+            "100",
+            "200",
+            "300",
+            "400",
+            "500",
+            "600",
+            "700",
+            "800",
+            "900"
+          ],
+          "xsl_basis": "XSL font-weight (XSL §7.8.9)"
+        },
+        "style:font-weight-complex": {
+          "section": "§20.295",
+          "script_scope": "complex",
+          "values": [
+            "normal",
+            "bold",
+            "100",
+            "200",
+            "300",
+            "400",
+            "500",
+            "600",
+            "700",
+            "800",
+            "900"
+          ],
+          "latin_fallback": "fo:font-weight (§20.193) applies to other characters"
+        },
+        "style:letter-kerning": {
+          "section": "§20.316",
+          "datatype": "boolean (§18.3.3)",
+          "true": "enable inter-character kerning",
+          "false": "disable kerning"
+        }
+      },
+      "viewer_relevance": "Map Asian and complex style and weight to the listed tokens; use FO font-style and font-weight for Latin. Honor fo:font-family dependencies on style-name-asian and style-name-complex. Toggle kerning from letter-kerning.",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.289 style:font-style-asian"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.295 style:font-weight-complex"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.316 style:letter-kerning"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.styleFontsLayoutProperties.languageAsianAndComplex",
+      "kind": "attributes",
+      "subject": [
+        "style:text-properties",
+        "style:language-asian",
+        "style:language-complex"
+      ],
+      "value": {
+        "host": "style:text-properties (§16.29.29)",
+        "datatype": "languageCode (§18.3.18)",
+        "style:language-asian": {
+          "section": "§20.302",
+          "script_scope": "asian (§20.358)",
+          "dependency": "may be ignored unless style:country-asian (§20.256) is also present"
+        },
+        "style:language-complex": {
+          "section": "§20.303",
+          "script_scope": "complex (§20.358)",
+          "dependency": "may be ignored unless style:country-complex (§20.257) is also present"
+        }
+      },
+      "viewer_relevance": "Set language metadata for Asian and complex runs only with the matching country-asian or country-complex pair.",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.302 style:language-asian"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.303 style:language-complex"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.styleFontsLayoutProperties.paragraphJoinBorderJustifyAndLineMetrics",
+      "kind": "attributes",
+      "subject": [
+        "style:paragraph-properties",
+        "style:join-border",
+        "style:justify-single-word",
+        "style:line-break",
+        "style:line-height-at-least",
+        "style:line-spacing"
+      ],
+      "value": {
+        "host": "style:paragraph-properties (§17.6)",
+        "style:join-border": {
+          "section": "§20.300",
+          "datatype": "boolean (§18.3.3)",
+          "default": "true",
+          "true": "extend one paragraph border around the next when border, border-line-width, padding-left/right, margin-right, and margin-left/text-indent conditions in §20.300 all match",
+          "false": "do not join borders"
+        },
+        "style:justify-single-word": {
+          "section": "§20.301",
+          "datatype": "boolean (§18.3.3)",
+          "requires": "acts as a modifier of the two alignment properties (§20.223, §20.224); on its own it changes nothing",
+          "defaults_when_unspecified": "fo:text-align and fo:text-align-last default to start"
+        },
+        "style:line-break": {
+          "section": "§20.315",
+          "values": [
+            "normal",
+            "strict"
+          ],
+          "normal": "breaks may fall between any characters",
+          "strict": "breaks must not fall before or after implementation-defined forbidden characters"
+        },
+        "style:line-height-at-least": {
+          "section": "§20.317",
+          "datatype": "nonNegativeLength (§18.3.21)",
+          "disabled_when": "fo:line-height (§20.204) is normal"
+        },
+        "style:line-spacing": {
+          "section": "§20.318",
+          "datatype": "length (§18.3.19)",
+          "disabled_when": "fo:line-height is normal"
+        }
+      },
+      "viewer_relevance": "Join paragraph borders when join-border is true and the long equality checklist holds. Stretch a lone word on the last justified line only when justify-single-word is true and alignment keys request justification. Apply strict line-break rules when set. Ignore line-height-at-least and line-spacing while fo:line-height is normal.",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.300 style:join-border"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.301 style:justify-single-word"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.318 style:line-spacing"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.styleFontsLayoutProperties.footnoteMaxHeightAndLayoutGrid",
+      "kind": "attributes",
+      "subject": [
+        "style:page-layout-properties",
+        "style:footnote-max-height",
+        "style:layout-grid-base-height",
+        "style:layout-grid-base-width",
+        "style:layout-grid-color",
+        "style:layout-grid-display",
+        "style:layout-grid-lines",
+        "style:layout-grid-mode",
+        "style:layout-grid-print",
+        "style:layout-grid-ruby-below",
+        "style:layout-grid-ruby-height",
+        "style:layout-grid-snap-to",
+        "style:layout-grid-standard-mode"
+      ],
+      "value": {
+        "host": "style:page-layout-properties (§17.2)",
+        "style:footnote-max-height": {
+          "section": "§20.296",
+          "datatype": "length (§18.3.19)",
+          "zero_cm": "no limit on footnote area height"
+        },
+        "style:layout-grid-mode": {
+          "section": "§20.309",
+          "values": [
+            "none",
+            "line",
+            "both"
+          ],
+          "none": "grid off",
+          "line": "fixed line count, lines touch, grid centered on page",
+          "both": "lines split into cells; at most one Asian character per cell; overflow centers across multiple cells; non-Asian text centers across needed cells"
+        },
+        "style:layout-grid-standard-mode": {
+          "section": "§20.314",
+          "datatype": "boolean (§18.3.3)",
+          "default_page_layout_only": "ignored on non-default style:page-layout (§16.5) elements",
+          "when_mode_both": {
+            "false": "square cells; cell count per line from sum of base and ruby heights (§20.304, §20.312)",
+            "true": "standard paper mode: rectangular cells; line height from layout-grid-base-height; cell width from layout-grid-base-width (§20.305); ruby height ignored"
+          }
+        },
+        "style:layout-grid-base-height": {
+          "section": "§20.304",
+          "datatype": "length"
+        },
+        "style:layout-grid-base-width": {
+          "section": "§20.305",
+          "datatype": "length",
+          "evaluated_when": "layout-grid-standard-mode is true"
+        },
+        "style:layout-grid-ruby-height": {
+          "section": "§20.312",
+          "datatype": "length",
+          "only_when": "layout-grid-standard-mode false on the same element"
+        },
+        "style:layout-grid-lines": {
+          "section": "§20.308",
+          "datatype": "positiveInteger (§18.2)",
+          "note": "fewer lines may render if the page cannot fit the requested count at the chosen line height"
+        },
+        "style:layout-grid-color": {
+          "section": "§20.306",
+          "datatype": "color (§18.3.9)"
+        },
+        "style:layout-grid-display": {
+          "section": "§20.307",
+          "datatype": "boolean"
+        },
+        "style:layout-grid-print": {
+          "section": "§20.310",
+          "datatype": "boolean"
+        },
+        "style:layout-grid-ruby-below": {
+          "section": "§20.311",
+          "datatype": "boolean",
+          "false": "ruby above base text",
+          "true": "ruby below base text"
+        },
+        "style:layout-grid-snap-to": {
+          "section": "§20.313",
+          "datatype": "boolean",
+          "evaluated_when": "layout-grid-mode is both and layout-grid-standard-mode is true"
+        }
+      },
+      "viewer_relevance": "Cap footnote stack height unless footnote-max-height is zero length. Drive Asian layout grids from mode, standard-mode, base dimensions, ruby placement, line count, and optional snap; show or print grid lines from display and print booleans.",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.296 style:footnote-max-height"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.309 style:layout-grid-mode"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.314 style:layout-grid-standard-mode"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.styleFontsLayoutProperties.horizontalPosAndRel",
+      "kind": "attributes",
+      "subject": [
+        "style:graphic-properties",
+        "style:horizontal-pos",
+        "style:horizontal-rel"
+      ],
+      "value": {
+        "host": "style:graphic-properties (§17.21)",
+        "style:horizontal-pos": {
+          "section": "§20.298",
+          "values": [
+            "left",
+            "center",
+            "right",
+            "from-left",
+            "inside",
+            "outside",
+            "from-inside"
+          ],
+          "from-left": "svg:x on the frame is offset from the left of the area from horizontal-rel",
+          "from-inside": "odd pages anchor to the left of the area, even pages to the right; svg:x gives offset from that edge",
+          "inside_outside": "mirror left/right on odd versus even pages relative to area edges",
+          "svg_x_ignored": "when pos is neither from-left nor from-inside, svg:x is ignored for text documents",
+          "anchor_type_tables": "§20 Tables 20–21 list valid pairs with text:anchor-type values page, frame, paragraph, char, and as-char"
+        },
+        "style:horizontal-rel": {
+          "section": "§20.299",
+          "values": [
+            "page",
+            "page-content",
+            "page-start-margin",
+            "page-end-margin",
+            "frame",
+            "frame-content",
+            "frame-start-margin",
+            "frame-end-margin",
+            "paragraph",
+            "paragraph-content",
+            "paragraph-start-margin",
+            "paragraph-end-margin",
+            "char"
+          ],
+          "start_margin": "left margin unless pos is from-inside, inside, or outside on an even page, then right margin",
+          "end_margin": "margin opposite start-margin"
+        }
+      },
+      "viewer_relevance": "Position anchored frames using horizontal-pos against the horizontal-rel area; honor inside/outside and from-inside parity rules; consult anchor-type compatibility tables before applying svg:x.",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.298 style:horizontal-pos"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.299 style:horizontal-rel"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.styleFontsLayoutProperties.tableBreakRowHeightAndGlyphOrientation",
+      "kind": "attributes",
+      "subject": [
+        "style:table-properties",
+        "style:table-row-properties",
+        "style:table-cell-properties",
+        "style:may-break-between-rows",
+        "style:min-row-height",
+        "style:glyph-orientation-vertical"
+      ],
+      "value": {
+        "style:may-break-between-rows": {
+          "section": "§20.319",
+          "host": "style:table-properties (§17.15)",
+          "datatype": "boolean (§18.3.3)",
+          "true": "pagination may split the table between rows",
+          "false": "pagination must not split inside the table"
+        },
+        "style:min-row-height": {
+          "section": "§20.320",
+          "host": "style:table-row-properties (§17.17)",
+          "datatype": "nonNegativeLength (§18.3.21)"
+        },
+        "style:glyph-orientation-vertical": {
+          "section": "§20.297",
+          "host": "style:table-cell-properties (§17.18)",
+          "values": [
+            "auto",
+            "0",
+            "0deg",
+            "0rad",
+            "0grad"
+          ],
+          "only_defined_angle": "0 (with optional unit) turns the feature off",
+          "svg_basis": "SVG vertical glyph orientation (SVG §10.7.3)",
+          "v11_compat": "angle unit identifiers may be omitted for OpenDocument 1.1 compatibility"
+        }
+      },
+      "viewer_relevance": "Allow or forbid in-table page breaks from may-break-between-rows; enforce minimum row height from min-row-height; apply vertical glyph orientation on cells from glyph-orientation-vertical, treating zero angles as disabled.",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.319 style:may-break-between-rows"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.320 style:min-row-height"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.297 style:glyph-orientation-vertical"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.styleFontsLayoutProperties.graphicMirrorWrapOverflow",
+      "kind": "attributes",
+      "subject": [
+        "style:graphic-properties",
+        "style:mirror",
+        "style:number-wrapped-paragraphs",
+        "style:overflow-behavior"
+      ],
+      "value": {
+        "host": "style:graphic-properties (§17.21)",
+        "style:mirror": {
+          "section": "§20.321",
+          "values": [
+            "none",
+            "vertical",
+            "horizontal",
+            "horizontal-on-odd",
+            "horizontal-on-even"
+          ],
+          "combination": "vertical may be combined with one horizontal token, whitespace-separated, in either order"
+        },
+        "style:number-wrapped-paragraphs": {
+          "section": "§20.326",
+          "values": [
+            "no-limit",
+            "positiveInteger (§18.2)"
+          ],
+          "only_when": "anchor is paragraph or character and style:wrap (§20.400) is left, right, parallel, or dynamic"
+        },
+        "style:overflow-behavior": {
+          "section": "§20.327",
+          "values": [
+            "clip",
+            "auto-create-new-frame"
+          ],
+          "clip": "hide text that does not fit",
+          "auto-create-new-frame": "grow while space remains on the page when min width or height is set; otherwise duplicate the frame on the next page at the same position and size"
+        }
+      },
+      "viewer_relevance": "Mirror images per style:mirror, including page-parity horizontal flips. Limit text wrap columns only with compatible wrap modes. Clip overflowing text or chain frames when overflow-behavior requests it.",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.321 style:mirror"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.326 style:number-wrapped-paragraphs"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.327 style:overflow-behavior"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.styleFontsLayoutProperties.pageNumberingMasterSwitchAndPrintOptions",
+      "kind": "attributes",
+      "subject": [
+        "style:paragraph-properties",
+        "style:table-properties",
+        "style:page-layout-properties",
+        "style:page-number",
+        "style:num-format",
+        "style:num-letter-sync",
+        "style:num-prefix",
+        "style:num-suffix",
+        "style:paper-tray-name",
+        "style:print"
+      ],
+      "value": {
+        "style:page-number": {
+          "section": "§20.328",
+          "hosts": [
+            "style:paragraph-properties (§17.6)",
+            "style:table-properties (§17.15)"
+          ],
+          "values": [
+            "auto",
+            "nonNegativeInteger (§18.2)"
+          ],
+          "auto": "new page number is previous page number plus one"
+        },
+        "style:num-format": {
+          "section": "§20.322",
+          "host": "style:page-layout-properties (§17.2)",
+          "values": [
+            "1",
+            "a",
+            "A",
+            "i",
+            "I",
+            "empty string",
+            "string (§18.2)"
+          ],
+          "empty": "no number sequence shown"
+        },
+        "style:num-letter-sync": {
+          "section": "§20.323",
+          "datatype": "boolean (§18.3.3)",
+          "false": "on overflow insert a new digit starting at a or A",
+          "true": "letter synchronization: new digit copies the following digit (aa, bb, cc after z)"
+        },
+        "style:num-prefix": {
+          "section": "§20.324",
+          "datatype": "string (§18.2)",
+          "also": "may prefix text:bullet-char (§19.765)"
+        },
+        "style:num-suffix": {
+          "section": "§20.325",
+          "datatype": "string (§18.2)",
+          "also": "may suffix text:bullet-char"
+        },
+        "style:paper-tray-name": {
+          "section": "§20.329",
+          "values": [
+            "default",
+            "string (§18.2)"
+          ]
+        },
+        "style:print": {
+          "section": "§20.330",
+          "host": "style:page-layout-properties",
+          "datatype": "whitespace-separated list",
+          "tokens": [
+            "headers",
+            "grid",
+            "annotations",
+            "objects",
+            "charts",
+            "drawings",
+            "formulas",
+            "zero-values"
+          ],
+          "empty_list_allowed": true,
+          "scope": "spreadsheet documents"
+        }
+      },
+      "viewer_relevance": "When a paragraph or table style switches master page, set the starting page number from style:page-number. Format page-number sequences from num-format with optional letter-sync and affixes. Choose printer tray and which spreadsheet layers print.",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.328 style:page-number"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.322 style:num-format"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.330 style:print"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.styleFontsLayoutProperties.viewerGuidance",
+      "kind": "invariant",
+      "subject": [
+        "style:text-properties",
+        "style:list-level-properties",
+        "style:paragraph-properties",
+        "style:page-layout-properties",
+        "style:graphic-properties",
+        "style:table-properties",
+        "style:table-row-properties",
+        "style:table-cell-properties"
+      ],
+      "value": {
+        "checklist": [
+          "route all 62 keys only from their listed host elements",
+          "prefer style:font-name* over legacy charset, family, generic, pitch, and style-name keys",
+          "apply Asian and complex font keys only to their script classes and charset only with matching font-family-*",
+          "use font-size-rel* only outside automatic styles; disable line-height-at-least and line-spacing when fo:line-height is normal",
+          "join paragraph borders only when join-border is true and the §20.300 equality rules hold",
+          "pair language-asian and language-complex with country-asian and country-complex",
+          "cap footnotes with footnote-max-height unless the length is zero",
+          "honor layout-grid-standard-mode only on the default page layout; snap-to grid only in both mode with standard mode true",
+          "check horizontal-pos and horizontal-rel against text:anchor-type tables before using svg:x",
+          "respect may-break-between-rows, min-row-height, and glyph-orientation-vertical on tables",
+          "apply mirror, wrap paragraph limits, and overflow-behavior only on graphic properties with valid wrap anchors",
+          "set master-page page numbers and page-layout numbering, tray, and spreadsheet print layers from the page-layout and paragraph or table keys"
+        ]
+      },
+      "viewer_relevance": "Apply each attribute from the container, script class, anchor type, and mode the spec defines for it, and ignore keys that fail those prerequisites.",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.269 style:font-charset-asian"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.300 style:join-border"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.309 style:layout-grid-mode"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.330 style:print"
+        }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

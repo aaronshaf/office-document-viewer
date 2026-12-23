@@ -1907,6 +1907,14 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     notes:
       'odp.ts reads presentation transitions and some smil: properties; the §20.231-20.268 presentation/smil style property value spaces (nothing in the code mentions presentation:animations) are not all enforced (15 facts).',
   },
+  'odf-style-properties-fonts-layout.json': {
+    ownerFiles: [`${ODF}/styles.ts`, `${ODF}/frames.ts`, `${ODF}/odt.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'styles.ts/frames.ts/odt.ts read style:font-name, tab-stop, layout-grid and the horizontal-pos/wrap frame properties; font size/position/underline, line-break, writing-mode and vertical-align (matched by literal name only, so they may be read under bare names) and the rest of §20.269-20.330 are not all enforced (15 facts).',
+  },
   // @scaffold-ledger — `bun tools/validation/src/facts/syncFacts.ts --scaffold-ledger --write` inserts stub rows for new fact sets above this line. Keep it last.
 };
 
