@@ -1,0 +1,288 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "dml-odrawxml-word-drawing-extensions",
+  "facts": [
+    {
+      "id": "dml.odrawxml.wpDrawing.pic14Style",
+      "kind": "element-type",
+      "subject": ["style", "CT_ShapeStyle", "pic"],
+      "value": {
+        "ns": "office/drawing/2010/picture",
+        "host": "extension child of the core picture type",
+        "type": "CT_ShapeStyle (theme fill, line, effect, and font references)",
+        "role": "gives a picture the same style binding a shape would use"
+      },
+      "viewer_relevance": "Resolve the picture's theme style from this child the same way a shape's style is resolved. If it is missing, keep using the picture's local fill, line, and effect properties.",
+      "provenance": [{ "spec": "MS-ODRAWXML", "ref": "§2.14.1.2 style" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.odrawxml.wpDrawing.pic14ExtLst",
+      "kind": "element-type",
+      "subject": ["extLst", "CT_OfficeArtExtensionList", "pic"],
+      "value": {
+        "ns": "office/drawing/2010/picture",
+        "host": "extension child of the core picture type",
+        "type": "CT_OfficeArtExtensionList",
+        "compat": "the prefix bound to this namespace must be listed as ignorable so older readers skip both this list and the style child"
+      },
+      "viewer_relevance": "Walk known entries inside the list and ignore unknown ones. Always keep the prefix ignorable so a consumer that does not understand 2010 picture markup still opens the file.",
+      "provenance": [{ "spec": "MS-ODRAWXML", "ref": "§2.14.1.1 extLst" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.odrawxml.wpDrawing.wordContentPart",
+      "kind": "element-type",
+      "subject": ["contentPart", "CT_WordContentPart", "graphicData"],
+      "value": {
+        "ns": "office/word/2010/wordml",
+        "type": "CT_WordContentPart",
+        "role": "points at a package part whose XML is outside the core WordprocessingML vocabulary",
+        "allowed_parents": [
+          "graphicData",
+          "CT_WordprocessingGroup",
+          "CT_WordprocessingCanvas"
+        ],
+        "relation_to_run_level": "same job as the run-level contentPart, but lives inside drawing trees instead of a run"
+      },
+      "viewer_relevance": "When a group, canvas, or graphicData child is this element, load the related part and paint it as a drawing object, not as run content.",
+      "provenance": [{ "spec": "MS-ODRAWXML", "ref": "§2.15.1.1 contentPart" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.odrawxml.wpDrawing.wordContentPartModel",
+      "kind": "content-model",
+      "subject": ["CT_WordContentPart", "nvContentPartPr", "xfrm", "extLst", "r:id"],
+      "value": {
+        "ns": "office/word/2010/wordml",
+        "children": {
+          "nvContentPartPr": "optional CT_WordContentPartNonVisual",
+          "xfrm": "optional 2-D transform",
+          "extLst": "optional DrawingML extension list"
+        },
+        "attributes": {
+          "r:id": "required relationship id of the payload part"
+        }
+      },
+      "viewer_relevance": "Resolve r:id to the payload and place it with xfrm when that child is present. Skip the object if the payload format is unknown, then keep drawing the rest of the tree.",
+      "provenance": [{ "spec": "MS-ODRAWXML", "ref": "§2.15.3.1 CT_WordContentPart" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.odrawxml.wpDrawing.wordContentPartBwMode",
+      "kind": "attribute",
+      "subject": ["bwMode", "ST_BlackWhiteMode", "CT_WordContentPart"],
+      "value": {
+        "ns": "office/word/2010/wordml",
+        "type": "optional ST_BlackWhiteMode",
+        "applies_to": "how stored colors are shown (color, grayscale, or black-and-white)",
+        "does_not_change": "the colors written in the payload part"
+      },
+      "viewer_relevance": "Honor bwMode only while painting. Leave the payload's stored colors untouched, and treat a missing attribute as ordinary color output.",
+      "provenance": [{ "spec": "MS-ODRAWXML", "ref": "§2.15.3.1 CT_WordContentPart" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.odrawxml.wpDrawing.wordContentPartNonVisual",
+      "kind": "content-model",
+      "subject": ["CT_WordContentPartNonVisual", "nvContentPartPr", "cNvPr", "cNvContentPartPr"],
+      "value": {
+        "ns": "office/word/2010/wordml",
+        "sequence": [
+          "cNvPr (optional, non-visual drawing properties)",
+          "cNvContentPartPr (optional, non-visual ink properties)"
+        ],
+        "appearance": "neither child changes how the payload is painted"
+      },
+      "viewer_relevance": "Read cNvPr for name, description, and hidden flags, and cNvContentPartPr for ink locks and comment marking. Do not alter the painted result from either child.",
+      "provenance": [{ "spec": "MS-ODRAWXML", "ref": "§2.15.3.2 CT_WordContentPartNonVisual" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.odrawxml.wpDrawing.pctPosHOffset",
+      "kind": "element-type",
+      "subject": ["pctPosHOffset", "positionH", "ST_Percentage"],
+      "value": {
+        "ns": "office/word/2010/wordprocessingDrawing",
+        "parent": "positionH",
+        "type": "ST_Percentage",
+        "meaning": "horizontal displacement as a fraction of the positionH relativeFrom box"
+      },
+      "viewer_relevance": "When this child is present, place the object by multiplying the percentage against the width of the relativeFrom region. Do not treat it as an EMU posOffset.",
+      "provenance": [{ "spec": "MS-ODRAWXML", "ref": "§2.18.1.1 pctPosHOffset" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.odrawxml.wpDrawing.pctPosVOffset",
+      "kind": "element-type",
+      "subject": ["pctPosVOffset", "positionV", "ST_Percentage"],
+      "value": {
+        "ns": "office/word/2010/wordprocessingDrawing",
+        "parent": "positionV",
+        "type": "ST_Percentage",
+        "meaning": "vertical displacement as a fraction of the positionV relativeFrom box"
+      },
+      "viewer_relevance": "When this child is present, place the object by multiplying the percentage against the height of the relativeFrom region. Do not treat it as an EMU posOffset.",
+      "provenance": [{ "spec": "MS-ODRAWXML", "ref": "§2.18.1.2 pctPosVOffset" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.odrawxml.wpDrawing.sizeRelH",
+      "kind": "content-model",
+      "subject": ["sizeRelH", "CT_SizeRelH", "pctWidth", "anchor"],
+      "value": {
+        "ns": "office/word/2010/wordprocessingDrawing",
+        "host": "optional child of an anchor",
+        "presence": "when the child exists, width is relative; when it is omitted, width stays absolute",
+        "children": { "pctWidth": "required ST_PositivePercentage" },
+        "attributes": { "relativeFrom": "required ST_SizeRelFromH naming the width base" }
+      },
+      "viewer_relevance": "If sizeRelH is on the anchor, set width to pctWidth of the named horizontal region and ignore the absolute cx for layout. If it is absent, keep the absolute width.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.18.1.3 sizeRelH" },
+        { "spec": "MS-ODRAWXML", "ref": "§2.18.3.1 CT_SizeRelH" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.odrawxml.wpDrawing.sizeRelV",
+      "kind": "content-model",
+      "subject": ["sizeRelV", "CT_SizeRelV", "pctHeight", "anchor"],
+      "value": {
+        "ns": "office/word/2010/wordprocessingDrawing",
+        "host": "optional child of an anchor",
+        "presence": "when the child exists, height is relative; when it is omitted, height stays absolute",
+        "children": { "pctHeight": "required ST_PositivePercentage" },
+        "attributes": { "relativeFrom": "required ST_SizeRelFromV naming the height base" }
+      },
+      "viewer_relevance": "If sizeRelV is on the anchor, set height to pctHeight of the named vertical region and ignore the absolute cy for layout. If it is absent, keep the absolute height.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.18.1.4 sizeRelV" },
+        { "spec": "MS-ODRAWXML", "ref": "§2.18.3.2 CT_SizeRelV" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.odrawxml.wpDrawing.sizeRelFromH",
+      "kind": "value-space",
+      "subject": ["ST_SizeRelFromH", "relativeFrom", "CT_SizeRelH"],
+      "value": {
+        "ns": "office/word/2010/wordprocessingDrawing",
+        "tokens": {
+          "margin": "span between the current page's left and right margins",
+          "page": "full page width, edge to edge",
+          "leftMargin": "width of the left margin band",
+          "rightMargin": "width of the right margin band",
+          "insideMargin": "width of the binding-side margin on the current page",
+          "outsideMargin": "width of the outer margin on the current page"
+        }
+      },
+      "viewer_relevance": "Measure pctWidth against the region named by relativeFrom. insideMargin and outsideMargin follow the page's binding side, not a fixed left or right edge.",
+      "provenance": [{ "spec": "MS-ODRAWXML", "ref": "§2.18.4.2 ST_SizeRelFromH" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.odrawxml.wpDrawing.sizeRelFromV",
+      "kind": "value-space",
+      "subject": ["ST_SizeRelFromV", "relativeFrom", "CT_SizeRelV"],
+      "value": {
+        "ns": "office/word/2010/wordprocessingDrawing",
+        "tokens": {
+          "margin": "span between the current page's top and bottom margins",
+          "page": "full page height, edge to edge",
+          "topMargin": "height of the top margin band",
+          "bottomMargin": "height of the bottom margin band",
+          "insideMargin": "height of the binding-side margin on the current page",
+          "outsideMargin": "height of the outer margin on the current page"
+        }
+      },
+      "viewer_relevance": "Measure pctHeight against the region named by relativeFrom. Use topMargin and bottomMargin on this axis; do not reuse the horizontal leftMargin or rightMargin tokens.",
+      "provenance": [{ "spec": "MS-ODRAWXML", "ref": "§2.18.4.3 ST_SizeRelFromV" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.odrawxml.wpDrawing.anchorId",
+      "kind": "attribute",
+      "subject": ["anchorId", "ST_EditId"],
+      "value": {
+        "ns": "office/word/2010/wordprocessingDrawing",
+        "type": "optional ST_EditId",
+        "role": "identity key for the markup node that carries it",
+        "numeric_span": "must be above 0 and below 0x80000000"
+      },
+      "viewer_relevance": "Keep anchorId unchanged across layout. It is a stable node key, not a geometry input, and a zero or high-bit-set value is not a valid key.",
+      "provenance": [{ "spec": "MS-ODRAWXML", "ref": "§2.18.2.1 anchorId" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.odrawxml.wpDrawing.editId",
+      "kind": "behavior",
+      "subject": ["editId", "anchor", "inline", "txbxContent"],
+      "value": {
+        "ns": "office/word/2010/wordprocessingDrawing",
+        "type": "optional ST_EditId on an anchor or inline",
+        "role": "flags that this drawing differs from the matching object in another copy of the document",
+        "text_only_exception": "changing only nested txbxContent text does not count as an object edit",
+        "on_other_edits": "rewrite the value or drop the attribute"
+      },
+      "viewer_relevance": "Use editId for compare and merge, not for painting. After a geometry or placement change, replace or delete it; after a text-box-only edit, leave it as-is.",
+      "provenance": [{ "spec": "MS-ODRAWXML", "ref": "§2.18.2.2 editId" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.odrawxml.wpDrawing.editIdType",
+      "kind": "value-space",
+      "subject": ["ST_EditId", "anchorId", "editId"],
+      "value": {
+        "ns": "office/word/2010/wordprocessingDrawing",
+        "base": "hexBinary of exactly four octets (eight hex digits)",
+        "numeric_span": "above 0 and below 0x80000000",
+        "carriers": ["anchorId", "editId"]
+      },
+      "viewer_relevance": "Decode the eight hex digits as a 32-bit value and reject 0 or any value with the high bit set. Re-emit the same eight-digit form when serializing a valid id.",
+      "provenance": [{ "spec": "MS-ODRAWXML", "ref": "§2.18.4.1 ST_EditId" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.odrawxml.wpDrawing.webVideoPr",
+      "kind": "element-type",
+      "subject": ["webVideoPr", "CT_WebVideoPr"],
+      "value": {
+        "ns": "office/word/2012/wordprocessingDrawing",
+        "type": "CT_WebVideoPr",
+        "role": "describes an online video shown inside the host BLIP"
+      },
+      "viewer_relevance": "Treat the host picture as a video surface. Prefer the playback described here over showing only the still BLIP when the viewer can host the video.",
+      "provenance": [{ "spec": "MS-ODRAWXML", "ref": "§2.19.1.1 webVideoPr" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.odrawxml.wpDrawing.webVideoPrHtml",
+      "kind": "attribute",
+      "subject": ["embeddedHtml", "CT_WebVideoPr"],
+      "value": {
+        "ns": "office/word/2012/wordprocessingDrawing",
+        "type": "optional string, default empty",
+        "role": "HTML markup drawn into the host BLIP to run the video",
+        "preservation": "leaving it out (or empty) means the full playback cannot be reconstructed from this element alone"
+      },
+      "viewer_relevance": "If embeddedHtml is non-empty and the viewer can host HTML, render that markup in the BLIP box. Otherwise show the still image and do not invent a player.",
+      "provenance": [{ "spec": "MS-ODRAWXML", "ref": "§2.19.3.1 CT_WebVideoPr" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.odrawxml.wpDrawing.webVideoPrExtent",
+      "kind": "attributes",
+      "subject": ["h", "w", "CT_WebVideoPr"],
+      "value": {
+        "ns": "office/word/2012/wordprocessingDrawing",
+        "h": "optional unsigned integer, default 0; pixel height of the HTML surface",
+        "w": "optional unsigned integer, default 0; pixel width of the HTML surface",
+        "preservation": "both should be present and non-zero when full playback is stored"
+      },
+      "viewer_relevance": "Size the HTML surface to w by h pixels inside the BLIP. If either is missing or zero, fall back to the BLIP's own extent rather than assuming a player size.",
+      "provenance": [{ "spec": "MS-ODRAWXML", "ref": "§2.19.3.1 CT_WebVideoPr" }],
+      "confidence": "spec-stated"
+    }
+  ]
+}

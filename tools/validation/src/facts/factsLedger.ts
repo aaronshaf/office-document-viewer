@@ -1939,6 +1939,14 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     notes:
       'MS-ODRAWXML extensions: hidden fill/line/effects/scene3d retention (inert when the shape is shown), GVML content parts and canvas, camera tool, and picture effects (artistic effect, background removal, colour temperature/saturation). Nothing in the code or renderer mentions any of these, so picture effects are not applied and the hidden-formatting facts are not read; the set mixes rendering-relevant effects with inert editing state and is counted as a real gap rather than split (19 facts).',
   },
+  'dml-odrawxml-word-drawing-extensions.json': {
+    ownerFiles: [`${DOCX}/drawing.ts`, `${DOCX}/drawingCanvas.ts`, `${DOCX}/wordExtensions.ts`, `${OOXML}/lockedCanvasAndContentParts.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'drawing.ts/drawingCanvas.ts/wordExtensions.ts read pctPosH/VOffset, sizeRelH/V, pctWidth/Height, anchorId/editId and contentPart; the pic style rules and webVideoPr (not mentioned in the code) and some range/default edge rules are not enforced (18 facts).',
+  },
   // @scaffold-ledger — `bun tools/validation/src/facts/syncFacts.ts --scaffold-ledger --write` inserts stub rows for new fact sets above this line. Keep it last.
 };
 
