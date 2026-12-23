@@ -1891,6 +1891,22 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     notes:
       'styles.ts/odp.ts/odt.ts read draw:stroke, textarea, fo:break and fo:font properties; draw:opacity, shadow, visible-area, fo:clip, fo:color and fo:hyphenation properties (not mentioned in the code) are not enforced (17 facts).',
   },
+  'odf-fo-style-properties-a.json': {
+    ownerFiles: [`${ODF}/styles.ts`, `${ODF}/frames.ts`, `${ODF}/sections.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'styles.ts/frames.ts/sections.ts read the common fo: style properties (margin, line-height, min-*); the remaining §20.200-20.230 value spaces (padding, keep, orphans, letter-spacing, text-transform, matched by literal name only) are not all enforced (14 facts).',
+  },
+  'odf-presentation-smil-style-properties.json': {
+    ownerFiles: [`${ODF}/odp.ts`, `${ODF}/styles.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'odp.ts reads presentation transitions and some smil: properties; the §20.231-20.268 presentation/smil style property value spaces (nothing in the code mentions presentation:animations) are not all enforced (15 facts).',
+  },
   // @scaffold-ledger — `bun tools/validation/src/facts/syncFacts.ts --scaffold-ledger --write` inserts stub rows for new fact sets above this line. Keep it last.
 };
 

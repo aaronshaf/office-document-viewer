@@ -1,0 +1,884 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "odf-presentation-smil-style-properties",
+  "facts": [
+    {
+      "id": "odf.presentationSmilStyleProperties.hostMap",
+      "kind": "behavior",
+      "subject": [
+        "style:drawing-page-properties",
+        "style:paragraph-properties",
+        "style:graphic-properties",
+        "style:header-footer-properties",
+        "style:page-layout-properties",
+        "style:table-cell-properties",
+        "style:table-column-properties",
+        "style:text-properties",
+        "style:chart-properties",
+        "style:section-properties"
+      ],
+      "value": {
+        "total_attributes": 38,
+        "section_span": "Part 3 §20.231–§20.268",
+        "drawing_page_only": {
+          "host": "style:drawing-page-properties (§17.25)",
+          "count": 15,
+          "attributes": "presentation:background-objects-visible, presentation:background-visible, presentation:display-date-time, presentation:display-footer, presentation:display-header, presentation:display-page-number, presentation:duration, presentation:transition-speed, presentation:transition-style, presentation:transition-type, presentation:visibility, smil:direction, smil:fadeColor, smil:subtype, smil:type"
+        },
+        "paragraph_only": {
+          "host": "style:paragraph-properties (§17.6)",
+          "count": 2,
+          "attributes": "style:auto-text-indent, style:contextual-spacing"
+        },
+        "paragraph_and_graphic": {
+          "hosts": [
+            "style:graphic-properties (§17.21)",
+            "style:paragraph-properties (§17.6)"
+          ],
+          "count": 1,
+          "attributes": "style:background-transparency"
+        },
+        "double_border_widths": {
+          "hosts": "graphic, header/footer, page-layout, paragraph, and table-cell properties",
+          "count": 5,
+          "attributes": "style:border-line-width, style:border-line-width-bottom, style:border-line-width-left, style:border-line-width-right, style:border-line-width-top"
+        },
+        "table_cell_only": {
+          "host": "style:table-cell-properties (§17.18)",
+          "count": 6,
+          "attributes": "style:cell-protect, style:decimal-places, style:diagonal-bl-tr, style:diagonal-bl-tr-widths, style:diagonal-tl-br, style:diagonal-tl-br-widths"
+        },
+        "table_cell_and_chart": {
+          "hosts": [
+            "style:chart-properties (§17.22)",
+            "style:table-cell-properties (§17.18)"
+          ],
+          "count": 1,
+          "attributes": "style:direction"
+        },
+        "table_column_only": {
+          "host": "style:table-column-properties (§17.16)",
+          "count": 1,
+          "attributes": "style:column-width"
+        },
+        "text_properties_only": {
+          "host": "style:text-properties (§16.29.29)",
+          "count": 3,
+          "attributes": "style:country-asian, style:country-complex, style:font-charset"
+        },
+        "header_footer_only": {
+          "host": "style:header-footer-properties (§17.5)",
+          "count": 1,
+          "attributes": "style:dynamic-spacing"
+        },
+        "graphic_and_section": {
+          "hosts": [
+            "style:graphic-properties (§17.21)",
+            "style:section-properties (§17.11)"
+          ],
+          "count": 1,
+          "attributes": "style:editable"
+        },
+        "page_layout_only": {
+          "host": "style:page-layout-properties (§17.2)",
+          "count": 1,
+          "attributes": "style:first-page-number"
+        },
+        "graphic_only": {
+          "host": "style:graphic-properties (§17.21)",
+          "count": 1,
+          "attributes": "style:flow-with-text"
+        }
+      },
+      "viewer_relevance": "Dispatch the 38 keys by host: 15 drawing-page presentation and SMIL keys, 2 paragraph-only keys, 1 shared transparency key, 5 double-border width keys, 6 table-cell-only keys, 1 direction key shared with charts, 1 column-width key, 3 text keys, and one each for header/footer dynamic spacing, editable sections/boxes, first-page number, and flow-with-text. Ignore a key that appears on a container it is not listed for.",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.231 presentation:background-objects-visible"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.245 smil:type"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.248 style:border-line-width"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.253 style:cell-protect"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.268 style:font-charset"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.presentationSmilStyleProperties.masterPageBackgroundAndPlaceholderVisibility",
+      "kind": "attributes",
+      "subject": [
+        "style:drawing-page-properties",
+        "presentation:background-objects-visible",
+        "presentation:background-visible",
+        "presentation:display-date-time",
+        "presentation:display-footer",
+        "presentation:display-header",
+        "presentation:display-page-number"
+      ],
+      "value": {
+        "host": "style:drawing-page-properties (§17.25)",
+        "datatype": "boolean (§18.3.3)",
+        "true_shows": "the named master-page layer or placeholder is painted on the presentation page",
+        "false_hides": "the named master-page layer or placeholder is omitted",
+        "presentation:background-objects-visible": {
+          "section": "§20.231",
+          "target": "drawing objects that sit in the master-page background"
+        },
+        "presentation:background-visible": {
+          "section": "§20.232",
+          "target": "the master-page background fill itself"
+        },
+        "presentation:display-date-time": {
+          "section": "§20.233",
+          "target": "a master-page drawing shape whose presentation class is date-time"
+        },
+        "presentation:display-footer": {
+          "section": "§20.234",
+          "target": "a master-page drawing shape used as a footer"
+        },
+        "presentation:display-header": {
+          "section": "§20.235",
+          "target": "a master-page drawing shape used as a header"
+        },
+        "presentation:display-page-number": {
+          "section": "§20.236",
+          "target": "a master-page drawing shape whose presentation class is page-number",
+          "see_also": "presentation class tokens in §19.393"
+        }
+      },
+      "viewer_relevance": "When displaying a slide, decide independently for each of the six booleans whether to draw the master background, the master background objects, and the date-time, footer, header and slide-number placeholders.",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.231 presentation:background-objects-visible"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.232 presentation:background-visible"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.233 presentation:display-date-time"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.236 presentation:display-page-number"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.presentationSmilStyleProperties.slideDurationAndVisibility",
+      "kind": "attributes",
+      "subject": [
+        "style:drawing-page-properties",
+        "presentation:duration",
+        "presentation:visibility"
+      ],
+      "value": {
+        "host": "style:drawing-page-properties (§17.25)",
+        "presentation:duration": {
+          "section": "§20.237",
+          "datatype": "duration (§18.2)",
+          "behavior": "how long this presentation page remains on screen"
+        },
+        "presentation:visibility": {
+          "section": "§20.241",
+          "values": [
+            "visible",
+            "hidden"
+          ],
+          "behavior": "whether the content of the draw:page is shown during a slide show"
+        }
+      },
+      "viewer_relevance": "Skip a slide whose presentation:visibility is hidden; otherwise keep it on screen for presentation:duration before advancing.",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.237 presentation:duration"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.241 presentation:visibility"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.presentationSmilStyleProperties.legacyPageTransitions",
+      "kind": "attributes",
+      "subject": [
+        "style:drawing-page-properties",
+        "presentation:transition-speed",
+        "presentation:transition-style",
+        "presentation:transition-type"
+      ],
+      "value": {
+        "host": "style:drawing-page-properties (§17.25)",
+        "status": "legacy; smil:type (§20.245) is the preferred transition selector, and when smil:type is present both presentation:transition-style and presentation:transition-type should be ignored",
+        "presentation:transition-speed": {
+          "section": "§20.238",
+          "values": [
+            "slow",
+            "medium",
+            "fast"
+          ],
+          "behavior": "how quickly the outgoing page is replaced; each token maps to an implementation-defined duration, with fast strictly quicker than medium and medium strictly quicker than slow"
+        },
+        "presentation:transition-style": {
+          "section": "§20.239",
+          "behavior": "named visual effect used to uncover the incoming page",
+          "families": {
+            "none_or_random": "none leaves the previous page in place with no effect; random picks an effect",
+            "fade": "fade-from-* and fade-to-center / fade-from-center dissolve toward a named edge, corner, or the center",
+            "move": "move-from-* slides the incoming page in from a named edge or corner",
+            "uncover": "uncover-to-* reveals the incoming page from a named edge or corner",
+            "stripes_lines_checkerboard": "horizontal/vertical stripes, lines, and checkerboard blocks grow or are drawn in sequence",
+            "clock_open_close": "clockwise and counterclockwise wipe; open-* and close-* (plus the combined open and close tokens) uncover from the center or from the edges",
+            "wavy_spiral": "wavyline-from-* snake blocks; spiralin-* and spiralout-* spiral from an edge or from the center",
+            "roll_stretch": "roll-from-* pushes the previous page off; stretch-from-* grows the incoming page from a named edge",
+            "interlock_fly_melt_dissolve": "interlocking-horizontal-* and interlocking-vertical-* cross four stripes; fly-away shrinks then flies off; melt drips vertical strips; dissolve paints random blocks"
+          },
+          "values": [
+            "none",
+            "fade-from-left",
+            "fade-from-top",
+            "fade-from-right",
+            "fade-from-bottom",
+            "fade-from-upperleft",
+            "fade-from-upperright",
+            "fade-from-lowerleft",
+            "fade-from-lowerright",
+            "move-from-left",
+            "move-from-top",
+            "move-from-right",
+            "move-from-bottom",
+            "move-from-upperleft",
+            "move-from-upperright",
+            "move-from-lowerleft",
+            "move-from-lowerright",
+            "uncover-to-left",
+            "uncover-to-top",
+            "uncover-to-right",
+            "uncover-to-bottom",
+            "uncover-to-upperleft",
+            "uncover-to-upperright",
+            "uncover-to-lowerleft",
+            "uncover-to-lowerright",
+            "fade-to-center",
+            "fade-from-center",
+            "vertical-stripes",
+            "horizontal-stripes",
+            "clockwise",
+            "counterclockwise",
+            "open-vertical",
+            "open-horizontal",
+            "close-vertical",
+            "close-horizontal",
+            "wavyline-from-left",
+            "wavyline-from-top",
+            "wavyline-from-right",
+            "wavyline-from-bottom",
+            "spiralin-left",
+            "spiralin-right",
+            "spiralout-left",
+            "spiralout-right",
+            "roll-from-top",
+            "roll-from-left",
+            "roll-from-right",
+            "roll-from-bottom",
+            "stretch-from-left",
+            "stretch-from-top",
+            "stretch-from-right",
+            "stretch-from-bottom",
+            "vertical-lines",
+            "horizontal-lines",
+            "dissolve",
+            "random",
+            "vertical-checkerboard",
+            "horizontal-checkerboard",
+            "interlocking-horizontal-left",
+            "interlocking-horizontal-right",
+            "interlocking-vertical-top",
+            "interlocking-vertical-bottom",
+            "fly-away",
+            "open",
+            "close",
+            "melt"
+          ]
+        },
+        "presentation:transition-type": {
+          "section": "§20.240",
+          "values": [
+            "manual",
+            "automatic",
+            "semi-automatic"
+          ],
+          "automatic": "both the page change and shape effects start on their own",
+          "manual": "the user starts the page change and the shape effects separately",
+          "semi-automatic": "the page change starts on its own; the user starts shape effects"
+        }
+      },
+      "viewer_relevance": "Prefer smil:type when it is present and ignore these three keys in that case. Otherwise play the named transition-style at transition-speed, and start the change and shape effects according to transition-type.",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.238 presentation:transition-speed"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.239 presentation:transition-style"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.240 presentation:transition-type"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.245 smil:type"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.presentationSmilStyleProperties.smilTransitionAttributes",
+      "kind": "attributes",
+      "subject": [
+        "style:drawing-page-properties",
+        "smil:direction",
+        "smil:fadeColor",
+        "smil:subtype",
+        "smil:type"
+      ],
+      "value": {
+        "host": "style:drawing-page-properties (§17.25)",
+        "smil_basis": "SMIL 2.0 transition filter attributes (SMIL 2.0 §12.4.1); the type and subtype families are those listed in SMIL 2.0 §12.8",
+        "smil:direction": {
+          "section": "§20.242",
+          "values": [
+            "forward",
+            "reverse"
+          ]
+        },
+        "smil:fadeColor": {
+          "section": "§20.243",
+          "datatype": "color (§18.3.9)"
+        },
+        "smil:subtype": {
+          "section": "§20.244",
+          "datatype": "string (§18.2)"
+        },
+        "smil:type": {
+          "section": "§20.245",
+          "datatype": "string (§18.2)",
+          "behavior": "names the SMIL transition family",
+          "precedence": "a value here overrides the two older transition keys, transition-type (§20.240) and transition-style (§20.239), which are then disregarded"
+        }
+      },
+      "viewer_relevance": "Drive the page change from smil:type plus smil:subtype, smil:direction, and smil:fadeColor whenever smil:type is set; do not fall back to the legacy presentation:transition-* keys in that case.",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.242 smil:direction"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.243 smil:fadeColor"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.244 smil:subtype"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.245 smil:type"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.presentationSmilStyleProperties.autoIndentContextualSpacingAndTransparency",
+      "kind": "attributes",
+      "subject": [
+        "style:paragraph-properties",
+        "style:graphic-properties",
+        "style:auto-text-indent",
+        "style:contextual-spacing",
+        "style:background-transparency"
+      ],
+      "value": {
+        "style:auto-text-indent": {
+          "section": "§20.246",
+          "host": "style:paragraph-properties (§17.6)",
+          "datatype": "boolean (§18.3.3)",
+          "true": "indents the first line by an amount derived from the current font size and causes fo:text-indent (§20.225) on the same element to be ignored"
+        },
+        "style:contextual-spacing": {
+          "section": "§20.255",
+          "host": "style:paragraph-properties (§17.6)",
+          "datatype": "boolean (§18.3.3)",
+          "default": "false",
+          "collapses_when": "both this paragraph and the next have the value true, they share a content area, and they resolve to the same common paragraph style (comparing text:style-name, or style:parent-style-name when that names an automatic style, or text:cond-style-name when a conditional style is in play)",
+          "effect": "fo:margin-bottom of the first paragraph and fo:margin-top of the next are ignored, so the gap between them is zero"
+        },
+        "style:background-transparency": {
+          "section": "§20.247",
+          "hosts": [
+            "style:graphic-properties (§17.21)",
+            "style:paragraph-properties (§17.6)"
+          ],
+          "datatype": "zeroToHundredPercent (§18.3.42)",
+          "behavior": "transparency of the paragraph background color"
+        }
+      },
+      "viewer_relevance": "When auto-text-indent is true, ignore fo:text-indent and indent from the font size. Collapse adjoining same-style paragraph margins only when both sides set contextual-spacing. Apply background-transparency to the paragraph (or graphic) background color.",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.246 style:auto-text-indent"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.247 style:background-transparency"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.255 style:contextual-spacing"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.presentationSmilStyleProperties.doubleBorderLineWidths",
+      "kind": "attributes",
+      "subject": [
+        "style:graphic-properties",
+        "style:header-footer-properties",
+        "style:page-layout-properties",
+        "style:paragraph-properties",
+        "style:table-cell-properties",
+        "style:border-line-width",
+        "style:border-line-width-bottom",
+        "style:border-line-width-left",
+        "style:border-line-width-right",
+        "style:border-line-width-top"
+      ],
+      "value": {
+        "hosts": [
+          "style:graphic-properties (§17.21)",
+          "style:header-footer-properties (§17.5)",
+          "style:page-layout-properties (§17.2)",
+          "style:paragraph-properties (§17.6)",
+          "style:table-cell-properties (§17.18)"
+        ],
+        "applies_only_when": "the corresponding FO border property (§20.183) has the value double",
+        "datatype": "three whitespace-separated positiveLength (§18.3.27) tokens: inner line width, gap, outer line width",
+        "style:border-line-width": {
+          "section": "§20.248",
+          "sides": "all sides whose FO border is double"
+        },
+        "style:border-line-width-bottom": {
+          "section": "§20.249"
+        },
+        "style:border-line-width-left": {
+          "section": "§20.250"
+        },
+        "style:border-line-width-right": {
+          "section": "§20.251"
+        },
+        "style:border-line-width-top": {
+          "section": "§20.252"
+        }
+      },
+      "viewer_relevance": "Read these keys only for double FO borders; paint two strokes with the inner width, gap, and outer width in that order, using the side-specific key when present and the shorthand otherwise.",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.248 style:border-line-width"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.249 style:border-line-width-bottom"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.252 style:border-line-width-top"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.183 fo:border"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.presentationSmilStyleProperties.cellProtectDecimalsAndColumnWidth",
+      "kind": "attributes",
+      "subject": [
+        "style:table-cell-properties",
+        "style:table-column-properties",
+        "style:cell-protect",
+        "style:decimal-places",
+        "style:column-width"
+      ],
+      "value": {
+        "style:cell-protect": {
+          "section": "§20.253",
+          "host": "style:table-cell-properties (§17.18)",
+          "evaluated_only_when": "the table itself is protected",
+          "values": {
+            "none": "formula is neither hidden nor locked",
+            "hidden-and-protected": "content is not shown and cannot be edited; a formula result is also hidden",
+            "protected": "content cannot be edited",
+            "formula-hidden": "a formula is not shown (it can still be replaced by new cell content, including another formula)",
+            "combination": "a whitespace-separated non-empty list drawn from protected and formula-hidden, for example both tokens together lock the cell while hiding the formula but still showing the result"
+          }
+        },
+        "style:decimal-places": {
+          "section": "§20.258",
+          "host": "style:table-cell-properties (§17.18)",
+          "datatype": "nonNegativeInteger (§18.2)",
+          "evaluated_only_when": "the attribute sits on a default style",
+          "behavior": "maximum fraction digits shown when a number is formatted by a data style that does not itself set a decimal-place count"
+        },
+        "style:column-width": {
+          "section": "§20.254",
+          "host": "style:table-column-properties (§17.16)",
+          "datatype": "positiveLength (§18.3.27)",
+          "behavior": "fixed width of the column"
+        }
+      },
+      "viewer_relevance": "Enforce cell-protect only on a protected table, apply decimal-places only from a default style as a fallback fraction-digit cap, and size the column from style:column-width.",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.253 style:cell-protect"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.254 style:column-width"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.258 style:decimal-places"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.presentationSmilStyleProperties.asianAndComplexCountry",
+      "kind": "attributes",
+      "subject": [
+        "style:text-properties",
+        "style:country-asian",
+        "style:country-complex"
+      ],
+      "value": {
+        "host": "style:text-properties (§16.29.29)",
+        "datatype": "countryCode (§18.3.11)",
+        "style:country-asian": {
+          "section": "§20.256",
+          "script_scope": "runs classified as East Asian script (§20.358)",
+          "dependency": "may be ignored unless style:language-asian (§20.302) is also present"
+        },
+        "style:country-complex": {
+          "section": "§20.257",
+          "script_scope": "runs classified as complex-script text (§20.358)",
+          "xsl_basis": "XSL country (XSL §7.9.1)",
+          "dependency": "may be ignored unless style:language-complex (§20.303) is also present"
+        }
+      },
+      "viewer_relevance": "Apply country-asian only to Asian-script runs and country-complex only to complex-script runs, and skip either key when the matching language-* attribute is missing.",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.256 style:country-asian"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.257 style:country-complex"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.302 style:language-asian"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.303 style:language-complex"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.presentationSmilStyleProperties.cellDiagonalsAndDirection",
+      "kind": "attributes",
+      "subject": [
+        "style:table-cell-properties",
+        "style:chart-properties",
+        "style:diagonal-bl-tr",
+        "style:diagonal-bl-tr-widths",
+        "style:diagonal-tl-br",
+        "style:diagonal-tl-br-widths",
+        "style:direction"
+      ],
+      "value": {
+        "cell_host": "style:table-cell-properties (§17.18)",
+        "style:diagonal-bl-tr": {
+          "section": "§20.259",
+          "datatype": "string (§18.2)",
+          "behavior": "line style of the rising diagonal (lower-left corner to upper-right corner) of a spreadsheet cell"
+        },
+        "style:diagonal-bl-tr-widths": {
+          "section": "§20.260",
+          "datatype": "three whitespace-separated positiveLength (§18.3.27) tokens",
+          "behavior": "inner width, gap, and outer width of a double-line bottom-left to top-right diagonal"
+        },
+        "style:diagonal-tl-br": {
+          "section": "§20.261",
+          "datatype": "string (§18.2)",
+          "behavior": "line style of the falling diagonal (upper-left corner to lower-right corner) of a spreadsheet cell"
+        },
+        "style:diagonal-tl-br-widths": {
+          "section": "§20.262",
+          "datatype": "three whitespace-separated positiveLength (§18.3.27) tokens",
+          "behavior": "inner width, gap, and outer width of a double-line top-left to bottom-right diagonal"
+        },
+        "style:direction": {
+          "section": "§20.263",
+          "hosts": [
+            "style:chart-properties (§17.22)",
+            "style:table-cell-properties (§17.18)"
+          ],
+          "values": [
+            "ltr",
+            "ttb"
+          ],
+          "modifies": "style:writing-mode (§20.404)",
+          "ltr": "glyphs run in the direction already selected by style:writing-mode",
+          "ttb": "glyphs are stacked top to bottom without rotation"
+        }
+      },
+      "viewer_relevance": "Paint cell diagonals from the two style strings, using the matching widths triple when the diagonal is double. Apply style:direction on cells and charts: ltr defers to writing-mode, ttb stacks characters upright.",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.259 style:diagonal-bl-tr"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.261 style:diagonal-tl-br"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.263 style:direction"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.404 style:writing-mode"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.presentationSmilStyleProperties.dynamicSpacingAndFirstPageNumber",
+      "kind": "attributes",
+      "subject": [
+        "style:header-footer-properties",
+        "style:page-layout-properties",
+        "style:dynamic-spacing",
+        "style:first-page-number"
+      ],
+      "value": {
+        "style:dynamic-spacing": {
+          "section": "§20.264",
+          "host": "style:header-footer-properties (§17.5)",
+          "datatype": "boolean (§18.3.3)",
+          "true": "the header or footer first expands into the gap between that region and the page body before the body height is reduced",
+          "false": "the header or footer does not grow into that gap"
+        },
+        "style:first-page-number": {
+          "section": "§20.266",
+          "host": "style:page-layout-properties (§17.2)",
+          "values": [
+            "integer (§18.2)",
+            "continue"
+          ],
+          "continue": "the page number is the previous page's number plus one",
+          "default": "1"
+        }
+      },
+      "viewer_relevance": "When dynamic-spacing is true, let the header or footer consume the body gap before shrinking the body. Start page numbering at style:first-page-number, or at previous+1 when the value is continue (default 1).",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.264 style:dynamic-spacing"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.266 style:first-page-number"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.presentationSmilStyleProperties.editableSectionsAndBoxes",
+      "kind": "attribute",
+      "subject": [
+        "style:graphic-properties",
+        "style:section-properties",
+        "style:editable"
+      ],
+      "value": {
+        "hosts": [
+          "style:graphic-properties (§17.21)",
+          "style:section-properties (§17.11)"
+        ],
+        "section": "§20.265",
+        "datatype": "boolean (§18.3.3)",
+        "true": "a text section or text box remains editable even when the document is read-only",
+        "false": "that section or box is not editable in a read-only document"
+      },
+      "viewer_relevance": "In a read-only document, still allow editing of sections and boxes whose style:editable is true; lock them when it is false.",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.265 style:editable"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.presentationSmilStyleProperties.flowWithText",
+      "kind": "attribute",
+      "subject": [
+        "style:graphic-properties",
+        "style:flow-with-text"
+      ],
+      "value": {
+        "host": "style:graphic-properties (§17.21)",
+        "section": "§20.267",
+        "datatype": "boolean (§18.3.3)",
+        "layout_environment": "innermost area that contains the shape's anchor: endnote, footnote, frame (including when the shape is itself a frame), page footer, page header, page body, or table cell",
+        "not_applicable_when": "text:anchor-type is as-char (the shape is treated as a character) or page (the shape is laid out on that page)",
+        "true": {
+          "flows": "the shape moves with the text of its layout environment and must not leave that environment along the text-flow axis",
+          "forward_overflow": "if position or size would push it out in the forward flow direction, it moves to the next environment of the same kind; if none exists, that environment's position is adjusted; if the shape is larger than the environment, the environment grows",
+          "backward_overflow": "if it would leave in the backward flow direction, it is clamped to the start of the environment",
+          "cross_axis": "it may leave the environment in the non-flow (cross) directions except in a table cell or a frame, where position and if needed size are adjusted so the shape stays inside"
+        },
+        "false": "the shape need not follow the environment's text; it may be placed anywhere on the page that holds its anchor"
+      },
+      "viewer_relevance": "Ignore this key for as-char and page anchors. When true, keep the shape inside its innermost layout environment along the text-flow axis (clamping, wrapping to the next environment, or growing the environment as needed) and, in cells and frames, also on the cross axis. When false, place it freely on the anchor's page.",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.267 style:flow-with-text"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.418 text:anchor-type"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.presentationSmilStyleProperties.fontCharset",
+      "kind": "attribute",
+      "subject": [
+        "style:text-properties",
+        "style:font-charset"
+      ],
+      "value": {
+        "host": "style:text-properties (§16.29.29)",
+        "section": "§20.268",
+        "datatype": "textEncoding (§18.3.36)",
+        "script_scope": "applies to runs classified as Latin script (§20.358)",
+        "ignored_unless": "fo:font-family is present on the same properties element",
+        "preferred_alternative": "style:font-name should be used instead to name the font and its properties",
+        "x-symbol": "the font does not map glyphs by Unicode semantics (such fonts may still assign glyphs in the Unicode private-use area)",
+        "unicode_encodings": "a Unicode encoding or transfer encoding name means the font does map glyphs by Unicode semantics",
+        "other_values": "any other encoding name, written in the XML 1.0 encoding-declaration syntax, is deprecated"
+      },
+      "viewer_relevance": "Read style:font-charset only for Latin runs and only alongside fo:font-family; treat x-symbol as a non-Unicode glyph set, Unicode encoding names as Unicode-mapped fonts, and prefer style:font-name when it is present.",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.268 style:font-charset"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.277 style:font-name"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.358"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.presentationSmilStyleProperties.viewerGuidance",
+      "kind": "invariant",
+      "subject": [
+        "style:drawing-page-properties",
+        "style:paragraph-properties",
+        "style:graphic-properties",
+        "style:header-footer-properties",
+        "style:page-layout-properties",
+        "style:table-cell-properties",
+        "style:table-column-properties",
+        "style:text-properties",
+        "style:chart-properties",
+        "style:section-properties"
+      ],
+      "value": {
+        "checklist": [
+          "route the 15 presentation and SMIL keys only from style:drawing-page-properties",
+          "paint or omit master background, background objects, and date-time/header/footer/page-number placeholders from the six independent booleans",
+          "skip a slide whose presentation:visibility is hidden; otherwise hold it for presentation:duration",
+          "when smil:type is present, ignore presentation:transition-style and presentation:transition-type and drive the effect from the SMIL type, subtype, direction, and fade color",
+          "when auto-text-indent is true, ignore fo:text-indent; collapse adjoining same-style paragraph margins only when both sides set contextual-spacing",
+          "apply border-line-width triples only to FO borders whose style is double",
+          "evaluate cell-protect only on a protected table, and decimal-places only on a default style",
+          "apply country-asian and country-complex only to their script types and only with the matching language-* key",
+          "paint cell diagonals from the two style strings plus optional double-line width triples; ttb stacks glyphs without rotation",
+          "let dynamic-spacing grow the header or footer into the body gap before shrinking the body; default first-page-number to 1",
+          "honour style:editable in read-only documents; apply flow-with-text only to anchors that are not as-char or page",
+          "read font-charset only for Latin runs with fo:font-family present, and prefer style:font-name"
+        ]
+      },
+      "viewer_relevance": "Apply each key from the container and script or mode it is defined for, and skip keys that are not valid for the current host.",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.231 presentation:background-objects-visible"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.245 smil:type"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.253 style:cell-protect"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.267 style:flow-with-text"
+        }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}
