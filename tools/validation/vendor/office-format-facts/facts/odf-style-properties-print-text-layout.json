@@ -1,0 +1,1443 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "odf-style-properties-print-text-layout",
+  "facts": [
+    {
+      "id": "odf.stylePrintTextLayoutProperties.hostMap",
+      "kind": "behavior",
+      "subject": [
+        "style:text-properties",
+        "style:graphic-properties",
+        "style:page-layout-properties",
+        "style:paragraph-properties",
+        "style:table-properties",
+        "style:table-column-properties",
+        "style:table-row-properties",
+        "style:table-cell-properties",
+        "style:ruby-properties",
+        "style:section-properties",
+        "style:header-footer-properties",
+        "style:drawing-page-properties",
+        "style:list-level-properties",
+        "style:chart-properties"
+      ],
+      "value": {
+        "total_attributes": 82,
+        "section_span": "Part 3 §20.331–§20.412",
+        "text_properties_only": {
+          "host": "style:text-properties (§16.29.29)",
+          "count": 34,
+          "attributes": "style:rfc-language-tag, style:rfc-language-tag-asian, style:rfc-language-tag-complex, style:script-asian, style:script-complex, style:script-type, style:text-blinking, style:text-combine, style:text-combine-start-char, style:text-combine-end-char, style:text-emphasize, style:text-line-through-color, style:text-line-through-mode, style:text-line-through-style, style:text-line-through-text, style:text-line-through-text-style, style:text-line-through-type, style:text-line-through-width, style:text-outline, style:text-overline-color, style:text-overline-mode, style:text-overline-style, style:text-overline-type, style:text-overline-width, style:text-position, style:text-rotation-angle, style:text-rotation-scale, style:text-scale, style:text-underline-color, style:text-underline-mode, style:text-underline-style, style:text-underline-type, style:text-underline-width, style:use-window-font-color"
+        },
+        "graphic_properties_only": {
+          "host": "style:graphic-properties (§17.21)",
+          "count": 10,
+          "attributes": "style:rel-height, style:run-through, style:wrap, style:wrap-contour, style:wrap-contour-mode, style:wrap-dynamic-threshold, svg:stroke-color, svg:stroke-opacity, svg:stroke-width, svg:x"
+        },
+        "page_layout_only": {
+          "host": "style:page-layout-properties (§17.2)",
+          "count": 8,
+          "attributes": "style:print-page-order, style:print-orientation, style:register-truth-ref-style-name, style:scale-to, style:scale-to-pages, style:scale-to-X, style:scale-to-Y, style:table-centering"
+        },
+        "paragraph_only": {
+          "host": "style:paragraph-properties (§17.6)",
+          "count": 6,
+          "attributes": "style:punctuation-wrap, style:register-true, style:snap-to-layout-grid, style:tab-stop-distance, style:text-autospace, style:writing-mode-automatic"
+        },
+        "table_cell_only": {
+          "host": "style:table-cell-properties (§17.18)",
+          "count": 3,
+          "attributes": "style:repeat-content, style:rotation-align, style:text-align-source"
+        },
+        "table_column_only": {
+          "host": "style:table-column-properties (§17.16)",
+          "count": 2,
+          "attributes": "style:rel-column-width, style:use-optimal-column-width"
+        },
+        "table_row_only": {
+          "host": "style:table-row-properties (§17.17)",
+          "count": 2,
+          "attributes": "style:row-height, style:use-optimal-row-height"
+        },
+        "ruby_only": {
+          "host": "style:ruby-properties (§17.10)",
+          "count": 2,
+          "attributes": "style:ruby-align, style:ruby-position"
+        },
+        "table_only": {
+          "host": "style:table-properties (§17.15)",
+          "count": 1,
+          "attributes": "style:width"
+        },
+        "multi_host_attributes": {
+          "count": 14,
+          "entries": {
+            "style:print-content": [
+              "style:graphic-properties (§17.21)",
+              "style:table-cell-properties (§17.18)"
+            ],
+            "style:protect": [
+              "style:graphic-properties (§17.21)",
+              "style:section-properties (§17.11)"
+            ],
+            "style:rel-width": [
+              "style:graphic-properties (§17.21)",
+              "style:table-properties (§17.15)"
+            ],
+            "style:repeat": [
+              "style:drawing-page-properties (§17.25)",
+              "style:graphic-properties (§17.21)"
+            ],
+            "style:rotation-angle": [
+              "style:chart-properties (§17.22)",
+              "style:table-cell-properties (§17.18)"
+            ],
+            "style:shadow": [
+              "style:graphic-properties (§17.21)",
+              "style:header-footer-properties (§17.5)",
+              "style:page-layout-properties (§17.2)",
+              "style:paragraph-properties (§17.6)",
+              "style:table-cell-properties (§17.18)",
+              "style:table-properties (§17.15)"
+            ],
+            "style:shrink-to-fit": [
+              "style:graphic-properties (§17.21)",
+              "style:table-cell-properties (§17.18)"
+            ],
+            "style:vertical-align": [
+              "style:paragraph-properties (§17.6)",
+              "style:table-cell-properties (§17.18)"
+            ],
+            "style:vertical-pos": [
+              "style:graphic-properties (§17.21)",
+              "style:list-level-properties (§17.19)"
+            ],
+            "style:vertical-rel": [
+              "style:graphic-properties (§17.21)",
+              "style:list-level-properties (§17.19)"
+            ],
+            "style:writing-mode": [
+              "style:graphic-properties (§17.21)",
+              "style:page-layout-properties (§17.2)",
+              "style:paragraph-properties (§17.6)",
+              "style:section-properties (§17.11)",
+              "style:table-cell-properties (§17.18)",
+              "style:table-properties (§17.15)"
+            ],
+            "svg:fill-rule": [
+              "style:drawing-page-properties (§17.25)",
+              "style:graphic-properties (§17.21)"
+            ],
+            "svg:height": [
+              "style:graphic-properties (§17.21)",
+              "style:header-footer-properties (§17.5)"
+            ],
+            "svg:y": [
+              "style:graphic-properties (§17.21)",
+              "style:list-level-properties (§17.19)"
+            ]
+          }
+        }
+      },
+      "viewer_relevance": "Route all 82 attributes in §20.331–§20.412 by their exact host elements: 68 single-host attributes across nine style-properties containers plus 14 shared attributes spanning graphic, table, paragraph, page-layout, section, header-footer, drawing-page, list-level, and chart properties.",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.331 style:print-content"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.359 style:shadow"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.404 style:writing-mode"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.412 svg:y"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.stylePrintTextLayoutProperties.printScalingAndPageLayoutOptions",
+      "kind": "attributes",
+      "subject": [
+        "style:graphic-properties",
+        "style:table-cell-properties",
+        "style:page-layout-properties",
+        "style:print-content",
+        "style:print-page-order",
+        "style:print-orientation",
+        "style:scale-to",
+        "style:scale-to-pages",
+        "style:scale-to-X",
+        "style:scale-to-Y",
+        "style:table-centering"
+      ],
+      "value": {
+        "style:print-content": {
+          "section": "§20.331",
+          "hosts": [
+            "style:graphic-properties (§17.21)",
+            "style:table-cell-properties (§17.18)"
+          ],
+          "datatype": "boolean (§18.3.3)",
+          "behavior": "toggles printing of frame content or table cell content"
+        },
+        "style:print-page-order": {
+          "section": "§20.332",
+          "host": "style:page-layout-properties (§17.2)",
+          "scope": "multi-page spreadsheet printouts",
+          "values": [
+            "ltr",
+            "ttb"
+          ],
+          "ltr": "paginate across all columns of a row band before advancing downward",
+          "ttb": "paginate down all rows of a column band before advancing rightward"
+        },
+        "style:print-orientation": {
+          "section": "§20.333",
+          "host": "style:page-layout-properties (§17.2)",
+          "values": [
+            "portrait",
+            "landscape"
+          ]
+        },
+        "style:scale-to": {
+          "section": "§20.352",
+          "host": "style:page-layout-properties (§17.2)",
+          "datatype": "percent (§18.3.24)",
+          "behavior": "scales output by the given percentage; 100% indicates unscaled output; absent across §20.352–§20.355 leaves document unscaled"
+        },
+        "style:scale-to-pages": {
+          "section": "§20.353",
+          "host": "style:page-layout-properties (§17.2)",
+          "datatype": "positiveInteger (§18.2)",
+          "behavior": "scales printed document to fit the requested total page count; cross-ref §20.352, §20.354, §20.355"
+        },
+        "style:scale-to-X": {
+          "section": "§20.354",
+          "host": "style:page-layout-properties (§17.2)",
+          "datatype": "positiveInteger (§18.2)",
+          "behavior": "scales printed output horizontally to fit at most this many pages; cross-ref §20.352, §20.353, §20.355"
+        },
+        "style:scale-to-Y": {
+          "section": "§20.355",
+          "host": "style:page-layout-properties (§17.2)",
+          "datatype": "positiveInteger (§18.2)",
+          "behavior": "scales printed output vertically to fit at most this many pages; cross-ref §20.352, §20.353, §20.354"
+        },
+        "style:table-centering": {
+          "section": "§20.363",
+          "host": "style:page-layout-properties (§17.2)",
+          "scope": "spreadsheet documents only",
+          "values": [
+            "horizontal",
+            "vertical",
+            "both",
+            "none"
+          ],
+          "default_behavior": "unspecified centering aligns the table to top-left or top-right according to writing direction"
+        }
+      },
+      "viewer_relevance": "Honor print-content flags on frames and table cells during print rendering; apply page-layout orientation, spreadsheet pagination order, print scaling percentage or page-count limits, and spreadsheet table centering.",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.331 style:print-content"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.332 style:print-page-order"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.352 style:scale-to"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.363 style:table-centering"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.stylePrintTextLayoutProperties.protectionRepeatAndRelativeSize",
+      "kind": "attributes",
+      "subject": [
+        "style:graphic-properties",
+        "style:section-properties",
+        "style:table-column-properties",
+        "style:table-properties",
+        "style:drawing-page-properties",
+        "style:table-cell-properties",
+        "style:protect",
+        "style:rel-column-width",
+        "style:rel-height",
+        "style:rel-width",
+        "style:repeat",
+        "style:repeat-content",
+        "style:shrink-to-fit"
+      ],
+      "value": {
+        "style:protect": {
+          "section": "§20.334",
+          "on_graphic_properties": {
+            "host": "style:graphic-properties (§17.21)",
+            "values": [
+              "none",
+              "content",
+              "position",
+              "size"
+            ],
+            "syntax": "either none or a non-empty whitespace-separated list of content, position, size"
+          },
+          "on_section_properties": {
+            "host": "style:section-properties (§17.11)",
+            "datatype": "boolean (§18.3.3)",
+            "default": "true for linked sections or indexes",
+            "behavior": "blocks manual UI edits when true; unprotecting linked sections or indexes allows edits that are replaced on section refresh"
+          }
+        },
+        "style:rel-column-width": {
+          "section": "§20.338",
+          "host": "style:table-column-properties (§17.16)",
+          "datatype": "relativeLength (§18.3.28)",
+          "formula": "number followed by asterisk; column width equals (col_rel * available_width) / sum_rel"
+        },
+        "style:rel-height": {
+          "section": "§20.339",
+          "host": "style:graphic-properties (§17.21)",
+          "values": [
+            "percent (§18.3.24)",
+            "scale",
+            "scale-min"
+          ],
+          "scale_semantics": "compute height from width keeping aspect ratio; scale-min treats result as minimum height",
+          "percent_basis": "surrounding table box when anchored in a table cell, surrounding text box when in a text box, otherwise containing page or window width",
+          "fallback_cross_refs": "writers pair it with plain height and minimum-height attributes (§19.543, §19.240)"
+        },
+        "style:rel-width": {
+          "section": "§20.340",
+          "on_graphic_properties": {
+            "host": "style:graphic-properties (§17.21)",
+            "values": [
+              "percent (§18.3.24)",
+              "scale",
+              "scale-min"
+            ],
+            "scale_semantics": "compute width from height keeping aspect ratio; scale-min treats result as minimum width",
+            "percent_basis": "same anchor-based reference box as style:rel-height",
+            "fallback_cross_ref": "producers should emit svg:width (§19.575)"
+          },
+          "on_table_properties": {
+            "host": "style:table-properties (§17.15)",
+            "datatype": "percent (§18.3.24)",
+            "behavior": "table width as a percentage of its containing area width"
+          }
+        },
+        "style:repeat": {
+          "section": "§20.341",
+          "hosts": [
+            "style:drawing-page-properties (§17.25)",
+            "style:graphic-properties (§17.21)"
+          ],
+          "values": [
+            "no-repeat",
+            "repeat",
+            "stretch",
+            "scale"
+          ],
+          "scale_note": "isotropic fill along one axis, centered on the perpendicular axis unless draw:fill-image-ref-point (§20.125) sets alignment"
+        },
+        "style:repeat-content": {
+          "section": "§20.342",
+          "host": "style:table-cell-properties (§17.18)",
+          "datatype": "boolean (§18.3.3)",
+          "behavior": "repeats cell text across remaining space in the cell writing direction; ignored when cell content includes a line break"
+        },
+        "style:shrink-to-fit": {
+          "section": "§20.360",
+          "hosts": [
+            "style:graphic-properties (§17.21)",
+            "style:table-cell-properties (§17.18)"
+          ],
+          "datatype": "boolean (§18.3.3)",
+          "behavior": "reduces content font size when needed so text fits inside a cell or drawing object; no effect if content already fits"
+        }
+      },
+      "viewer_relevance": "Enforce edit locks on frames and sections; compute proportional column widths and anchor-aware relative graphic or table dimensions; tile, stretch, or isotropically scale background images; repeat single-line cell text or shrink oversized cell and object text to fit.",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.334 style:protect"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.338 style:rel-column-width"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.340 style:rel-width"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.360 style:shrink-to-fit"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.stylePrintTextLayoutProperties.paragraphTypographyAndRegisterGrid",
+      "kind": "attributes",
+      "subject": [
+        "style:paragraph-properties",
+        "style:page-layout-properties",
+        "style:punctuation-wrap",
+        "style:register-true",
+        "style:register-truth-ref-style-name",
+        "style:snap-to-layout-grid",
+        "style:tab-stop-distance",
+        "style:text-autospace"
+      ],
+      "value": {
+        "style:punctuation-wrap": {
+          "section": "§20.335",
+          "host": "style:paragraph-properties (§17.6)",
+          "values": [
+            "simple",
+            "hanging"
+          ],
+          "behavior": "hanging permits punctuation at the end of a full line to extend into the margin; simple forbids hanging punctuation"
+        },
+        "style:register-true": {
+          "section": "§20.336",
+          "host": "style:paragraph-properties (§17.6)",
+          "datatype": "boolean (§18.3.3)",
+          "behavior": "aligns baselines across front/back printed sides and across page or text-box columns"
+        },
+        "style:register-truth-ref-style-name": {
+          "section": "§20.337",
+          "host": "style:page-layout-properties (§17.2)",
+          "datatype": "styleNameRef (§18.3.33)",
+          "behavior": "names a paragraph style whose line distance establishes the baseline grid for register-true paragraphs"
+        },
+        "style:snap-to-layout-grid": {
+          "section": "§20.361",
+          "host": "style:paragraph-properties (§17.6)",
+          "datatype": "boolean (§18.3.3)",
+          "behavior": "controls whether paragraph line placement snaps to the page layout grid"
+        },
+        "style:tab-stop-distance": {
+          "section": "§20.362",
+          "host": "style:paragraph-properties (§17.6)",
+          "datatype": "nonNegativeLength (§18.3.21)",
+          "scope": "evaluated only when declared in a default style; repeats implicit tab stops at fixed intervals"
+        },
+        "style:text-autospace": {
+          "section": "§20.365",
+          "host": "style:paragraph-properties (§17.6)",
+          "values": [
+            "none",
+            "ideograph-alpha"
+          ],
+          "behavior": "ideograph-alpha inserts spacing between adjacent Asian, Western, and complex script runs"
+        }
+      },
+      "viewer_relevance": "Apply hanging punctuation, register-true baseline locking against the page-layout reference style, layout-grid snapping, default-style tab-stop intervals, and automatic inter-script spacing on paragraphs.",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.335 style:punctuation-wrap"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.337 style:register-truth-ref-style-name"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.362 style:tab-stop-distance"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.365 style:text-autospace"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.stylePrintTextLayoutProperties.languageTagsAndScriptClassification",
+      "kind": "attributes",
+      "subject": [
+        "style:text-properties",
+        "style:rfc-language-tag",
+        "style:rfc-language-tag-asian",
+        "style:rfc-language-tag-complex",
+        "style:script-asian",
+        "style:script-complex",
+        "style:script-type"
+      ],
+      "value": {
+        "host": "style:text-properties (§16.29.29)",
+        "style:rfc-language-tag": {
+          "section": "§20.343",
+          "datatype": "language (§18.3.17)",
+          "script_scope": "non-asian, non-complex characters (§20.358)",
+          "constraint": "fallback slot for tags that the separate language, script and country attributes (§20.202, §20.222, §20.188) cannot express"
+        },
+        "style:rfc-language-tag-asian": {
+          "section": "§20.344",
+          "datatype": "language (§18.3.17)",
+          "script_scope": "asian characters (§20.358)",
+          "constraint": "fallback slot when asian language, script and country attributes (§20.302, §20.356, §20.256) fall short"
+        },
+        "style:rfc-language-tag-complex": {
+          "section": "§20.345",
+          "datatype": "language (§18.3.17)",
+          "script_scope": "complex characters (§20.358)",
+          "constraint": "fallback slot when complex language, script and country attributes (§20.303, §20.357, §20.257) fall short"
+        },
+        "style:script-asian": {
+          "section": "§20.356",
+          "datatype": "scriptCode (§18.3.30)",
+          "script_scope": "asian (§20.358)",
+          "dependency": "use only when needed per RFC 5646 §2.2.3; may be ignored unless paired with style:language-asian (§20.302)"
+        },
+        "style:script-complex": {
+          "section": "§20.357",
+          "datatype": "scriptCode (§18.3.30)",
+          "script_scope": "complex (§20.358)",
+          "dependency": "use only when needed per RFC 5646 §2.2.3; may be ignored unless paired with style:language-complex (§20.303)"
+        },
+        "style:script-type": {
+          "section": "§20.358",
+          "values": [
+            "latin",
+            "asian",
+            "complex",
+            "ignore"
+          ],
+          "ignore_restriction": "allowed only within default styles; makes all script-dependent attributes apply across every script class",
+          "unicode_table": "Table 23 assigns Unicode code point ranges to latin, complex, and asian; unmapped code points use implementation-defined classification",
+          "cross_refs": "chooses which of the western, asian or complex font-family attributes is active (§20.189, §20.271, §20.272)"
+        }
+      },
+      "viewer_relevance": "Classify characters into latin, asian, or complex via Table 23 or explicit script-type overrides (honoring ignore only on default styles); resolve RFC 5646 tags and script codes per script class.",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.343 style:rfc-language-tag"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.356 style:script-asian"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.358 style:script-type"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.stylePrintTextLayoutProperties.rubyAndRotation",
+      "kind": "attributes",
+      "subject": [
+        "style:ruby-properties",
+        "style:table-cell-properties",
+        "style:chart-properties",
+        "style:ruby-align",
+        "style:ruby-position",
+        "style:rotation-align",
+        "style:rotation-angle"
+      ],
+      "value": {
+        "style:ruby-align": {
+          "section": "§20.349",
+          "host": "style:ruby-properties (§17.10)",
+          "values": [
+            "left",
+            "center",
+            "right",
+            "distribute-letter",
+            "distribute-space"
+          ],
+          "distribute_behavior": "distribute-letter aligns outer edges and spreads the shorter of ruby or base text; distribute-space adds half inter-character space at both ends of whichever run is narrower"
+        },
+        "style:ruby-position": {
+          "section": "§20.350",
+          "host": "style:ruby-properties (§17.10)",
+          "values": [
+            "above",
+            "below"
+          ]
+        },
+        "style:rotation-align": {
+          "section": "§20.346",
+          "host": "style:table-cell-properties (§17.18)",
+          "values": [
+            "none",
+            "bottom",
+            "center",
+            "top"
+          ],
+          "table_22": "none keeps text inside cell with unchanged borders; bottom, center, or top align slanted cell borders and background parallel to rotated text and allow long text to overflow neighboring cells"
+        },
+        "style:rotation-angle": {
+          "section": "§20.347",
+          "hosts": [
+            "style:chart-properties (§17.22)",
+            "style:table-cell-properties (§17.18)"
+          ],
+          "datatype": "angle (§18.3.1)",
+          "chart_targets": "in charts, rotates text of axis tick labels (not axis titles), data labels, points, series, plot area and chart titles (§11.2.1, §11.5, §11.9, §11.12, §11.14, §11.15)"
+        }
+      },
+      "viewer_relevance": "Position and distribute ruby annotations relative to base text; rotate table-cell text and chart labels/titles by rotation-angle while applying Table 22 border alignment rules on rotated cells.",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.346 style:rotation-align"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.347 style:rotation-angle"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.349 style:ruby-align"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.350 style:ruby-position"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.stylePrintTextLayoutProperties.textLineThrough",
+      "kind": "attributes",
+      "subject": [
+        "style:text-properties",
+        "style:text-line-through-color",
+        "style:text-line-through-mode",
+        "style:text-line-through-style",
+        "style:text-line-through-text",
+        "style:text-line-through-text-style",
+        "style:text-line-through-type",
+        "style:text-line-through-width"
+      ],
+      "value": {
+        "host": "style:text-properties (§16.29.29)",
+        "style:text-line-through-color": {
+          "section": "§20.371",
+          "values": [
+            "font-color",
+            "color (§18.3.9)"
+          ]
+        },
+        "style:text-line-through-mode": {
+          "section": "§20.372",
+          "values": [
+            "continuous",
+            "skip-white-space"
+          ]
+        },
+        "style:text-line-through-style": {
+          "section": "§20.373",
+          "values": [
+            "none",
+            "solid",
+            "dotted",
+            "dash",
+            "long-dash",
+            "dot-dash",
+            "dot-dot-dash",
+            "wave"
+          ]
+        },
+        "style:text-line-through-text": {
+          "section": "§20.374",
+          "datatype": "string (§18.2)",
+          "condition": "evaluated only when style:text-line-through-style (§20.373) is not none; non-empty string replaces the line stroke with repeated text; viewers supporting only single-character or fixed glyphs (e.g., x or /) fall back accordingly"
+        },
+        "style:text-line-through-text-style": {
+          "section": "§20.375",
+          "datatype": "styleNameRef (§18.3.33)",
+          "scope": "applies only to line-through characters, not line strokes; automatic styles may target automatic or common text styles, while common styles may target common styles only"
+        },
+        "style:text-line-through-type": {
+          "section": "§20.376",
+          "values": [
+            "none",
+            "single",
+            "double"
+          ],
+          "deprecated_values": [
+            "none"
+          ],
+          "pairing_rule": "should be accompanied by style:text-line-through-style (§20.373) and omitted when style is none"
+        },
+        "style:text-line-through-width": {
+          "section": "§20.377",
+          "values": [
+            "auto",
+            "normal",
+            "bold",
+            "thin",
+            "medium",
+            "thick",
+            "positiveInteger (§18.2)",
+            "percent (§18.3.24)",
+            "positiveLength (§18.3.27)"
+          ],
+          "ordering": "bold exceeds auto; thin is narrower than medium, which is narrower than thick"
+        }
+      },
+      "viewer_relevance": "Render strike-through lines or substitute glyph strings when line-through-style is not none, honoring color, whitespace skipping, single/double line type, stroke thickness, and optional character text style.",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.371 style:text-line-through-color"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.374 style:text-line-through-text"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.376 style:text-line-through-type"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.377 style:text-line-through-width"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.stylePrintTextLayoutProperties.textOverline",
+      "kind": "attributes",
+      "subject": [
+        "style:text-properties",
+        "style:text-overline-color",
+        "style:text-overline-mode",
+        "style:text-overline-style",
+        "style:text-overline-type",
+        "style:text-overline-width"
+      ],
+      "value": {
+        "host": "style:text-properties (§16.29.29)",
+        "style:text-overline-color": {
+          "section": "§20.379",
+          "values": [
+            "font-color",
+            "color (§18.3.9)"
+          ]
+        },
+        "style:text-overline-mode": {
+          "section": "§20.380",
+          "values": [
+            "continuous",
+            "skip-white-space"
+          ]
+        },
+        "style:text-overline-style": {
+          "section": "§20.381",
+          "values": [
+            "none",
+            "solid",
+            "dotted",
+            "dash",
+            "long-dash",
+            "dot-dash",
+            "dot-dot-dash",
+            "wave"
+          ]
+        },
+        "style:text-overline-type": {
+          "section": "§20.382",
+          "values": [
+            "none",
+            "single",
+            "double"
+          ],
+          "deprecated_values": [
+            "none"
+          ],
+          "pairing_rule": "should accompany style:text-overline-style (§20.381) and not appear when style is none"
+        },
+        "style:text-overline-width": {
+          "section": "§20.383",
+          "values": [
+            "auto",
+            "normal",
+            "bold",
+            "thin",
+            "medium",
+            "thick",
+            "positiveInteger (§18.2)",
+            "percent (§18.3.24)",
+            "positiveLength (§18.3.27)"
+          ],
+          "ordering": "bold exceeds auto; thin is narrower than medium, which is narrower than thick"
+        }
+      },
+      "viewer_relevance": "Draw overlines above text runs using the line pattern, single/double line count, color, whitespace mode, and width tokens.",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.379 style:text-overline-color"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.381 style:text-overline-style"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.382 style:text-overline-type"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.383 style:text-overline-width"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.stylePrintTextLayoutProperties.textUnderline",
+      "kind": "attributes",
+      "subject": [
+        "style:text-properties",
+        "style:text-underline-color",
+        "style:text-underline-mode",
+        "style:text-underline-style",
+        "style:text-underline-type",
+        "style:text-underline-width"
+      ],
+      "value": {
+        "host": "style:text-properties (§16.29.29)",
+        "style:text-underline-color": {
+          "section": "§20.388",
+          "values": [
+            "font-color",
+            "color (§18.3.9)"
+          ]
+        },
+        "style:text-underline-mode": {
+          "section": "§20.389",
+          "values": [
+            "continuous",
+            "skip-white-space"
+          ]
+        },
+        "style:text-underline-style": {
+          "section": "§20.390",
+          "values": [
+            "none",
+            "solid",
+            "dotted",
+            "dash",
+            "long-dash",
+            "dot-dash",
+            "dot-dot-dash",
+            "wave"
+          ]
+        },
+        "style:text-underline-type": {
+          "section": "§20.391",
+          "values": [
+            "none",
+            "single",
+            "double"
+          ],
+          "deprecated_values": [
+            "none"
+          ],
+          "pairing_rule": "should accompany style:text-underline-style (§20.390) and not appear when style is none"
+        },
+        "style:text-underline-width": {
+          "section": "§20.392",
+          "values": [
+            "auto",
+            "normal",
+            "bold",
+            "thin",
+            "medium",
+            "thick",
+            "positiveInteger (§18.2)",
+            "percent (§18.3.24)",
+            "positiveLength (§18.3.27)"
+          ],
+          "ordering": "bold exceeds auto; thin is narrower than medium, which is narrower than thick"
+        }
+      },
+      "viewer_relevance": "Draw underlines below text runs using the line pattern, single/double line count, color, whitespace mode, and width tokens.",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.388 style:text-underline-color"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.390 style:text-underline-style"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.391 style:text-underline-type"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.392 style:text-underline-width"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.stylePrintTextLayoutProperties.textEmphasisCombinePositionAndScale",
+      "kind": "attributes",
+      "subject": [
+        "style:text-properties",
+        "style:text-blinking",
+        "style:text-combine",
+        "style:text-combine-start-char",
+        "style:text-combine-end-char",
+        "style:text-emphasize",
+        "style:text-outline",
+        "style:text-position",
+        "style:text-rotation-angle",
+        "style:text-rotation-scale",
+        "style:text-scale",
+        "style:use-window-font-color"
+      ],
+      "value": {
+        "host": "style:text-properties (§16.29.29)",
+        "style:text-blinking": {
+          "section": "§20.366",
+          "datatype": "boolean (§18.3.3)"
+        },
+        "style:text-combine": {
+          "section": "§20.367",
+          "values": [
+            "none",
+            "letters",
+            "lines"
+          ],
+          "letters": "Kumimoji: packs up to five characters in two reduced-size lines inside one wide cell; excess characters render normally",
+          "lines": "Warichu: splits consecutive marked characters evenly across two lines"
+        },
+        "style:text-combine-start-char": {
+          "section": "§20.368",
+          "datatype": "character (§18.3.7)",
+          "condition": "prefixed to runs with style:text-combine (§20.367) set to lines"
+        },
+        "style:text-combine-end-char": {
+          "section": "§20.369",
+          "datatype": "character (§18.3.7)",
+          "condition": "suffixed to runs with style:text-combine (§20.367) set to lines"
+        },
+        "style:text-emphasize": {
+          "section": "§20.370",
+          "script_scope": "asian Unicode characters (§20.358)",
+          "syntax": "none, or two whitespace-separated tokens: shape followed by position",
+          "shape_values": [
+            "none",
+            "accent",
+            "dot",
+            "circle",
+            "disc"
+          ],
+          "position_values": [
+            "above",
+            "below"
+          ],
+          "position_optional_when": "shape is none"
+        },
+        "style:text-outline": {
+          "section": "§20.378",
+          "datatype": "boolean (§18.3.3)",
+          "behavior": "renders glyph outlines when true instead of solid fill"
+        },
+        "style:text-position": {
+          "section": "§20.384",
+          "syntax": "one or two whitespace-separated tokens: vertical shift then optional relative font height",
+          "first_token": [
+            "super",
+            "sub",
+            "percent (§18.3.24)"
+          ],
+          "second_token": "percent (§18.3.24)",
+          "behavior": "positive percent or super raises above baseline; negative percent or sub lowers below baseline"
+        },
+        "style:text-rotation-angle": {
+          "section": "§20.385",
+          "datatype": "angle (§18.3.1)",
+          "behavior": "rotates a multi-character run as a single block"
+        },
+        "style:text-rotation-scale": {
+          "section": "§20.386",
+          "values": [
+            "fixed",
+            "line-height"
+          ],
+          "behavior": "line-height scales rotated run width to fit existing line height; fixed keeps width unchanged and expands line height"
+        },
+        "style:text-scale": {
+          "section": "§20.387",
+          "datatype": "percent (§18.3.24)",
+          "behavior": "scales character glyph width horizontally"
+        },
+        "style:use-window-font-color": {
+          "section": "§20.395",
+          "datatype": "boolean (§18.3.3)",
+          "false": "uses fo:color",
+          "true": "uses window foreground color on light backgrounds and white on dark backgrounds (light/dark threshold implementation-defined)"
+        }
+      },
+      "viewer_relevance": "Handle Asian text-combine (Kumimoji/Warichu) with start/end delimiters, Asian emphasis marks, superscript/subscript shifts, rotated text blocks and line-height scaling, horizontal glyph scaling, outline/blinking effects, and automatic window foreground color.",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.367 style:text-combine"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.370 style:text-emphasize"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.384 style:text-position"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.395 style:use-window-font-color"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.stylePrintTextLayoutProperties.verticalPositionAndWrap",
+      "kind": "attributes",
+      "subject": [
+        "style:graphic-properties",
+        "style:list-level-properties",
+        "style:paragraph-properties",
+        "style:table-cell-properties",
+        "style:run-through",
+        "style:vertical-align",
+        "style:vertical-pos",
+        "style:vertical-rel",
+        "style:wrap",
+        "style:wrap-contour",
+        "style:wrap-contour-mode",
+        "style:wrap-dynamic-threshold"
+      ],
+      "value": {
+        "style:run-through": {
+          "section": "§20.351",
+          "host": "style:graphic-properties (§17.21)",
+          "values": [
+            "foreground",
+            "background"
+          ],
+          "default": "foreground",
+          "dependency": "requires style:wrap (§20.400) equal to run-through"
+        },
+        "style:vertical-align": {
+          "section": "§20.396",
+          "on_paragraph_properties": {
+            "host": "style:paragraph-properties (§17.6)",
+            "values": [
+              "top",
+              "middle",
+              "bottom",
+              "auto",
+              "baseline"
+            ],
+            "default": "baseline",
+            "auto_rule": "0deg or 90deg text aligns to baseline; 270deg text aligns to line middle"
+          },
+          "on_table_cell_properties": {
+            "host": "style:table-cell-properties (§17.18)",
+            "values": [
+              "top",
+              "middle",
+              "bottom",
+              "automatic"
+            ]
+          }
+        },
+        "style:vertical-pos": {
+          "section": "§20.397",
+          "hosts": [
+            "style:graphic-properties (§17.21)",
+            "style:list-level-properties (§17.19)"
+          ],
+          "values": [
+            "top",
+            "middle",
+            "bottom",
+            "from-top",
+            "below"
+          ],
+          "svg_y_rule": "svg:y gives vertical offset from the reference line (or area top edge) only when vertical-pos is from-top; otherwise svg:y is ignored in text documents; cross-ref style:vertical-rel (§20.398)"
+        },
+        "style:vertical-rel": {
+          "section": "§20.398",
+          "hosts": [
+            "style:graphic-properties (§17.21)",
+            "style:list-level-properties (§17.19)"
+          ],
+          "values": [
+            "page",
+            "page-content",
+            "page-content-bottom",
+            "page-content-top",
+            "frame",
+            "frame-content",
+            "paragraph",
+            "paragraph-content",
+            "char",
+            "line",
+            "baseline",
+            "text"
+          ],
+          "anchor_type_table": "Table 24 constrains valid pairs with text:anchor-type values page, frame, paragraph, char, and as-char"
+        },
+        "style:wrap": {
+          "section": "§20.400",
+          "host": "style:graphic-properties (§17.21)",
+          "values": [
+            "none",
+            "left",
+            "right",
+            "parallel",
+            "dynamic",
+            "run-through",
+            "biggest"
+          ]
+        },
+        "style:wrap-contour": {
+          "section": "§20.401",
+          "host": "style:graphic-properties (§17.21)",
+          "datatype": "boolean (§18.3.3)",
+          "behavior": "true wraps text around object silhouette; false wraps around bounding box"
+        },
+        "style:wrap-contour-mode": {
+          "section": "§20.402",
+          "host": "style:graphic-properties (§17.21)",
+          "values": [
+            "full",
+            "outside"
+          ],
+          "dependency": "only consulted when wrap and wrap-contour (§20.400, §20.401) are set; full also wraps around interior gaps, outside only around the outer left and right edges"
+        },
+        "style:wrap-dynamic-threshold": {
+          "section": "§20.403",
+          "host": "style:graphic-properties (§17.21)",
+          "datatype": "nonNegativeLength (§18.3.21)",
+          "dependency": "evaluated only when style:wrap (§20.400) is dynamic on the same element"
+        }
+      },
+      "viewer_relevance": "Align paragraph baselines and table-cell text vertically; position anchored frames and list bullets against Table 24 vertical-rel anchors before applying svg:y; apply text wrapping, contour modes, dynamic wrap thresholds, and foreground/background run-through.",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.351 style:run-through"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.396 style:vertical-align"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.398 style:vertical-rel"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.400 style:wrap"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.stylePrintTextLayoutProperties.writingModeAndDirection",
+      "kind": "attributes",
+      "subject": [
+        "style:graphic-properties",
+        "style:page-layout-properties",
+        "style:paragraph-properties",
+        "style:section-properties",
+        "style:table-cell-properties",
+        "style:table-properties",
+        "style:writing-mode",
+        "style:writing-mode-automatic"
+      ],
+      "value": {
+        "style:writing-mode": {
+          "section": "§20.404",
+          "hosts": [
+            "style:graphic-properties (§17.21)",
+            "style:page-layout-properties (§17.2)",
+            "style:paragraph-properties (§17.6)",
+            "style:section-properties (§17.11)",
+            "style:table-cell-properties (§17.18)",
+            "style:table-properties (§17.15)"
+          ],
+          "values": [
+            "lr-tb",
+            "lr",
+            "rl-tb",
+            "rl",
+            "tb-rl",
+            "tb",
+            "tb-lr",
+            "sideways-rl",
+            "sideways-lr",
+            "page"
+          ],
+          "aliases": {
+            "lr": "lr-tb",
+            "rl": "rl-tb",
+            "tb": "tb-rl"
+          },
+          "host_rules": {
+            "page_layout": "page token is forbidden on style:page-layout-properties; sets column flow, binding/progression with style:page-usage (§19.509), and root for page inheritance without moving top headers or bottom footers",
+            "graphic_and_paragraph_sync": "when present on both graphic-properties and paragraph-properties of the same graphic style, values must match",
+            "page_inheritance": "page inherits direction from the closest enclosing layout object (or anchor object for frames) having a non-page writing mode",
+            "invariance": "does not rotate images or shapes; sets BiDi base direction on paragraphs; cross-ref style:direction (§20.263) and style:glyph-orientation-vertical (§20.297) on table cells"
+          }
+        },
+        "style:writing-mode-automatic": {
+          "section": "§20.405",
+          "host": "style:paragraph-properties (§17.6)",
+          "datatype": "boolean (§18.3.3)",
+          "behavior": "allows consumers to recompute paragraph writing mode from edited content and adapt fo:text-align start accordingly"
+        }
+      },
+      "viewer_relevance": "Resolve inline, block, column, and glyph rotation directions from writing-mode across its six host elements, resolving page inheritance up to the nearest non-page layout container and disallowing page on page-layout-properties.",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.404 style:writing-mode"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.405 style:writing-mode-automatic"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.stylePrintTextLayoutProperties.svgGraphicAndTableDimensions",
+      "kind": "attributes",
+      "subject": [
+        "style:graphic-properties",
+        "style:drawing-page-properties",
+        "style:header-footer-properties",
+        "style:list-level-properties",
+        "style:page-layout-properties",
+        "style:paragraph-properties",
+        "style:table-properties",
+        "style:table-column-properties",
+        "style:table-row-properties",
+        "style:table-cell-properties",
+        "style:shadow",
+        "style:row-height",
+        "style:use-optimal-column-width",
+        "style:use-optimal-row-height",
+        "style:text-align-source",
+        "style:width",
+        "svg:fill-rule",
+        "svg:height",
+        "svg:stroke-color",
+        "svg:stroke-opacity",
+        "svg:stroke-width",
+        "svg:x",
+        "svg:y"
+      ],
+      "value": {
+        "style:shadow": {
+          "section": "§20.359",
+          "hosts": [
+            "style:graphic-properties (§17.21)",
+            "style:header-footer-properties (§17.5)",
+            "style:page-layout-properties (§17.2)",
+            "style:paragraph-properties (§17.6)",
+            "style:table-cell-properties (§17.18)",
+            "style:table-properties (§17.15)"
+          ],
+          "values": [
+            "none",
+            "string (§18.2)"
+          ],
+          "behavior": "follows XSL §7.16.5 shadow syntax without inherit; applies to the host container box rather than inner text glyphs"
+        },
+        "style:row-height": {
+          "section": "§20.348",
+          "host": "style:table-row-properties (§17.17)",
+          "datatype": "positiveLength (§18.3.27)"
+        },
+        "style:use-optimal-column-width": {
+          "section": "§20.393",
+          "host": "style:table-column-properties (§17.16)",
+          "datatype": "boolean (§18.3.3)"
+        },
+        "style:use-optimal-row-height": {
+          "section": "§20.394",
+          "host": "style:table-row-properties (§17.17)",
+          "datatype": "boolean (§18.3.3)"
+        },
+        "style:text-align-source": {
+          "section": "§20.364",
+          "host": "style:table-cell-properties (§17.18)",
+          "values": [
+            "fix",
+            "value-type"
+          ],
+          "fix": "aligns cell text via fo:text-align (§20.223)",
+          "value-type": "aligns string cells left and other value types right"
+        },
+        "style:width": {
+          "section": "§20.399",
+          "host": "style:table-properties (§17.15)",
+          "datatype": "positiveLength (§18.3.27)",
+          "requirement": "every table must specify a fixed width"
+        },
+        "svg:fill-rule": {
+          "section": "§20.406",
+          "hosts": [
+            "style:drawing-page-properties (§17.25)",
+            "style:graphic-properties (§17.21)"
+          ],
+          "values": [
+            "nonzero",
+            "evenodd"
+          ],
+          "unsupported": "inherit from SVG §11.3 is disallowed"
+        },
+        "svg:height": {
+          "section": "§20.407",
+          "hosts": [
+            "style:graphic-properties (§17.21)",
+            "style:header-footer-properties (§17.5)"
+          ],
+          "datatype": "length (§18.3.19)",
+          "roles": "default height for new frames on graphic-properties (§19.543); header or footer height on header-footer-properties"
+        },
+        "svg:stroke-color": {
+          "section": "§20.408",
+          "host": "style:graphic-properties (§17.21)",
+          "datatype": "color (§18.3.9)"
+        },
+        "svg:stroke-opacity": {
+          "section": "§20.409",
+          "host": "style:graphic-properties (§17.21)",
+          "datatype": "double (§18.2) in [0, 1] or zeroToHundredPercent (§18.3.42)"
+        },
+        "svg:stroke-width": {
+          "section": "§20.410",
+          "host": "style:graphic-properties (§17.21)",
+          "datatype": "length (§18.3.19)"
+        },
+        "svg:x": {
+          "section": "§20.411",
+          "host": "style:graphic-properties (§17.21)",
+          "datatype": "coordinate (§18.3.10)",
+          "role": "default horizontal offset for new frames (§19.577)"
+        },
+        "svg:y": {
+          "section": "§20.412",
+          "hosts": [
+            "style:graphic-properties (§17.21)",
+            "style:list-level-properties (§17.19)"
+          ],
+          "datatype": "coordinate (§18.3.10)",
+          "roles": "default vertical offset for new frames on graphic-properties (§19.581); vertical bullet image position on list-level-properties"
+        }
+      },
+      "viewer_relevance": "Apply box shadows, fixed table width, row height, optimal column/row sizing, cell value-type alignment, SVG fill rules, stroke styling, and default frame or bullet geometry from the matching host elements.",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.359 style:shadow"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.364 style:text-align-source"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.399 style:width"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.406 svg:fill-rule"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.412 svg:y"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.stylePrintTextLayoutProperties.viewerGuidance",
+      "kind": "invariant",
+      "subject": [
+        "style:text-properties",
+        "style:graphic-properties",
+        "style:page-layout-properties",
+        "style:paragraph-properties",
+        "style:table-properties",
+        "style:table-column-properties",
+        "style:table-row-properties",
+        "style:table-cell-properties",
+        "style:ruby-properties",
+        "style:section-properties",
+        "style:header-footer-properties",
+        "style:drawing-page-properties",
+        "style:list-level-properties",
+        "style:chart-properties"
+      ],
+      "value": {
+        "checklist": [
+          "dispatch all 82 attributes in §20.331–§20.412 strictly according to their host style-properties elements",
+          "skip printing frames or cells when style:print-content is false, and honor page orientation, ltr/ttb page order, scaling, and table-centering",
+          "enforce style:protect locks differently on graphic-properties (none or list of content/position/size) versus section-properties (boolean)",
+          "resolve style:rel-width and style:rel-height percentages against the frame's anchor container and apply relative column widths proportionally",
+          "evaluate style:tab-stop-distance only in default styles and resolve register-true baselines from register-truth-ref-style-name",
+          "use style:rfc-language-tag* only when standard language/script/country combinations cannot express the tag, and allow script-type ignore only on default styles",
+          "apply line-through-text and line-through/overline/underline *-type attributes only when the matching *-style is not none",
+          "pair style:text-combine=lines with start/end characters, restrict style:text-emphasize to Asian Unicode characters, and use window colors when use-window-font-color is true",
+          "check Table 24 vertical-rel vs text:anchor-type compatibility and apply svg:y for text frames only when vertical-pos is from-top",
+          "evaluate wrap-contour-mode only with non-empty wrap and wrap-contour, wrap-dynamic-threshold only when wrap is dynamic, and run-through only when wrap is run-through",
+          "resolve style:writing-mode=page up to the nearest non-page layout container, forbid page on page-layout-properties, and align graphic/paragraph writing-mode when both appear",
+          "apply SVG fill-rule (no inherit), stroke properties, header/footer or default frame dimensions, cell text-align-source, table width, and box shadows per host"
+        ]
+      },
+      "viewer_relevance": "Apply print, protection, relative sizing, script tagging, text decorations, frame wrapping, writing-mode inheritance, and SVG/table geometry only when host element and prerequisite attribute conditions hold.",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.331 style:print-content"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.374 style:text-line-through-text"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.398 style:vertical-rel"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.404 style:writing-mode"
+        }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

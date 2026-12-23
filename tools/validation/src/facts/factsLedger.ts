@@ -1915,6 +1915,14 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     notes:
       'styles.ts/frames.ts/odt.ts read style:font-name, tab-stop, layout-grid and the horizontal-pos/wrap frame properties; font size/position/underline, line-break, writing-mode and vertical-align (matched by literal name only, so they may be read under bare names) and the rest of §20.269-20.330 are not all enforced (15 facts).',
   },
+  'odf-style-properties-print-text-layout.json': {
+    ownerFiles: [`${ODF}/styles.ts`, `${ODF}/frames.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'styles.ts/frames.ts read line-through, text-underline, writing-mode and the vertical-pos/wrap frame properties; print/scaling, protection, rel-size, ruby alignment, rotation, overline, text-combine and text-emphasize (not mentioned in the code) are not enforced (14 facts).',
+  },
   // @scaffold-ledger — `bun tools/validation/src/facts/syncFacts.ts --scaffold-ledger --write` inserts stub rows for new fact sets above this line. Keep it last.
 };
 
