@@ -1,0 +1,650 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "odf-style-properties-svg-table-text",
+  "facts": [
+    {
+      "id": "odf.styleSvgTableTextProperties.hostMap",
+      "kind": "behavior",
+      "subject": [
+        "style:graphic-properties",
+        "style:list-level-properties",
+        "style:table-properties",
+        "style:paragraph-properties",
+        "style:chart-properties",
+        "style:text-properties",
+        "style:section-properties",
+        "style:page-layout-properties"
+      ],
+      "value": {
+        "total_attributes": 31,
+        "section_span": "Part 3 §20.412.2, §20.413–§20.442",
+        "graphic_properties_only": {
+          "host": "style:graphic-properties (§17.21)",
+          "count": 12,
+          "attributes": "draw:allow-overlap, draw:decorative, svg:width, text:anchor-page-number, text:anchor-type, text:animation, text:animation-delay, text:animation-direction, text:animation-repeat, text:animation-start-inside, text:animation-steps, text:animation-stop-inside"
+        },
+        "list_level_properties_only": {
+          "host": "style:list-level-properties (§17.19)",
+          "count": 4,
+          "attributes": "text:list-level-position-and-space-mode, text:min-label-distance, text:min-label-width, text:space-before"
+        },
+        "table_properties_only": {
+          "host": "style:table-properties (§17.15)",
+          "count": 4,
+          "attributes": "table:align, table:border-model, table:display, table:tab-color"
+        },
+        "paragraph_properties_only": {
+          "host": "style:paragraph-properties (§17.6)",
+          "count": 3,
+          "attributes": "text:line-number, text:number-lines, text:relative-tab-stop-position"
+        },
+        "chart_properties_only": {
+          "host": "style:chart-properties (§17.22)",
+          "count": 3,
+          "attributes": "chart:major-origin, chart:minor-logarithmic, text:line-break"
+        },
+        "text_properties_only": {
+          "host": "style:text-properties (§16.29.29)",
+          "count": 2,
+          "attributes": "text:condition, text:display"
+        },
+        "section_properties_only": {
+          "host": "style:section-properties (§17.11)",
+          "count": 1,
+          "attributes": "text:dont-balance-text-columns"
+        },
+        "page_layout_properties_only": {
+          "host": "style:page-layout-properties (§17.2)",
+          "count": 1,
+          "attributes": "style:margin-gutter"
+        },
+        "shared_attribute_subclause": {
+          "count": 1,
+          "svg:y": {
+            "subclause": "§20.412.2",
+            "host": "style:list-level-properties (§17.19)",
+            "sibling_subclause": "§20.412.1 on style:graphic-properties (§17.21)"
+          }
+        }
+      },
+      "viewer_relevance": "Dispatch all 31 clauses in §20.412.2 and §20.413–§20.442 by host container: 12 on graphic properties, four each on list-level and table properties, three each on paragraph and chart properties, two on text properties, one each on section and page-layout properties, plus the list-level subclause of svg:y.",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.412.2 svg:y"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.413 svg:width"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.431 text:list-level-position-and-space-mode"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.442 table:tab-color"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.styleSvgTableTextProperties.svgAndTableLayoutDisplay",
+      "kind": "attributes",
+      "subject": [
+        "style:list-level-properties",
+        "style:graphic-properties",
+        "style:table-properties",
+        "svg:y",
+        "svg:width",
+        "table:align",
+        "table:border-model",
+        "table:display",
+        "table:tab-color"
+      ],
+      "value": {
+        "svg:y": {
+          "section": "§20.412.2",
+          "host": "style:list-level-properties (§17.19)",
+          "datatype": "coordinate (§18.3.10)",
+          "role": "vertical offset for a list bullet image; paired with §20.412.1 on style:graphic-properties"
+        },
+        "svg:width": {
+          "section": "§20.413",
+          "host": "style:graphic-properties (§17.21)",
+          "datatype": "length (§18.3.19)",
+          "role": "default width assigned to newly created frames referencing the graphic style (cross-ref §19.575)"
+        },
+        "table:align": {
+          "section": "§20.414",
+          "host": "style:table-properties (§17.15)",
+          "values": [
+            "left",
+            "center",
+            "right",
+            "margins"
+          ],
+          "behavior": "aligns the table horizontally against the left margin, centered between margins, against the right margin, or stretched across both margins",
+          "fallback": "viewers lacking margins support may fall back to left"
+        },
+        "table:border-model": {
+          "section": "§20.415",
+          "host": "style:table-properties (§17.15)",
+          "values": [
+            "collapsing",
+            "separating"
+          ],
+          "collapsing": "when neighboring cells declare unequal borders, the thicker stroke wins and splits half to each cell",
+          "separating": "each cell draws its own border within its bounds",
+          "box_sizing_rule": "ODF column widths and row heights encompass border and padding space; inner content boxes shrink accordingly while column widths sum to overall table width"
+        },
+        "table:display": {
+          "section": "§20.416",
+          "host": "style:table-properties (§17.15)",
+          "datatype": "boolean (§18.3.3)",
+          "behavior": "true renders the table; false hides it"
+        },
+        "table:tab-color": {
+          "section": "§20.442",
+          "host": "style:table-properties (§17.15)",
+          "datatype": "color (§18.3.9)",
+          "behavior": "tints the spreadsheet tab; when omitted, viewers fall back to their default tab tint"
+        }
+      },
+      "viewer_relevance": "Offset bullet images vertically via svg:y, seed new frame widths from svg:width, align tables (falling back from margins to left if needed), compute border-inclusive cell widths and heights under collapsing or separating rules, hide tables when table:display is false, and tint sheet tabs from table:tab-color.",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.412.2 svg:y"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.413 svg:width"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.414 table:align"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.415 table:border-model"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.416 table:display"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.442 table:tab-color"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.styleSvgTableTextProperties.textAnchoringAndPageBinding",
+      "kind": "attributes",
+      "subject": [
+        "style:graphic-properties",
+        "text:anchor-page-number",
+        "text:anchor-type"
+      ],
+      "value": {
+        "text:anchor-page-number": {
+          "section": "§20.417",
+          "host": "style:graphic-properties (§17.21)",
+          "datatype": "positiveInteger (§18.2)",
+          "role": "1-based physical page index when a drawing object is page-bound inside a text document"
+        },
+        "text:anchor-type": {
+          "section": "§20.418",
+          "host": "style:graphic-properties (§17.21)",
+          "values": [
+            "page",
+            "frame",
+            "paragraph",
+            "char",
+            "as-char"
+          ],
+          "element_attribute_ref": "§19.759",
+          "table_25_rules": {
+            "as-char": "inline glyph behavior without a distinct anchor coordinate; element sits directly at that character position",
+            "char": "binds to the character immediately following the object element; element appears just ahead of that character",
+            "frame": "binds to the enclosing text box; element (such as a bound image) resides inside that text-box element",
+            "page": "binds to the 1-based physical page from text:anchor-page-number or, if absent, to the page holding the character after the object; XML placement is either at document-body start outside paragraphs/frames (requiring text:anchor-page-number) or inside a body paragraph outside headers, footers, footnotes, and text boxes (when text:anchor-page-number is omitted)",
+            "paragraph": "binds to the enclosing paragraph; element sits at the beginning of that paragraph"
+          }
+        }
+      },
+      "viewer_relevance": "Resolve text-document drawing anchors per Table 25 and 1-based physical page numbering, distinguishing inline as-char flow from char, frame, paragraph, and page bindings.",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.417 text:anchor-page-number"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.418 text:anchor-type"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.styleSvgTableTextProperties.textAnimationProperties",
+      "kind": "attributes",
+      "subject": [
+        "style:graphic-properties",
+        "text:animation",
+        "text:animation-delay",
+        "text:animation-direction",
+        "text:animation-repeat",
+        "text:animation-start-inside",
+        "text:animation-steps",
+        "text:animation-stop-inside"
+      ],
+      "value": {
+        "host": "style:graphic-properties (§17.21)",
+        "text:animation": {
+          "section": "§20.419",
+          "values": [
+            "none",
+            "scroll",
+            "alternate",
+            "slide"
+          ],
+          "modes": {
+            "none": "disables motion",
+            "scroll": "moves text continuously from one edge across to the opposite edge",
+            "alternate": "shuttles text back and forth between opposite edges",
+            "slide": "glides text in from one edge to its resting position and halts"
+          }
+        },
+        "text:animation-delay": {
+          "section": "§20.420",
+          "datatype": "duration (§18.2)",
+          "role": "wait interval before starting motion"
+        },
+        "text:animation-direction": {
+          "section": "§20.421",
+          "values": [
+            "left",
+            "right",
+            "up",
+            "down"
+          ],
+          "role": "scroll travel axis and orientation"
+        },
+        "text:animation-repeat": {
+          "section": "§20.422",
+          "datatype": "nonNegativeInteger (§18.2)",
+          "role": "cycle count; 0 loops endlessly"
+        },
+        "text:animation-start-inside": {
+          "section": "§20.423",
+          "datatype": "boolean (§18.3.3)",
+          "true": "begins inside the shape interior",
+          "false": "begins just outside the shape bounding box"
+        },
+        "text:animation-steps": {
+          "section": "§20.424",
+          "datatype": "length (§18.3.19)",
+          "role": "per-step scroll displacement"
+        },
+        "text:animation-stop-inside": {
+          "section": "§20.425",
+          "datatype": "boolean (§18.3.3)",
+          "true": "halts inside the shape interior",
+          "false": "halts outside the shape bounding box"
+        }
+      },
+      "viewer_relevance": "Drive marquee-style text animation inside graphic shapes using mode, delay, direction, step length, repeat count (0 for endless looping), and start/stop boundary flags.",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.419 text:animation"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.420 text:animation-delay"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.421 text:animation-direction"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.422 text:animation-repeat"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.423 text:animation-start-inside"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.424 text:animation-steps"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.425 text:animation-stop-inside"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.styleSvgTableTextProperties.conditionalTextDisplay",
+      "kind": "attributes",
+      "subject": [
+        "style:text-properties",
+        "text:condition",
+        "text:display"
+      ],
+      "value": {
+        "host": "style:text-properties (§16.29.29)",
+        "text:condition": {
+          "section": "§20.426",
+          "values": [
+            "none"
+          ],
+          "behavior": "sole permitted token none marks styled text as hidden when evaluated via conditional display"
+        },
+        "text:display": {
+          "section": "§20.427",
+          "values": [
+            "true",
+            "none",
+            "condition"
+          ],
+          "default": "true",
+          "behavior": "true shows text, none hides text unconditionally, and condition delegates hiding to text:condition (§20.426)"
+        }
+      },
+      "viewer_relevance": "Suppress text rendering when text:display is none, or when text:display is condition and text:condition evaluates to none; otherwise show the text run.",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.426 text:condition"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.427 text:display"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.styleSvgTableTextProperties.lineNumberingColumnsAndTabStopOrigin",
+      "kind": "attributes",
+      "subject": [
+        "style:section-properties",
+        "style:paragraph-properties",
+        "text:dont-balance-text-columns",
+        "text:line-number",
+        "text:number-lines",
+        "text:relative-tab-stop-position"
+      ],
+      "value": {
+        "text:dont-balance-text-columns": {
+          "section": "§20.428",
+          "host": "style:section-properties (§17.11)",
+          "datatype": "boolean (§18.3.3)",
+          "spec_polarity_note": "ODF 1.4 §20.428 defines true as balancing content evenly across columns and false as leaving columns uneven despite the negated attribute name"
+        },
+        "text:line-number": {
+          "section": "§20.430",
+          "host": "style:paragraph-properties (§17.6)",
+          "datatype": "nonNegativeInteger (§18.2)",
+          "condition": "sets a restarted line-number seed strictly when text:number-lines=true (§20.434) appears on the same style:paragraph-properties element; ignored otherwise"
+        },
+        "text:number-lines": {
+          "section": "§20.434",
+          "host": "style:paragraph-properties (§17.6)",
+          "datatype": "boolean (§18.3.3)",
+          "behavior": "enables (true) or disables (false) line numbering for the paragraph"
+        },
+        "text:relative-tab-stop-position": {
+          "section": "§20.440",
+          "host": "style:paragraph-properties (§17.6)",
+          "datatype": "boolean (§18.3.3)",
+          "default": "true",
+          "scope": "evaluated strictly inside a paragraph-family default style",
+          "false": "measures paragraph-style tab offsets from the outer edge of fo:margin or fo:margin-left",
+          "true": "measures paragraph-style tab offsets from the inner edge of fo:margin or fo:margin-left, while list-style tab stops remain measured from the outer edge",
+          "rtl_note": "in right-to-left layouts, fo:margin-left sets the right margin and tab offsets measure from the right edge"
+        }
+      },
+      "viewer_relevance": "Track the inverted boolean wording of text:dont-balance-text-columns in ODF 1.4 §20.428, ignore text:line-number unless text:number-lines is true on the same element, and resolve paragraph default-style tab origins against the proper margin edge (handling RTL and list-style exceptions).",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.428 text:dont-balance-text-columns"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.430 text:line-number"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.434 text:number-lines"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.440 text:relative-tab-stop-position"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.styleSvgTableTextProperties.listLevelPositionAndLabelMetrics",
+      "kind": "attributes",
+      "subject": [
+        "style:list-level-properties",
+        "text:list-level-position-and-space-mode",
+        "text:min-label-distance",
+        "text:min-label-width",
+        "text:space-before"
+      ],
+      "value": {
+        "host": "style:list-level-properties (§17.19)",
+        "text:list-level-position-and-space-mode": {
+          "section": "§20.431",
+          "values": [
+            "label-width-and-position",
+            "label-alignment"
+          ],
+          "default": "label-width-and-position",
+          "label-alignment": "delegates label and item placement to style:list-level-label-alignment (§17.20) plus fo:text-align (§20.223); treats text:space-before, text:min-label-width, and text:min-label-distance as 0",
+          "label-width-and-position": "derives placement using fo:text-align alongside the legacy metrics text:min-label-distance, text:min-label-width, and text:space-before"
+        },
+        "text:min-label-distance": {
+          "section": "§20.432",
+          "datatype": "nonNegativeLength (§18.3.21)",
+          "scope": "inside text:list-level-style-*; active only when mode is absent or label-width-and-position",
+          "adjustment_order": "when the gap between label and item text is too small, shift the label within its min-label-width area first; if still short, shift item text onward until the gap matches this minimum"
+        },
+        "text:min-label-width": {
+          "section": "§20.433",
+          "datatype": "nonNegativeLength (§18.3.21)",
+          "scope": "inside text:list-level-style-*; active only when mode is absent or label-width-and-position",
+          "alignment": "fo:text-align (§20.223) aligns the label inside this minimum box unless the actual label exceeds the minimum width, in which case alignment is skipped"
+        },
+        "text:space-before": {
+          "section": "§20.435",
+          "datatype": "length (§18.3.19)",
+          "scope": "inside text:list-level-style-*; active only when mode is absent or label-width-and-position",
+          "behavior": "leading offset ahead of the label; when paragraph left margin exceeds 0, label box starts at left margin plus start indent"
+        }
+      },
+      "viewer_relevance": "Choose between modern label-alignment (zeroing legacy metrics) and label-width-and-position; apply the two-stage min-label-distance push, label-width alignment skip on overflow, and length-typed space-before offset only in legacy mode.",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.431 text:list-level-position-and-space-mode"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.432 text:min-label-distance"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.433 text:min-label-width"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.435 text:space-before"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.styleSvgTableTextProperties.chartAxisWrapAndTicks",
+      "kind": "attributes",
+      "subject": [
+        "style:chart-properties",
+        "text:line-break",
+        "chart:major-origin",
+        "chart:minor-logarithmic"
+      ],
+      "value": {
+        "host": "style:chart-properties (§17.22)",
+        "text:line-break": {
+          "section": "§20.429",
+          "datatype": "boolean (§18.3.3)",
+          "scope": "evaluated on chart styles targeting chart:axis (§11.9)",
+          "behavior": "true permits word wrapping inside axis tick labels; false forbids wrapping"
+        },
+        "chart:major-origin": {
+          "section": "§20.436",
+          "datatype": "double (§18.2)",
+          "behavior": "pins the numeric coordinate of one major tick mark"
+        },
+        "chart:minor-logarithmic": {
+          "section": "§20.437",
+          "datatype": "boolean (§18.3.3)",
+          "behavior": "true spaces minor ticks evenly after logarithmic transformation; false spaces them evenly beforehand"
+        }
+      },
+      "viewer_relevance": "Apply word wrapping to chart:axis tick labels via style:chart-properties text:line-break, anchor major tick intervals at chart:major-origin, and place minor ticks pre- or post-log transform from chart:minor-logarithmic.",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.429 text:line-break"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.436 chart:major-origin"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.437 chart:minor-logarithmic"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.styleSvgTableTextProperties.graphicOverlapDecorativeAndPageGutter",
+      "kind": "attributes",
+      "subject": [
+        "style:graphic-properties",
+        "style:page-layout-properties",
+        "draw:allow-overlap",
+        "style:margin-gutter",
+        "draw:decorative"
+      ],
+      "value": {
+        "draw:allow-overlap": {
+          "section": "§20.438",
+          "host": "style:graphic-properties (§17.21)",
+          "datatype": "boolean (§18.3.3)",
+          "default": "true",
+          "behavior": "false requests layout adjustment (implementation-defined strategy) to avoid overlapping frames or graphics",
+          "ignore_condition": "ignored when style:wrap resolves to run-through on the same object"
+        },
+        "style:margin-gutter": {
+          "section": "§20.439",
+          "host": "style:page-layout-properties (§17.2)",
+          "datatype": "nonNegativeLength (§18.3.21)",
+          "default": "0",
+          "behavior": "reserves binding-edge allowance paired with style:page-usage (§19.509), measured inward from the binding edge toward the content area"
+        },
+        "draw:decorative": {
+          "section": "§20.441",
+          "host": "style:graphic-properties (§17.21)",
+          "datatype": "boolean (§18.3.3)",
+          "default": "false",
+          "behavior": "marks purely ornamental graphics so assistive technology may skip them"
+        }
+      },
+      "viewer_relevance": "Prevent graphic overlap when draw:allow-overlap is false unless style:wrap is run-through, reserve inward binding-edge gutter space from style:margin-gutter, and tag decorative graphics for screen-reader skipping.",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.438 draw:allow-overlap"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.439 style:margin-gutter"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.441 draw:decorative"
+        }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "odf.styleSvgTableTextProperties.viewerGuidance",
+      "kind": "invariant",
+      "subject": [
+        "style:graphic-properties",
+        "style:list-level-properties",
+        "style:table-properties",
+        "style:paragraph-properties",
+        "style:chart-properties",
+        "style:text-properties",
+        "style:section-properties",
+        "style:page-layout-properties"
+      ],
+      "value": {
+        "checklist": [
+          "route all 31 clauses in §20.412.2 and §20.413–§20.442 strictly by host element, keeping list-level svg:y distinct from graphic-properties svg:y",
+          "treat column widths and row heights as border-and-padding inclusive, split wider colliding borders half-and-half under collapsing, fall back from table:align=margins to left if unsupported, and apply table:display and table:tab-color",
+          "apply Table 25 anchor binding rules for text:anchor-type and interpret text:anchor-page-number as a 1-based physical page index",
+          "interpret text:animation modes (none, scroll, alternate, slide), treat text:animation-repeat=0 as endless looping, and honor start-inside and stop-inside shape bounds",
+          "hide text runs when text:display is none or when text:display is condition paired with text:condition=none",
+          "ignore text:line-number unless text:number-lines=true appears on the same style:paragraph-properties element",
+          "evaluate text:relative-tab-stop-position strictly on paragraph-family default styles while keeping list-style tab stops outer-margin relative",
+          "gate text:space-before (length), text:min-label-width, and text:min-label-distance (with two-stage adjustment) on label-width-and-position or omitted mode; zero them under label-alignment",
+          "apply chart-style text:line-break strictly to chart:axis tick labels alongside chart:major-origin and chart:minor-logarithmic tick spacing",
+          "ignore draw:allow-overlap when style:wrap=run-through, skip draw:decorative=true graphics in accessibility trees, and measure style:margin-gutter inward from the binding edge"
+        ]
+      },
+      "viewer_relevance": "Enforce host scoping, border-inclusive table geometry, anchor placement, conditional text hiding, line-numbering and tab-origin gates, list-label mode switching, chart-axis styling, overlap suppression, accessibility tagging, and page gutters.",
+      "provenance": [
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.415 table:border-model"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.418 text:anchor-type"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.430 text:line-number"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.431 text:list-level-position-and-space-mode"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.438 draw:allow-overlap"
+        },
+        {
+          "spec": "OASIS-ODF-1.4",
+          "ref": "Part 3 §20.440 text:relative-tab-stop-position"
+        }
+      ],
+      "confidence": "spec-stated"
+    }
+  ]
+}

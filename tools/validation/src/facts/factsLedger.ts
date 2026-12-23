@@ -1923,6 +1923,14 @@ export const FACT_SET_COVERAGE: Readonly<Record<string, FactCoverageSpec>> = {
     notes:
       'styles.ts/frames.ts read line-through, text-underline, writing-mode and the vertical-pos/wrap frame properties; print/scaling, protection, rel-size, ruby alignment, rotation, overline, text-combine and text-emphasize (not mentioned in the code) are not enforced (14 facts).',
   },
+  'odf-style-properties-svg-table-text.json': {
+    ownerFiles: [`${ODF}/odp.ts`, `${ODF}/frames.ts`, `${ODF}/sections.ts`, `${ODF}/styles.ts`],
+    verificationKind: 'spec-clause',
+    verifiedBy: [T_SPEC],
+    implementationStatus: 'partial',
+    notes:
+      'odp.ts/frames.ts/sections.ts/styles.ts read svg:width, text:anchor-type, list-level-position, min-label-* and decorative; table:align, border-model, tab-color, text:animation, line-number, label-followed-by, chart:major-origin, draw:allow-overlap and style:margin-gutter (not mentioned in the code) are not enforced (10 facts).',
+  },
   // @scaffold-ledger — `bun tools/validation/src/facts/syncFacts.ts --scaffold-ledger --write` inserts stub rows for new fact sets above this line. Keep it last.
 };
 
