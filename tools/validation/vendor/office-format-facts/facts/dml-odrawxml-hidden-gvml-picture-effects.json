@@ -1,0 +1,327 @@
+{
+  "$schema": "./facts.schema.json",
+  "fact_set": "dml-odrawxml-hidden-gvml-picture-effects",
+  "facts": [
+    {
+      "id": "dml.odrawxml.hiddenEffects",
+      "kind": "content-model",
+      "subject": ["hiddenEffects", "CT_EffectProperties"],
+      "value": {
+        "ns": "office/drawing/2010/main",
+        "type": "CT_EffectProperties (DrawingML effect list)",
+        "meaning": "Keeps the effect list a shape had while its effects were switched off",
+        "when_used": "Only when effects are currently hidden; ignored while effects are visible"
+      },
+      "viewer_relevance": "Do not render hiddenEffects. Apply the normal effect list when it is present and effects are on; keep hiddenEffects only as the value to restore if the user turns effects back on.",
+      "provenance": [{ "spec": "MS-ODRAWXML", "ref": "§2.3.1.4 hiddenEffects" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.odrawxml.hiddenFill",
+      "kind": "content-model",
+      "subject": ["hiddenFill", "CT_FillProperties"],
+      "value": {
+        "ns": "office/drawing/2010/main",
+        "type": "CT_FillProperties (DrawingML fill choice)",
+        "meaning": "Stores the fill of a shape that was set to invisible",
+        "when_used": "Only when the shape fill is hidden; ignored when the fill is visible"
+      },
+      "viewer_relevance": "Skip hiddenFill while the shape fill is visible. When the fill is hidden, paint nothing from it, but keep the stored fill so the user can re-enable it unchanged.",
+      "provenance": [{ "spec": "MS-ODRAWXML", "ref": "§2.3.1.5 hiddenFill" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.odrawxml.hiddenLine",
+      "kind": "content-model",
+      "subject": ["hiddenLine", "CT_LineProperties"],
+      "value": {
+        "ns": "office/drawing/2010/main",
+        "type": "CT_LineProperties (DrawingML outline)",
+        "meaning": "Stores the outline of a shape whose line fill was switched off",
+        "when_used": "Only when the line fill is hidden; ignored when the line fill is visible"
+      },
+      "viewer_relevance": "Stroke no outline from hiddenLine while the line fill is visible. Keep it as the restorable outline for a hidden line.",
+      "provenance": [{ "spec": "MS-ODRAWXML", "ref": "§2.3.1.6 hiddenLine" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.odrawxml.hiddenScene3d",
+      "kind": "content-model",
+      "subject": ["hiddenScene3d", "CT_Scene3D"],
+      "value": {
+        "ns": "office/drawing/2010/main",
+        "type": "CT_Scene3D (3-D camera and light rig)",
+        "meaning": "Stores the 3-D scene settings of a shape whose 3-D scene effects were switched off",
+        "when_used": "Only when 3-D scene effects are hidden; ignored when they are visible"
+      },
+      "viewer_relevance": "Use the live scene3d for projection when 3-D scene effects are visible. When they are hidden, render flat and retain hiddenScene3d for later restoration.",
+      "provenance": [{ "spec": "MS-ODRAWXML", "ref": "§2.3.1.7 hiddenScene3d" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.odrawxml.hiddenSp3d",
+      "kind": "content-model",
+      "subject": ["hiddenSp3d", "CT_Shape3D"],
+      "value": {
+        "ns": "office/drawing/2010/main",
+        "type": "CT_Shape3D (3-D bevel, depth, and material)",
+        "meaning": "Stores the 3-D shape settings of an object whose 3-D shape effects were switched off",
+        "when_used": "Only when 3-D shape effects are hidden; ignored when they are visible"
+      },
+      "viewer_relevance": "Ignore hiddenSp3d while 3-D shape effects are on. When they are off, draw the shape without bevel, depth, or material and keep the element for restoration.",
+      "provenance": [{ "spec": "MS-ODRAWXML", "ref": "§2.3.1.8 hiddenSp3d" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.odrawxml.legacySpreadsheetColorIndex",
+      "kind": "attribute",
+      "subject": ["legacySpreadsheetColorIndex", "srgbClr", "ST_LegacySpreadsheetColorIndex"],
+      "value": {
+        "ns": "office/drawing/2010/main",
+        "carrier": "extension attribute on a:srgbClr",
+        "type": "ST_LegacySpreadsheetColorIndex, integer 0 through 80",
+        "meaning": "Index into the indexedColors palette of a SpreadsheetML workbook",
+        "precedence": "In a spreadsheet context it overrides the RGB value held by the parent srgbClr",
+        "outside_spreadsheet": "Ignored entirely; the RGB value is used",
+        "markup": "Its namespace prefix must be declared in the Ignorable list so non-supporting consumers skip it"
+      },
+      "viewer_relevance": "In a workbook, resolve the color from the indexed palette when this attribute is present and ignore the srgbClr value. Elsewhere, read only the RGB value.",
+      "provenance": [{ "spec": "MS-ODRAWXML", "ref": "§2.3.2.1 legacySpreadsheetColorIndex" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.odrawxml.cameraToolType",
+      "kind": "content-model",
+      "subject": ["CT_CameraTool", "cameraTool", "cellRange", "spid"],
+      "value": {
+        "ns": "office/drawing/2010/main",
+        "attributes": {
+          "cellRange": "xsd:string holding a worksheet range in A1 notation; R1C1 is not allowed, and the range is required when the camera tool is defined",
+          "spid": "optional string, default \"0\"; \"0\" means no legacy shape is linked"
+        },
+        "spid_format_when_set": "Starts with the literal _x0000_, then the letter s, then a decimal shape id in 1025 through 268435456; no numeric character references",
+        "legacy_rule": "A non-default spid means a legacy object exists; that object must be deleted when the camera tool replaces it, otherwise two camera objects would show"
+      },
+      "viewer_relevance": "Render the camera as a live view of the A1 range in cellRange. If spid points at a legacy shape, remove that legacy shape so only one camera appears.",
+      "provenance": [{ "spec": "MS-ODRAWXML", "ref": "§2.3.3.1 CT_CameraTool" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.odrawxml.compatExtType",
+      "kind": "content-model",
+      "subject": ["CT_CompatExt", "compatExt", "spid"],
+      "value": {
+        "ns": "office/drawing/2010/main",
+        "attributes": {
+          "spid": "optional string with no default; identifies a legacy drawing object"
+        },
+        "spid_format": "Same encoding as the camera tool: _x0000_s followed by a shape id from 1025 through 268435456, no NCR characters",
+        "cluster_rule": "Shape ids come in blocks of 1024 (first block 1025 through 2048); every id in one block must appear in only one worksheet"
+      },
+      "viewer_relevance": "Use spid to match the legacy object this compat element belongs to. Decode the _x0000_s prefix before lookup and do not expect NCR escapes in it.",
+      "provenance": [{ "spec": "MS-ODRAWXML", "ref": "§2.3.3.2 CT_CompatExt" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.odrawxml.contentPartLockingType",
+      "kind": "content-model",
+      "subject": ["CT_ContentPartLocking", "cpLocks", "noGrp", "noSelect", "noRot", "noChangeAspect", "noMove", "noResize", "noEditPoints", "noAdjustHandles", "noChangeArrowheads", "noChangeShapeType"],
+      "value": {
+        "ns": "office/drawing/2010/main",
+        "children": ["extLst (optional, CT_OfficeArtExtensionList)"],
+        "attributes": {
+          "noGrp": "boolean, default false; blocks grouping the content part with other shapes",
+          "noSelect": "boolean, default false; blocks selecting the content part and anything attached to it",
+          "noRot": "boolean, default false; blocks rotation",
+          "noChangeAspect": "boolean, default false; blocks aspect-ratio changes",
+          "noMove": "boolean, default false; blocks repositioning",
+          "noResize": "boolean, default false; blocks size changes",
+          "noEditPoints": "boolean, default false; blocks editing shape points",
+          "noAdjustHandles": "boolean, default false; hides adjust handles",
+          "noChangeArrowheads": "boolean, default false; blocks arrowhead changes",
+          "noChangeShapeType": "boolean, default false; blocks changing the shape type"
+        },
+        "enforcement": "Advisory only: honored by UI and object-model editing, not by the file format"
+      },
+      "viewer_relevance": "Treat each noX flag as a restriction on editing UI, not a rendering change. A viewer that offers manipulation should disable only the matching control when the flag is true.",
+      "provenance": [{ "spec": "MS-ODRAWXML", "ref": "§2.3.3.3 CT_ContentPartLocking" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.odrawxml.gvmlContentPartType",
+      "kind": "content-model",
+      "subject": ["CT_GvmlContentPart", "contentPart", "nvContentPartPr", "xfrm", "extLst", "bwMode", "r:id"],
+      "value": {
+        "ns": "office/drawing/2010/main",
+        "referenced_by": "contentPart element",
+        "children": {
+          "nvContentPartPr": "optional CT_GvmlContentPartNonVisual",
+          "xfrm": "optional a:CT_Transform2D",
+          "extLst": "optional CT_OfficeArtExtensionList"
+        },
+        "attributes": {
+          "bwMode": "optional ST_BlackWhiteMode; selects the rendering mode only, not the stored colors",
+          "r:id": "required relationship id that must resolve to a customXml relationship with Internal target mode"
+        },
+        "unknown_content": "If the referenced part cannot be processed, skip the content part and keep processing the rest of the file"
+      },
+      "viewer_relevance": "Resolve r:id to the internal part and position it with xfrm. If the part's format is not understood, skip the whole object and continue rendering.",
+      "provenance": [{ "spec": "MS-ODRAWXML", "ref": "§2.3.3.4 CT_GvmlContentPart" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.odrawxml.gvmlContentPartNonVisual",
+      "kind": "content-model",
+      "subject": ["CT_GvmlContentPartNonVisual", "nvContentPartPr", "cNvPr", "cNvContentPartPr"],
+      "value": {
+        "ns": "office/drawing/2010/main",
+        "sequence": [
+          "cNvPr (required, CT_NonVisualDrawingProps)",
+          "cNvContentPartPr (optional, CT_NonVisualInkContentPartProperties)"
+        ],
+        "rendering_impact": "None; these properties describe the part without changing its appearance"
+      },
+      "viewer_relevance": "Read cNvPr for name and description metadata and cNvContentPartPr for lock and comment flags. Neither affects how the part is painted.",
+      "provenance": [{ "spec": "MS-ODRAWXML", "ref": "§2.3.3.5 CT_GvmlContentPartNonVisual" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.odrawxml.isGvmlCanvasType",
+      "kind": "content-model",
+      "subject": ["CT_IsGvmlCanvas", "isCanvas", "val"],
+      "value": {
+        "ns": "office/drawing/2010/main",
+        "carrier": "extension on a group shape (grpSp), extension list URI {42C33886-CC25-47f2-ACA8-312CCD89CECE}",
+        "attributes": { "val": "required boolean" },
+        "true_means": "The group is the GVML form of a drawing canvas taken from a word processor",
+        "producer_rule": "Writers set val to true on exactly that case"
+      },
+      "viewer_relevance": "When val is true, treat the group as a word-processing canvas container so its child layout and clipping follow canvas rules rather than ordinary group rules.",
+      "provenance": [{ "spec": "MS-ODRAWXML", "ref": "§2.3.1.10 isCanvas" }, { "spec": "MS-ODRAWXML", "ref": "§2.3.3.6 CT_IsGvmlCanvas" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.odrawxml.nonVisualInkContentPartType",
+      "kind": "content-model",
+      "subject": ["CT_NonVisualInkContentPartProperties", "cNvContentPartPr", "cpLocks", "isComment"],
+      "value": {
+        "ns": "office/drawing/2010/main",
+        "referenced_by": ["CT_GvmlContentPartNonVisual", "CT_ContentPartNonVisual", "CT_WordContentPartNonVisual"],
+        "children": {
+          "cpLocks": "optional CT_ContentPartLocking",
+          "extLst": "optional CT_OfficeArtExtensionList"
+        },
+        "attributes": {
+          "isComment": "boolean; true marks the ink as a comment, false as an annotation"
+        }
+      },
+      "viewer_relevance": "Use isComment to decide whether ink shows in the comment layer or is an annotation, and apply cpLocks to any editing controls.",
+      "provenance": [{ "spec": "MS-ODRAWXML", "ref": "§2.3.3.7 CT_NonVisualInkContentPartProperties" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.odrawxml.photoType",
+      "kind": "content-model",
+      "subject": ["CT_Photo", "imgProps", "imgLayer", "CT_PictureLayer"],
+      "value": {
+        "ns": "office/drawing/2010/main",
+        "carrier": "extension on a:blip, extension list URI {BEBA8EAE-BF5A-486c-A8C5-ECC9F3942E4B}",
+        "children": ["imgLayer (CT_PictureLayer, one per layer)"],
+        "imgLayer_role": "Each layer points to an original picture and lists the effects applied to it, in application order"
+      },
+      "viewer_relevance": "Rebuild the displayed bitmap by starting from each layer's original picture and applying its effects in listed order; the blip's own embed is the fallback when imgProps is absent or unsupported.",
+      "provenance": [{ "spec": "MS-ODRAWXML", "ref": "§2.3.1.9 imgProps" }, { "spec": "MS-ODRAWXML", "ref": "§2.3.3.8 CT_Photo" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.odrawxml.pictureBackgroundRemoval",
+      "kind": "content-model",
+      "subject": ["CT_PictureEffectBackgroundRemoval", "CT_PictureEffectBackgroundRemovalForegroundMark", "CT_PictureEffectBackgroundRemovalBackgroundMark", "t", "b", "l", "r", "x1", "y1", "x2", "y2"],
+      "value": {
+        "ns": "office/drawing/2010/main",
+        "referenced_by": "CT_PictureEffect",
+        "marquee": {
+          "t": "ST_PositiveFixedPercentage of picture height, top edge",
+          "b": "ST_PositiveFixedPercentage of picture height, bottom edge",
+          "l": "ST_PositiveFixedPercentage of picture width, left edge",
+          "r": "ST_PositiveFixedPercentage of picture width, right edge"
+        },
+        "children": {
+          "foregroundMark": "zero or more; line segment (x1, y1, x2, y2) of percentages marking pixels to keep",
+          "backgroundMark": "zero or more; line segment (x1, y1, x2, y2) of percentages marking pixels to drop"
+        },
+        "mark_coordinates": "x values are relative to picture width, y values relative to picture height"
+      },
+      "viewer_relevance": "Limit the foreground decision to the marquee rectangle, then force pixels near foreground strokes to stay and pixels near background strokes to go. Scale every coordinate by the picture's current size.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.3.3.9 CT_PictureEffectBackgroundRemoval" },
+        { "spec": "MS-ODRAWXML", "ref": "§2.3.3.10 CT_PictureEffectBackgroundRemovalBackgroundMark" },
+        { "spec": "MS-ODRAWXML", "ref": "§2.3.3.11 CT_PictureEffectBackgroundRemovalForegroundMark" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.odrawxml.artisticEffectParamRanges",
+      "kind": "value-space",
+      "subject": ["ST_ArtisticEffectParam4", "ST_ArtisticEffectParam6", "ST_ArtisticEffectParam10", "ST_ArtisticEffectParam100"],
+      "value": {
+        "base": "xsd:int",
+        "ST_ArtisticEffectParam4": "0 through 4 inclusive; used by the chalk sketch effect",
+        "ST_ArtisticEffectParam6": "0 through 6 inclusive; used by the cutout effect",
+        "ST_ArtisticEffectParam10": "0 through 10 inclusive; used by glow-diffused, glow-edges, light screen, paint brush, paint strokes, photocopy, plastic wrap, and watercolor sponge effects",
+        "ST_ArtisticEffectParam100": "0 through 100 inclusive; used by blur, cement, crisscross etching, film grain, glass, line drawing, marker, mosaic bubbles, pastels smooth, pencil grayscale, pencil sketch, and texturizer effects"
+      },
+      "viewer_relevance": "Clamp any artistic-effect parameter to its declared range before use; out-of-range values are invalid input rather than a request for extrapolation.",
+      "provenance": [
+        { "spec": "MS-ODRAWXML", "ref": "§2.3.4.1 ST_ArtisticEffectParam10" },
+        { "spec": "MS-ODRAWXML", "ref": "§2.3.4.2 ST_ArtisticEffectParam100" },
+        { "spec": "MS-ODRAWXML", "ref": "§2.3.4.3 ST_ArtisticEffectParam4" },
+        { "spec": "MS-ODRAWXML", "ref": "§2.3.4.4 ST_ArtisticEffectParam6" }
+      ],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.odrawxml.colorTemperatureRange",
+      "kind": "value-space",
+      "subject": ["ST_ColorTemperature", "CT_PictureEffectColorTemperature"],
+      "value": {
+        "base": "xsd:int",
+        "min": 1500,
+        "max": 11500,
+        "unit": "kelvin"
+      },
+      "viewer_relevance": "Accept color temperature only from 1500 to 11500; clamp values read from the file to that span before computing the white-point shift.",
+      "provenance": [{ "spec": "MS-ODRAWXML", "ref": "§2.3.4.5 ST_ColorTemperature" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.odrawxml.legacySpreadsheetColorIndexRange",
+      "kind": "value-space",
+      "subject": ["ST_LegacySpreadsheetColorIndex", "legacySpreadsheetColorIndex"],
+      "value": {
+        "base": "xsd:int",
+        "min": 0,
+        "max": 80,
+        "lookup_table": "indexedColors of the SpreadsheetML workbook"
+      },
+      "viewer_relevance": "Use the integer as a 0-80 lookup into the workbook palette; an index outside that span has no valid color and should fall back to the srgbClr RGB value.",
+      "provenance": [{ "spec": "MS-ODRAWXML", "ref": "§2.3.4.6 ST_LegacySpreadsheetColorIndex" }],
+      "confidence": "spec-stated"
+    },
+    {
+      "id": "dml.odrawxml.saturationAmountRange",
+      "kind": "value-space",
+      "subject": ["ST_SaturationAmount", "CT_PictureEffectSaturation"],
+      "value": {
+        "base": "ST_Percentage",
+        "min": 0,
+        "max": 400000,
+        "unit": "thousandths of a percent",
+        "examples": "0 is fully desaturated, 100000 is 100 percent (unchanged), 400000 is 400 percent"
+      },
+      "viewer_relevance": "Store and compute saturation as an integer in thousandths of a percent between 0 and 400000; convert to a 0 to 4.0 multiplier before applying it.",
+      "provenance": [{ "spec": "MS-ODRAWXML", "ref": "§2.3.4.7 ST_SaturationAmount" }],
+      "confidence": "spec-stated"
+    }
+  ]
+}

@@ -1,7 +1,7 @@
 {
   "repository": "https://github.com/aaronshaf/office-format-facts",
   "license": "Apache-2.0",
-  "commit": "ddec01c48914c21bab51056ac49ef2054867bc88",
+  "commit": "fe6e81bc1710b1660fef435afb89956e94e4076a",
   "excludedSuites": [
     "formula-semantics.json",
     "spreadsheet-cells.json",
@@ -204,6 +204,7 @@
     "dml-ink-extensions-and-actions.json",
     "dml-locked-canvases-and-contentparts.json",
     "dml-model3d-svg-sketchy-extensions.json",
+    "dml-odrawxml-hidden-gvml-picture-effects.json",
     "dml-odrawxml-part-structures-security.json",
     "dml-oi29500-chart-axes.json",
     "dml-oi29500-chart-series-labels.json",
@@ -709,6 +710,7 @@
     "facts/dml-ink-extensions-and-actions.json": "7b5310f9d6c896d8f1cb9495c02dcd38e1a76a0d5147e676951110a55f4819d1",
     "facts/dml-locked-canvases-and-contentparts.json": "1a07325655d172d4fb587122709d14ca9931ad7325cbd800f2ed53a2f074d997",
     "facts/dml-model3d-svg-sketchy-extensions.json": "62486a522f6a6f7e13e228f73ea65dc22e80f3ee8fa2a7e6cd64c004b2e80f1a",
+    "facts/dml-odrawxml-hidden-gvml-picture-effects.json": "28fbf9ae692d83cf0073630204623bc81309513d0114a0f03c00b57fac9365ce",
     "facts/dml-odrawxml-part-structures-security.json": "18d88f47fe924b0e46805f2ff513bad2801ed77494ca28de6ddb4bb748b4ca19",
     "facts/dml-oi29500-chart-axes.json": "89523aca19a933ae32e7b58cea6f617b3d74499b1500dba2921eb81712a91946",
     "facts/dml-oi29500-chart-series-labels.json": "231d6e2a5415b281177d936152eca652495b81ba4ea312c1bbcb586177016cca",
